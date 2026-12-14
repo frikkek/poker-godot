@@ -24,6 +24,10 @@ var body: Node3D        # tudo que estica/amassa (pivô no assento da cadeira)
 var head: Node3D        # pescoço: o main.gd gira para olhar
 var head_fx: Node3D     # efeitos por cima do olhar (tremer, girar, inclinar)
 var eyes: Array = []    # nós dos olhos (piscar / saltar)
+var pupils: Array = []  # pupilas: olham para a câmera de quem está jogando
+var _gaze := Vector2.ZERO
+var _wander := Vector2.ZERO
+var _wander_t := 0.0
 var mouth: MeshInstance3D
 var face_quad: MeshInstance3D   # só humanos: o rosto desenhado pela pessoa
 var mic_level := 0.0
@@ -400,15 +404,19 @@ func _build_head() -> void:
 		eye.set_meta("base", eye.position)
 		head_fx.add_child(eye)
 		_ball(eye, er, Color(1, 1, 1), Vector3.ZERO, Vector3(1.0, 1.18, 0.7))
+		var pupil := Node3D.new()   # íris + pupila + brilho: anda dentro do olho seguindo quem está olhando
+		eye.add_child(pupil)
+		pupil.set_meta("range", er * (0.18 if sp == "frog" else 0.32))
+		pupils.append(pupil)
 		if iris != Color(0.05, 0.05, 0.05):
-			_ball(eye, er * 0.55, iris, Vector3(0, 0, -er * 0.55), Vector3(1, 1, 0.5), false)
+			_ball(pupil, er * 0.55, iris, Vector3(0, 0, -er * 0.55), Vector3(1, 1, 0.5), false)
 		if sp == "frog":   # olho vermelho grande, pupila horizontal e pálpebra verde por cima
-			_ball(eye, er * 0.82, iris, Vector3(0, 0, -er * 0.3), Vector3(1, 1, 0.6), false)
-			_ball(eye, er * 0.3, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.72), Vector3(1.6, 0.8, 0.5), false)
+			_ball(pupil, er * 0.82, iris, Vector3(0, 0, -er * 0.3), Vector3(1, 1, 0.6), false)
+			_ball(pupil, er * 0.3, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.72), Vector3(1.6, 0.8, 0.5), false)
 			_ball(eye, er * 1.06, skin, Vector3(0, er * 0.52, 0.01), Vector3(1.0, 0.55, 0.8))
 		else:
-			_ball(eye, er * 0.35, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.7), Vector3(1, 1.2, 0.5), false)
-		_ball(eye, er * 0.12, Color(1, 1, 1), Vector3(er * 0.15, er * 0.2, -er * 0.82), Vector3.ONE, false)
+			_ball(pupil, er * 0.35, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.7), Vector3(1, 1.2, 0.5), false)
+		_ball(pupil, er * 0.12, Color(1, 1, 1), Vector3(er * 0.15, er * 0.2, -er * 0.82), Vector3.ONE, false)
 		eyes.append(eye)
 
 	match sp:
@@ -563,6 +571,7 @@ func _glasses(ex: float, ey: float, er: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_move_pupils(delta)
 	if standing:
 		_animate_standing(delta)
 	if not _busy:
@@ -696,6 +705,31 @@ func _emote_body() -> void:
 				head_fx.rotation.x = -0.3 + sin(t * 20.0) * 0.08
 			body.scale = Vector3.ONE * (1.0 + sin(t * 20.0) * 0.04)
 			talk(0.1)
+
+
+## Pupilas seguem a câmera (você). Se a câmera estiver atrás da cabeça, os olhos passeiam.
+func _move_pupils(delta: float) -> void:
+	if pupils.is_empty() or layer == 2:
+		return
+	_wander_t -= delta
+	if _wander_t <= 0.0:   # olhadinhas rápidas para os lados de vez em quando
+		_wander_t = randf_range(0.8, 2.6)
+		_wander = Vector2(randf_range(-0.7, 0.7), randf_range(-0.4, 0.4))
+	var goal := _wander
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and not eyes.is_empty():
+		var e: Node3D = eyes[0]
+		var local := e.global_transform.affine_inverse() * cam.global_position
+		var dir := local.normalized()
+		if dir.z < -0.15:   # câmera na frente do rosto: olha para ela
+			goal = Vector2(dir.x, dir.y) / maxf(0.35, -dir.z) * 0.9
+			if randf() < 0.004:
+				_wander_t = 0.4
+	goal = goal.limit_length(1.0)
+	_gaze = _gaze.lerp(goal, clampf(delta * 14.0, 0.0, 1.0))
+	for p in pupils:
+		var r: float = p.get_meta("range", 0.02)
+		p.position = Vector3(_gaze.x * r, _gaze.y * r, 0)
 
 
 ## Mexe a boca como se estivesse falando por "secs" segundos.

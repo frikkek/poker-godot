@@ -1,0 +1,99 @@
+## Testes do blackjack: Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_blackjack_tests.gd
+extends SceneTree
+
+const BJ := preload("res://scripts/blackjack/blackjack_game.gd")
+
+var ok := 0
+var bad := 0
+
+
+func check(cond: bool, what: String) -> void:
+	if cond:
+		ok += 1
+		print("  OK   ", what)
+	else:
+		bad += 1
+		print("  FALHOU ", what)
+
+
+func _init() -> void:
+	# valores das mãos
+	check(BJ.value(["As", "Kd"])[0] == 21, "A + K = 21")
+	check(BJ.is_blackjack(["As", "Kd"]), "A + K é blackjack")
+	check(not BJ.is_blackjack(["7s", "7d", "7h"]), "7+7+7 = 21 mas não é blackjack")
+	check(BJ.value(["As", "Ad"])[0] == 12, "A + A = 12")
+	check(BJ.value(["As", "6d"]) == [17, true], "A + 6 = 17 mole")
+	check(BJ.value(["As", "6d", "Tc"]) == [17, false], "A + 6 + 10 = 17 duro")
+	check(BJ.value(["Ks", "Qd", "2c"])[0] == 22, "K + Q + 2 = 22 (estoura)")
+	check(BJ.value(["As", "As", "As", "As", "7c"])[0] == 21, "4 ases + 7 = 21")
+
+	# apostas
+	var g := BJ.new(["Ana", "Bicho"], 7)
+	check(g.phase == "bet", "começa apostando")
+	check(g.place_bet(0, 5) != "", "aposta abaixo do mínimo é recusada")
+	check(g.place_bet(0, 5000) != "", "aposta maior que as fichas é recusada")
+	check(g.place_bet(0, 100) == "" and g.players[0].chips == 900, "aposta de 100 tira 100 fichas")
+	check(g.phase == "bet", "ainda espera o outro apostar")
+	g.place_bet(1, 50)
+	check(g.phase != "bet", "todos apostaram: distribui")
+	check(g.players[0].hand.size() == 2 and g.dealer.size() == 2, "2 cartas para cada e para a banca")
+	var snap := g.snapshot()
+	if g.phase == "play":
+		check(snap.dealer[1] == "", "2ª carta da banca escondida durante a jogada")
+
+	# rodadas completas com bichos: fichas nunca negativas e a mesa sempre termina
+	var g2 := BJ.new(["A", "B", "C", "D", "E"], 3)
+	var rounds_done := 0
+	for r in 200:
+		for i in g2.players.size():
+			g2.place_bet(i, g2.bot_bet(i))
+		var guard := 0
+		while g2.phase == "play" and guard < 50:
+			guard += 1
+			g2.act(g2.to_act, g2.bot_action(g2.to_act))
+		if g2.phase == "done":
+			rounds_done += 1
+		for p in g2.players:
+			if p.chips < 0:
+				check(false, "fichas negativas")
+		g2.new_round()
+	check(rounds_done == 200, "200 rodadas jogadas até o fim")
+	check(g2.dealer.is_empty(), "rodada nova limpa a banca")
+
+	# pagamentos
+	var g3 := BJ.new(["P"], 1)
+	g3.place_bet(0, 100)
+	g3.phase = "play"
+	g3.players[0].hand = ["As", "Kd"]
+	g3.players[0].state = "blackjack"
+	g3.players[0].chips = 900
+	g3.dealer = ["9c", "8d"]
+	g3._finish()
+	check(g3.players[0].chips == 1150, "blackjack paga 3:2 (100 → +150)")
+	var g4 := BJ.new(["P"], 1)
+	g4.place_bet(0, 100)
+	g4.phase = "play"
+	g4.players[0].hand = ["Ts", "8d"]
+	g4.players[0].state = "stood"
+	g4.players[0].chips = 900
+	g4.dealer = ["Tc", "8h"]
+	g4._finish()
+	check(g4.players[0].chips == 1000 and g4.players[0].result == "empate", "empate devolve a aposta")
+	var g5 := BJ.new(["P"], 1)
+	g5.place_bet(0, 100)
+	g5.phase = "play"
+	g5.players[0].hand = ["Ts", "9d"]
+	g5.players[0].state = "stood"
+	g5.players[0].chips = 900
+	g5.dealer = ["Tc", "6h", "9s"]
+	g5._finish()
+	check(g5.players[0].chips == 1100, "banca estourou: ganha 1:1")
+	# dobrar
+	var g6 := BJ.new(["P"], 2)
+	g6.place_bet(0, 100)
+	if g6.phase == "play" and g6.to_act == 0:
+		g6.players[0].hand = ["5s", "6d"]
+		check(g6.act(0, "double") == "" and g6.players[0].bet == 200 and g6.players[0].hand.size() == 3, "dobrar: aposta x2 e só 1 carta")
+
+	print("\n%d passaram, %d falharam" % [ok, bad])
+	quit(1 if bad > 0 else 0)

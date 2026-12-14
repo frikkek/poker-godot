@@ -50,6 +50,21 @@ func _pick_target() -> void:
 	wait = randf_range(0.5, 3.0)
 
 
+func _process(delta: float) -> void:
+	# vira a cabeça para quem chega perto (a câmera do jogador)
+	if down or toon == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	var yaw := 0.0
+	var pitch := 0.0
+	if cam != null and cam.global_position.distance_to(global_position) < 4.5:
+		var local := toon.to_local(cam.global_position) - toon.to_local(toon.head.global_position)
+		yaw = clampf(atan2(-local.x, -local.z), -1.2, 1.2)
+		pitch = clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.5, 0.5)
+	toon.head.rotation.y = lerp_angle(toon.head.rotation.y, yaw, delta * 5.0)
+	toon.head.rotation.x = lerp_angle(toon.head.rotation.x, pitch, delta * 5.0)
+
+
 func _physics_process(delta: float) -> void:
 	if down:
 		toon.walk_speed = 0.0

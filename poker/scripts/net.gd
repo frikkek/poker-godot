@@ -35,7 +35,7 @@ signal lobby_event(kind: String, data: Array, from: int)   # garrafa, queda de b
 signal lobby_up(peer_id: int, state: Array)      # host: estado de um amigo
 var world := false          # true = esta sessão começou num mundo (ao sair da mesa, o host volta ao lobby)
 var _regroup_game := ""     # cliente: trocando junto com o host para outra cena (mesa ↔ lobby)
-const SCENES := {"lobby": "res://scenes/lobby.tscn", "poker": "res://scenes/main.tscn", "domino": "res://scenes/domino.tscn"}               # menu: salas achadas na rede [{ip, name, players, port}]
+const SCENES := {"lobby": "res://scenes/lobby.tscn", "poker": "res://scenes/main.tscn", "domino": "res://scenes/domino.tscn", "blackjack": "res://scenes/blackjack.tscn"}               # menu: salas achadas na rede [{ip, name, players, port}]
 
 const DEFAULT_PORT := 7777
 const MAX_CLIENTS := 11
@@ -498,7 +498,7 @@ func start_group(g: String) -> String:
 		await get_tree().create_timer(0.4).timeout   # dá tempo do aviso chegar
 	leave()
 	game = g
-	room_max = 12 if g == "lobby" else (4 if g == "domino" else 8)
+	room_max = {"lobby": 12, "domino": 4, "blackjack": 5}.get(g, 8)
 	var err := host()
 	if err != "":
 		return err

@@ -56,6 +56,7 @@ func _ready() -> void:
 	_bar(BAR_AT)
 	_table_spot(Vector3(-3.5, 0, -1.5), "poker", "Poker Texas Hold'em")
 	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
+	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
 	_decor()
 	_player()
 	_hud()
@@ -304,16 +305,26 @@ func _bar(at: Vector3) -> void:
 
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
 func _table_spot(pos: Vector3, game: String, title: String) -> void:
-	_rug(pos, 2.6 if game == "poker" else 2.1)
+	_rug(pos, 2.1 if game == "domino" else 2.6)
 	if game == "domino":
 		_model("mesa_domino", pos)
 		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
 	else:
 		_model("mesa_poker", pos)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
-	var seats := 4 if game == "domino" else 6
+	var seats := 4 if game == "domino" else (5 if game == "blackjack" else 6)
+	if game == "blackjack":   # banca em pé do outro lado
+		var dealer := Toon.new()
+		dealer.standing = true
+		dealer.setup(Chars.by_id("ziriguidum"), 1)
+		dealer.scale = Vector3.ONE * 1.25
+		dealer.position = pos + Vector3(0, 0, -1.55)
+		dealer.rotation.y = PI
+		add_child(dealer)
 	for k in seats:
 		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)
+		if game == "blackjack":   # cadeiras em arco, do lado dos jogadores
+			a = PI / 2 + (2 - k) * 0.55
 		var rx := 1.25 if game == "domino" else 1.85
 		var rz := 1.25 if game == "domino" else 1.45
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
@@ -899,7 +910,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack"]:
 				_start_table(str(data[0]))
 
 
