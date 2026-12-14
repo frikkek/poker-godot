@@ -15,6 +15,7 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - Projeto Godot em `poker/` (código e cenas como texto, editáveis direto).
 - Visual: **3D em primeira pessoa**, sala simples e bonecos palito por enquanto; foco na mesa e no poker. Visual original (não copiar jogos existentes).
 - Testes: `Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_tests.gd` — rodar após mexer na lógica. Outros: run_table_tests, run_bot_tests, run_domino_tests, run_blackjack_tests, run_roulette_tests, run_cartada_tests, run_sinuca_tests.
+- Publicar versão: aumentar `config/version` em `poker/project.godot` (o atualizador compara com a tag), exportar `PorCaria.exe` e anexar também a cópia `PokerDosAmigos.exe` (versões antigas procuram esse nome) + `SHA256SUMS.txt` com os dois.
 - Conferir visual: `Godot_v4.8-stable_win64_console.exe --path poker -- --shot <png> [--reveal]` e olhar a imagem.
 
 ## Documentação (atualizar sempre, sem pedir ao usuário)

@@ -12,7 +12,8 @@ signal update_available(version: String)
 const REPO := "frikkek/poker-godot"
 const LATEST_API := "https://api.github.com/repos/" + REPO + "/releases/latest"
 const DOWNLOAD_PREFIX := "https://github.com/" + REPO + "/releases/download/"
-const ASSET := "PokerDosAmigos.exe"
+const ASSET := "PorCaria.exe"
+const OLD_ASSET := "PokerDosAmigos.exe"   # nome antigo: as versões velhas ainda procuram por ele
 const SUMS := "SHA256SUMS.txt"
 const MAX_SIZE := 400 * 1024 * 1024
 
@@ -54,11 +55,17 @@ static func can_self_update() -> bool:
 static func remove_old() -> void:
 	if not can_self_update():
 		return
-	var old := OS.get_executable_path().get_basename() + ".old.exe"
-	for i in 20:
-		if not FileAccess.file_exists(old) or DirAccess.remove_absolute(old) == OK:
-			return
-		OS.delay_msec(250)
+	var exe := OS.get_executable_path()
+	var dir := exe.get_base_dir()
+	# nome novo: se este é o PokerDosAmigos.exe antigo, passa a se chamar PorCaria.exe
+	# (o Windows deixa renomear o .exe aberto; na próxima vez abre pelo nome novo)
+	if exe.get_file().to_lower() == OLD_ASSET.to_lower() and not FileAccess.file_exists(dir.path_join(ASSET)):
+		DirAccess.rename_absolute(exe, dir.path_join(ASSET))
+	for old in [exe.get_basename() + ".old.exe", dir.path_join("PokerDosAmigos.old.exe"), dir.path_join("PorCaria.old.exe")]:
+		for i in 20:
+			if not FileAccess.file_exists(old) or DirAccess.remove_absolute(old) == OK:
+				break
+			OS.delay_msec(250)
 
 
 func _ready() -> void:
@@ -69,7 +76,7 @@ func _ready() -> void:
 
 func _fetch(url: String) -> Array:
 	_http.download_file = ""
-	var err := _http.request(url, ["User-Agent: PokerDosAmigos-updater", "Accept: application/vnd.github+json"])
+	var err := _http.request(url, ["User-Agent: PorCaria-updater", "Accept: application/vnd.github+json"])
 	if err != OK:
 		return [ERR_CANT_CONNECT, 0, PackedByteArray()]
 	var r: Array = await _http.request_completed
@@ -99,7 +106,7 @@ func check(quiet := true) -> void:
 			_assets[str(a.get("name", ""))] = url
 	_page = str(data.get("html_url", ""))
 	var v := str(data.tag_name).lstrip("vV")
-	if is_newer(v, current_version()) and _assets.has(ASSET):
+	if is_newer(v, current_version()) and (_assets.has(ASSET) or _assets.has(OLD_ASSET)):
 		latest = v
 		update_available.emit(v)
 		if not quiet:
@@ -125,22 +132,24 @@ func install() -> void:
 	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200:
 		_fail("Não deu para baixar a lista de verificação (código %d)." % r[1])
 		return
+	var asset_name := ASSET if _assets.has(ASSET) else OLD_ASSET
 	var expected := ""
 	for line in (r[2] as PackedByteArray).get_string_from_utf8().split("\n"):
 		var parts := line.strip_edges().split(" ", false)
-		if parts.size() == 2 and parts[1].lstrip("*") == ASSET and parts[0].length() == 64:
+		if parts.size() == 2 and parts[1].lstrip("*") == asset_name and parts[0].length() == 64:
 			expected = parts[0].to_lower()
 	if expected == "":
-		_fail("O %s não está na lista de verificação." % ASSET)
+		_fail("O %s não está na lista de verificação." % asset_name)
 		return
 
 	var exe := OS.get_executable_path()
 	var dir := exe.get_base_dir()
-	var tmp := dir.path_join("PokerDosAmigos.new.exe")
+	var tmp := dir.path_join("PorCaria.new.exe")
+	var target := dir.path_join(ASSET)   # sempre instala com o nome novo
 	_http.download_file = tmp
 	_http.body_size_limit = MAX_SIZE
 	status_changed.emit("Baixando a versão %s..." % latest)
-	var err := _http.request(_assets[ASSET], ["User-Agent: PokerDosAmigos-updater"])
+	var err := _http.request(_assets[asset_name], ["User-Agent: PorCaria-updater"])
 	if err != OK:
 		_fail("Não deu para começar o download.")
 		return
@@ -166,11 +175,13 @@ func install() -> void:
 		DirAccess.remove_absolute(tmp)
 		_fail("Não deu para trocar o arquivo do jogo (a pasta é protegida?). Baixe pela página da versão.")
 		return
-	if DirAccess.rename_absolute(tmp, exe) != OK:
+	if FileAccess.file_exists(target) and target != exe:
+		DirAccess.remove_absolute(target)
+	if DirAccess.rename_absolute(tmp, target) != OK:
 		DirAccess.rename_absolute(old, exe)   # desfaz
 		_fail("Não deu para colocar a versão nova no lugar.")
 		return
-	OS.create_process(exe, [])
+	OS.create_process(target, [])
 	get_tree().quit()
 
 
