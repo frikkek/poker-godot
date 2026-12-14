@@ -40,7 +40,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.pixel_size = 0.004
 	_tag.outline_size = 8
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag.position = Vector3(0, 1.75, 0)
+	_tag.position = Vector3(0, 1.45, 0)
 	add_child(_tag)
 	_pick_target()
 

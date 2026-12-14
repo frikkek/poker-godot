@@ -17,6 +17,10 @@ var master_volume := 0.8   # 0 a 1
 var music_volume := 0.7
 var sfx_volume := 0.8
 var voice_volume := 0.8    # para o chat de voz (futuro)
+const QUALITIES := ["Baixa (PC fraco)", "Média", "Alta"]
+var quality := 2
+var _applied_window := -1
+var _applied_res := -1
 var window_mode := 1   # abre em tela cheia sem borda; F11 alterna
 var resolution := 0
 var card_skin := 0
@@ -111,7 +115,14 @@ func _ready() -> void:
 	load_settings()
 	_fake_voice = "--fake-voice" in OS.get_cmdline_user_args()
 	_setup_mic()
-	get_tree().root.theme = preload("res://scripts/ui/ui_theme.gd").build()
+	var th: Theme = preload("res://scripts/ui/ui_theme.gd").build()
+	get_tree().root.theme = th
+	# telas 3D (salão, mesas) têm interface dentro de CanvasLayer, que não herda o tema da janela:
+	# põe o tema do jogo também como padrão global
+	ThemeDB.get_default_theme().merge_with(th)
+	ThemeDB.get_default_theme().default_font = th.default_font
+	ThemeDB.get_default_theme().default_font_size = th.default_font_size
+	get_tree().node_added.connect(_on_node_added)
 	apply()
 
 
@@ -124,6 +135,7 @@ func load_settings() -> void:
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	voice_volume = cfg.get_value("audio", "voice", voice_volume)
 	window_mode = cfg.get_value("video", "window_mode2", window_mode)
+	quality = clampi(int(cfg.get_value("video", "quality", quality)), 0, 2)
 	resolution = cfg.get_value("video", "resolution", resolution)
 	card_skin = clampi(int(cfg.get_value("game", "card_skin2", card_skin)), 0, CARD_SKINS.size() - 1)
 	back_color = cfg.get_value("game", "back_color", back_color)
@@ -155,6 +167,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_volume)
 	cfg.set_value("video", "window_mode2", window_mode)
+	cfg.set_value("video", "quality", quality)
 	cfg.set_value("video", "resolution", resolution)
 	cfg.set_value("game", "card_skin2", card_skin)
 	cfg.set_value("game", "back_color", back_color)
@@ -191,16 +204,60 @@ func apply() -> void:
 		var wm := window_mode
 		if "--shot" in OS.get_cmdline_user_args():
 			wm = 0   # prints de teste sempre em janela
-		match wm:
-			0:
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-				DisplayServer.window_set_size(RESOLUTIONS[resolution])
-			1:
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-			2:
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		if wm != _applied_window or (wm == 0 and resolution != _applied_res):   # só mexe na janela se mudou
+			_applied_window = wm
+			_applied_res = resolution
+			_set_window(wm)
+	_apply_quality_all()
 	save_settings()
 	changed.emit()
+
+
+func _set_window(wm: int) -> void:
+	match wm:
+		0:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(RESOLUTIONS[resolution])
+		1:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		2:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+
+
+## Qualidade gráfica: ajusta luzes e efeitos de toda cena que aparece.
+func _apply_quality_all() -> void:
+	var root := get_tree().root
+	root.scaling_3d_scale = 0.75 if quality == 0 else 1.0
+	root.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)) as Viewport.MSAA
+	for n in root.find_children("*", "WorldEnvironment", true, false):
+		_quality_node(n)
+	for n in root.find_children("*", "Light3D", true, false):
+		_quality_node(n)
+
+
+func _on_node_added(n: Node) -> void:
+	if n is WorldEnvironment or n is Light3D:
+		_quality_node.call_deferred(n)   # depois de a cena terminar de configurar o nó
+
+
+func _quality_node(n: Node) -> void:
+	if not is_instance_valid(n):
+		return
+	if n is WorldEnvironment and n.environment != null:
+		var e: Environment = n.environment
+		if not e.has_meta("q_fog"):   # lembra como a cena queria
+			e.set_meta("q_fog", e.volumetric_fog_enabled)
+			e.set_meta("q_ssao", e.ssao_enabled)
+			e.set_meta("q_glow", e.glow_enabled)
+		e.volumetric_fog_enabled = bool(e.get_meta("q_fog")) and quality == 2
+		e.ssao_enabled = bool(e.get_meta("q_ssao")) and quality >= 1
+		e.glow_enabled = bool(e.get_meta("q_glow")) and quality >= 1
+	elif n is Light3D:
+		var l: Light3D = n
+		if not l.has_meta("q_shadow"):
+			l.set_meta("q_shadow", l.shadow_enabled)
+		# baixa: sem sombras; média: só a sombra das luzes direcionais/spots (omni são as mais caras)
+		l.shadow_enabled = bool(l.get_meta("q_shadow")) and (quality == 2 or (quality == 1 and not l is OmniLight3D))
 
 
 func _set_volume(bus: String, v: float) -> void:
@@ -330,9 +387,13 @@ func player_volume(name: String) -> float:
 ## Escolhe o fone (saída) e o microfone (entrada). Se o aparelho salvo sumiu, volta ao padrão.
 func apply_devices() -> void:
 	var outs := AudioServer.get_output_device_list()
-	AudioServer.output_device = output_device if outs.has(output_device) else "Default"
+	var od: String = output_device if outs.has(output_device) else "Default"
+	if AudioServer.output_device != od:   # trocar (mesmo pelo mesmo) reinicia o som e dá estalo
+		AudioServer.output_device = od
 	var ins := AudioServer.get_input_device_list()
-	AudioServer.input_device = input_device if ins.has(input_device) else "Default"
+	var idv: String = input_device if ins.has(input_device) else "Default"
+	if AudioServer.input_device != idv:
+		AudioServer.input_device = idv
 
 ## F11 (ou Alt+Enter) em qualquer tela: alterna janela ↔ tela cheia.
 func _input(event: InputEvent) -> void:

@@ -17,7 +17,8 @@ const DOMINO_SCENE := "res://scenes/domino.tscn"
 const ROOM := Vector2(22.0, 16.0)
 const WALK := 2.6
 const RUN := 5.0
-const EYE := 1.2
+const EYE := 1.05
+const SET := 0.8   # o cenário todo é construído em tamanho antigo e encolhido para a escala dos bonecos chibi
 
 var player: CharacterBody3D
 var toon: Node3D
@@ -47,6 +48,7 @@ var up_states := {}       # host: último estado de cada amigo
 var _send_t := 0.0
 var mic_label: Label
 var _mic_silent := 0.0
+var stunned := false      # levou garrafada: caído no chão por uns segundos
 
 
 func _ready() -> void:
@@ -58,6 +60,7 @@ func _ready() -> void:
 	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
 	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
 	_decor()
+	_shrink_scenery()
 	_player()
 	_hud()
 	_net_setup()
@@ -92,10 +95,14 @@ func _ready() -> void:
 			set_physics_process(false)
 			for _f in 30:
 				await get_tree().process_frame
+		if args.has("--hitme"):   # teste: eu levo uma garrafada
+			_knock_me(Vector3(4, 0, -4))
+			for _f in 40:
+				await get_tree().process_frame
 		if args.has("--throw") and not npcs.is_empty():   # teste: joga uma garrafa no bicho mais perto e fotografa a queda
 			var n: Node3D = npcs[0]
 			n.global_position = player.global_position + Vector3(0, 0, -3)
-			player.global_position = Vector3(BAR_AT.x + 2.0, 0.05, BAR_AT.z)
+			player.global_position = Vector3(BAR_AT.x + 2.0, 0.05, BAR_AT.z) * SET
 			_grab_bottle()
 			player.global_position = n.global_position + Vector3(0, 0, 3)
 			yaw = 0.0
@@ -259,6 +266,22 @@ func _room() -> void:
 
 
 ## Modelo feito no Blender (tools/blender_modelos.py), com sombra.
+## Põe tudo o que foi construído até agora (sala, bar, mesas, enfeites) num nó encolhido.
+func _shrink_scenery() -> void:
+	var set_root := Node3D.new()
+	set_root.name = "Cenario"
+	set_root.scale = Vector3.ONE * SET
+	for c in get_children():
+		if c is Node3D:
+			c.reparent(set_root, false)
+	add_child(set_root)
+	for l in set_root.find_children("*", "Light3D", true, false):   # luzes não encolhem sozinhas
+		if l is OmniLight3D:
+			l.omni_range *= SET
+		elif l is SpotLight3D:
+			l.spot_range *= SET
+
+
 func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
 	var path := "res://assets/models/%s.glb" % name
 	if not ResourceLoader.exists(path):
@@ -548,7 +571,7 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var input := Vector2.ZERO
-	if pause_panel == null or not (pause_panel.visible or options.visible):
+	if not stunned and (pause_panel == null or not (pause_panel.visible or options.visible)):
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 		if Input.is_key_pressed(KEY_A): input.x -= 1
 		if Input.is_key_pressed(KEY_D): input.x += 1
@@ -592,12 +615,12 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 		add_child(n)
 		n.puppet = puppet
 		n.net_pos = n.position
-		n.setup(ids[i], Vector2(ROOM.x / 2 - 3.5, ROOM.y / 2 - 2.5))
+		n.setup(ids[i], Vector2(ROOM.x / 2 - 3.5, ROOM.y / 2 - 2.5) * SET)
 		npcs.append(n)
 
 
 func _near_bar() -> bool:
-	return player.position.x < BAR_AT.x + 2.6 and absf(player.position.z - BAR_AT.z) < 3.2
+	return player.position.x < (BAR_AT.x + 2.6) * SET and absf(player.position.z - BAR_AT.z * SET) < 3.2 * SET
 
 
 func _bottle_mesh(hue := -1.0) -> MeshInstance3D:
@@ -685,16 +708,12 @@ func _spawn_bottle(origin: Vector3, vel: Vector3, hue: float, mine: bool) -> voi
 				var i := npcs.find(other)
 				if Net.is_host() and i != -1:
 					Net.lobby_event_send("knock", [i, dir.x * 9.0, dir.y * 9.0, dir.z * 9.0])
-		elif other == player:
-			toon.react("shock")
-		else:
-			for r in remotes.values():
-				if r.node == other:
-					r.toon.react("shock")
+		elif other == player:   # quem levou a garrafada é quem decide e avisa os outros
+			_knock_me(dir * 6.0)
 		_play_at(Sfx.glass(), rb.global_position)
 		_shatter.call_deferred(rb.global_position, mesh.material_override)
 		rb.queue_free())
-	get_tree().create_timer(8.0).timeout.connect(func():
+	Net.after(self, 8.0, func():
 		if is_instance_valid(rb):
 			rb.queue_free())
 
@@ -708,7 +727,7 @@ func _net_setup() -> void:
 		Net.lobby_states.connect(_on_states)
 		Net.lobby_roster.connect(_on_roster)
 		Net.lobby_event.connect(_on_event)
-		Net.disconnected.connect(func(reason):
+		Net.hook(self, Net.disconnected, func(reason):
 			status.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.0).timeout
 			_back_to_menu())
@@ -721,20 +740,20 @@ func _net_setup() -> void:
 	_spawn_npcs(ids.slice(0, 5))
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
-		Net.peer_joined.connect(func(id: int, pname: String, _face: PackedByteArray, look: String):
+		Net.hook(self, Net.peer_joined, func(id: int, pname: String, _face: PackedByteArray, look: String):
 			Net.send_welcome(id, 0)
 			roster[id] = [pname, look]
 			_send_roster())
-		Net.peer_left.connect(func(id: int):
+		Net.hook(self, Net.peer_left, func(id: int):
 			roster.erase(id)
 			up_states.erase(id)
 			_send_roster())
-		Net.lobby_up.connect(func(id: int, st: Array): up_states[id] = st)
+		Net.hook(self, Net.lobby_up, func(id: int, st: Array): up_states[id] = st)
 		Net.lobby_event.connect(_on_event)
-		Net.voice_from_peer.connect(func(id: int, data: PackedByteArray):
+		Net.hook(self, Net.voice_from_peer, func(id: int, data: PackedByteArray):
 			_play_voice(id, data)
 			Net.broadcast_voice(id, data, id))
-		Net.look_from_peer.connect(func(id: int, _face: PackedByteArray, look: String):
+		Net.hook(self, Net.look_from_peer, func(id: int, _face: PackedByteArray, look: String):
 			if roster.has(id):
 				roster[id][1] = look
 				_send_roster())
@@ -819,7 +838,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	tag.outline_size = 8
 	tag.modulate = Color(0.6, 1.0, 0.7)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position = Vector3(0, 1.75, 0)
+	tag.position = Vector3(0, 1.45, 0)
 	body.add_child(tag)
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
@@ -887,12 +906,69 @@ func _mic_tick(delta: float) -> void:
 		r.toon.mic_level = r.voice.level
 
 
+## Eu levei uma garrafada: caio, mostro em 3ª pessoa e aviso os amigos.
+func _knock_me(impulse: Vector3) -> void:
+	if stunned:
+		return
+	stunned = true
+	var was_third := third
+	if not third:
+		_toggle_view()
+	if Net.is_host() or Net.is_client():
+		Net.lobby_event_send("pknock", [impulse.x, impulse.y, impulse.z])
+	_ragdoll(toon, player, impulse, func():
+		stunned = false
+		if not was_third and third:
+			_toggle_view())
+
+
+## Ragdoll de qualquer boneco: o boneco sai do corpo, vira um RigidBody, cai, se debate e volta.
+func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, done: Callable) -> void:
+	var rag := RigidBody3D.new()
+	rag.mass = 3.0
+	rag.collision_layer = 0
+	rag.collision_mask = 1
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.1
+	cs.shape = cap
+	cs.position = Vector3(0, 0.55, 0)
+	rag.add_child(cs)
+	add_child(rag)
+	rag.global_transform = holder.global_transform
+	var yaw0: float = t.rotation.y
+	t.reparent(rag)
+	rag.apply_central_impulse(impulse + Vector3(0, 2.0, 0))
+	rag.apply_torque_impulse(Vector3(impulse.z, randf_range(-1, 1), -impulse.x) * 0.5)
+	t.react("shock")
+	_play_at(Sfx.glass(), holder.global_position + Vector3(0, 1, 0))
+	var tw := t.create_tween().set_trans(Tween.TRANS_SINE)
+	for k in 12:
+		tw.tween_property(t.head_fx, "rotation:z", 0.5 if k % 2 == 0 else -0.5, 0.09)
+	tw.tween_property(t.head_fx, "rotation:z", 0.0, 0.2)
+	Net.after(self, 2.6, func():
+		if not is_instance_valid(rag) or not is_instance_valid(t):
+			return
+		rag.freeze = true
+		var up := t.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		up.tween_property(rag, "global_transform", holder.global_transform, 0.9)
+		up.tween_callback(func():
+			t.reparent(holder)
+			t.position = Vector3.ZERO
+			t.rotation = Vector3(0, yaw0, 0)
+			rag.queue_free()
+			done.call()))
+
+
 func _move_remotes(delta: float) -> void:
 	_mic_tick(delta)
 	var k := clampf(delta * 12.0, 0.0, 1.0)
 	for r in remotes.values():
 		var node: Node3D = r.node
 		node.global_position = node.global_position.lerp(r.target, k)
+		if r.get("down", false):
+			continue
 		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
 		r.toon.walk_speed = r.walk
 
@@ -906,6 +982,11 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			var i := int(data[0])
 			if Net.is_client() and i >= 0 and i < npcs.size():
 				npcs[i].knock(Vector3(data[1], data[2], data[3]))
+		"pknock":   # um amigo levou garrafada: o boneco dele cai na minha tela também
+			if remotes.has(_from) and data.size() == 3 and not remotes[_from].get("down", false):
+				var r: Dictionary = remotes[_from]
+				r["down"] = true
+				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]), func(): r["down"] = false)
 		"ready":
 			if Net.is_host():
 				_send_roster()
@@ -1030,7 +1111,7 @@ func _shatter(at: Vector3, m: Material) -> void:
 
 func _near_table() -> Dictionary:
 	for t in tables:
-		var p: Vector3 = t.pos
+		var p: Vector3 = t.pos * SET
 		if Vector2(player.position.x - p.x, player.position.z - p.z).length() < 2.6:
 			return t
 	return {}
