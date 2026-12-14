@@ -61,6 +61,7 @@ func _ready() -> void:
 	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
 	_table_spot(Vector3(4.5, 0, 4.6), "roulette", "Roleta")
 	_table_spot(Vector3(0, 0, -5.0), "cartada", "Cartada Maluca (até 8)")
+	_table_spot(Vector3(0, 0, 5.4), "sinuca", "Sinuca (1x1 ou 2x2)")
 	_decor()
 	_shrink_scenery()
 	_player()
@@ -284,6 +285,32 @@ func _shrink_scenery() -> void:
 			l.spot_range *= SET
 
 
+## Mesa de sinuca do salão (só enfeite + lugar para apertar F): feltro, tabelas, madeira e bolinhas.
+func _pool_table(pos: Vector3) -> void:
+	var wood := Color(0.32, 0.15, 0.07)
+	_box(Vector3(2.5, 0.08, 1.4), Vector3(pos.x, 0.76, pos.z), _mat(wood), true)
+	_box(Vector3(2.24, 0.02, 1.12), Vector3(pos.x, 0.81, pos.z), _mat(Color(0.12, 0.5, 0.25)))
+	_box(Vector3(2.3, 0.6, 1.2), Vector3(pos.x, 0.42, pos.z), _mat(wood.darkened(0.3)))
+	var cols := [Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1), Color(0.05, 0.05, 0.06), Color(0.1, 0.55, 0.25), Color(0.98, 0.5, 0.1)]
+	for k in cols.size():
+		var s := SphereMesh.new()
+		s.radius = 0.028
+		s.height = 0.056
+		var mi := MeshInstance3D.new()
+		mi.mesh = s
+		mi.material_override = _mat(cols[k])
+		mi.position = Vector3(pos.x + 0.45 + (k % 3) * 0.05, 0.848, pos.z + (k / 3 - 0.5) * 0.06 + (k % 3) * 0.02)
+		add_child(mi)
+	var cue := SphereMesh.new()
+	cue.radius = 0.028
+	cue.height = 0.056
+	var cb := MeshInstance3D.new()
+	cb.mesh = cue
+	cb.material_override = _mat(Color(0.97, 0.96, 0.9))
+	cb.position = Vector3(pos.x - 0.55, 0.848, pos.z)
+	add_child(cb)
+
+
 ## Textura de roda de roleta (fatias vermelhas e pretas) para o enfeite do salão.
 func _roulette_tex() -> ImageTexture:
 	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
@@ -347,7 +374,9 @@ func _bar(at: Vector3) -> void:
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
 func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	_rug(pos, 2.1 if game == "domino" else 2.6)
-	if game == "domino":
+	if game == "sinuca":
+		_pool_table(pos)
+	elif game == "domino":
 		_model("mesa_domino", pos)
 		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
 	else:
@@ -366,7 +395,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 			wh.position = pos + Vector3(0, 0.82, 0)
 			add_child(wh)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
-	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else 6))
+	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else (0 if game == "sinuca" else 6)))
 	if game == "blackjack" or game == "roulette":   # banca/crupiê em pé do outro lado
 		var dealer := Toon.new()
 		dealer.standing = true
@@ -1022,7 +1051,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca"]:
 				_start_table(str(data[0]))
 
 

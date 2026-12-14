@@ -636,6 +636,7 @@ func _animate_standing(delta: float) -> void:
 		match int(arm_pose[i]):
 			1: target = Vector3(-2.9, 0, side * -0.15)      # para cima
 			2: target = Vector3(-0.2, 0, side * 1.45)        # aberto para o lado
+			3: target = Vector3(-1.25, 0, side * -0.3)       # para a frente (segurando o taco)
 		if emote != "":
 			target = _emote_arm(i, side, target)
 		arm.rotation = arm.rotation.lerp(target, k)
