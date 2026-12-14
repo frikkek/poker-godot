@@ -191,6 +191,10 @@ func _ready() -> void:
 			Net.faces_received.connect(_on_faces)
 			Net.disconnected.connect(_on_disconnected)
 			lobby_label.text = "Conectado em %s — esperando o host começar a mão" % Net.join_address
+			if not Net.last_faces.is_empty():
+				_on_faces.call_deferred(Net.last_faces)
+			if not Net.last_state.is_empty():   # o 1º estado pode ter chegado antes desta tela
+				_on_state.call_deferred(Net.last_state)
 		_:
 			_setup_host_table()
 

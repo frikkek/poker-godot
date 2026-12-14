@@ -147,6 +147,10 @@ func _ready() -> void:
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
 			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		if not Net.last_faces.is_empty():
+			faces = Net.last_faces
+		if not Net.last_state.is_empty():
+			_on_state.call_deferred(Net.last_state)
 		status_label.text = "Conectado! Esperando o host começar..."
 	else:
 		names[0] = Settings.player_name

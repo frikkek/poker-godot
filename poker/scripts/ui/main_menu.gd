@@ -177,6 +177,10 @@ func _ready() -> void:
 
 	# uso interno (testes do Claude)
 	var args := OS.get_cmdline_user_args()
+	var hg := args.find("--host-game")   # teste: hospeda direto uma mesa (blackjack, roulette...)
+	if hg != -1 and hg + 1 < args.size():
+		Net.start_group.call_deferred(args[hg + 1])
+		return
 	if args.has("--host-domino"):
 		_host.call_deferred("domino")
 		return
@@ -231,7 +235,7 @@ func _show_rooms(rooms: Array) -> void:
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
 		var b := Button.new()
-		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack"}.get(str(r.get("game", "poker")), "Mundo")
+		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta"}.get(str(r.get("game", "poker")), "Mundo")
 		b.text = "%s de %s   •   %d/%d   •   %s" % [kind, r.name, r.players, r.get("max", 12), r.ip]
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_size_override("font_size", 16)

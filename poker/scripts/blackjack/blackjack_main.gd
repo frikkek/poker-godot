@@ -149,6 +149,11 @@ func _ready() -> void:
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
 			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+		refresh()   # já mostra a tela de espera certa antes do primeiro estado chegar
+		if not Net.last_faces.is_empty():
+			faces = Net.last_faces
+		if not Net.last_state.is_empty():
+			_set_state.call_deferred(Net.last_state)
 		status_label.text = "Conectado! Esperando o host começar..."
 	else:
 		names[my_seat] = Settings.player_name
@@ -1026,7 +1031,7 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		_after_change()
 	if args.has("--third"):
 		_toggle_view()
-	for _f in 40:
+	for _f in (150 if Net.is_client() else 40):
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()
