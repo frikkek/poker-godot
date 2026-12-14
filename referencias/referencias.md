@@ -16,3 +16,7 @@
 | `skin_preta_azul_leque.png` | **Skin preta** em leque: figuras com contorno azul neon. |
 
 Estilo escolhido: frente **clássica** (creme), verso **vermelho ou azul** com borda branca e padrão branco (gerado por código, padrão próprio, sem copiar as artes). Skin **preta/azul neon** selecionável nas opções.
+
+
+## Baralho em alta qualidade (para usar depois)
+- `privado/baralho_54x85mm.pdf` (fora do GitHub): modelo de gráfica, cartas 54×85 mm, 56 páginas, vetorial. Página 1 = verso personalizável; depois uma carta por página (ex.: ás de ouros na 2). Serve para gerar uma skin de cartas nítida (renderizar cada página em PNG grande).

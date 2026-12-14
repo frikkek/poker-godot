@@ -12,8 +12,8 @@ enum Category {
 }
 
 const CATEGORY_NAMES := {
-	1: "Carta Alta", 2: "Um Par", 3: "Dois Pares", 4: "Trinca", 5: "Sequência",
-	6: "Flush", 7: "Full House", 8: "Quadra", 9: "Straight Flush",
+	1: "High Card", 2: "One Pair", 3: "Two Pair", 4: "Three of a Kind", 5: "Straight",
+	6: "Flush", 7: "Full House", 8: "Four of a Kind", 9: "Straight Flush",
 }
 
 
@@ -79,6 +79,27 @@ static func best_value(codes: Array) -> Array:
 		if best.is_empty() or compare(v, best) > 0:
 			best = v
 	return best
+
+
+## As 5 cartas (códigos) que formam a melhor mão entre as 7.
+static func best_five(codes: Array) -> Array:
+	var n := codes.size()
+	var best: Array = []
+	var best_codes: Array = []
+	for mask in range(1 << n):
+		var five: Array = []
+		var five_codes: Array = []
+		for i in n:
+			if mask & (1 << i):
+				five.append(Cards.parse(str(codes[i])))
+				five_codes.append(codes[i])
+		if five.size() != 5:
+			continue
+		var v := evaluate_five(five)
+		if best.is_empty() or compare(v, best) > 0:
+			best = v
+			best_codes = five_codes
+	return best_codes
 
 
 ## Avalia exatamente 5 cartas já convertidas ({rank, suit}).

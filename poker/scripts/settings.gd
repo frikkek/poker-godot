@@ -9,7 +9,7 @@ signal changed
 const PATH := "user://settings.cfg"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const WINDOW_MODES := ["Janela", "Tela cheia", "Tela cheia exclusiva"]
-const CARD_SKINS := ["Clássica ilustrada", "Padrão", "Cartoon", "Preta (neon azul)"]
+const CARD_SKINS := ["Clássico", "4 cores", "Preto neon"]
 const RETRO_SCALES := [1, 2, 3]   # 1 = desligado (padrão); 2 = leve; 3 = forte
 const BACK_COLORS := ["Vermelho", "Azul"]
 
@@ -32,6 +32,9 @@ var input_device := "Default"    # microfone
 var mic_gain := 1.0              # 1 = normal; até 3 = 300%
 var mic_mouth := true      # a boca do seu boneco mexe com o microfone
 const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
+var hat := ""               # chapéu escolhido (Chars.HATS)
+signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
+var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var talk_level := 1        # quanto os bichos do clube falam
 # torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
 const FELT_NAMES := ["Verde clássico", "Vermelho cassino", "Azul noturno", "Roxo do clube"]
@@ -45,6 +48,13 @@ func felt_unlocked(i: int) -> bool:
 	return i <= wins
 signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
 var voice_chat := true     # mandar a sua voz para a mesa
+var mic_peak := 0.0        # volume bruto do microfone (medidor)
+var talking := false       # está mandando voz agora
+var voice_loopback := false  # teste: ouvir a própria voz (não fica salvo)
+var voice_sent := 0           # pedaços de voz enviados (diagnóstico)
+var _loop_player: AudioStreamPlayer
+var _fake_voice := false     # teste interno: manda um tom no lugar do microfone
+var _fake_t := 0.0
 var player_volumes := {}   # nome do jogador → volume dele para VOCÊ (0..2); é só no seu PC
 var player_muted := {}     # nome → true se você silenciou
 var _voice_acc := PackedFloat32Array()
@@ -59,6 +69,11 @@ const FACE_SIZE := 256
 
 
 ## Rosto desenhado pelo jogador (ou um rosto padrão se nunca desenhou).
+## Seu visual como chave de rede: "bicho" ou "bicho#chapéu".
+func look_key() -> String:
+	return character + ("#" + hat if hat != "" else "")
+
+
 func load_face() -> Image:
 	if FileAccess.file_exists(FACE_PATH):
 		var img := Image.load_from_file(FACE_PATH)
@@ -94,6 +109,7 @@ func _ready() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	load_settings()
+	_fake_voice = "--fake-voice" in OS.get_cmdline_user_args()
 	_setup_mic()
 	get_tree().root.theme = preload("res://scripts/ui/ui_theme.gd").build()
 	apply()
@@ -109,7 +125,7 @@ func load_settings() -> void:
 	voice_volume = cfg.get_value("audio", "voice", voice_volume)
 	window_mode = cfg.get_value("video", "window_mode", window_mode)
 	resolution = cfg.get_value("video", "resolution", resolution)
-	card_skin = cfg.get_value("game", "card_skin", card_skin)
+	card_skin = clampi(int(cfg.get_value("game", "card_skin2", card_skin)), 0, CARD_SKINS.size() - 1)
 	back_color = cfg.get_value("game", "back_color", back_color)
 	retro_scale = cfg.get_value("video", "retro_px3", retro_scale)
 	retro_dither = cfg.get_value("video", "retro_dith2", retro_dither)
@@ -119,6 +135,8 @@ func load_settings() -> void:
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
 	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	character = str(cfg.get_value("player", "character", character))
+	hat = str(cfg.get_value("player", "hat", hat))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
 	wins = cfg.get_value("club", "wins", wins)
 	trophies = cfg.get_value("club", "trophies", trophies)
@@ -138,7 +156,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "voice", voice_volume)
 	cfg.set_value("video", "window_mode", window_mode)
 	cfg.set_value("video", "resolution", resolution)
-	cfg.set_value("game", "card_skin", card_skin)
+	cfg.set_value("game", "card_skin2", card_skin)
 	cfg.set_value("game", "back_color", back_color)
 	cfg.set_value("video", "retro_px3", retro_scale)
 	cfg.set_value("video", "retro_dith2", retro_dither)
@@ -148,6 +166,8 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
 	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("player", "character", character)
+	cfg.set_value("player", "hat", hat)
 	cfg.set_value("game", "felt_color", felt_color)
 	cfg.set_value("club", "wins", wins)
 	cfg.set_value("club", "trophies", trophies)
@@ -218,6 +238,9 @@ func _set_mic_on(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _fake_voice:
+		_fake_voice_tick(delta)
+		return
 	if _mic_player == null or _mic_capture == null:
 		return
 	var frames := _mic_capture.get_frames_available()
@@ -229,7 +252,8 @@ func _process(delta: float) -> void:
 	for v in buf:
 		peak = max(peak, abs(v.x), abs(v.y))
 	# ignora chiado baixo; fala normal enche a boca
-	var target: float = clamp((peak * mic_gain - 0.03) * 4.0, 0.0, 1.0)
+	mic_peak = peak * mic_gain
+	var target: float = clamp((peak * mic_gain - 0.012) * 6.0, 0.0, 1.0)
 	mic_level = lerp(mic_level, target, 0.5 if target > mic_level else 0.2) if mic_mouth or voice_chat else 0.0
 	_collect_voice(buf, delta)
 
@@ -238,11 +262,12 @@ func _process(delta: float) -> void:
 func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 	if not voice_chat:
 		return
-	if mic_level > 0.04:
-		_talk_hold = 0.4
+	if mic_level > 0.02:
+		_talk_hold = 0.5
 	else:
 		_talk_hold -= delta
-	if _talk_hold <= 0.0:
+	talking = _talk_hold > 0.0
+	if not talking:
 		_voice_acc.clear()
 		return
 	# mistura os 2 lados (mono), aplica o ganho e reduz para 12 kHz
@@ -253,8 +278,45 @@ func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 			_dec_phase -= step
 			_voice_acc.append(clamp((v.x + v.y) * 0.5 * mic_gain, -1.0, 1.0))
 	while _voice_acc.size() >= 480:
-		voice_chunk.emit(VoiceCodec.encode(_voice_acc.slice(0, 480)))
+		_send_chunk(VoiceCodec.encode(_voice_acc.slice(0, 480)))
 		_voice_acc = _voice_acc.slice(480)
+
+
+func _send_chunk(data: PackedByteArray) -> void:
+	voice_sent += 1
+	voice_chunk.emit(data)
+	if voice_loopback:
+		if _loop_player == null:
+			_loop_player = AudioStreamPlayer.new()
+			var gen := AudioStreamGenerator.new()
+			gen.mix_rate = VoiceCodec.RATE
+			gen.buffer_length = 0.5
+			_loop_player.stream = gen
+			_loop_player.bus = "Voice"
+			add_child(_loop_player)
+		if not _loop_player.playing:
+			_loop_player.play()
+		var pb := _loop_player.get_stream_playback() as AudioStreamGeneratorPlayback
+		if pb != null:
+			for s in VoiceCodec.decode(data):
+				pb.push_frame(Vector2(s, s))
+
+
+## Teste interno ("-- --fake-voice"): um tom de 440 Hz no lugar do microfone, 40 ms por vez.
+func _fake_voice_tick(delta: float) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if _fake_t == 0.0:
+		_fake_t = now
+	while now - _fake_t >= 0.04:
+		_fake_t += 0.04
+		var buf := PackedFloat32Array()
+		buf.resize(480)
+		for i in 480:
+			buf[i] = 0.3 * sin(TAU * 440.0 * (voice_sent * 480 + i) / VoiceCodec.RATE)
+		talking = true
+		var enc := VoiceCodec.encode(buf)
+		enc.encode_u32(0, voice_sent)   # número do pedaço (para medir perda)
+		_send_chunk(enc)
 
 
 func player_volume(name: String) -> float:

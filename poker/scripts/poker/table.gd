@@ -11,7 +11,7 @@ const Deck := preload("res://scripts/poker/deck.gd")
 const HE := preload("res://scripts/poker/hand_evaluator.gd")
 
 enum Street { PREFLOP, FLOP, TURN, RIVER, SHOWDOWN }
-const STREET_NAMES := ["Pré-flop", "Flop", "Turn", "River", "Showdown"]
+const STREET_NAMES := ["Pre-flop", "Flop", "Turn", "River", "Showdown"]
 
 var small_blind := 5
 var big_blind := 10
@@ -109,7 +109,7 @@ func legal_actions(i: int) -> Dictionary:
 	var p: Dictionary = players[i]
 	var tc := to_call(i)
 	var out := {"fold": true, "check": tc == 0, "call": min(tc, p.stack) if tc > 0 else 0,
-		"raise": false, "bet_word": "Apostar" if current_bet == 0 else "Aumentar", "min_to": 0, "max_to": 0}
+		"raise": false, "bet_word": "Bet" if current_bet == 0 else "Raise", "min_to": 0, "max_to": 0}
 	var others_can_act := false
 	for j in players.size():
 		if j != i and _can_act(players[j]):
@@ -210,16 +210,16 @@ func act(i: int, action: String, amount := 0) -> String:
 	match action:
 		"fold":
 			p.folded = true
-			p.last_action = "Desistiu"
+			p.last_action = "Fold"
 		"check":
 			if not legal.check:
 				return "não pode passar: precisa pagar %d" % to_call(i)
-			p.last_action = "Mesa"
+			p.last_action = "Check"
 		"call":
 			if legal.call == 0:
 				return "não há aposta para pagar"
 			_pay(i, legal.call)
-			p.last_action = "All-in %d" % p.bet if p.all_in else "Pagou %d" % p.bet
+			p.last_action = "All-in %d" % p.bet if p.all_in else "Call %d" % p.bet
 		"raise":
 			if not legal.raise:
 				return "não pode aumentar agora"
@@ -241,7 +241,7 @@ func act(i: int, action: String, amount := 0) -> String:
 				elif o.acted:
 					o.can_raise = false   # all-in curto não reabre a aposta para quem já agiu
 				o.acted = false
-			p.last_action = ("All-in %d" % p.bet) if p.all_in else ("%s para %d" % [word, p.bet])
+			p.last_action = ("All-in %d" % p.bet) if p.all_in else ("%s %d" % [word, p.bet])
 		_:
 			return "ação desconhecida: %s" % action
 	p.acted = true
@@ -261,7 +261,7 @@ func _advance() -> void:
 		var amount := pot_total()
 		players[w].stack += amount
 		results = [{"amount": amount, "winners": [w], "hand": ""}]
-		_log("%s ganhou %d (todos desistiram)" % [players[w].name, amount])
+		_log("%s levou %d (todos deram fold)" % [players[w].name, amount])
 		_finish()
 		return
 	if _round_complete():
@@ -372,7 +372,7 @@ func _showdown() -> void:
 		for w in winners:
 			names.append(players[w].name)
 		results.append({"amount": pot.amount, "winners": winners, "hand": HE.name_of(best)})
-		_log("Pote de %d → %s (%s)" % [pot.amount, ", ".join(names), HE.name_of(best)])
+		_log("Pot de %d → %s (%s)" % [pot.amount, ", ".join(names), HE.name_of(best)])
 	_finish()
 
 

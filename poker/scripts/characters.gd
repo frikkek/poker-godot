@@ -104,17 +104,116 @@ const LIST := [
 			"idle": ["Quer que eu leia sua mão?", "Sinto uma flush chegando."],
 		},
 	},
+	{
+		"id": "ziriguidum", "name": "King Ziriguidum", "species": "lion",
+		"skin": Color(0.88, 0.68, 0.4), "shirt": Color(0.42, 0.28, 0.18),
+		"pitch": 0.72, "item": "a coroa de diamantes",
+		"style": {"tight": -0.05, "aggr": 0.6, "bluff": 0.25, "loose": 0.08},
+		"lines": {
+			"greet": ["Respeita o Ziriguidum!", "Sorria, que a vida é boa!"],
+			"check": ["O rei passa. Por bondade.", "Check real."],
+			"call": ["Pago. Dinheiro não é problema.", "Call. Troco de pão pro rei."],
+			"raise": ["Raise! Coroa não abaixa.", "Sobe! O mito vive!"],
+			"allin": ["ALL-IN! Lenda absoluta!", "Tudo! Ziriguidum para sempre!"],
+			"fold": ["Até o rei descansa.", "Fold. Deixo vocês brincarem."],
+			"win": ["Respeita o Ziriguidum!", "Poder infinito, charme eterno!"],
+			"lose": ["Isso foi traição no reino!", "Meus diamantes choram."],
+			"bust": ["Minha coroa! O mito... cai?!"],
+			"shock": ["Que ousadia com a realeza!", "Pelo meu trono!"],
+			"taunt": ["Ajoelha que vem raise.", "Plebeu esperto, hein?"],
+			"idle": ["Alguém viu meu foguete?", "Sorria que a vida é boa!"],
+		},
+	},
+	{
+		"id": "jonento", "name": "Jonento", "species": "hippo",
+		"skin": Color(0.62, 0.58, 0.7), "shirt": Color(0.95, 0.75, 0.25),
+		"pitch": 0.6, "item": "o travesseiro de pena",
+		"style": {"tight": 0.05, "aggr": 0.2, "bluff": 0.05, "loose": 0.12},
+		"lines": {
+			"greet": ["Ôoo, cheguei... tem lanche?", "Vamo jogar devagarinho."],
+			"check": ["Check... *bocejo*", "Passo, tô de boa."],
+			"call": ["Pago, pago... preguiça de pensar.", "Call. Fazer o quê."],
+			"raise": ["Raise! Acordei agora.", "Sobe aí, gordinho tá com fome."],
+			"allin": ["ALL-IN! Vou com a barriga toda!", "Tudo! E depois um cochilo."],
+			"fold": ["Fold... vou tirar uma soneca.", "Larguei. Que sono."],
+			"win": ["Ê! Vou comprar pastel!", "Hehe, o gordinho é esperto."],
+			"lose": ["Ai... vou comer pra esquecer.", "Isso me deu fome."],
+			"bust": ["Lá se vai meu travesseiro... zzz"],
+			"shock": ["Hã?! Quem me acordou?!", "Opa! Caí da cadeira!"],
+			"taunt": ["Joga logo, tô com sono.", "Calma, ninguém tem pressa."],
+			"idle": ["Alguém tem biscoito?", "Zzz... hã? Minha vez?"],
+		},
+	},
+	{
+		"id": "jubisco", "name": "Jubisco", "species": "critter",
+		"skin": Color(0.95, 0.45, 0.12), "shirt": Color(0.2, 0.3, 0.7),
+		"pitch": 1.1, "item": "o fedora de feltro",
+		"style": {"tight": -0.1, "aggr": 0.5, "bluff": 0.3, "loose": 0.05},
+		"lines": {
+			"greet": ["Fala, chegados. Bora pro feltro.", "Jubisco na área, segura a carteira."],
+			"check": ["Check, na manha.", "Tô olhando, parceiro."],
+			"call": ["Call. Fumaça e coragem.", "Pago pra ver, chapa."],
+			"raise": ["Raise! Malandro não espera.", "Subo, e com estilo."],
+			"allin": ["ALL-IN! Segura o chapéu!", "Tudo, meu irmão!"],
+			"fold": ["Fold. Saio de fininho.", "Essa não é minha, valeu."],
+			"win": ["Hehe, golpe de mestre.", "Bota na conta do Jubisco!"],
+			"lose": ["Ô, meu chapéu caiu!", "Fui passado pra trás?!"],
+			"bust": ["Meu fedora! Ninguém leva meu fedora!"],
+			"shock": ["Uô! Que isso, rapaz!", "Caí o cigarro!"],
+			"taunt": ["Blefe? Sinto de longe.", "Tá tremendo, parceiro?"],
+			"idle": ["Alguém tem fogo?", "Esse lugar tem jazz bom."],
+		},
+	},
+	{
+		"id": "coaxo", "name": "DJ Coaxo", "species": "frog",
+		"skin": Color(0.55, 0.8, 0.18), "shirt": Color(0.15, 0.15, 0.18),
+		"pitch": 1.45, "item": "o fone de ouvido dourado",
+		"style": {"tight": 0.0, "aggr": 0.45, "bluff": 0.18, "loose": 0.02},
+		"lines": {
+			"greet": ["Aumenta o som que o DJ chegou!", "Croac! Bora pro set!"],
+			"check": ["Check no beat.", "Passo, sentindo a vibe."],
+			"call": ["Call, entrei no ritmo.", "Pago! Solta o grave."],
+			"raise": ["Raise! Subiu o BPM!", "Sobe o volume!"],
+			"allin": ["ALL-IN! DROP DO BAIXO!", "Tudo! Croooac!"],
+			"fold": ["Fold, troquei de faixa.", "Pulei essa música."],
+			"win": ["Croac croac! Hit do verão!", "O DJ manda na pista!"],
+			"lose": ["Arranhou o vinil!", "Quem tirou meu fone da tomada?"],
+			"bust": ["Meu fone dourado! Silêncio total..."],
+			"shock": ["Croac?! Que remix é esse!", "Parou a música!"],
+			"taunt": ["Tá fora do ritmo, hein?", "Esse blefe desafina."],
+			"idle": ["Alguém pede uma música aí?", "Tum tss tum tss..."],
+		},
+	},
 ]
 
 ## Seu boneco e o dos amigos: bonequinho cartoon com o rosto que a pessoa desenhou.
 const HUMAN := {"id": "human", "species": "human", "skin": Color(0.98, 0.9, 0.78), "shirt": Color(0.9, 0.75, 0.2), "pitch": 1.0}
 
 
-static func by_id(id: String) -> Dictionary:
+const HATS := {"": "Sem chapéu", "cartola": "Cartola", "bone": "Boné", "chapeu": "Chapéu", "touca": "Touca", "coroa": "Coroa", "festa": "Chapéu de festa"}
+
+
+## Aceita "id" ou "id#chapeu" (o chapéu escolhido na personalização).
+static func by_id(key: String) -> Dictionary:
+	var parts := key.split("#")
+	var base: Dictionary = HUMAN
 	for c in LIST:
-		if c.id == id:
-			return c
-	return HUMAN
+		if c.id == parts[0]:
+			base = c
+			break
+	if parts.size() > 1 and HATS.has(parts[1]) and parts[1] != "":
+		base = base.duplicate()
+		base["hat"] = parts[1]
+	return base
+
+
+## Chave limpa e válida (o que vem pela rede passa por aqui).
+static func sanitize(key: String) -> String:
+	var c := by_id(key)
+	var out := str(c.get("id", "human"))
+	if c.has("hat"):
+		out += "#" + str(c.hat)
+	return out
 
 
 static func line(id: String, event: String) -> String:

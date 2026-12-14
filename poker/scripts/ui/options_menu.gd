@@ -5,13 +5,16 @@ extends PanelContainer
 signal closed
 
 const FaceEditor := preload("res://scripts/ui/face_editor.gd")
+const Customize := preload("res://scripts/ui/customize.gd")
 
 var mic_meter: ProgressBar
+var mic_hint: Label
 
 
 func _process(_delta: float) -> void:
 	if visible and mic_meter != null:
-		mic_meter.value = Settings.mic_level
+		mic_meter.value = clampf(Settings.mic_peak * 4.0, 0.0, 1.0)
+		mic_hint.text = "🎤 mandando voz" if Settings.talking else ("(fale algo: a barra tem que mexer)" if Settings.mic_peak < 0.01 else "(baixo: aumente o ganho)")
 
 
 func _ready() -> void:
@@ -74,6 +77,20 @@ func _ready() -> void:
 	mic_meter.add_theme_stylebox_override("background", bg)
 	mic_meter.add_theme_stylebox_override("fill", fill)
 	meter_row.add_child(mic_meter)
+	mic_hint = Label.new()
+	mic_hint.add_theme_font_size_override("font_size", 13)
+	mic_hint.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
+	mic_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	box.add_child(mic_hint)
+	var lb_row := _row(box, "Ouvir minha voz (teste)")
+	var lb := CheckBox.new()
+	lb.button_pressed = Settings.voice_loopback
+	lb.toggled.connect(func(on): Settings.voice_loopback = on)
+	lb_row.add_child(lb)
+	visibility_changed.connect(func():
+		if not visible:
+			Settings.voice_loopback = false
+			lb.button_pressed = false)
 
 	_section(box, "Tela")
 	_choice(box, "Modo", Settings.WINDOW_MODES, Settings.window_mode, func(i): Settings.window_mode = i)
@@ -82,14 +99,6 @@ func _ready() -> void:
 		res_names.append("%d × %d" % [r.x, r.y])
 	_choice(box, "Tamanho da janela", res_names, Settings.resolution, func(i): Settings.resolution = i)
 
-	_choice(box, "Pixels (estilo retrô)", ["Desligado (nítido)", "Leve (padrão)", "Forte (PS1)"], Settings.retro_scale, func(i): Settings.retro_scale = i)
-	var dither_row := _row(box, "Pontilhado de cores")
-	var dither := CheckBox.new()
-	dither.button_pressed = Settings.retro_dither
-	dither.toggled.connect(func(on):
-		Settings.retro_dither = on
-		Settings.apply())
-	dither_row.add_child(dither)
 
 	_section(box, "Controles (olhar com a cabeça: botão direito + mouse)")
 	_slider(box, "Sensibilidade", Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
@@ -111,12 +120,12 @@ func _ready() -> void:
 	mic_row.add_child(mic)
 
 	_section(box, "Personalização")
-	var face_row := _row(box, "Rosto do boneco")
+	var face_row := _row(box, "Boneco, chapéu, rosto e cartas")
 	var face_btn := Button.new()
-	face_btn.text = "Desenhar rosto"
+	face_btn.text = "Abrir personalização"
 	face_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	face_btn.pressed.connect(func():
-		var ed := FaceEditor.new()
+		var ed := Customize.new()
 		visible = false
 		ed.closed.connect(func(): visible = true)
 		get_parent().add_child(ed))
