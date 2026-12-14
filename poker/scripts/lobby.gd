@@ -59,6 +59,7 @@ func _ready() -> void:
 	_table_spot(Vector3(-3.5, 0, -1.5), "poker", "Poker Texas Hold'em")
 	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
 	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
+	_table_spot(Vector3(4.5, 0, 4.6), "roulette", "Roleta")
 	_decor()
 	_shrink_scenery()
 	_player()
@@ -282,6 +283,22 @@ func _shrink_scenery() -> void:
 			l.spot_range *= SET
 
 
+## Textura de roda de roleta (fatias vermelhas e pretas) para o enfeite do salão.
+func _roulette_tex() -> ImageTexture:
+	var img := Image.create(128, 128, false, Image.FORMAT_RGB8)
+	for y in 128:
+		for x in 128:
+			var d := Vector2(x - 64, y - 64)
+			var k := int(floor((d.angle() + PI) / TAU * 37.0))
+			var c := Color(0.45, 0.25, 0.1)
+			if d.length() < 22:
+				c = Color(0.85, 0.65, 0.25)
+			elif d.length() < 60:
+				c = Color(0.1, 0.5, 0.2) if k == 0 else (Color(0.75, 0.08, 0.08) if k % 2 == 1 else Color(0.06, 0.06, 0.06))
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
 func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
 	var path := "res://assets/models/%s.glb" % name
 	if not ResourceLoader.exists(path):
@@ -334,19 +351,32 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
 	else:
 		_model("mesa_poker", pos)
+		if game == "roulette":   # rodinha de enfeite em cima da mesa
+			var wh := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.42
+			cm.bottom_radius = 0.36
+			cm.height = 0.1
+			wh.mesh = cm
+			var wm := StandardMaterial3D.new()
+			wm.albedo_texture = _roulette_tex()
+			wm.roughness = 0.4
+			wh.material_override = wm
+			wh.position = pos + Vector3(0, 0.82, 0)
+			add_child(wh)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
-	var seats := 4 if game == "domino" else (5 if game == "blackjack" else 6)
-	if game == "blackjack":   # banca em pé do outro lado
+	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else 6)
+	if game == "blackjack" or game == "roulette":   # banca/crupiê em pé do outro lado
 		var dealer := Toon.new()
 		dealer.standing = true
-		dealer.setup(Chars.by_id("ziriguidum"), 1)
+		dealer.setup(Chars.by_id("ziriguidum" if game == "blackjack" else "gata"), 1)
 		dealer.scale = Vector3.ONE * 1.25
 		dealer.position = pos + Vector3(0, 0, -1.55)
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
 		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)
-		if game == "blackjack":   # cadeiras em arco, do lado dos jogadores
+		if game in ["blackjack", "roulette"]:   # cadeiras em arco, do lado dos jogadores
 			a = PI / 2 + (2 - k) * 0.55
 		var rx := 1.25 if game == "domino" else 1.85
 		var rz := 1.25 if game == "domino" else 1.45
@@ -991,7 +1021,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette"]:
 				_start_table(str(data[0]))
 
 

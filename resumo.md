@@ -147,3 +147,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Áudio: Settings.apply não reinicia mais o dispositivo de som nem a janela se nada mudou (dava estalo ao mexer em volume).
 - Interface: tema do jogo vale em todas as telas (ThemeDB default); painel vazio do dominó some.
 - Opção nova: Qualidade (Baixa/Média/Alta) — sombras, neblina volumétrica, SSAO, escala 3D.
+
+## v0.7.0 (2026-12-14) — Roleta
+- scripts/roulette/roulette_game.gd: roleta europeia (0-36), apostas número 35x, dúzia/coluna 2x, cor/par/ímpar/metades 1x; todos apostam e clicam Pronto → gira. tests/run_roulette_tests.gd (24 testes).
+- scenes/roulette.tscn + roulette_main.gd: mesa oval, roda 3D com 37 casas girando e bolinha (resultado só aparece quando a bolinha para), tabuleiro de apostas na tela (ficha 5/25/100, Limpar, Pronto/Espaço), crupiê Madame Felina. Print: "-- --shot f.png --deal|--spin [--third]".
+- Salão: mesa da roleta em (4.5, 4.6). Net.SCENES tem "roulette" (máx. 5).
+- Rede: Net.last_state/last_faces guardam o último estado; as mesas leem ao carregar (o 1º estado chegava antes da cena e o amigo ficava preso em "esperando").
+- Teste de rede: host "-- --host-game roulette|blackjack|domino" e cliente "-- --join-auto 127.0.0.1 --shot f.png".
+- Próximos: jogo de cartas estilo UNO (original, até 8) e sinuca 3D.
