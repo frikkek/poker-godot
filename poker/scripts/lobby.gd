@@ -45,6 +45,13 @@ func _ready() -> void:
 	if idx != -1 and idx + 1 < args.size():
 		if args.has("--third"):
 			_toggle_view()
+		var at := args.find("--at")   # teste: --at x,z,yaw_graus
+		if at != -1:
+			var v := args[at + 1].split(",")
+			player.position = Vector3(float(v[0]), 0.05, float(v[1]))
+			yaw = deg_to_rad(float(v[2]))
+			pitch = -0.1
+			cam_pivot.rotation = Vector3(pitch, yaw, 0)
 		for _f in 30:
 			await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(args[idx + 1])
@@ -185,161 +192,197 @@ func _room() -> void:
 	_box(Vector3(0.2, h, ROOM.y), Vector3(-ROOM.x / 2, h / 2, 0), wall, true)
 	_box(Vector3(0.2, h, ROOM.y), Vector3(ROOM.x / 2, h / 2, 0), wall, true)
 	_box(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, h, 0), _mat(Color(0.06, 0.03, 0.03)))
-	var velvet := _mat(Color(0.5, 0.04, 0.06), 0.65)
-	for k in int(ROOM.x / 0.5):   # pregas da cortina (cilindros lado a lado)
-		var x := -ROOM.x / 2 + 0.25 + k * 0.5
-		var c := _cyl(0.17, h - 0.3, Vector3(x, (h - 0.3) / 2, -ROOM.y / 2 + 0.25), velvet)
-		c.scale = Vector3(1, 1, 0.6)
-		var c2 := _cyl(0.17, h - 0.3, Vector3(x, (h - 0.3) / 2, ROOM.y / 2 - 0.25), velvet)
-		c2.scale = Vector3(1, 1, 0.6)
-	for k in int(ROOM.y / 0.5):
-		var z := -ROOM.y / 2 + 0.25 + k * 0.5
-		var c3 := _cyl(0.17, h - 0.3, Vector3(ROOM.x / 2 - 0.25, (h - 0.3) / 2, z), velvet)
-		c3.scale = Vector3(0.6, 1, 1)
-	# rodapé dourado
+	# cortinas de veludo (modelo do Blender com dobras de pano), viradas para dentro do salão
+	for k in 6:   # parede do fundo e da frente
+		var x := -ROOM.x / 2 + 1.85 + k * 3.66
+		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(0.93, 1, 1)
+		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(0.93, 1, 1)
+	for k in 4:   # parede da direita
+		var z := -ROOM.y / 2 + 2.0 + k * 4.0
+		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2)	# rodapé dourado
 	var gold := _mat(Color(0.75, 0.55, 0.2), 0.35, 0.8)
 	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
 	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
 
 
+## Modelo feito no Blender (tools/blender_modelos.py), com sombra.
+func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
+	var path := "res://assets/models/%s.glb" % name
+	if not ResourceLoader.exists(path):
+		return Node3D.new()
+	var n: Node3D = (load(path) as PackedScene).instantiate()
+	n.position = pos
+	n.rotation.y = rot_y
+	n.scale = Vector3.ONE * sc
+	add_child(n)
+	return n
+
+
 func _bar(at: Vector3) -> void:
-	var wood := _mat(Color(0.28, 0.14, 0.07), 0.5)
-	var top := _mat(Color(0.12, 0.08, 0.06), 0.25)
-	# balcão comprido junto à parede esquerda
-	_box(Vector3(0.9, 1.1, 6.0), at + Vector3(0.8, 0.55, 0), wood, true)
-	_box(Vector3(1.1, 0.08, 6.2), at + Vector3(0.8, 1.12, 0), top)
-	_box(Vector3(0.05, 0.1, 6.0), at + Vector3(1.28, 0.2, 0), _mat(Color(0.75, 0.55, 0.2), 0.3, 0.8))
-	# prateleiras com garrafas e luz quente atrás
+	_model("balcao", at + Vector3(0.8, 0, 0))
+	_collider(Vector3(1.1, 1.1, 6.2), at + Vector3(0.8, 0.55, 0))
+	var wood := _mat(Color(0.28, 0.14, 0.07), 0.35)
+	# estante com garrafas, espelho e luz quente atrás
+	var mirror := _mat(Color(0.5, 0.45, 0.42), 0.05, 1.0)
+	_box(Vector3(0.05, 1.7, 5.6), at + Vector3(-0.58, 2.05, 0), mirror)
 	for s in 3:
-		_box(Vector3(0.35, 0.04, 6.0), at + Vector3(-0.35, 1.3 + s * 0.55, 0), wood)
+		var shelf := _box(Vector3(0.38, 0.05, 5.8), at + Vector3(-0.38, 1.3 + s * 0.55, 0), wood)
+		shelf.name = "Prateleira%d" % s
 		for b in 14:
 			var hue := fmod(b * 0.137 + s * 0.31, 1.0)
-			var glass := _mat(Color.from_hsv(hue, 0.6, 0.6), 0.1)
+			var glass := _mat(Color.from_hsv(hue, 0.65, 0.55), 0.05)
 			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			glass.albedo_color.a = 0.75
+			glass.albedo_color.a = 0.8
 			glass.emission_enabled = true
-			glass.emission = Color.from_hsv(hue, 0.7, 0.4)
-			var z := -2.8 + b * 0.42
-			_cyl(0.05, 0.28, at + Vector3(-0.35, 1.46 + s * 0.55, z), glass)
-			_cyl(0.018, 0.1, at + Vector3(-0.35, 1.65 + s * 0.55, z), glass)
-	var back := OmniLight3D.new()
-	back.position = at + Vector3(0, 2.2, 0)
-	back.light_color = Color(1.0, 0.6, 0.3)
-	back.light_energy = 1.5
-	back.omni_range = 4.0
-	add_child(back)
-	# banquinhos
+			glass.emission = Color.from_hsv(hue, 0.7, 0.35)
+			glass.rim_enabled = true
+			var z := -2.7 + b * 0.41
+			var tall := 0.22 + fmod(b * 0.37, 0.12)
+			_cyl(0.05, tall, at + Vector3(-0.38, 1.33 + s * 0.55 + tall / 2, z), glass)
+			_cyl(0.016, 0.09, at + Vector3(-0.38, 1.38 + s * 0.55 + tall, z), glass)
+	var strip := OmniLight3D.new()
+	strip.position = at + Vector3(-0.1, 2.3, 0)
+	strip.light_color = Color(1.0, 0.6, 0.3)
+	strip.light_energy = 2.0
+	strip.omni_range = 4.5
+	add_child(strip)
 	for k in 5:
-		var z := -2.4 + k * 1.2
-		_cyl(0.04, 0.75, at + Vector3(1.75, 0.38, z), _mat(Color(0.7, 0.7, 0.72), 0.3, 0.9))
-		_cyl(0.2, 0.08, at + Vector3(1.75, 0.78, z), _mat(Color(0.45, 0.05, 0.06), 0.6))
+		_model("banqueta", at + Vector3(1.75, 0, -2.4 + k * 1.2))
 
 
-## Mesa com cadeiras, lâmpada pendurada e o feixe de luz (volumétrico).
+## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
 func _table_spot(pos: Vector3, game: String, title: String) -> void:
-	var felt := StandardMaterial3D.new()
-	var noise := NoiseTexture2D.new()   # textura de feltro (fibras finas)
-	noise.width = 256
-	noise.height = 256
-	noise.noise = FastNoiseLite.new()
-	noise.noise.frequency = 0.35
-	noise.color_ramp = Gradient.new()
-	noise.color_ramp.set_color(0, Color(0.06, 0.32, 0.14))
-	noise.color_ramp.set_color(1, Color(0.1, 0.42, 0.18))
-	felt.albedo_texture = noise
-	felt.uv1_scale = Vector3(6, 6, 1)
-	felt.roughness = 1.0
-	var rail := _mat(Color(0.18, 0.1, 0.06), 0.4)
+	_rug(pos, 2.6 if game == "poker" else 2.1)
 	if game == "domino":
-		_box(Vector3(1.6, 0.1, 1.6), pos + Vector3(0, 0.78, 0), rail)
-		_box(Vector3(1.45, 0.02, 1.45), pos + Vector3(0, 0.84, 0), felt)
-		_box(Vector3(0.12, 0.75, 0.12), pos + Vector3(0, 0.38, 0), rail)
-		_collider(Vector3(1.7, 0.9, 1.7), pos + Vector3(0, 0.45, 0))
+		_model("mesa_domino", pos)
+		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
 	else:
-		var t1 := _cyl(1.15, 0.1, pos + Vector3(0, 0.78, 0), rail)
-		t1.scale = Vector3(1.3, 1, 1)
-		var t2 := _cyl(1.02, 0.03, pos + Vector3(0, 0.84, 0), felt)
-		t2.scale = Vector3(1.3, 1, 1)
-		_cyl(0.18, 0.75, pos + Vector3(0, 0.38, 0), rail, 0.12)
-		_collider(Vector3(2.9, 0.9, 2.3), pos + Vector3(0, 0.45, 0))
-	# cadeiras ao redor
+		_model("mesa_poker", pos)
+		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
 	var seats := 4 if game == "domino" else 6
 	for k in seats:
-		var a := TAU * k / seats
-		var r := 1.35 if game == "domino" else 1.65
-		var cp := pos + Vector3(cos(a) * r * (1.0 if game == "domino" else 1.2), 0, sin(a) * r)
-		var chair := _mat(Color(0.35, 0.06, 0.08), 0.7)
-		var seat := _box(Vector3(0.5, 0.1, 0.5), cp + Vector3(0, 0.48, 0), chair)
-		seat.rotation.y = -a
-		var back := _box(Vector3(0.5, 0.6, 0.08), cp + Vector3(cos(a) * 0.25, 0.8, sin(a) * 0.25), chair)
-		back.rotation.y = -a + PI / 2
-	# lâmpada pendurada + feixe
-	_cyl(0.01, 1.6, pos + Vector3(0, 3.4, 0), _mat(Color(0.1, 0.1, 0.1)))
-	var shade := _cyl(0.45, 0.25, pos + Vector3(0, 2.55, 0), _mat(Color(0.1, 0.25, 0.15), 0.4), 0.15)
-	shade.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var bulb := _ball(0.08, pos + Vector3(0, 2.45, 0), _mat(Color(1, 0.9, 0.7)))
-	(bulb.material_override as StandardMaterial3D).emission_enabled = true
-	(bulb.material_override as StandardMaterial3D).emission = Color(1, 0.85, 0.6)
-	(bulb.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0
+		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)
+		var rx := 1.25 if game == "domino" else 1.85
+		var rz := 1.25 if game == "domino" else 1.45
+		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
+		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
+		_model("cadeira", cp, atan2(cos(a), sin(a)) + PI)
+	_model("luminaria_mesa", pos + Vector3(0, 2.35, 0))
 	var spot := SpotLight3D.new()
-	spot.position = pos + Vector3(0, 2.45, 0)
+	spot.position = pos + Vector3(0, 2.3, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.spot_angle = 42
+	spot.spot_angle = 48
+	spot.spot_angle_attenuation = 0.6
 	spot.spot_range = 4.0
-	spot.light_energy = 6.0
-	spot.light_color = Color(1, 0.88, 0.7)
-	spot.light_volumetric_fog_energy = 3.0
+	spot.light_energy = 7.0
+	spot.light_color = Color(1, 0.86, 0.66)
+	spot.light_volumetric_fog_energy = 4.0
 	spot.shadow_enabled = true
-	spot.shadow_blur = 2.5   # sombra suave
+	spot.shadow_blur = 3.0   # sombra suave
 	add_child(spot)
-	# placa com o nome
+	# feixe: neblina só debaixo da lâmpada (cone)
+	var fog := FogVolume.new()
+	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_CONE
+	fog.size = Vector3(3.0, 2.3, 3.0)
+	fog.position = pos + Vector3(0, 1.15, 0)
+	var fm := FogMaterial.new()
+	fm.density = 0.35
+	fm.albedo = Color(1, 0.9, 0.75)
+	fm.edge_fade = 0.6
+	fog.material = fm
+	add_child(fog)
 	var sign := Label3D.new()
 	sign.text = title
-	sign.font_size = 64
-	sign.pixel_size = 0.004
+	sign.font_size = 48
+	sign.pixel_size = 0.0035
 	sign.modulate = Color(1, 0.85, 0.4)
-	sign.outline_size = 12
+	sign.outline_size = 10
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.position = pos + Vector3(0, 1.9, 0)
+	sign.fixed_size = false
+	sign.position = pos + Vector3(0, 2.0, 0)
 	add_child(sign)
 	tables.append({"pos": pos, "game": game, "name": title})
 
 
+## Tapete redondo com borda e desenho (textura por código).
+func _rug(pos: Vector3, r: float) -> void:
+	var n := 512
+	var img := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x - n / 2.0, y - n / 2.0).length() / (n / 2.0)
+			var a := atan2(y - n / 2.0, x - n / 2.0)
+			var c := Color(0, 0, 0, 0)
+			if d < 1.0:
+				c = Color(0.35, 0.06, 0.08)
+				if d > 0.86:
+					c = Color(0.75, 0.55, 0.25)
+				elif d > 0.8:
+					c = Color(0.18, 0.04, 0.05)
+				elif absf(sin(a * 8.0)) * 0.12 + 0.55 < d and d < 0.72:
+					c = Color(0.85, 0.65, 0.3)
+				elif d < 0.25:
+					c = Color(0.2, 0.05, 0.06)
+				c.a = 1.0
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 1.0
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(r * 2, r * 2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = m
+	mi.position = pos + Vector3(0, 0.01, 0)
+	add_child(mi)
+
+
 func _decor() -> void:
-	# jukebox no fundo
+	# jukebox no fundo, num nicho com luz própria
 	var jb := Jukebox.new()
 	jb.position = Vector3(0, 0, -ROOM.y / 2 + 0.8)
-	jb.scale = Vector3.ONE * 1.6
+	jb.scale = Vector3.ONE * 1.4
 	add_child(jb)
-	_collider(Vector3(1.4, 2.5, 0.9), Vector3(0, 1.25, -ROOM.y / 2 + 0.8))
-	# poltronas de couro
-	var leather := _mat(Color(0.3, 0.12, 0.06), 0.45)
-	for p in [Vector3(7.5, 0, 4.5), Vector3(9.0, 0, 4.5), Vector3(7.5, 0, -5.5)]:
-		_box(Vector3(0.9, 0.45, 0.85), p + Vector3(0, 0.25, 0), leather, true)
-		_box(Vector3(0.9, 0.6, 0.2), p + Vector3(0, 0.75, 0.35), leather)
-		_box(Vector3(0.18, 0.35, 0.85), p + Vector3(0.45, 0.6, 0), leather)
-		_box(Vector3(0.18, 0.35, 0.85), p + Vector3(-0.45, 0.6, 0), leather)
-	# luminárias de pé
-	for p in [Vector3(6.3, 0, 5.4), Vector3(10.2, 0, -6.5), Vector3(-9.8, 0, 6.5)]:
-		_cyl(0.18, 0.05, p + Vector3(0, 0.03, 0), _mat(Color(0.75, 0.55, 0.2), 0.3, 0.8))
-		_cyl(0.02, 1.6, p + Vector3(0, 0.8, 0), _mat(Color(0.75, 0.55, 0.2), 0.3, 0.8))
-		var lamp := _cyl(0.26, 0.35, p + Vector3(0, 1.75, 0), _mat(Color(0.95, 0.85, 0.65)), 0.18)
-		(lamp.material_override as StandardMaterial3D).emission_enabled = true
-		(lamp.material_override as StandardMaterial3D).emission = Color(1, 0.75, 0.45)
+	_collider(Vector3(1.6, 2.6, 0.9), Vector3(0, 1.3, -ROOM.y / 2 + 0.8))
+	# lustre de cristal no meio do salão
+	_model("lustre", Vector3(0, 3.1, 1.5))
+	var chand := OmniLight3D.new()
+	chand.position = Vector3(0, 2.9, 1.5)
+	chand.light_color = Color(1, 0.82, 0.6)
+	chand.light_energy = 1.6
+	chand.omni_range = 8.0
+	chand.shadow_enabled = true
+	add_child(chand)
+	# canto de estar: poltronas, mesinha e luminária
+	for p in [[Vector3(7.6, 0, 4.6), PI * 0.8], [Vector3(9.4, 0, 3.6), PI * 1.2], [Vector3(7.8, 0, -5.4), PI * 0.1]]:
+		_model("poltrona", p[0], p[1])
+		_collider(Vector3(0.9, 0.9, 0.9), p[0] + Vector3(0, 0.45, 0))
+	_model("luminaria", Vector3(10.2, 0, 5.4))
+	_model("luminaria", Vector3(10.2, 0, -6.6))
+	_model("luminaria", Vector3(-9.9, 0, 6.6))
+	for p in [Vector3(10.2, 1.7, 5.4), Vector3(10.2, 1.7, -6.6), Vector3(-9.9, 1.7, 6.6)]:
 		var ol := OmniLight3D.new()
-		ol.position = p + Vector3(0, 1.75, 0)
+		ol.position = p
 		ol.light_color = Color(1, 0.7, 0.45)
-		ol.light_energy = 0.9
-		ol.omni_range = 3.5
+		ol.light_energy = 1.0
+		ol.omni_range = 4.0
 		add_child(ol)
-	# estátua (busto abstrato num pedestal)
-	var marble := _mat(Color(0.88, 0.86, 0.82), 0.3)
-	var sp := Vector3(ROOM.x / 2 - 1.5, 0, ROOM.y / 2 - 1.5)
-	_box(Vector3(0.7, 1.0, 0.7), sp + Vector3(0, 0.5, 0), marble, true)
-	_ball(0.3, sp + Vector3(0, 1.35, 0), marble, Vector3(1.1, 0.9, 0.8))
-	_ball(0.2, sp + Vector3(0, 1.8, 0), marble)
-	_cyl(0.08, 0.2, sp + Vector3(0, 1.6, 0), marble)
-
+	# plantas nos cantos
+	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8)]:
+		_model("vaso_planta", p, randf() * TAU, 1.3)
+	# estátua de leão de mármore com luz de baixo
+	var sp := Vector3(ROOM.x / 2 - 1.6, 0, ROOM.y / 2 - 1.6)
+	_model("estatua", sp, -PI * 0.75)
+	_collider(Vector3(0.9, 2.0, 0.9), sp + Vector3(0, 1.0, 0))
+	var up := SpotLight3D.new()
+	up.position = sp + Vector3(0.8, 0.1, -0.8)
+	up.look_at_from_position(up.position, sp + Vector3(0, 1.5, 0))
+	up.light_energy = 3.0
+	up.spot_range = 4.0
+	up.light_color = Color(1, 0.85, 0.65)
+	add_child(up)
 
 # ---------------------------------------------------------------- jogador
 
