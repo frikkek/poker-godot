@@ -741,7 +741,8 @@ func _player() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		toon.face_quad.material_override = m
-	_set_layer(toon, 2)
+	_set_layer(toon, 1)          # 1ª pessoa: vê o próprio corpo olhando para baixo...
+	_set_layer(toon.head, 2)     # ...menos a cabeça (a câmera fica dentro dela)
 	cam_pivot = Node3D.new()
 	cam_pivot.position = Vector3(0, EYE, 0)
 	player.add_child(cam_pivot)
@@ -1324,7 +1325,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 				var hit := Vector3(data[3], data[4], data[5])
 				_gun_fx(from_pos, hit, true)
 				if r.has("toon"):
-					r.toon.arm_kick = 1.1
+					r.toon.arm_kick = 0.4
 					if r.get("gun") != null and is_instance_valid(r.gun):
 						_squash_bell(r.gun)
 				_gun_hit(int(data[6]), int(data[7]), (hit - from_pos).normalized())
@@ -1694,6 +1695,7 @@ func _equip(id: String) -> void:
 	if gun_toon != null:
 		gun_toon.queue_free()
 		gun_toon = null
+	_set_layer(toon.arm_pivots[1], 1)
 	if id == "pistola":
 		gun_view = Node3D.new()   # suporte que balança/coiça; a arma vai dentro (canto direito da tela)
 		gun_view.position = GUN_BASE
@@ -1705,7 +1707,8 @@ func _equip(id: String) -> void:
 		gun_view.visible = not third
 		_gun_t = 0.0
 		gun_toon = _gun_on_toon(toon)
-		_set_layer(gun_toon, 2)
+		_set_layer(toon.arm_pivots[1], 2)   # o braço da tela (com a arma) substitui o do boneco
+		_view_arm(gun_view)
 		_play_at(Sfx.cartoon("sacar"), player.global_position + Vector3(0, 1, 0), 0.7, -4.0)
 	_update_hotbar()
 
@@ -1732,7 +1735,10 @@ func _anim_gun(delta: float) -> void:
 	pos.z += r * 0.09
 	pos.y += (1.0 - draw) * -0.3
 	gun_view.position = pos
-	gun_view.rotation = Vector3(kick * 0.7 + (1.0 - draw) * TAU, -_gun_sway.x * 0.8, _gun_sway.x * 0.6 - r * 0.15)
+	gun_view.rotation = Vector3(kick * 0.7, -_gun_sway.x * 0.8, _gun_sway.x * 0.6 - r * 0.15)
+	var gp := gun_view.get_node_or_null("Pistola") as Node3D
+	if gp != null:   # só a arma gira no saque (o braço não)
+		gp.rotation.x = deg_to_rad(2.0) + (1.0 - draw) * TAU
 
 
 ## Põe a pistola na mão direita de um boneco em pé (no pivô do cotovelo).
@@ -1741,9 +1747,34 @@ func _gun_on_toon(t: Node3D) -> Node3D:
 		return null
 	var g := Pistola.make()
 	g.position = Vector3(0.01, -0.15, -0.03)
-	g.rotation.x = -PI / 2
+	g.rotation.x = PI / 2   # cano para a frente (ao longo do antebraço), cabo para baixo
 	t.elbow_pivots[1].add_child(g)
 	return g
+
+
+## Braço na tela segurando a arma (1ª pessoa): manga da camisa + mão, com as cores do seu boneco.
+func _view_arm(rig: Node3D) -> void:
+	var look: Dictionary = Chars.by_id(Settings.look_key())
+	var shirt: Color = look.get("shirt", Color(0.9, 0.75, 0.2))
+	var skin: Color = look.get("skin", Color(0.98, 0.9, 0.78))
+	var hand := MeshInstance3D.new()
+	var hs := SphereMesh.new()
+	hs.radius = 0.042
+	hs.height = 0.08
+	hand.mesh = hs
+	hand.material_override = toon._mat(skin)   # mesmo material do boneco (com contorno)
+	hand.position = Vector3(0, -0.055, 0.075)
+	rig.add_child(hand)
+	var sleeve := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.042
+	cm.bottom_radius = 0.05
+	cm.height = 0.5
+	sleeve.mesh = cm
+	sleeve.material_override = toon._mat(shirt)
+	sleeve.position = Vector3(0.04, -0.22, 0.28)
+	sleeve.rotation = Vector3(-0.88, 0.0, -0.15)   # sai da mão para baixo/trás, em direção ao ombro
+	rig.add_child(sleeve)
 
 
 ## Atira: raio do centro da tela; acerta bicho (host decide a queda) ou amigo (ele mesmo cai).
@@ -1774,7 +1805,7 @@ func _fire() -> void:
 	if kind == 0 and not res.is_empty():
 		_play_at(Sfx.cartoon(["ricochete", "ricochete2"].pick_random()), hit, 1.0, -4.0)
 	_gun_recoil = 1.0
-	toon.arm_kick = 1.1
+	toon.arm_kick = 0.4
 	for g in [gun_view, gun_toon]:
 		if g != null:
 			_squash_bell(g)
