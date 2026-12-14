@@ -7,6 +7,9 @@ var look: Dictionary = {}
 var standing := false
 var arm_pivots: Array[Node3D] = []   # [esquerdo, direito] (só em pé)
 var leg_pivots: Array[Node3D] = []
+var elbow_pivots: Array[Node3D] = []
+var knee_pivots: Array[Node3D] = []
+static var _parts := {}   # malhas do corpo (Blender), carregadas uma vez
 var hand_points: Array[Vector3] = []
 ## Braços estilo Big Walk: 0 = solto, 1 = para cima, 2 = aberto para o lado. [esquerdo, direito]
 var arm_pose := [0, 0]
@@ -180,6 +183,37 @@ func _limb(parent: Node3D, a: Vector3, b: Vector3, r: float, c: Color) -> MeshIn
 	return mi
 
 
+## Peça do corpo feita no Blender. Com "b": estica de "a" até "b" (a malha mede "length" para baixo).
+func _part(parent: Node3D, name: String, cols: Dictionary, a: Vector3, b := Vector3.INF, length := -1.0) -> MeshInstance3D:
+	if not _parts.has(name):
+		var ps: PackedScene = load("res://assets/models/corpo_%s.glb" % name)
+		var inst := ps.instantiate()
+		var found := inst.find_children("*", "MeshInstance3D", true, false)
+		_parts[name] = (found[0] as MeshInstance3D).mesh
+		inst.free()
+	var mesh: Mesh = _parts[name]
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	for i in mesh.get_surface_count():
+		var sm := mesh.surface_get_material(i)
+		var key := sm.resource_name if sm != null else "pele"
+		var c: Color = cols.get(key, cols.get("pele", Color.WHITE))
+		mi.set_surface_override_material(i, _mat(c, key != "botao"))
+	parent.add_child(mi)
+	if b == Vector3.INF:
+		mi.position = a
+		return mi
+	var full: float = {"braco_sup": 0.22, "braco_inf": 0.2, "coxa": 0.26, "canela": 0.26}.get(name, 0.2) if length < 0 else length
+	var y := (a - b).normalized()
+	var x := y.cross(Vector3(0, 0, 1))
+	if x.length() < 0.01:
+		x = y.cross(Vector3(1, 0, 0))
+	x = x.normalized()
+	var stretch := a.distance_to(b) / full if length < 0 else 1.0
+	mi.transform = Transform3D(Basis(x, y * stretch, x.cross(y)), a)
+	return mi
+
+
 func _apply_layer(n: Node) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = layer
@@ -196,70 +230,92 @@ func _build_body() -> void:
 	var arm: Color = skin if sp != "human" else shirt
 	if sp == "frog":   # sapo sem camisa: corpo verde com barriga clara
 		shirt = skin
-	# tronco gordinho (camisa)
-	_ball(body, 0.2, shirt, Vector3(0, 0.3, 0), Vector3(1.0, 1.2, 0.85))
+	# corpo modelado no Blender (tools/blender_corpo.py): cada material recebe a cor do personagem
+	var pants := shirt.darkened(0.5)
+	var shoe := Color(1.0, 0.45, 0.1) if sp == "frog" else Color(0.12, 0.08, 0.06)
+	var cols := {"camisa": shirt, "calca": pants, "cinto": Color(0.1, 0.07, 0.05), "botao": Color(0.95, 0.85, 0.5),
+		"manga": shirt, "pele": arm, "luva": Color(0.98, 0.98, 0.96), "sapato": shoe, "sola": shoe.darkened(0.45)}
+	if sp == "frog":   # sapo pelado: sem cinto nem botões, só uma bermudinha
+		cols["cinto"] = skin.darkened(0.2)
+		cols["botao"] = skin
+		cols["calca"] = skin.darkened(0.35)
+	var torso := _part(body, "tronco", cols, Vector3.ZERO)
+	if sp == "hippo":   # um pouco mais largo, mas sem virar bola
+		torso.scale = Vector3(1.12, 1.0, 1.1)
 	if sp == "frog":
-		_ball(body, 0.17, Color(0.86, 0.92, 0.55), Vector3(0, 0.28, -0.1), Vector3(0.95, 1.2, 0.6), false)   # barriga clara
-		for k in 7:   # pintinhas
+		_ball(body, 0.13, Color(0.86, 0.92, 0.55), Vector3(0, 0.3, -0.06), Vector3(0.95, 1.3, 0.62), false)   # barriga clara
+		for k in 7:   # pintinhas nas costas
 			var a := k * 1.7
-			_ball(body, 0.018, skin.darkened(0.3), Vector3(sin(a) * 0.17, 0.25 + k * 0.04, 0.12 + cos(a) * 0.05), Vector3.ONE, false)
-	if sp == "hippo":   # barrigão
-		_ball(body, 0.27, shirt, Vector3(0, 0.26, -0.04), Vector3(1.15, 1.05, 1.0))
-		_ball(body, 0.16, skin.lightened(0.3), Vector3(0, 0.22, -0.2), Vector3(1.1, 1.0, 0.5))
+			_ball(body, 0.016, skin.darkened(0.3), Vector3(sin(a) * 0.12, 0.22 + k * 0.045, 0.115), Vector3.ONE, false)
 	if sp == "lion":   # casaco de pele e correntão de ouro
 		for k in 9:
 			var a := PI * (0.15 + 0.7 * k / 8.0)
-			_ball(body, 0.07, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.2, 0.52 - sin(a) * 0.02, -0.04 - sin(a) * 0.12))
+			_ball(body, 0.065, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.17, 0.5 - sin(a) * 0.02, -0.03 - sin(a) * 0.1))
 		for k in 9:
 			var a := PI * (0.2 + 0.6 * k / 8.0)
-			_ball(body, 0.018, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.11, 0.48 - sin(a) * 0.12, -0.17), Vector3.ONE, false)
-		_ball(body, 0.035, Color(1.0, 0.82, 0.25), Vector3(0, 0.34, -0.19))
+			_ball(body, 0.016, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.1, 0.47 - sin(a) * 0.12, -0.13), Vector3.ONE, false)
+		_ball(body, 0.032, Color(1.0, 0.82, 0.25), Vector3(0, 0.34, -0.14))
 	if sp == "tortoise":   # casco nas costas
-		_ball(body, 0.26, Color(0.4, 0.3, 0.15), Vector3(0, 0.33, 0.13), Vector3(1.05, 1.2, 0.7))
-		_ball(body, 0.2, Color(0.55, 0.42, 0.2), Vector3(0, 0.34, 0.2), Vector3(1.0, 1.15, 0.5))
-	# braços até a mesa, luvas brancas de desenho animado
+		_ball(body, 0.24, Color(0.4, 0.3, 0.15), Vector3(0, 0.32, 0.12), Vector3(1.0, 1.15, 0.65))
+		_ball(body, 0.19, Color(0.55, 0.42, 0.2), Vector3(0, 0.33, 0.17), Vector3(0.95, 1.1, 0.5))
 	for s in [-1.0, 1.0]:
-		var shoulder := Vector3(0.17 * s, 0.48, 0)
+		var shoulder := Vector3(0.175 * s, 0.46, 0)
 		var elbow := Vector3(0.26 * s, 0.28, -0.14)
 		var hand := Vector3(0.17 * s, 0.4, -0.36)
-		var o := Vector3.ZERO       # origem dos membros (pivô)
-		var ap: Node3D = body
-		if standing:   # em pé: braço num pivô no ombro (balança ao andar, levanta com Q/E)
-			elbow = Vector3(0.25 * s, 0.26, -0.02)
-			hand = Vector3(0.27 * s, 0.06, -0.06)
+		var ap: Node3D = body        # pai do braço
+		var o := Vector3.ZERO        # origem do pai
+		if standing:   # em pé: pivô no ombro (balança, levanta com Q/E) e no cotovelo (dobra)
+			elbow = Vector3(0.22 * s, 0.25, -0.01)
+			hand = Vector3(0.24 * s, 0.05, -0.04)
 			ap = Node3D.new()
 			ap.position = shoulder
 			body.add_child(ap)
 			o = shoulder
 			arm_pivots.append(ap)
-		_limb(ap, shoulder - o, elbow - o, 0.045, arm)
-		_limb(ap, elbow - o, hand - o, 0.045, arm)
+		_part(ap, "braco_sup", cols, shoulder - o, elbow - o)
+		var hp: Node3D = ap          # pai do antebraço e da mão
+		var ho := o
+		if standing:
+			hp = Node3D.new()
+			hp.position = elbow - o
+			ap.add_child(hp)
+			ho = elbow
+			elbow_pivots.append(hp)
+		_part(hp, "braco_inf", cols, elbow - ho, hand - ho)
 		if sp == "frog":   # mão laranja com dedos de bolinha
 			var orange := Color(1.0, 0.45, 0.1)
-			_ball(ap, 0.05, orange, hand - o, Vector3(1.0, 0.7, 1.1))
+			_ball(hp, 0.045, orange, hand - ho, Vector3(1.0, 0.7, 1.1))
 			for k in 4:
 				var fa := deg_to_rad(-60.0 + k * 40.0)
-				var tip := hand + Vector3(sin(fa) * 0.07 * s, 0.0, -cos(fa) * 0.07)
-				_limb(ap, hand - o, tip - o, 0.012, orange)
-				_ball(ap, 0.02, orange, tip - o, Vector3.ONE, false)
+				var tip := hand + Vector3(sin(fa) * 0.065 * s, 0.0, -cos(fa) * 0.065)
+				_limb(hp, hand - ho, tip - ho, 0.011, orange)
+				_ball(hp, 0.018, orange, tip - ho, Vector3.ONE, false)
 		else:
-			_ball(ap, 0.065, Color(0.98, 0.98, 0.96), hand - o, Vector3(1.0, 0.85, 1.2))
+			_part(hp, "luva", cols, hand - ho, hand - ho + (hand - elbow).normalized() * 0.1, 0.1)
 		hand_points.append(hand - o)
 		# pernas e sapatões
-		var shoe := Color(1.0, 0.45, 0.1) if sp == "frog" else Color(0.12, 0.08, 0.06)
-		var shoe_sc := Vector3(1.3, 0.4, 1.5) if sp == "frog" else Vector3(1.0, 0.6, 1.5)
-		if standing:   # pernas retas num pivô no quadril
-			var hip := Vector3(0.1 * s, 0.1, 0)
+		var hip := Vector3(0.085 * s, 0.08, 0)
+		if standing:   # pivô no quadril e no joelho
 			var lp := Node3D.new()
 			lp.position = hip
 			body.add_child(lp)
 			leg_pivots.append(lp)
-			_limb(lp, Vector3.ZERO, Vector3(0.01 * s, -0.5, 0.0), 0.06, shirt.darkened(0.5))
-			_ball(lp, 0.08, shoe, Vector3(0.01 * s, -0.53, -0.06), shoe_sc)
-		else:
-			_limb(body, Vector3(0.1 * s, 0.05, 0), Vector3(0.11 * s, 0.05, -0.34), 0.06, shirt.darkened(0.5))
-			_limb(body, Vector3(0.11 * s, 0.05, -0.34), Vector3(0.11 * s, -0.36, -0.38), 0.055, shirt.darkened(0.5))
-			_ball(body, 0.08, shoe, Vector3(0.11 * s, -0.4, -0.44), shoe_sc)	# rabos
+			_part(lp, "coxa", cols, Vector3.ZERO, Vector3(0.005 * s, -0.26, 0))
+			var kp := Node3D.new()
+			kp.position = Vector3(0.005 * s, -0.26, 0)
+			lp.add_child(kp)
+			knee_pivots.append(kp)
+			_part(kp, "canela", cols, Vector3.ZERO, Vector3(0, -0.26, 0))
+			var sh := _part(kp, "sapato", cols, Vector3(0, -0.27, 0))
+			if sp == "frog":
+				sh.scale = Vector3(1.25, 0.6, 1.1)
+		else:   # sentado: coxa para a frente, canela para baixo
+			var knee := Vector3(0.1 * s, 0.06, -0.32)
+			var foot := Vector3(0.1 * s, -0.34, -0.36)
+			_part(body, "coxa", cols, hip, knee)
+			_part(body, "canela", cols, knee, foot)
+			_part(body, "sapato", cols, foot + Vector3(0, -0.01, 0))
+	# rabos
 	if sp == "raccoon":
 		for k in 6:
 			var f := k / 5.0
@@ -543,7 +599,18 @@ func _animate_standing(delta: float) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var leg := leg_pivots[i]
-		leg.rotation.x = lerpf(leg.rotation.x, sw * 0.75 * amp * side, k)
+		leg.rotation.x = lerpf(leg.rotation.x, sw * 0.7 * amp * side, k)
+		if knee_pivots.size() == 2:   # joelho dobra quando a perna volta (passo de verdade)
+			knee_pivots[i].rotation.x = lerpf(knee_pivots[i].rotation.x, -maxf(0.0, cos(_walk_phase) * side) * 1.1 * amp, k)
+		var bend := 0.18 + 0.1 * sin(_t * 1.3 + i) if not moving else 0.35 + maxf(0.0, -sw * side) * 0.5
+		if int(arm_pose[i]) != 0 or emote != "":
+			bend = 0.05
+		if emote == "palmas" or emote == "pensar" or emote == "facepalm":
+			bend = 1.7
+		elif emote == "flexao":
+			bend = 1.9 if fmod(_emote_t, 0.6) < 0.3 else 1.3
+		if elbow_pivots.size() == 2:
+			elbow_pivots[i].rotation.x = lerpf(elbow_pivots[i].rotation.x, bend, k)
 		var arm := arm_pivots[i]
 		var target := Vector3(-sw * 0.7 * amp * side, 0, 0)
 		if not moving:   # parado: braços pendurados com um balanço leve

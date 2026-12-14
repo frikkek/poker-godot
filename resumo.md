@@ -108,3 +108,6 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Garrafas: F no bar pega, clique arremessa; acertou → ragdoll (RigidBody), se debate e levanta devagar; vidro quebra com som e cacos.
 - F entra na mesa (E virou braço direito). Controles só no painel do Esc.
 - Falta: lobby em rede (ver os amigos andando), keybinds configuráveis.
+## v0.4.2 (2026-12-14)
+- Corpo novo e simples para todos (tools/blender_corpo.py → assets/models/corpo_*.glb): tronco liso camisa/calça, braços e pernas de tubo com cotovelo e joelho que dobram ao andar, mão de bolinha, pé redondo. A cor de cada material vem do personagem (toon.gd _part).
+- Salão: luz das mesas macia (ângulo maior, borda suave, sombra em penumbra, luz de preenchimento embaixo da mesa, neblina mais fraca).
