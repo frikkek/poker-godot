@@ -381,6 +381,12 @@ func _run_bots() -> void:
 			break
 		var i: int = table.to_act
 		var d: Array = ["fold", 0] if kinds[i] == "gone" else bot.decide(table, i, Chars.by_id(str(looks[i])).get("style", {}))
+		if kinds[i] == "bot" and bot.last_tell != "":   # o bicho deixou escapar um gesto
+			_toon(i, "tell_good" if bot.last_tell == "boa" else "tell_bad", "")
+			await get_tree().create_timer(0.7).timeout
+			if table.hand_over or table.to_act != i:
+				break
+		_observe(i, d[0], d[1])
 		if table.act(i, d[0], d[1]) != "":
 			table.act(i, "fold")
 			d[0] = "fold"
@@ -389,6 +395,16 @@ func _run_bots() -> void:
 		_after_change()
 		bots_running = true
 	bots_running = false
+
+
+## Antes de cada jogada: os bichos anotam o que cada um fez (para ler a mesa).
+func _observe(seat: int, action: String, amount: int) -> void:
+	if table == null or table.hand_over or table.to_act != seat:
+		return
+	var a := action
+	if action == "raise" and amount >= int(table.players[seat].bet + table.players[seat].stack):
+		a = "allin"
+	bot.observe(table, seat, a)
 
 
 func _on_peer_joined(id: int, name: String, face_png: PackedByteArray, look: String) -> void:
@@ -428,6 +444,7 @@ func _on_peer_left(id: int) -> void:
 func _on_action_requested(id: int, action: String, amount: int) -> void:
 	if not peer_seat.has(id) or peer_seat[id] != table.to_act:
 		return
+	_observe(peer_seat[id], action, amount)
 	if table.act(peer_seat[id], action, amount) == "":
 		_after_action(peer_seat[id], action)
 		_after_change()
@@ -486,6 +503,7 @@ func _human(action: String, amount := 0) -> void:
 		return
 	if bots_running:
 		return
+	_observe(my_seat, action, amount)
 	var err: String = table.act(my_seat, action, amount)
 	if err != "":
 		log_label.text = "⚠ " + err
@@ -2302,6 +2320,7 @@ func _toon_hand_end() -> void:
 	for r in table.results:
 		for w in r.winners:
 			winners[int(w)] = true
+	bot.hand_finished(table, winners)   # humor dos bichos muda com fichas e sequência
 	for i in SEATS:
 		if kinds[i] != "bot":
 			continue

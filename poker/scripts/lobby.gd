@@ -84,8 +84,16 @@ func _ready() -> void:
 			yaw = deg_to_rad(float(v[2]))
 			pitch = -0.1
 			cam_pivot.rotation = Vector3(pitch, yaw, 0)
-		for _f in (150 if Net.is_client() else 30):
+		var frames := 150 if Net.is_client() else 30
+		if args.has("--wait"):   # teste: deixa os bichos fazerem as coisas deles antes da foto
+			frames = int(args[args.find("--wait") + 1]) * 60
+		for _f in frames:
 			await get_tree().process_frame
+			if args.has("--wait") and _f % 300 == 0:
+				var st: Array = []
+				for n in npcs:
+					st.append("%s=%s" % [n.toon.get_meta("id", n.name), n.intent])
+				print("bichos: ", st)
 		if args.has("--pause"):
 			pause_panel.visible = true
 			for _f in 5:
@@ -678,6 +686,13 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 		n.net_pos = n.position
 		n.setup(ids[i], Vector2(ROOM.x / 2 - 3.5, ROOM.y / 2 - 2.5) * SET)
 		npcs.append(n)
+	# lugares interessantes para os bichos (mesas para assistir, balcão do bar) e quem pode conversar
+	var centers: Array = []
+	for t in tables:
+		centers.append(Vector3(t.pos.x, 0, t.pos.z) * SET)
+	for n in npcs:
+		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET}
+		n.others = npcs
 
 
 func _near_bar() -> bool:
@@ -861,7 +876,7 @@ func _net_tick(delta: float) -> void:
 		p[id] = up_states[id]
 	var n: Array = []
 	for npc in npcs:
-		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed])
+		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking])
 	Net.lobby_broadcast({"p": p, "n": n})
 	_on_states({"p": p})
 
@@ -961,6 +976,9 @@ func _on_states(states: Dictionary) -> void:
 			npcs[i].net_pos = Vector3(n[i][0], 0.05, n[i][1])
 			npcs[i].net_yaw = float(n[i][2])
 			npcs[i].net_walk = float(n[i][3])
+			if n[i].size() >= 6:
+				npcs[i].net_emote = str(n[i][4])
+				npcs[i].net_talk = bool(n[i][5])
 
 
 ## Voz no mundo: cliente manda para o host; o host repassa para todos (o "assento" aqui é o id do amigo).

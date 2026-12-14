@@ -1,6 +1,6 @@
 ## Personagens do clube (bichos cartoon originais). Cada um tem visual, jeito de jogar,
 ## voz (tom dos "blips") e falas para cada situação.
-## Estilo de jogo (bot.gd): tight = joga menos mãos, aggr = aposta mais, bluff = blefa, loose = paga mais.
+## Estilo de jogo (bot.gd): skill = lê a mesa e calcula melhor (0..1), tight = joga menos mãos, aggr = aposta mais, bluff = blefa, loose = paga mais.
 extends RefCounted
 
 const LIST := [
@@ -8,7 +8,7 @@ const LIST := [
 		"id": "tartaruga", "name": "Vó Cida", "species": "tortoise",
 		"skin": Color(0.45, 0.7, 0.35), "shirt": Color(0.62, 0.42, 0.75),
 		"pitch": 0.8, "item": "a dentadura de ouro",
-		"style": {"tight": 0.12, "aggr": 0.35, "bluff": 0.03, "loose": -0.05},
+		"style": {"skill": 0.85, "tight": 0.12, "aggr": 0.35, "bluff": 0.03, "loose": -0.05},
 		"lines": {
 			"greet": ["Sentem-se, crianças. A vó vai ensinar.", "Trouxe bolo. Mas não vou dar fichas."],
 			"check": ["Passo, meu bem.", "Mesa. Com calma se vai longe."],
@@ -28,7 +28,7 @@ const LIST := [
 		"id": "guaxinim", "name": "Juca Guaxinim", "species": "raccoon",
 		"skin": Color(0.55, 0.55, 0.6), "shirt": Color(0.85, 0.25, 0.2),
 		"pitch": 1.25, "item": "o boné da sorte",
-		"style": {"tight": -0.12, "aggr": 0.55, "bluff": 0.22, "loose": 0.05},
+		"style": {"skill": 0.55, "tight": -0.12, "aggr": 0.55, "bluff": 0.22, "loose": 0.05},
 		"lines": {
 			"greet": ["E aí, otários! Digo... amigos!", "Quem quer perder primeiro?"],
 			"check": ["Tô só olhando, hehe.", "Passo... por enquanto."],
@@ -48,7 +48,7 @@ const LIST := [
 		"id": "coruja", "name": "Prof. Coruja", "species": "owl",
 		"skin": Color(0.55, 0.38, 0.22), "shirt": Color(0.2, 0.35, 0.65),
 		"pitch": 1.05, "item": "a calculadora de bolso",
-		"style": {"tight": 0.08, "aggr": 0.2, "bluff": 0.05, "loose": 0.0},
+		"style": {"skill": 0.95, "tight": 0.08, "aggr": 0.2, "bluff": 0.05, "loose": 0.0},
 		"lines": {
 			"greet": ["Probabilidade a meu favor: 61,4%.", "Boa noite. Que a estatística nos guie."],
 			"check": ["Passo. Calculado.", "Mesa, segundo a teoria."],
@@ -68,7 +68,7 @@ const LIST := [
 		"id": "buldogue", "name": "Bento Buldogue", "species": "bulldog",
 		"skin": Color(0.82, 0.66, 0.45), "shirt": Color(0.35, 0.25, 0.15),
 		"pitch": 0.65, "item": "a fivela de prata",
-		"style": {"tight": -0.05, "aggr": 0.15, "bluff": 0.04, "loose": 0.2},
+		"style": {"skill": 0.45, "tight": -0.05, "aggr": 0.15, "bluff": 0.04, "loose": 0.2},
 		"lines": {
 			"greet": ["Uai, bora jogar um carteado!", "Cheguei, sô! Cadê o café?"],
 			"check": ["Passo, sô.", "Deixa quieto."],
@@ -88,7 +88,7 @@ const LIST := [
 		"id": "gata", "name": "Madame Felina", "species": "cat",
 		"skin": Color(0.32, 0.26, 0.42), "shirt": Color(0.1, 0.6, 0.58),
 		"pitch": 1.4, "item": "a bola de cristal",
-		"style": {"tight": 0.02, "aggr": 0.4, "bluff": 0.14, "loose": 0.0},
+		"style": {"skill": 0.75, "tight": 0.02, "aggr": 0.4, "bluff": 0.14, "loose": 0.0},
 		"lines": {
 			"greet": ["As cartas me disseram que eu vou ganhar.", "Miau... vejo fichas no meu futuro."],
 			"check": ["Passo... por ora.", "As estrelas pedem calma."],
@@ -108,7 +108,7 @@ const LIST := [
 		"id": "ziriguidum", "name": "King Ziriguidum", "species": "lion",
 		"skin": Color(0.88, 0.68, 0.4), "shirt": Color(0.42, 0.28, 0.18),
 		"pitch": 0.72, "item": "a coroa de diamantes",
-		"style": {"tight": -0.05, "aggr": 0.6, "bluff": 0.25, "loose": 0.08},
+		"style": {"skill": 0.7, "tight": -0.05, "aggr": 0.6, "bluff": 0.25, "loose": 0.08},
 		"lines": {
 			"greet": ["Respeita o Ziriguidum!", "Sorria, que a vida é boa!"],
 			"check": ["O rei passa. Por bondade.", "Check real."],
@@ -128,7 +128,7 @@ const LIST := [
 		"id": "jonento", "name": "Jonento", "species": "hippo",
 		"skin": Color(0.62, 0.58, 0.7), "shirt": Color(0.95, 0.75, 0.25),
 		"pitch": 0.6, "item": "o travesseiro de pena",
-		"style": {"tight": 0.05, "aggr": 0.2, "bluff": 0.05, "loose": 0.12},
+		"style": {"skill": 0.35, "tight": 0.05, "aggr": 0.2, "bluff": 0.05, "loose": 0.12},
 		"lines": {
 			"greet": ["Ôoo, cheguei... tem lanche?", "Vamo jogar devagarinho."],
 			"check": ["Check... *bocejo*", "Passo, tô de boa."],
@@ -148,7 +148,7 @@ const LIST := [
 		"id": "jubisco", "name": "Jubisco", "species": "critter",
 		"skin": Color(0.95, 0.45, 0.12), "shirt": Color(0.2, 0.3, 0.7),
 		"pitch": 1.1, "item": "o fedora de feltro",
-		"style": {"tight": -0.1, "aggr": 0.5, "bluff": 0.3, "loose": 0.05},
+		"style": {"skill": 0.3, "tight": -0.1, "aggr": 0.5, "bluff": 0.3, "loose": 0.05},
 		"lines": {
 			"greet": ["Fala, chegados. Bora pro feltro.", "Jubisco na área, segura a carteira."],
 			"check": ["Check, na manha.", "Tô olhando, parceiro."],
@@ -168,7 +168,7 @@ const LIST := [
 		"id": "coaxo", "name": "DJ Coaxo", "species": "frog",
 		"skin": Color(0.55, 0.8, 0.18), "shirt": Color(0.15, 0.15, 0.18),
 		"pitch": 1.45, "item": "o fone de ouvido dourado",
-		"style": {"tight": 0.0, "aggr": 0.45, "bluff": 0.18, "loose": 0.02},
+		"style": {"skill": 0.6, "tight": 0.0, "aggr": 0.45, "bluff": 0.18, "loose": 0.02},
 		"lines": {
 			"greet": ["Aumenta o som que o DJ chegou!", "Croac! Bora pro set!"],
 			"check": ["Check no beat.", "Passo, sentindo a vibe."],
