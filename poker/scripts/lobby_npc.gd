@@ -1,15 +1,36 @@
-## Bicho andando pelo lobby. Quando leva uma garrafada cai com ragdoll:
-## o corpo vira um RigidBody, tomba, se debate no chão e depois levanta devagar.
+## Bicho do salão. Tem uma "intenção" de cada vez (decidida no host):
+##  - passear: anda até um ponto qualquer;
+##  - mesa: vai assistir um jogo, em pé em volta da mesa, olhando o meio (bate palmas, pensa);
+##  - bar: encosta no balcão um tempo;
+##  - conversa: chama outro bicho livre, os dois se encontram e ficam frente a frente
+##    revezando a fala (boca mexendo, cabeça balançando, risada de vez em quando);
+##  - acenar: quando você chega perto pela primeira vez em um tempo, para e acena.
+## Cabeça sempre procura quem está perto (a câmera). Garrafada = ragdoll, como antes.
+## No cliente (puppet) só segue posição, giro, passo, emote e fala que o host manda.
 extends CharacterBody3D
 
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
+
+const SPEED := 1.5
+const CHAT_GAP := 0.9            # distância entre os dois na conversa
 
 var toon: Node3D
 var target := Vector3.ZERO
 var wait := 0.0
 var down := false
 var bounds := Vector2(8, 6)
+var pois := {}                   # {"tables": [Vector3 centro], "bar": Vector3} (no mundo)
+var others: Array = []           # os outros bichos (para conversar)
+var intent := "passear"
+var partner: Node3D = null
+var face_to := Vector3.INF       # para onde olhar quando parado
+var _stay := 0.0                 # quanto tempo fica fazendo a intenção depois de chegar
+var _arrived := false
+var _stuck := 0.0
+var _talk_t := 0.0               # próxima fala na conversa
+var talking := false
+var _greet_cd := 0.0
 var _rag: RigidBody3D
 var _tag: Label3D
 var _shape: CollisionShape3D
@@ -17,6 +38,8 @@ var puppet := false              # cliente: só segue a posição que o host man
 var net_pos := Vector3.ZERO
 var net_yaw := 0.0
 var net_walk := 0.0
+var net_emote := ""
+var net_talk := false
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -42,23 +65,100 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.position = Vector3(0, 1.45, 0)
 	add_child(_tag)
-	_pick_target()
+	_greet_cd = randf_range(0.0, 6.0)
+	_choose_intent()
 
 
-func _pick_target() -> void:
-	target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
-	wait = randf_range(0.5, 3.0)
+func busy() -> bool:
+	return down or intent == "conversa" or intent == "acenar"
 
+
+# ---------------------------------------------------------------- intenções (host)
+
+func _choose_intent() -> void:
+	_arrived = false
+	_stuck = 0.0
+	face_to = Vector3.INF
+	partner = null
+	talking = false
+	var r := randf()
+	var tables: Array = pois.get("tables", [])
+	if r < 0.3 and not tables.is_empty():
+		intent = "mesa"
+		var c: Vector3 = tables.pick_random()
+		var ang := randf() * TAU
+		target = c + Vector3(cos(ang), 0, sin(ang)) * randf_range(1.55, 1.85)
+		face_to = c
+		_stay = randf_range(7.0, 15.0)
+	elif r < 0.45 and pois.has("bar"):
+		intent = "bar"
+		var b: Vector3 = pois.bar
+		target = b + Vector3(0, 0, randf_range(-1.8, 1.8))
+		face_to = target + Vector3(-1, 0, 0)
+		_stay = randf_range(5.0, 10.0)
+	elif r < 0.57 and _start_chat():
+		return
+	else:
+		intent = "passear"
+		target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
+		_stay = randf_range(0.5, 3.0)
+
+
+## Chama um bicho livre para conversar: os dois vão para o ponto do meio.
+func _start_chat() -> bool:
+	var free: Array = []
+	for o in others:
+		if o != self and is_instance_valid(o) and not o.busy() and o.global_position.distance_to(global_position) < 7.0:
+			free.append(o)
+	if free.is_empty():
+		return false
+	var o: Node3D = free.pick_random()
+	var mid := (global_position + o.global_position) / 2.0
+	mid.y = 0
+	var axis := (o.global_position - global_position)
+	axis.y = 0
+	axis = axis.normalized() if axis.length() > 0.01 else Vector3.RIGHT
+	var stay := randf_range(7.0, 13.0)
+	join_chat(o, mid - axis * CHAT_GAP / 2.0, mid, stay)
+	o.join_chat(self, mid + axis * CHAT_GAP / 2.0, mid, stay)
+	_talk_t = 0.0   # quem chamou fala primeiro
+	return true
+
+
+func join_chat(other: Node3D, spot: Vector3, mid: Vector3, stay: float) -> void:
+	intent = "conversa"
+	partner = other
+	target = spot
+	face_to = mid
+	_stay = stay
+	_arrived = false
+	_stuck = 0.0
+	_talk_t = randf_range(1.5, 2.5)
+
+
+func _end_intent() -> void:
+	if intent == "conversa" and is_instance_valid(partner) and partner.partner == self:
+		partner.partner = null
+		partner._stay = minf(partner._stay, 0.3)
+	_choose_intent()
+
+
+# ---------------------------------------------------------------- quadro a quadro
 
 func _process(delta: float) -> void:
-	# vira a cabeça para quem chega perto (a câmera do jogador)
+	# vira a cabeça para quem chega perto (a câmera do jogador) ou para quem está falando
 	if down or toon == null:
 		return
 	var cam := get_viewport().get_camera_3d()
+	var look_at_pos := Vector3.INF
+	if intent == "conversa" and is_instance_valid(partner) and _arrived:
+		look_at_pos = partner.toon.head.global_position
+	if cam != null and cam.global_position.distance_to(global_position) < 4.5:
+		look_at_pos = cam.global_position
 	var yaw := 0.0
 	var pitch := 0.0
-	if cam != null and cam.global_position.distance_to(global_position) < 4.5:
-		var local := toon.to_local(cam.global_position) - toon.to_local(toon.head.global_position)
+	if look_at_pos != Vector3.INF:
+		var local := toon.to_local(look_at_pos) - toon.to_local(toon.head.global_position)
 		yaw = clampf(atan2(-local.x, -local.z), -1.2, 1.2)
 		pitch = clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.5, 0.5)
 	toon.head.rotation.y = lerp_angle(toon.head.rotation.y, yaw, delta * 5.0)
@@ -73,30 +173,102 @@ func _physics_process(delta: float) -> void:
 		global_position = global_position.lerp(net_pos, clampf(delta * 10.0, 0.0, 1.0))
 		toon.rotation.y = lerp_angle(toon.rotation.y, net_yaw, delta * 10.0)
 		toon.walk_speed = net_walk
+		if net_emote != toon.emote and net_emote != "":
+			toon.play_emote(net_emote)
+		if net_talk and not talking:
+			toon.talk(0.5)
+		talking = net_talk
 		return
+	_greet_cd -= delta
+	_check_greet()
 	var to := target - global_position
 	to.y = 0
-	if wait > 0.0:
-		wait -= delta
+	if not _arrived:
+		if to.length() < 0.25:
+			_arrived = true
+		else:
+			var dir := to.normalized()
+			velocity = dir * SPEED
+			toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
+			toon.walk_speed = SPEED
+			if get_slide_collision_count() > 0:   # preso numa cadeira/mesa: desiste
+				_stuck += delta
+				if _stuck > 1.5:
+					if intent == "conversa":
+						_arrived = true   # conversa de onde parou mesmo
+					else:
+						_choose_intent()
+	if _arrived:
 		velocity = Vector3.ZERO
 		toon.walk_speed = 0.0
-		if randf() < 0.002:   # de vez em quando faz um emote
-			toon.play_emote(["acenar", "dancar", "rir", "pensar", "palmas"].pick_random())
-	elif to.length() < 0.4 or get_slide_collision_count() > 0 and randf() < 0.02:
-		_pick_target()
-	else:
-		var dir := to.normalized()
-		velocity = dir * 1.6
-		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
-		toon.walk_speed = 1.6
+		if face_to != Vector3.INF:
+			var f := face_to - global_position
+			if f.length() > 0.05:
+				toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-f.x, -f.z), delta * 4.0)
+		_do_intent(delta)
 	velocity.y = -2.0
 	move_and_slide()
+
+
+func _do_intent(delta: float) -> void:
+	_stay -= delta
+	match intent:
+		"mesa":
+			if randf() < 0.003:
+				toon.play_emote(["palmas", "pensar", "joinha"].pick_random())
+		"bar":
+			if randf() < 0.002:
+				toon.play_emote(["rir", "pensar"].pick_random())
+		"conversa":
+			if not is_instance_valid(partner) or partner.partner != self:
+				_stay = minf(_stay, 0.0)
+			elif partner._arrived:
+				_talk_t -= delta
+				if _talk_t <= 0.0:   # minha vez de falar; o outro escuta
+					var secs := randf_range(1.2, 2.6)
+					toon.talk(secs)
+					talking = true
+					partner.talking = false
+					partner._talk_t = secs + randf_range(0.3, 0.8)
+					_talk_t = 999.0
+					if randf() < 0.25:
+						partner.toon.play_emote(["rir", "pensar"].pick_random())
+					elif randf() < 0.3:
+						partner.toon.react("call")   # balança a cabeça concordando
+		"acenar":
+			pass
+		_:
+			if randf() < 0.002:
+				toon.play_emote(["acenar", "dancar", "rir", "pensar", "palmas"].pick_random())
+	if _stay <= 0.0:
+		_end_intent()
+
+
+## Jogador chegou perto: para, vira e acena (de vez em quando, não toda hora).
+func _check_greet() -> void:
+	if _greet_cd > 0.0 or intent == "conversa" or intent == "acenar":
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var d := cam.global_position - global_position
+	d.y = 0
+	if d.length() < 2.6:
+		_greet_cd = randf_range(25.0, 45.0)
+		intent = "acenar"
+		target = global_position
+		_arrived = true
+		face_to = cam.global_position
+		_stay = 2.2
+		toon.play_emote("acenar")
 
 
 ## Levou uma pancada: ragdoll na direção do golpe.
 func knock(impulse: Vector3) -> void:
 	if down:
 		return
+	if intent == "conversa":
+		_end_intent()
 	down = true
 	_tag.visible = false
 	_shape.disabled = true
@@ -151,4 +323,4 @@ func _get_up() -> void:
 		_shape.disabled = false
 		_tag.visible = true
 		down = false
-		_pick_target())
+		_choose_intent())

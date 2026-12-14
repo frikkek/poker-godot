@@ -744,6 +744,8 @@ func react(kind: String) -> void:
 	match kind:
 		"raise": _hop(0.12, 1.18)
 		"call": _nod(0.25)
+		"tell_good": _smug()      # tell: gostou das cartas (queixo pra cima, estufa o peito)
+		"tell_bad": _fidget()     # tell: não gostou (balança a cabeça, inquieto)
 		"check":
 			_nod(0.15)
 		"allin":
@@ -779,6 +781,23 @@ func _hop(height: float, stretch: float, spin := false) -> void:
 	tw.tween_callback(func():
 		_busy = false
 		head_fx.rotation.y = 0.0)
+
+
+func _smug() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(head_fx, "rotation:x", -0.2, 0.18)
+	tw.parallel().tween_property(body, "scale", Vector3(1.05, 1.05, 1.05), 0.18)
+	tw.tween_interval(0.6)
+	tw.tween_property(head_fx, "rotation:x", 0.0, 0.3)
+	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
+
+
+func _fidget() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_SINE)
+	for k in 3:
+		tw.tween_property(head_fx, "rotation:y", 0.14, 0.09)
+		tw.tween_property(head_fx, "rotation:y", -0.14, 0.09)
+	tw.tween_property(head_fx, "rotation:y", 0.0, 0.1)
 
 
 func _nod(amount: float) -> void:

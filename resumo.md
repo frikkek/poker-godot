@@ -172,3 +172,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 
 ## v0.9.1 (2026-12-14)
 - Salão: o host junta os rostos desenhados (lobby_faces, por peer id) e manda para todos (Net.broadcast_faces); cada amigo com o visual "Você" aparece com o próprio rosto. Atualiza quando alguém troca o visual.
+
+## v0.10.0 (2026-12-14) — bichos mais espertos e salão vivo
+- Estudo: o usuário mandou um zip com relatórios de análise de outro jogo de poker. Usado só como ESTUDO de ideias (nada do código/arte deles entrou no projeto, que é público).
+- scripts/poker/bot.gd reescrito (código próprio): avaliador rápido com inteiros; chance de ganhar por simulação (70–220 mãos conforme a habilidade), adversários que aumentaram recebem mãos melhores; preço do pote; outs de flush/sequência (regra do 4 e do 2); aposta por valor, semi-blefe, aposta de continuação, blefe (menos contra muita gente), slowplay; tamanhos em BB no pré-flop (2,5 BB + 1 por limper, re-aumento ~3x) e fração do pote depois; push/fold com até 12 BB; mano a mano mais solto. Cabeça por bicho: skill (characters.gd style.skill), agressividade, humor normal/solto/travado/tiltado (muda com fichas em BB, sequência e perda grande), anotações dos adversários (bichos espertos pagam mais leve contra quem aumenta muito). last_reason guarda o motivo.
+- Tells: às vezes (mais nos bichos de pouca habilidade) o bicho faz um gesto antes de jogar — estufa o peito (mão boa, toon "tell_good") ou balança a cabeça inquieto ("tell_bad").
+- main.gd: _observe() antes de cada jogada (bichos, amigos e você); bot.hand_finished() no fim da mão.
+- tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
+- lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).

@@ -14,7 +14,7 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - Regras do jogo seguem `referencias/regras_texas_holdem_roblox_referencia.pdf` (avaliador e checklist de testes da seção 12). Visual segue `referencias/referencias.md`.
 - Projeto Godot em `poker/` (código e cenas como texto, editáveis direto).
 - Visual: **3D em primeira pessoa**, sala simples e bonecos palito por enquanto; foco na mesa e no poker. Visual original (não copiar jogos existentes).
-- Testes: `Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_tests.gd` — rodar após mexer na lógica. Outros: run_table_tests, run_domino_tests, run_blackjack_tests, run_roulette_tests, run_cartada_tests, run_sinuca_tests.
+- Testes: `Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_tests.gd` — rodar após mexer na lógica. Outros: run_table_tests, run_bot_tests, run_domino_tests, run_blackjack_tests, run_roulette_tests, run_cartada_tests, run_sinuca_tests.
 - Conferir visual: `Godot_v4.8-stable_win64_console.exe --path poker -- --shot <png> [--reveal]` e olhar a imagem.
 
 ## Documentação (atualizar sempre, sem pedir ao usuário)
