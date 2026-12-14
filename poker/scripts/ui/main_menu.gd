@@ -1,0 +1,227 @@
+## Menu inicial: jogar contra bots, hospedar mesa, salas achadas na rede, entrar por IP, opções e sair.
+extends Control
+
+const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const GAME_SCENE := "res://scenes/main.tscn"
+const JOIN_TIMEOUT := 10.0
+
+var options: PanelContainer
+var main_box: VBoxContainer
+var status: Label
+var ip_edit: LineEdit
+var join_btn: Button
+var rooms_box: VBoxContainer
+var rooms_empty: Label
+var _joining := false
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.03, 0.04)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+
+	main_box = VBoxContainer.new()
+	main_box.set_anchors_preset(Control.PRESET_CENTER)
+	main_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	main_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	main_box.custom_minimum_size = Vector2(420, 0)
+	main_box.add_theme_constant_override("separation", 10)
+	add_child(main_box)
+
+	var title := Label.new()
+	title.text = "♠ POKER ♥"
+	title.add_theme_font_override("font", UITheme.title_font())
+	title.add_theme_font_size_override("font_size", 60)
+	title.add_theme_color_override("font_color", UITheme.GOLD)
+	title.add_theme_constant_override("outline_size", 10)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	main_box.add_child(title)
+
+	var name_edit := LineEdit.new()
+	name_edit.placeholder_text = "Seu nome"
+	name_edit.text = Settings.player_name
+	name_edit.max_length = 16
+	name_edit.custom_minimum_size = Vector2(0, 44)
+	name_edit.text_changed.connect(func(t):
+		Settings.player_name = t if t.strip_edges() != "" else "Jogador"
+		Settings.save_settings())
+	main_box.add_child(name_edit)
+
+	_button("Jogar contra bots", func():
+		Net.stop_discovery()
+		Net.leave()
+		get_tree().change_scene_to_file(GAME_SCENE))
+	_button("Hospedar mesa", _host)
+
+	# --- salas abertas na rede (mesma rede de casa ou mesma rede do Radmin)
+	var rooms_title := Label.new()
+	rooms_title.text = "Mesas abertas na rede"
+	rooms_title.add_theme_color_override("font_color", UITheme.GOLD)
+	main_box.add_child(rooms_title)
+	var rooms_panel := PanelContainer.new()
+	rooms_panel.custom_minimum_size = Vector2(0, 90)
+	main_box.add_child(rooms_panel)
+	rooms_box = VBoxContainer.new()
+	rooms_box.add_theme_constant_override("separation", 6)
+	rooms_panel.add_child(rooms_box)
+	rooms_empty = Label.new()
+	rooms_empty.text = "Procurando mesas...\n(o amigo precisa clicar em Hospedar mesa)"
+	rooms_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rooms_empty.add_theme_color_override("font_color", UITheme.MUTED)
+	rooms_empty.add_theme_font_size_override("font_size", 15)
+	rooms_box.add_child(rooms_empty)
+
+	# --- entrar digitando o IP (quando a mesa não aparece na lista)
+	var join_row := HBoxContainer.new()
+	join_row.add_theme_constant_override("separation", 8)
+	main_box.add_child(join_row)
+	ip_edit = LineEdit.new()
+	ip_edit.placeholder_text = "ou digite o IP (ex.: 26.12.34.56)"
+	ip_edit.text = Settings.last_ip
+	ip_edit.custom_minimum_size = Vector2(0, 48)
+	ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ip_edit.text_submitted.connect(func(t): _join(t.strip_edges()))
+	join_row.add_child(ip_edit)
+	join_btn = Button.new()
+	join_btn.text = "Entrar"
+	join_btn.custom_minimum_size = Vector2(110, 48)
+	join_btn.pressed.connect(func(): _join(ip_edit.text.strip_edges()))
+	UITheme.add_juice(join_btn)
+	join_row.add_child(join_btn)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	main_box.add_child(row)
+	for pair in [["Opções", func():
+			main_box.visible = false
+			options.visible = true], ["Sair", func(): get_tree().quit()]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size = Vector2(0, 46)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(pair[1])
+		UITheme.add_juice(b)
+		row.add_child(b)
+
+	status = Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(420, 0)
+	status.add_theme_color_override("font_color", UITheme.GOLD)
+	main_box.add_child(status)
+
+	options = OptionsMenu.new()
+	options.visible = false
+	options.closed.connect(func(): main_box.visible = true)
+	add_child(options)
+
+	Net.leave()
+	Net.joined.connect(_on_joined)
+	Net.join_failed.connect(_on_join_failed)
+	Net.rooms_changed.connect(_show_rooms)
+	var derr := Net.start_discovery()
+	if derr != "":
+		rooms_empty.text = derr
+
+	# uso interno (testes do Claude)
+	var args := OS.get_cmdline_user_args()
+	if args.has("--host-auto"):
+		_host.call_deferred()
+		return
+	var j := args.find("--join-auto")
+	if j != -1 and j + 1 < args.size():
+		_join.call_deferred(args[j + 1])
+		return
+	var idx := args.find("--shot")
+	if idx != -1 and idx + 1 < args.size():
+		if args.has("--options"):
+			main_box.visible = false
+			options.visible = true
+		var wait := 40 if args.has("--wait-rooms") else 10
+		for _f in wait:
+			await get_tree().create_timer(0.1).timeout
+		get_viewport().get_texture().get_image().save_png(args[idx + 1])
+		get_tree().quit()
+
+
+func _exit_tree() -> void:
+	for pair in [[Net.joined, _on_joined], [Net.join_failed, _on_join_failed], [Net.rooms_changed, _show_rooms]]:
+		if pair[0].is_connected(pair[1]):
+			pair[0].disconnect(pair[1])
+
+
+func _show_rooms(rooms: Array) -> void:
+	for c in rooms_box.get_children():
+		if c != rooms_empty:
+			c.queue_free()
+	rooms_empty.visible = rooms.is_empty()
+	for r in rooms:
+		var b := Button.new()
+		b.text = "Mesa de %s   •   %d/8 jogadores   •   %s" % [r.name, r.players, r.ip]
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 16)
+		var ip: String = r.ip
+		b.pressed.connect(func(): _join(ip))
+		UITheme.add_juice(b)
+		rooms_box.add_child(b)
+
+
+func _host() -> void:
+	Net.stop_discovery()
+	var err := Net.host()
+	if err != "":
+		status.text = "Não deu para hospedar: " + err + "\n(o jogo já está aberto hospedando em outra janela?)"
+		Net.start_discovery()
+		return
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+func _join(address: String) -> void:
+	if _joining:
+		return
+	if address == "":
+		status.text = "Escolha uma mesa da lista ou digite o IP de quem está hospedando."
+		return
+	if not address.is_valid_ip_address():
+		status.text = "\"%s\" não parece um IP. Ele tem 4 números separados por ponto, ex.: 26.12.34.56" % address
+		return
+	Settings.last_ip = address
+	Settings.save_settings()
+	var err := Net.join(address)
+	if err != "":
+		status.text = err
+		return
+	_joining = true
+	status.text = "Conectando em %s..." % address
+	join_btn.disabled = true
+	await get_tree().create_timer(JOIN_TIMEOUT).timeout
+	if _joining and is_inside_tree():
+		Net.leave()
+		_on_join_failed("o host não respondeu em %d segundos. Ele está com a mesa aberta? O firewall dele deu Permitir? Vocês estão na mesma rede do Radmin?" % int(JOIN_TIMEOUT))
+
+
+func _on_join_failed(reason: String) -> void:
+	_joining = false
+	status.text = "Não entrou: " + reason
+	join_btn.disabled = false
+
+
+func _on_joined(seat: int) -> void:
+	_joining = false
+	Net.my_seat = seat
+	Net.stop_discovery()
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+func _button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 50)
+	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(on_press)
+	UITheme.add_juice(b)
+	main_box.add_child(b)
+	return b

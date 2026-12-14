@@ -1,0 +1,23 @@
+# Poker (Godot) — instruções para o Claude
+
+## Sobre o projeto
+Jogo de poker Texas Hold'em no **Godot 4.8** (GDScript, versão normal, não .NET), para jogar online com amigos (até ~12 pessoas).
+Começou como projeto no Roblox; migrou para o Godot porque o Roblox proíbe jogo de azar jogável mesmo com fichas fictícias. Histórico em `logs/roblox/`.
+Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `..._console.exe` (linha de comando, usado pelo Claude para rodar testes/headless).
+
+## Regras
+- Responder sempre em **português**; o usuário é iniciante.
+- **Fichas fictícias**, sem dinheiro real.
+- Multiplayer: um jogador **hospeda** (host autoritativo); o host embaralha e controla a mesa; clientes só mandam ações e recebem só as próprias cartas privadas.
+- Conexão recomendada entre amigos: rede virtual (Tailscale/ZeroTier/Radmin VPN).
+- Mesa de Texas Hold'em: no máximo 10 jogadores; com 12 → duas mesas ou espectadores (decisão pendente).
+- Regras do jogo seguem `referencias/regras_texas_holdem_roblox_referencia.pdf` (avaliador e checklist de testes da seção 12). Visual segue `referencias/referencias.md`.
+- Projeto Godot em `poker/` (código e cenas como texto, editáveis direto).
+- Visual: **3D em primeira pessoa**, sala simples e bonecos palito por enquanto; foco na mesa e no poker. Visual original (não copiar jogos existentes).
+- Testes: `Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_tests.gd` — rodar após mexer na lógica.
+- Conferir visual: `Godot_v4.8-stable_win64_console.exe --path poker -- --shot <png> [--reveal]` e olhar a imagem.
+
+## Documentação (atualizar sempre, sem pedir ao usuário)
+- `resumo.md` — estado atual, decisões, próximos passos. Atualizar ao fim de cada etapa.
+- `logs/AAAA-MM-DD.md` — diário: pedido, feito, problemas, decisões.
+- Ao começar uma sessão: ler `resumo.md` e o log mais recente.

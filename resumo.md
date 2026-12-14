@@ -1,0 +1,51 @@
+# Resumo do projeto — Poker (Godot)
+
+_Última atualização: 2026-12-13_
+
+## Estado atual
+Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
+- **Menu inicial**: nome do jogador, Jogar contra bots, Hospedar/Entrar (em breve), Opções, Sair.
+- **Opções** (salvas em `user://settings.cfg`): volumes (geral, música, efeitos, voz), modo de tela e tamanho da janela, sensibilidade do mouse e inverter Y, **desenhar rosto** do boneco, skin das cartas (clássica/preta neon) e cor do verso (vermelho/azul).
+- **Mesa 3D**: você vê pelos olhos do seu boneco (cadeira 0); botão direito + mouse vira a cabeça. Bots viram a cabeça para quem está jogando. Rostos desenhados num quadrado transparente na frente da cabeça.
+- **Cartas na mão**: cada jogador segura as cartas em leque; animação do monte até a mão; no showdown as cartas descem abertas para a mesa; quem desiste devolve ao monte.
+- **Fluxo da mão completo** (PDF seções 3–8): button, blinds, heads-up, ordem de ação, check/bet/call/raise/fold/all-in, aumento mínimo, all-in curto não reabre, side pots, split pot com ficha ímpar à esquerda do button.
+- Fichas 3D com as cores da referência, pote no meio, botão do dealer, placas com nome/fichas/ação.
+- **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
+- **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
+
+## Estrutura
+- `poker/scripts/poker/` — `cards.gd`, `deck.gd`, `hand_evaluator.gd`, `table.gd` (regras da mesa), `bot.gd`, `card_art.gd` (verso gerado por código).
+- `poker/scripts/main.gd` — cena da mesa (montada por código).
+- `poker/scripts/settings.gd` — autoload `Settings`.
+- `poker/scripts/ui/` — `main_menu.gd`, `options_menu.gd`, `face_editor.gd`, `ui_theme.gd`.
+- `poker/scenes/` — `menu.tscn` (inicial), `main.tscn` (mesa).
+- `poker/tests/` — `run_tests.gd`, `run_table_tests.gd`.
+- `prints/` — prints de como o jogo está ficando.
+
+## Decisões
+- Godot 4.8, GDScript, Forward+. 3D em primeira pessoa, bonecos palito, sala simples (foco na mesa).
+- Cartas: frente clássica creme; verso vermelho/azul com padrão próprio; skin preta neon.
+- Texas Hold'em No-Limit, fichas fictícias, blinds 5/10, 1000 fichas iniciais.
+- Multiplayer: host autoritativo; amigos via rede virtual (Tailscale/ZeroTier/Radmin).
+- Voz por proximidade: usar o áudio 3D nativo do Godot + captura de microfone (sem FMOD).
+- O repositório VAMOS (assistente de poker com IA para navegador, Python/TypeScript, MIT) não tem nada de Godot; não usado.
+
+## Pendente de decisão
+- 12 jogadores: duas mesas ou 10 jogando + espectadores (mesa atual: 8 lugares).
+- Fonte própria baixada (licença livre OFL) para substituir as fontes do Windows — precisa de ok para baixar.
+- Publicar builds no GitHub (repositório + Releases).
+
+## Próximos passos
+1. Multiplayer: hospedar/entrar (host + clientes), sincronizar mesa, cabeças e rostos.
+2. Sons (cartas, fichas) e música; depois voz por proximidade.
+3. Arte das cartas (figuras J/Q/K) e melhorias visuais.
+4. Futuro: jukebox; outros jogos de mesa (ver memória "super jogo").
+
+## Atualização 2026-12-13 (tarde)
+- **Jogável:** menu → "Jogar contra bots" (7 bots), "Hospedar mesa" (amigos entram pelo IP, porta 7777, + bots) ou "Entrar" com o IP.
+- Skins de baralho: Clássica ilustrada, Padrão, Cartoon (recortadas das referências), Preta neon. Fichas 5/10/20/50/100/200 com a arte da referência.
+- Estética: clima de bar escuro com lâmpada (inspirado em Buckshot Roulette), render retrô PS1/N64/Dreamcast (pixels 3x + pontilhado, ajustável em Opções); interface "suculenta" inspirada em Balatro. Sempre visual original.
+- Próximos: sons, testar com amigos via Tailscale/Radmin, GitHub (repo privado + Releases), ajustes de visual (mãos segurando cartas, fichas melhores).
+
+- **Entrar com amigos (Radmin):** todos na mesma rede do Radmin; um clica Hospedar mesa (Permitir no firewall); os outros veem a mesa na lista do menu e clicam. Portas: 7777 (jogo) e 7778 (lista de salas).
+- Gameplay: sons, relógio de 30 s, atalhos de teclado, faixa de vitória.

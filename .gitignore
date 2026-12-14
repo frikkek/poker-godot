@@ -1,0 +1,18 @@
+﻿# Godot: cache e arquivos gerados
+.godot/
+*.import.tmp
+/build/
+/export/
+*.translation
+
+# executáveis do Godot (grandes; cada um baixa o seu)
+Godot_*.exe
+*.exe
+*.pck
+
+# Windows / editores
+Thumbs.db
+desktop.ini
+.vscode/
+.claude/
+__pycache__/
