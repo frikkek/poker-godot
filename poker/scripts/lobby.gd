@@ -8,6 +8,9 @@ const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const Jukebox := preload("res://scripts/jukebox.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const Npc := preload("res://scripts/lobby_npc.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const EMOTES := [["acenar", "👋 Acenar"], ["dancar", "💃 Dançar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["flexao", "💪 Músculo"]]
 const GAME_SCENE := "res://scenes/main.tscn"
 const DOMINO_SCENE := "res://scenes/domino.tscn"
 
@@ -28,18 +31,27 @@ var tables: Array = []          # [{pos, game, name}]
 var hint: Label
 var status: Label
 var options: PanelContainer
+var pause_panel: PanelContainer
+var npcs: Array = []
+var held: MeshInstance3D = null    # garrafa na mão
+var wheel: Control                 # roda de emotes (segurar B)
+var wheel_pick := -1
+var wheel_vec := Vector2.ZERO
+var wheel_labels: Array[Label] = []
+const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_environment()
 	_room()
-	_bar(Vector3(-ROOM.x / 2 + 1.2, 0, -3.0))
+	_bar(BAR_AT)
 	_table_spot(Vector3(-3.5, 0, -1.5), "poker", "Poker Texas Hold'em")
 	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
 	_decor()
 	_player()
 	_hud()
+	_spawn_npcs()
 	var args := OS.get_cmdline_user_args()
 	var idx := args.find("--shot")
 	if idx != -1 and idx + 1 < args.size():
@@ -54,6 +66,34 @@ func _ready() -> void:
 			cam_pivot.rotation = Vector3(pitch, yaw, 0)
 		for _f in 30:
 			await get_tree().process_frame
+		if args.has("--pause"):
+			pause_panel.visible = true
+			for _f in 5:
+				await get_tree().process_frame
+		if args.has("--emote"):
+			toon.play_emote(args[args.find("--emote") + 1])
+			for _f in 30:
+				await get_tree().process_frame
+		if args.has("--arms"):
+			toon.arm_pose = [1, 2]
+			set_physics_process(false)
+			for _f in 30:
+				await get_tree().process_frame
+		if args.has("--throw"):   # teste: joga uma garrafa no bicho mais perto e fotografa a queda
+			var n: Node3D = npcs[0]
+			n.global_position = player.global_position + Vector3(0, 0, -3)
+			player.global_position = Vector3(BAR_AT.x + 2.0, 0.05, BAR_AT.z)
+			_grab_bottle()
+			player.global_position = n.global_position + Vector3(0, 0, 3)
+			yaw = 0.0
+			pitch = -0.2
+			cam_pivot.rotation = Vector3(pitch, yaw, 0)
+			await get_tree().physics_frame
+			_throw_bottle()
+			print("alvo ", n.name, " em ", n.global_position, " jogador ", player.global_position)
+			for _f in 40:
+				await get_tree().physics_frame
+			print("caiu? ", n.down, " toon em ", n.toon.global_position)
 		get_viewport().get_texture().get_image().save_png(args[idx + 1])
 		get_tree().quit()
 
@@ -439,27 +479,44 @@ func _toggle_view() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if options != null and options.visible:
+	if pause_panel != null and (pause_panel.visible or options.visible):
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and pause_panel.visible:
+			_close_pause()
+		return
+	if event is InputEventKey and not event.pressed and event.keycode == KEY_B:
+		_close_wheel()
+		return
+	if event is InputEventMouseMotion and wheel != null and wheel.visible:
+		wheel_vec = (wheel_vec + event.relative).limit_length(120.0)
+		_update_wheel()
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 1.0)
 	elif event is InputEventMouseButton and event.pressed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event.button_index == MOUSE_BUTTON_LEFT and held != null and not Input.is_key_pressed(KEY_Q) and not Input.is_key_pressed(KEY_E):
+			_throw_bottle()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_V: _toggle_view()
-			KEY_E: _enter_table()
+			KEY_F:   # interagir: mesa ou garrafa
+				if not _near_table().is_empty():
+					_enter_table()
+				else:
+					_grab_bottle()
+			KEY_B: _open_wheel()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-				options.visible = true
+				pause_panel.visible = true
 
 
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var input := Vector2.ZERO
-	if options == null or not options.visible:
+	if pause_panel == null or not (pause_panel.visible or options.visible):
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 		if Input.is_key_pressed(KEY_A): input.x -= 1
 		if Input.is_key_pressed(KEY_D): input.x += 1
@@ -476,12 +533,213 @@ func _physics_process(delta: float) -> void:
 	cam_pivot.rotation = Vector3(pitch, yaw, 0)
 	if dir.length() > 0.1:   # corpo vira para onde anda (com balancinho)
 		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 10.0)
-		toon.position.y = absf(sin(Time.get_ticks_msec() * 0.012 * speed / WALK)) * 0.06
-	else:
-		toon.position.y = lerpf(toon.position.y, 0.0, delta * 8.0)
+	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
+	# braços estilo Big Walk: Q esquerdo, E direito; com o clique do mesmo lado abre para o lado
+	var q := Input.is_key_pressed(KEY_Q)
+	var e := Input.is_key_pressed(KEY_E)
+	toon.arm_pose[0] = (2 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 1) if q else 0
+	toon.arm_pose[1] = (2 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) else 1) if e else 0
 	# dica perto das mesas
 	var near := _near_table()
-	hint.text = ("[E] Jogar %s" % near.name) if not near.is_empty() else ""
+	hint.text = ("[F] Jogar %s" % near.name) if not near.is_empty() else ""
+	if _near_bar() and held == null:
+		hint.text = "[F] Pegar uma garrafa"
+	elif held != null and hint.text == "":
+		hint.text = "Clique para arremessar a garrafa"
+
+
+# ---------------------------------------------------------------- bichos, garrafas e ragdoll
+
+func _spawn_npcs() -> void:
+	var ids: Array = []
+	for c in Chars.LIST:
+		ids.append(c.id)
+	ids.shuffle()
+	for i in 5:
+		var n := Npc.new()
+		n.position = Vector3(randf_range(-7, 7), 0.05, randf_range(-1, 1))   # longe de onde você nasce
+		add_child(n)
+		n.setup(ids[i], Vector2(ROOM.x / 2 - 3.5, ROOM.y / 2 - 2.5))
+		npcs.append(n)
+
+
+func _near_bar() -> bool:
+	return player.position.x < BAR_AT.x + 2.6 and absf(player.position.z - BAR_AT.z) < 3.2
+
+
+func _bottle_mesh() -> MeshInstance3D:
+	var hue := randf()
+	var glass := _mat(Color.from_hsv(hue, 0.65, 0.55), 0.05)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color.a = 0.85
+	glass.emission_enabled = true
+	glass.emission = Color.from_hsv(hue, 0.7, 0.3)
+	glass.rim_enabled = true
+	var body := CylinderMesh.new()
+	body.top_radius = 0.045
+	body.bottom_radius = 0.05
+	body.height = 0.22
+	var mi := MeshInstance3D.new()
+	mi.mesh = body
+	mi.material_override = glass
+	var neck := CylinderMesh.new()
+	neck.top_radius = 0.015
+	neck.bottom_radius = 0.035
+	neck.height = 0.1
+	var n := MeshInstance3D.new()
+	n.mesh = neck
+	n.material_override = glass
+	n.position = Vector3(0, 0.15, 0)
+	mi.add_child(n)
+	return mi
+
+
+func _grab_bottle() -> void:
+	if held != null or not _near_bar():
+		return
+	held = _bottle_mesh()
+	# 1ª pessoa: aparece na mão, no canto da tela; 3ª pessoa: na mão do boneco
+	camera.add_child(held)
+	held.position = Vector3(0.28, -0.25, -0.55)
+	held.rotation_degrees = Vector3(-20, 0, -15)
+
+
+func _throw_bottle() -> void:
+	var mesh := held
+	held = null
+	var rb := RigidBody3D.new()
+	rb.mass = 0.6
+	rb.contact_monitor = true
+	rb.max_contacts_reported = 4
+	rb.continuous_cd = true
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.05
+	cap.height = 0.3
+	cs.shape = cap
+	rb.add_child(cs)
+	add_child(rb)
+	var fwd := -camera.global_transform.basis.z
+	rb.global_position = mesh.global_position if not third else player.global_position + Vector3(0, 1.5, 0) + fwd * 0.5
+	mesh.reparent(rb, false)
+	mesh.position = Vector3.ZERO
+	rb.add_collision_exception_with(player)
+	rb.linear_velocity = fwd * 15.0 + Vector3(0, 2.0, 0)
+	rb.angular_velocity = Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))
+	rb.set_meta("live", true)   # só o primeiro impacto quebra/derruba (a velocidade já caiu quando o sinal chega)
+	rb.body_entered.connect(func(other: Node):
+		if not is_instance_valid(rb) or not rb.get_meta("live", false):
+			return
+		rb.set_meta("live", false)
+		if other.has_method("knock"):
+			other.knock(fwd * 9.0)
+		_play_at(Sfx.glass(), rb.global_position)
+		_shatter(rb.global_position, mesh.material_override)
+		rb.queue_free())
+	get_tree().create_timer(8.0).timeout.connect(func():
+		if is_instance_valid(rb):
+			rb.queue_free())
+
+
+func _play_at(stream: AudioStream, at: Vector3) -> void:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.bus = "SFX"
+	p.unit_size = 6.0
+	add_child(p)
+	p.global_position = at
+	p.play()
+	p.finished.connect(p.queue_free)
+
+
+# ---------------------------------------------------------------- roda de emotes (segurar B)
+
+func _build_wheel(layer: CanvasLayer) -> void:
+	wheel = Control.new()
+	wheel.set_anchors_preset(Control.PRESET_CENTER)
+	wheel.visible = false
+	wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(wheel)
+	var bg := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.03, 0.04, 0.7)
+	sb.set_corner_radius_all(170)
+	sb.border_color = Color(1, 0.85, 0.4, 0.6)
+	sb.set_border_width_all(3)
+	bg.add_theme_stylebox_override("panel", sb)
+	bg.size = Vector2(340, 340)
+	bg.position = Vector2(-170, -170)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel.add_child(bg)
+	for i in EMOTES.size():
+		var a := -PI / 2 + TAU * i / EMOTES.size()
+		var l := Label.new()
+		l.text = EMOTES[i][1]
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_constant_override("outline_size", 6)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.size = Vector2(130, 30)
+		l.position = Vector2(cos(a), sin(a)) * 120.0 - l.size / 2
+		wheel.add_child(l)
+		wheel_labels.append(l)
+	var c := Label.new()
+	c.text = "solte o B"
+	c.modulate = Color(1, 1, 1, 0.6)
+	c.size = Vector2(100, 24)
+	c.position = Vector2(-50, -12)
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel.add_child(c)
+
+
+func _open_wheel() -> void:
+	wheel_vec = Vector2.ZERO
+	wheel_pick = -1
+	wheel.visible = true
+	_update_wheel()
+
+
+func _update_wheel() -> void:
+	wheel_pick = -1
+	if wheel_vec.length() > 30.0:
+		var a := fposmod(wheel_vec.angle() + PI / 2 + PI / EMOTES.size(), TAU)
+		wheel_pick = int(a / (TAU / EMOTES.size())) % EMOTES.size()
+	for i in wheel_labels.size():
+		wheel_labels[i].scale = Vector2.ONE * (1.25 if i == wheel_pick else 1.0)
+		wheel_labels[i].modulate = Color(1, 0.85, 0.4) if i == wheel_pick else Color(1, 1, 1, 0.85)
+
+
+func _close_wheel() -> void:
+	if wheel == null or not wheel.visible:
+		return
+	wheel.visible = false
+	if wheel_pick != -1:
+		toon.play_emote(EMOTES[wheel_pick][0])
+
+
+## Garrafa quebrando: cacos de vidro que voam e somem.
+func _shatter(at: Vector3, m: Material) -> void:
+	for i in 10:
+		var shard := RigidBody3D.new()
+		shard.mass = 0.05
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.03, 0.01, 0.03)
+		cs.shape = bs
+		shard.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.05, 0.05, 0.01)
+		mi.mesh = pm
+		mi.material_override = m
+		shard.add_child(mi)
+		add_child(shard)
+		shard.global_position = at + Vector3(randf_range(-0.05, 0.05), 0.05, randf_range(-0.05, 0.05))
+		shard.linear_velocity = Vector3(randf_range(-2.5, 2.5), randf_range(1, 3.5), randf_range(-2.5, 2.5))
+		shard.angular_velocity = Vector3(randf(), randf(), randf()) * 15.0
+		var tw := shard.create_tween()
+		tw.tween_interval(2.0)
+		tw.tween_property(mi, "scale", Vector3.ZERO, 0.5)
+		tw.tween_callback(shard.queue_free)
 
 
 func _near_table() -> Dictionary:
@@ -512,12 +770,6 @@ func _enter_table() -> void:
 func _hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var title := Label.new()
-	title.text = "LOBBY  •  WASD andar  •  Shift correr  •  V câmera  •  E jogar  •  Esc menu"
-	title.position = Vector2(16, 12)
-	title.add_theme_font_size_override("font_size", 16)
-	title.modulate = Color(1, 1, 1, 0.75)
-	layer.add_child(title)
 	hint = Label.new()
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -536,15 +788,45 @@ func _hud() -> void:
 	cross.set_anchors_preset(Control.PRESET_CENTER)
 	cross.add_theme_font_size_override("font_size", 28)
 	layer.add_child(cross)
+	_build_wheel(layer)
+	# Esc: pausa com os controles, Opções e Voltar ao menu (nada fica escrito na tela durante o jogo)
+	pause_panel = PanelContainer.new()
+	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	pause_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pause_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pause_panel.visible = false
+	layer.add_child(pause_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.custom_minimum_size = Vector2(420, 0)
+	pause_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Pausa"
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var keys := Label.new()
+	keys.text = "WASD — andar     Shift — correr\nMouse — olhar     V — 1ª / 3ª pessoa\nF — entrar na mesa / pegar garrafa\nClique — arremessar a garrafa\nQ / E — levantar braço esquerdo / direito\nQ + clique esq. / E + clique dir. — abrir o braço\nB (segurar) — roda de emotes\nJ — próxima música da jukebox"
+	keys.add_theme_font_size_override("font_size", 16)
+	box.add_child(keys)
+	for spec in [["Continuar", _close_pause], ["Opções", func():
+			pause_panel.visible = false
+			options.visible = true], ["Voltar ao menu", func():
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			get_tree().change_scene_to_file("res://scenes/menu.tscn")]]:
+		var b := Button.new()
+		b.text = spec[0]
+		b.custom_minimum_size = Vector2(0, 42)
+		b.pressed.connect(spec[1])
+		box.add_child(b)
 	options = OptionsMenu.new()
 	options.visible = false
-	options.closed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	options.closed.connect(func(): pause_panel.visible = true)
 	layer.add_child(options)
-	var back := Button.new()
-	back.text = "Voltar ao menu"
-	back.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	back.position = Vector2(-150, 10)
-	back.pressed.connect(func():
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		get_tree().change_scene_to_file("res://scenes/menu.tscn"))
-	layer.add_child(back)
+
+
+func _close_pause() -> void:
+	pause_panel.visible = false
+	options.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
