@@ -163,3 +163,9 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Salão: mesa em (0, -5) com 8 cadeiras.
 - Testes no total: poker 23, mesa 37, dominó 16, blackjack 22, roleta 24, cartada 28.
 - Próximo: sinuca 3D (8-ball, 1x1/2x2, taco na mão do boneco).
+
+## v0.9.0 (2026-12-14) — Sinuca
+- scripts/sinuca/sinuca_game.gd: física própria em 2D (240 passos/s, atrito, batida elástica, tabelas, 6 caçapas) + regras bola 8 (mesa aberta, grupos lisas/listradas, faltas: branca caiu, não acertou, bateu na do outro, sem tabela; 8 cedo perde; branca volta para a cabeceira). Times: jogadores pares = A, ímpares = B (1x1 ou 2x2, revezando dentro do time). Bicho mira pela bola fantasma com o corte mais reto. tests/run_sinuca_tests.gd (17 testes; bichos terminam 12/12 partidas).
+- scenes/sinuca.tscn + sinuca_main.gd: mesa 3D, bolas rolando, taco + linha-guia + bola fantasma; quem taca fica em pé atrás da branca, fora da mesa, com os braços para a frente (Toon arm_pose 3) e o taco; câmera atrás da branca (V = de cima). Mira: mouse (Shift fino); força: segurar clique/Espaço e soltar. Rede: cliente manda "shoot:ângulo:força"; todos simulam a tacada e o host manda as posições finais (cliente aplica quando a animação acaba).
+- Salão: mesa de sinuca em (0, 5.4). Print: "res://scenes/sinuca.tscn -- --shot f.png --deal|--break [--top]".
+- Os 4 jogos novos pedidos estão feitos. Falta (lista antiga): teclas configuráveis, mais cenário, idiomas PT/EN, decisão dos 12 jogadores, teste real no Radmin, rosto desenhado não aparece para os amigos no salão.
