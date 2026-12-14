@@ -9,7 +9,9 @@ var arm_pivots: Array[Node3D] = []   # [esquerdo, direito] (só em pé)
 var leg_pivots: Array[Node3D] = []
 var elbow_pivots: Array[Node3D] = []
 var knee_pivots: Array[Node3D] = []
-static var _parts := {}   # malhas do corpo (Blender), carregadas uma vez
+static var _parts := {}
+const CHIBI := 0.7      # em pé: tronco e membros mais curtos (cabeça grande, estilo chibi)
+var body_y := 0.45   # malhas do corpo (Blender), carregadas uma vez
 var hand_points: Array[Vector3] = []
 ## Braços estilo Big Walk: 0 = solto, 1 = para cima, 2 = aberto para o lado. [esquerdo, direito]
 var arm_pose := [0, 0]
@@ -50,11 +52,12 @@ func setup(l: Dictionary, lyr: int) -> void:
 	_outline.grow = true
 	_outline.grow_amount = 0.007
 	body = Node3D.new()
-	body.position = Vector3(0, 0.45, 0)
+	body_y = 0.3 if standing else 0.45
+	body.position = Vector3(0, body_y, 0)
 	add_child(body)
 	_build_body()
 	head = Node3D.new()
-	head.position = Vector3(0, 0.6, 0)
+	head.position = Vector3(0, 0.6 * CHIBI + 0.02 if standing else 0.6, 0)
 	body.add_child(head)
 	head_fx = Node3D.new()
 	head.add_child(head_fx)
@@ -239,25 +242,30 @@ func _build_body() -> void:
 		cols["cinto"] = skin.darkened(0.2)
 		cols["botao"] = skin
 		cols["calca"] = skin.darkened(0.35)
-	var torso := _part(body, "tronco", cols, Vector3.ZERO)
+	var trunk: Node3D = body
+	if standing:
+		trunk = Node3D.new()
+		trunk.scale = Vector3(0.95, CHIBI, 0.95)
+		body.add_child(trunk)
+	var torso := _part(trunk, "tronco", cols, Vector3.ZERO)
 	if sp == "hippo":   # um pouco mais largo, mas sem virar bola
 		torso.scale = Vector3(1.12, 1.0, 1.1)
 	if sp == "frog":
-		_ball(body, 0.13, Color(0.86, 0.92, 0.55), Vector3(0, 0.3, -0.06), Vector3(0.95, 1.3, 0.62), false)   # barriga clara
+		_ball(trunk, 0.13, Color(0.86, 0.92, 0.55), Vector3(0, 0.3, -0.06), Vector3(0.95, 1.3, 0.62), false)   # barriga clara
 		for k in 7:   # pintinhas nas costas
 			var a := k * 1.7
-			_ball(body, 0.016, skin.darkened(0.3), Vector3(sin(a) * 0.12, 0.22 + k * 0.045, 0.115), Vector3.ONE, false)
+			_ball(trunk, 0.016, skin.darkened(0.3), Vector3(sin(a) * 0.12, 0.22 + k * 0.045, 0.115), Vector3.ONE, false)
 	if sp == "lion":   # casaco de pele e correntão de ouro
 		for k in 9:
 			var a := PI * (0.15 + 0.7 * k / 8.0)
-			_ball(body, 0.065, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.17, 0.5 - sin(a) * 0.02, -0.03 - sin(a) * 0.1))
+			_ball(trunk, 0.065, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.17, 0.5 - sin(a) * 0.02, -0.03 - sin(a) * 0.1))
 		for k in 9:
 			var a := PI * (0.2 + 0.6 * k / 8.0)
-			_ball(body, 0.016, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.1, 0.47 - sin(a) * 0.12, -0.13), Vector3.ONE, false)
-		_ball(body, 0.032, Color(1.0, 0.82, 0.25), Vector3(0, 0.34, -0.14))
+			_ball(trunk, 0.016, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.1, 0.47 - sin(a) * 0.12, -0.13), Vector3.ONE, false)
+		_ball(trunk, 0.032, Color(1.0, 0.82, 0.25), Vector3(0, 0.34, -0.14))
 	if sp == "tortoise":   # casco nas costas
-		_ball(body, 0.24, Color(0.4, 0.3, 0.15), Vector3(0, 0.32, 0.12), Vector3(1.0, 1.15, 0.65))
-		_ball(body, 0.19, Color(0.55, 0.42, 0.2), Vector3(0, 0.33, 0.17), Vector3(0.95, 1.1, 0.5))
+		_ball(trunk, 0.24, Color(0.4, 0.3, 0.15), Vector3(0, 0.32, 0.12), Vector3(1.0, 1.15, 0.65))
+		_ball(trunk, 0.19, Color(0.55, 0.42, 0.2), Vector3(0, 0.33, 0.17), Vector3(0.95, 1.1, 0.5))
 	for s in [-1.0, 1.0]:
 		var shoulder := Vector3(0.175 * s, 0.46, 0)
 		var elbow := Vector3(0.26 * s, 0.28, -0.14)
@@ -265,8 +273,9 @@ func _build_body() -> void:
 		var ap: Node3D = body        # pai do braço
 		var o := Vector3.ZERO        # origem do pai
 		if standing:   # em pé: pivô no ombro (balança, levanta com Q/E) e no cotovelo (dobra)
-			elbow = Vector3(0.22 * s, 0.25, -0.01)
-			hand = Vector3(0.24 * s, 0.05, -0.04)
+			shoulder = Vector3(0.17 * s, 0.46 * CHIBI, 0)
+			elbow = Vector3(0.2 * s, 0.18, -0.01)
+			hand = Vector3(0.21 * s, 0.04, -0.04)
 			ap = Node3D.new()
 			ap.position = shoulder
 			body.add_child(ap)
@@ -294,19 +303,19 @@ func _build_body() -> void:
 			_part(hp, "luva", cols, hand - ho, hand - ho + (hand - elbow).normalized() * 0.1, 0.1)
 		hand_points.append(hand - o)
 		# pernas e sapatões
-		var hip := Vector3(0.085 * s, 0.08, 0)
+		var hip := Vector3(0.085 * s, 0.08 * (CHIBI if standing else 1.0), 0)
 		if standing:   # pivô no quadril e no joelho
 			var lp := Node3D.new()
 			lp.position = hip
 			body.add_child(lp)
 			leg_pivots.append(lp)
-			_part(lp, "coxa", cols, Vector3.ZERO, Vector3(0.005 * s, -0.26, 0))
+			_part(lp, "coxa", cols, Vector3.ZERO, Vector3(0.005 * s, -0.16, 0))
 			var kp := Node3D.new()
-			kp.position = Vector3(0.005 * s, -0.26, 0)
+			kp.position = Vector3(0.005 * s, -0.16, 0)
 			lp.add_child(kp)
 			knee_pivots.append(kp)
-			_part(kp, "canela", cols, Vector3.ZERO, Vector3(0, -0.26, 0))
-			var sh := _part(kp, "sapato", cols, Vector3(0, -0.27, 0))
+			_part(kp, "canela", cols, Vector3.ZERO, Vector3(0, -0.16, 0))
+			var sh := _part(kp, "sapato", cols, Vector3(0, -0.17, 0))
 			if sp == "frog":
 				sh.scale = Vector3(1.25, 0.6, 1.1)
 		else:   # sentado: coxa para a frente, canela para baixo
@@ -624,7 +633,7 @@ func _animate_standing(delta: float) -> void:
 	# ginga do corpo e da cabeça
 	if not _busy:
 		var bob := absf(sw) * 0.06 * amp
-		body.position.y = lerpf(body.position.y, 0.45 + bob, k)
+		body.position.y = lerpf(body.position.y, body_y + bob, k)
 		body.rotation.z = lerpf(body.rotation.z, sw * 0.08 * amp, k)
 		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp, k)
 		if head_fx != null and emote == "":
@@ -676,9 +685,9 @@ func _emote_body() -> void:
 	match emote:
 		"dancar":
 			body.rotation.y = sin(t * 4.0) * 0.6
-			body.position.y = 0.45 + absf(sin(t * 8.0)) * 0.1
+			body.position.y = body_y + absf(sin(t * 8.0)) * 0.1
 		"comemorar":
-			body.position.y = 0.45 + absf(sin(t * 7.0)) * 0.18
+			body.position.y = body_y + absf(sin(t * 7.0)) * 0.18
 		"facepalm", "pensar":
 			if head_fx != null:
 				head_fx.rotation.x = 0.3
@@ -723,12 +732,12 @@ func _hop(height: float, stretch: float, spin := false) -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
 	_squash_to(tw, 0.75, 0.08)   # agacha antes de pular
 	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "position:y", 0.45 + height, 0.16)
+	tw.tween_property(body, "position:y", body_y + height, 0.16)
 	tw.parallel().tween_property(body, "scale", Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch)), 0.16)
 	if spin:
 		tw.parallel().tween_property(head_fx, "rotation:y", TAU, 0.45).from(0.0)
 	tw.set_ease(Tween.EASE_IN)
-	tw.tween_property(body, "position:y", 0.45, 0.14)
+	tw.tween_property(body, "position:y", body_y, 0.14)
 	_squash_to(tw, 0.7, 0.06)    # amassa ao cair
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "scale", Vector3.ONE, 0.45)
@@ -848,12 +857,12 @@ func _win() -> void:
 	for k in 2:
 		_squash_to(tw, 0.75, 0.07)
 		tw.set_ease(Tween.EASE_OUT)
-		tw.tween_property(body, "position:y", 0.45 + 0.3, 0.18)
+		tw.tween_property(body, "position:y", body_y + 0.3, 0.18)
 		tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.3, 0.85), 0.18)
 		if k == 1:
 			tw.parallel().tween_property(body, "rotation:y", TAU, 0.36).from(0.0)
 		tw.set_ease(Tween.EASE_IN)
-		tw.tween_property(body, "position:y", 0.45, 0.16)
+		tw.tween_property(body, "position:y", body_y, 0.16)
 	_squash_to(tw, 0.7, 0.06)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "scale", Vector3.ONE, 0.5)

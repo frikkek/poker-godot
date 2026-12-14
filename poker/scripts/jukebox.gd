@@ -18,6 +18,9 @@ var tubes: Array[StandardMaterial3D] = []
 var glow: OmniLight3D
 var label: Label3D
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
+static var _resume_index := -1     # a música continua de onde parou ao trocar de cena (salão ↔ mesa)
+static var _resume_pos := 0.0
+static var _cache := {}             # músicas já carregadas (não lê o arquivo de novo)
 var _beat := 0.0
 var _t := 0.0
 
@@ -26,7 +29,7 @@ func _ready() -> void:
 	_build()
 	player = AudioStreamPlayer3D.new()
 	player.bus = "Music"
-	player.unit_size = 7.0
+	player.unit_size = 25.0   # ouve bem em qualquer lugar da sala
 	player.max_db = 3.0
 	player.position = Vector3(0, 0.6, 0.2)
 	add_child(player)
@@ -34,9 +37,12 @@ func _ready() -> void:
 	_setup_spectrum()
 	tracks = find_tracks()
 	if not tracks.is_empty():
-		next_track()
-	else:
-		_set_title("Ponha músicas na pasta \"musicas\"")
+		if _resume_index >= 0 and _resume_index < tracks.size():
+			index = _resume_index - 1
+			next_track()
+			player.seek(_resume_pos)
+		else:
+			next_track()
 
 
 static func music_dirs() -> Array[String]:
@@ -77,7 +83,10 @@ func next_track() -> void:
 		return
 	for tries in tracks.size():
 		index = (index + 1) % tracks.size()
-		var s := load_track(tracks[index])
+		if not _cache.has(tracks[index]):
+			_cache.clear()   # guarda só a atual (mp3 grande ocupa memória)
+			_cache[tracks[index]] = load_track(tracks[index])
+		var s: AudioStream = _cache[tracks[index]]
 		if s != null:
 			if s is AudioStreamMP3:
 				(s as AudioStreamMP3).loop = false
@@ -350,3 +359,8 @@ func _build() -> void:
 	label.modulate = Color(1, 0.9, 0.6)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
+
+func _exit_tree() -> void:
+	if player != null and player.playing:
+		_resume_index = index
+		_resume_pos = player.get_playback_position()

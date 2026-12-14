@@ -111,3 +111,13 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 ## v0.4.2 (2026-12-14)
 - Corpo novo e simples para todos (tools/blender_corpo.py → assets/models/corpo_*.glb): tronco liso camisa/calça, braços e pernas de tubo com cotovelo e joelho que dobram ao andar, mão de bolinha, pé redondo. A cor de cada material vem do personagem (toon.gd _part).
 - Salão: luz das mesas macia (ângulo maior, borda suave, sombra em penumbra, luz de preenchimento embaixo da mesa, neblina mais fraca).
+
+## v0.5.0 (2026-12-14) — mundo
+- Menu simplificado: só "Criar mundo" + lista de mundos na rede + IP. Criar mundo = hospedar o lobby (Net.start_group("lobby")); amigos entram e andam juntos.
+- Lobby em rede (net.gd: lobby_send/_lb_up, lobby_broadcast/_lb_down 15x/s, roster, eventos "throw"/"knock"/"table"/"ready"). Bichos simulados no host; clientes têm fantoches (lobby_npc.puppet). Garrafas simuladas em cada PC; queda dos bichos decidida pelo host. Amigos na camada 4 (não se empurram).
+- F na mesa (qualquer um) → host leva todo mundo: Net.start_group(jogo) avisa (_go), fecha e reabre; clientes reconectam sozinhos no mesmo IP. Host saindo da mesa volta todos ao lobby.
+- Voz no mundo (som 3D da cabeça do amigo) + indicador do microfone no canto. Na mesa já existia. Dominó ainda sem voz.
+- Tela cheia sem borda por padrão (F11 / Alt+Enter alterna); chave salva "window_mode2".
+- Jukebox: continua a música entre cenas, unit_size 25 (ouve na sala toda), cache do mp3.
+- Bonecos em pé chibi (toon.CHIBI 0.7: tronco/membros curtos); sentados iguais.
+- Testar: host "-- --world-auto" + cliente "-- --join-auto 127.0.0.1 [--ask-table]"; "--fake-voice --voice-log" mede a voz.

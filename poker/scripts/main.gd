@@ -490,6 +490,10 @@ func _human(action: String, amount := 0) -> void:
 
 
 func _leave_to_menu() -> void:
+	if Net.world and Net.is_host():   # mundo: o host volta ao salão e leva os amigos
+		Net.start_group("lobby")
+		return
+	Net.world = false
 	Net.leave()
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
