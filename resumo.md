@@ -121,3 +121,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Jukebox: continua a música entre cenas, unit_size 25 (ouve na sala toda), cache do mp3.
 - Bonecos em pé chibi (toon.CHIBI 0.7: tronco/membros curtos); sentados iguais.
 - Testar: host "-- --world-auto" + cliente "-- --join-auto 127.0.0.1 [--ask-table]"; "--fake-voice --voice-log" mede a voz.
+
+## O que falta (pedidos do usuário, 2026-12-14)
+1. Teclas configuráveis (keybinds) e mais cenários (etapa 2).
+2. Jogos novos (etapa 3): blackjack, roleta, jogo de cartas próprio estilo UNO (até 8), sinuca 3D (bola 8, 1x1 ou 2x2, boneco segurando o taco).
+3. Idiomas PT/EN com 3 seletores (etapa 4).
+4. Mais de 10 pessoas: duas mesas ou espectadores (decisão pendente).
+5. Testar mundo + voz pelo Radmin com um amigo de verdade (só testado no mesmo PC). Voz do dominó já existia no código; teste automático não conclusivo.
+6. Detalhes do mundo: rosto desenhado (boneco "Você") não aparece para os amigos no salão; garrafada no amigo só dá susto (sem ragdoll de jogador); bonecos sentados não estão chibi.
