@@ -36,10 +36,12 @@ var input_device := "Default"    # microfone
 var mic_gain := 1.0              # 1 = normal; até 3 = 300%
 var mic_mouth := true      # a boca do seu boneco mexe com o microfone
 const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
+const VOICE_MODES := ["Resmungo (sons)", "Falada (voz do computador)"]
 var hat := ""               # chapéu escolhido (Chars.HATS)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var talk_level := 1        # quanto os bichos do clube falam
+var bot_voice := 1         # 0 resmungo; 1 voz falada (TTS do sistema, tom engraçado por bicho)
 # torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
 const FELT_NAMES := ["Verde clássico", "Vermelho cassino", "Azul noturno", "Roxo do clube"]
 const FELT_COLORS := [Color(0.08, 0.38, 0.16), Color(0.5, 0.08, 0.1), Color(0.08, 0.2, 0.45), Color(0.3, 0.1, 0.42)]
@@ -147,6 +149,7 @@ func load_settings() -> void:
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
 	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	bot_voice = cfg.get_value("game", "bot_voice", bot_voice)
 	character = str(cfg.get_value("player", "character", character))
 	hat = str(cfg.get_value("player", "hat", hat))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
@@ -179,6 +182,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
 	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("game", "bot_voice", bot_voice)
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "hat", hat)
 	cfg.set_value("game", "felt_color", felt_color)

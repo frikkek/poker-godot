@@ -14,6 +14,7 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const BotVoice := preload("res://scripts/bot_voice.gd")
+const Fala := preload("res://scripts/fala.gd")
 const VoiceCodec := preload("res://scripts/voice_codec.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -2264,7 +2265,7 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 	var syll := clampi(text.length() / 4, 2, 10)
 	t.talk(syll * 0.11)
 	var pitch: float = Chars.by_id(str(looks[seat])).get("pitch", 1.0)
-	BotVoice.speak(self, pitch, syll * 0.11)
+	Fala.speak(self, text, pitch, syll * 0.11)
 
 
 ## Host/solo: decide a fala (pela "conversa dos bichos") e manda para todos.

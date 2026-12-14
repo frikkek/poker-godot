@@ -1,7 +1,8 @@
 """Gera os móveis do salão no Blender (formas macias: bevel + subdivisão + sombreamento suave).
 
 Uso (sem abrir a janela):
-  "G:/SteamLibrary/steamapps/common/Blender/blender.exe" -b -P tools/blender_modelos.py
+  "G:/SteamLibrary/steamapps/common/Blender/blender.exe" -b -P tools/blender_modelos.py [-- nome1 nome2 ...]
+  (sem nomes = gera todos)
 Saída: poker/assets/models/<nome>.glb (o Godot importa sozinho).
 Tudo desenhado aqui por código: modelos próprios do jogo.
 """
@@ -143,20 +144,31 @@ MARBLE = mat("marmore", (0.9, 0.88, 0.84), 0.25)
 def mesa_poker():
     clear()
     sx = 1.3   # mesa oval
-    top = cyl(1.0, 0.05, (0, 0, 0.82), FELT, verts=64)
+    top = cyl(1.0, 0.05, (0, 0, 0.82), FELT, verts=96)
     top.scale = (sx, 1, 1)
-    rail = torus(1.08, 0.1, (0, 0, 0.84), LEATHER, scale=(sx * 0.98, 1, 1.0))   # borda acolchoada
-    rail.scale = (1.0, 1.0, 0.75)
-    apron = cyl(1.12, 0.12, (0, 0, 0.72), WOOD, verts=64, bevel=0.03)          # saia de madeira
+    # pista de madeira entre o feltro e a borda (onde ficam as fichas)
+    race = torus(0.99, 0.05, (0, 0, 0.845), WOOD_L, scale=(sx * 0.995, 1, 0.25))
+    rail = torus(1.08, 0.1, (0, 0, 0.86), LEATHER, scale=(sx * 0.98, 1, 1.0))   # borda acolchoada
+    rail.scale = (1.0, 1.0, 0.72)
+    stitch = torus(1.08, 0.004, (0, 0, 0.93), mat("costura", (0.85, 0.7, 0.45), 0.6), scale=(sx * 0.98, 1, 1))
+    apron = cyl(1.12, 0.12, (0, 0, 0.72), WOOD, verts=96, bevel=0.03)          # saia de madeira
     apron.scale = (sx * 0.985, 1, 1)
-    trim = torus(1.13, 0.015, (0, 0, 0.66), BRASS, scale=(sx * 0.985, 1, 1))
-    # pé torneado com base larga
+    torus(1.13, 0.015, (0, 0, 0.66), BRASS, scale=(sx * 0.985, 1, 1))
+    torus(1.13, 0.01, (0, 0, 0.78), BRASS, scale=(sx * 0.985, 1, 1))
+    # porta-copos de latão embutidos na borda (um por lugar)
+    for i in range(6):
+        a = 2 * math.pi * i / 6 + math.pi / 6
+        x, y = math.cos(a) * 1.08 * sx * 0.98, math.sin(a) * 1.08
+        cyl(0.045, 0.03, (x, y, 0.93), BRASS, verts=24)
+        cyl(0.036, 0.032, (x, y, 0.935), mat("fundo_copo", (0.05, 0.04, 0.04), 0.4), verts=24)
+    # pé torneado com base larga e anel de latão
     lathe([(0.05, 0.0), (0.55, 0.0), (0.58, 0.03), (0.5, 0.08), (0.22, 0.14), (0.16, 0.25), (0.2, 0.4),
            (0.14, 0.55), (0.18, 0.62), (0.35, 0.66), (0.05, 0.67)], (0, 0, 0), WOOD)
+    torus(0.19, 0.015, (0, 0, 0.4), BRASS)
+    torus(0.56, 0.012, (0, 0, 0.03), BRASS)
     # linha dourada no feltro
     torus(0.78, 0.008, (0, 0, 0.848), mat("linha", (0.95, 0.8, 0.3), 0.4, emit=0.4), scale=(sx, 1, 0.3))
     export("mesa_poker")
-
 
 def mesa_domino():
     clear()
@@ -175,20 +187,27 @@ def mesa_domino():
 def cadeira():
     clear()
     box((0.48, 0.46, 0.1), (0, 0, 0.47), VELVET, 0.045, 6)       # assento estofado
-    seat_frame = box((0.5, 0.48, 0.05), (0, 0, 0.41), WOOD, 0.02)
-    # encosto curvado
+    box((0.5, 0.48, 0.05), (0, 0, 0.41), WOOD, 0.02)
+    box((0.52, 0.5, 0.012), (0, 0, 0.385), BRASS, 0.004)          # filete de latão
+    # encosto curvado com capitonê (botões)
     back = box((0.46, 0.08, 0.52), (0, 0.22, 0.8), VELVET, 0.035, 5)
     bend = back.modifiers.new("curva", "SIMPLE_DEFORM")
     bend.deform_method = "BEND"
     bend.angle = math.radians(35)
     bend.deform_axis = "Z"
-    frame = torus(0.27, 0.022, (0, 0.25, 0.84), WOOD, rot=(math.pi / 2, 0, 0), scale=(0.95, 1.15, 1))
+    for row in range(2):
+        for col in range(3):
+            ball(0.012, (-0.12 + col * 0.12 + (0.06 if row else 0) - (0.03 if row else 0), 0.175, 0.72 + row * 0.15), BRASS)
+    torus(0.27, 0.022, (0, 0.25, 0.84), WOOD, rot=(math.pi / 2, 0, 0), scale=(0.95, 1.15, 1))
+    ball(0.03, (0, 0.25, 1.15), BRASS)                              # pinha no topo
     for x in [-1, 1]:
         for y in [-1, 1]:
-            cyl(0.025, 0.4, (x * 0.2, y * 0.19, 0.2), WOOD, r2=0.018)
-            ball(0.022, (x * 0.2, y * 0.19, 0.01), BRASS)
+            # pé torneado (curvinhas) com ponteira de latão
+            lathe([(0.0, 0.0), (0.022, 0.0), (0.026, 0.03), (0.018, 0.08), (0.024, 0.16), (0.016, 0.24),
+                   (0.026, 0.32), (0.03, 0.38), (0.0, 0.39)], (x * 0.2, y * 0.19, 0.0), WOOD, steps=20)
+            ball(0.024, (x * 0.2, y * 0.19, 0.01), BRASS)
+        cyl(0.012, 0.36, (x * 0.2, 0, 0.12), WOOD, rot=(math.pi / 2, 0, 0))   # travessa
     export("cadeira")
-
 
 def poltrona():
     clear()
@@ -299,8 +318,6 @@ def estatua():
     export("estatua")
 
 
-for f in [mesa_poker, mesa_domino, cadeira, poltrona, balcao, banqueta, luminaria, lustre, luminaria_mesa, vaso_planta, estatua]:
-    f()
 def cortina():
     """Painel de veludo 4 m x 4 m: dobras irregulares, barra que arrasta no chão e bandô com franja dourada."""
     clear()
@@ -339,6 +356,240 @@ def cortina():
         ball(0.06, (s * (W / 2 + 0.1), 0.1, H + 0.05), BRASS)
     export("cortina")
 
+# ---------------------------------------------------------------- ajudantes extras
 
-cortina()
-print("pronto")
+def tube(path, r, m, sides=16, closed=False, scale_z=1.0):
+    """Tubo ao longo de uma linha de pontos 3D (bordas acolchoadas, frisos)."""
+    me = bpy.data.meshes.new("tubo")
+    verts, faces = [], []
+    n = len(path)
+    for i, p in enumerate(path):
+        a = path[(i - 1) % n] if (closed or i > 0) else p
+        b = path[(i + 1) % n] if (closed or i < n - 1) else p
+        tx, ty = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(tx, ty) or 1.0
+        nx, ny = ty / L, -tx / L   # normal "para fora" no plano
+        for s in range(sides):
+            ang = 2 * math.pi * s / sides
+            c, sn = math.cos(ang), math.sin(ang)
+            verts.append((p[0] + nx * c * r, p[1] + ny * c * r, p[2] + sn * r * scale_z))
+    last = n if closed else n - 1
+    for i in range(last):
+        i2 = (i + 1) % n
+        for s in range(sides):
+            s2 = (s + 1) % sides
+            faces.append((i * sides + s, i * sides + s2, i2 * sides + s2, i2 * sides + s))
+    me.from_pydata(verts, [], faces)
+    me.update()
+    o = bpy.data.objects.new("tubo", me)
+    bpy.context.collection.objects.link(o)
+    return finish(o, m)
+
+
+def slab(points, z, thick, m, bevel=0.01):
+    """Placa com o contorno de uma lista de pontos (x, y), espessura para baixo."""
+    me = bpy.data.meshes.new("placa")
+    me.from_pydata([(x, y, z) for (x, y) in points], [], [list(range(len(points)))])
+    me.update()
+    o = bpy.data.objects.new("placa", me)
+    bpy.context.collection.objects.link(o)
+    sol = o.modifiers.new("espessura", "SOLIDIFY")
+    sol.thickness = thick
+    return finish(o, m, bevel, 2)
+
+
+def turned_leg(loc, h, m, r=0.06):
+    """Pé torneado de mesa (perfil com bolachas e cintura)."""
+    k = h / 0.7
+    lathe([(0.0, 0.0), (r * 1.2, 0.0), (r * 1.3, 0.04 * k), (r * 0.8, 0.1 * k), (r * 1.25, 0.2 * k), (r * 0.7, 0.32 * k),
+           (r * 0.9, 0.45 * k), (r * 0.65, 0.55 * k), (r * 1.1, 0.64 * k), (r * 1.15, 0.7 * k), (0.0, 0.7 * k)], loc, m, steps=24)
+
+
+def ellipse(rx, ry, a0, a1, n, z=0.0, cy=0.0):
+    return [(math.cos(a0 + (a1 - a0) * i / (n - 1)) * rx, cy + math.sin(a0 + (a1 - a0) * i / (n - 1)) * ry, z) for i in range(n)]
+
+
+RED = mat("vermelho_roleta", (0.6, 0.05, 0.05), 0.35, coat=0.6)
+BLACK = mat("preto_roleta", (0.03, 0.03, 0.03), 0.35, coat=0.6)
+GREEN0 = mat("verde_zero", (0.05, 0.4, 0.15), 0.35)
+CHIP_COLS = [mat("ficha_%d" % i, c, 0.4) for i, c in enumerate([(0.85, 0.1, 0.1), (0.1, 0.25, 0.8), (0.1, 0.5, 0.2), (0.05, 0.05, 0.05), (0.9, 0.9, 0.85)])]
+
+
+# ---------------------------------------------------------------- mesas novas
+
+def mesa_blackjack():
+    """Meia-lua: jogadores no lado curvo (-Y no Blender = +Z no Godot), banca no lado reto."""
+    clear()
+    rx, ry, cy = 1.3, 1.05, 0.35
+    arc = [(p[0], p[1]) for p in ellipse(rx, ry, math.pi, 2 * math.pi, 48, cy=cy)]
+    slab(arc, 0.84, 0.05, FELT, 0.005)
+    slab([(p[0] * 1.06, cy + (p[1] - cy) * 1.08) for p in arc], 0.8, 0.12, WOOD, 0.02)
+    tube(ellipse(rx * 1.02, ry * 1.04, math.pi, 2 * math.pi, 48, 0.87, cy), 0.075, LEATHER, scale_z=0.7)
+    tube(ellipse(rx * 1.02, ry * 1.04, math.pi, 2 * math.pi, 48, 0.925, cy), 0.004, mat("costura", (0.85, 0.7, 0.45), 0.6))
+    box((rx * 2.1, 0.16, 0.08), (0, cy + 0.02, 0.86), WOOD, 0.02)      # lado da banca
+    # rack de fichas da banca: caixinha com fileiras coloridas
+    box((0.7, 0.16, 0.05), (0, cy - 0.1, 0.87), WOOD_L, 0.01)
+    for i in range(10):
+        cyl(0.025, 0.12, (-0.3 + i * 0.066, cy - 0.1, 0.9), CHIP_COLS[i % 5], rot=(math.pi / 2, 0, 0), verts=20)
+    # sapato de cartas
+    box((0.14, 0.22, 0.09), (0.55, cy - 0.1, 0.9), mat("sapato", (0.08, 0.06, 0.05), 0.3, coat=0.8), 0.015)
+    # marcas das apostas no feltro (círculos dourados)
+    for k in range(5):
+        a = math.pi + math.pi * (k + 0.5) / 5
+        torus(0.07, 0.004, (math.cos(a) * rx * 0.72, cy + math.sin(a) * ry * 0.72, 0.846), mat("linha", (0.95, 0.8, 0.3), 0.4, emit=0.4))
+    for x in [-0.9, 0.9]:
+        turned_leg((x, cy - 0.35, 0), 0.75, WOOD)
+    turned_leg((0, cy - 0.8, 0), 0.75, WOOD)
+    turned_leg((0, cy + 0.0, 0), 0.75, WOOD)
+    export("mesa_blackjack")
+
+
+def mesa_roleta():
+    """Roda de verdade numa ponta e o tabuleiro de números na outra."""
+    clear()
+    L, Wd = 2.5, 1.3
+    box((L, Wd, 0.05), (0, 0, 0.82), FELT, 0.01)
+    box((L + 0.1, Wd + 0.1, 0.12), (0, 0, 0.74), WOOD, 0.03)
+    path = [(-L / 2, -Wd / 2, 0.87), (L / 2, -Wd / 2, 0.87), (L / 2, Wd / 2, 0.87), (-L / 2, Wd / 2, 0.87)]
+    pts = []
+    for i in range(4):   # contorno com cantos arredondados
+        a, b = path[i], path[(i + 1) % 4]
+        for s in range(8):
+            t = s / 8
+            pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0.87))
+    tube(pts, 0.065, LEATHER, closed=True, scale_z=0.7)
+    # roda: bacia de madeira, cone de números e torre de latão
+    wx = -L / 2 + 0.55
+    lathe([(0.0, 0.0), (0.5, 0.0), (0.52, 0.06), (0.48, 0.12), (0.44, 0.1), (0.36, 0.07), (0.0, 0.07)], (wx, 0, 0.84), WOOD_L)
+    for i in range(37):
+        a = 2 * math.pi * i / 37
+        m = GREEN0 if i == 0 else (RED if i % 2 else BLACK)
+        box((0.05, 0.075, 0.012), (wx + math.cos(a) * 0.3, math.sin(a) * 0.3, 0.92), m, 0.002, rot=(0, 0, a))
+    cyl(0.22, 0.03, (wx, 0, 0.92), WOOD, verts=48)
+    lathe([(0.0, 0.0), (0.06, 0.0), (0.03, 0.05), (0.015, 0.14), (0.03, 0.16), (0.0, 0.2)], (wx, 0, 0.93), BRASS, steps=24)
+    for i in range(4):
+        a = math.pi / 2 * i
+        cyl(0.008, 0.18, (wx + math.cos(a) * 0.09, math.sin(a) * 0.09, 1.04), BRASS, rot=(0, math.pi / 2, a), verts=8)
+    ball(0.012, (wx + 0.38, 0.1, 0.935), MARBLE)   # bolinha
+    # tabuleiro: 12 x 3 casinhas + zero
+    gx0 = -0.25
+    for c in range(12):
+        for r in range(3):
+            n = c * 3 + (3 - r)
+            red_nums = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+            box((0.105, 0.16, 0.004), (gx0 + c * 0.115, -0.2 + r * 0.17, 0.846), RED if n in red_nums else BLACK, 0.002)
+    box((0.1, 0.5, 0.004), (gx0 - 0.11, -0.03, 0.846), GREEN0, 0.002)
+    for x in [-L / 2 + 0.25, L / 2 - 0.25]:
+        for y in [-Wd / 2 + 0.2, Wd / 2 - 0.2]:
+            turned_leg((x, y, 0), 0.68, WOOD)
+    export("mesa_roleta")
+
+
+def mesa_sinuca():
+    clear()
+    L, Wd = 2.24, 1.12   # área de jogo (igual à física do jogo)
+    box((L, Wd, 0.04), (0, 0, 0.79), FELT, 0.004)
+    cush = mat("tabela", (0.04, 0.26, 0.11), 0.9)
+    rail_w = 0.07
+    for s in [-1, 1]:   # tabelas verdes (com folga nas caçapas)
+        for half in [-1, 1]:
+            box((L / 2 - 0.12, rail_w, 0.05), (half * L / 4, s * (Wd / 2 + rail_w / 2), 0.83), cush, 0.015)
+        box((rail_w, Wd - 0.14, 0.05), (s * (L / 2 + rail_w / 2), 0, 0.83), cush, 0.015)
+    fw = 0.15
+    ow, oh = L + 2 * (rail_w + fw), Wd + 2 * (rail_w + fw)
+    for s in [-1, 1]:   # madeira em volta, com losangos de madrepérola
+        box((ow, fw, 0.07), (0, s * (oh / 2 - fw / 2), 0.83), WOOD, 0.025, 4)
+        box((fw, oh, 0.07), (s * (ow / 2 - fw / 2), 0, 0.83), WOOD, 0.025, 4)
+        for k in range(1, 8):
+            if k == 4:
+                continue
+            ball(0.012, (-L / 2 + L * k / 8, s * (oh / 2 - fw / 2), 0.866), MARBLE, (1, 1, 0.25))
+        for k in [1, 2, 3]:
+            ball(0.012, (s * (ow / 2 - fw / 2), -Wd / 2 + Wd * k / 4, 0.866), MARBLE, (1, 1, 0.25))
+    box((ow - 0.06, oh - 0.06, 0.2), (0, 0, 0.67), WOOD, 0.03, 4)           # saia
+    box((ow - 0.02, oh - 0.02, 0.015), (0, 0, 0.565), BRASS, 0.005)
+    # caçapas: aro de couro e "rede" escura
+    for x in [-L / 2, 0, L / 2]:
+        for y in [-Wd / 2, Wd / 2]:
+            px = x + (0.02 if x > 0 else (-0.02 if x < 0 else 0))
+            py = y + (0.02 if y > 0 else -0.02)
+            torus(0.065, 0.018, (px, py, 0.858), LEATHER)
+            cyl(0.062, 0.14, (px, py, 0.76), mat("cacapa", (0.02, 0.02, 0.02), 1.0), verts=24, r2=0.04)
+    for x in [-ow / 2 + 0.16, 0, ow / 2 - 0.16]:
+        for y in [-oh / 2 + 0.14, oh / 2 - 0.14]:
+            turned_leg((x, y, 0), 0.57, WOOD, 0.075)
+    export("mesa_sinuca")
+
+
+def mesa_cartada():
+    """Mesa redonda grande para 8, com anel colorido (as 4 cores do jogo) no feltro."""
+    clear()
+    cyl(1.15, 0.05, (0, 0, 0.82), FELT, verts=96)
+    torus(1.18, 0.09, (0, 0, 0.86), LEATHER, scale=(1, 1, 0.75))
+    torus(1.18, 0.004, (0, 0, 0.928), mat("costura", (0.85, 0.7, 0.45), 0.6))
+    cyl(1.22, 0.12, (0, 0, 0.73), WOOD, verts=96, bevel=0.03)
+    torus(1.22, 0.013, (0, 0, 0.67), BRASS)
+    cols = [(0.9, 0.55, 0.1), (0.55, 0.2, 0.7), (0.1, 0.55, 0.6), (0.8, 0.15, 0.2)]
+    for i in range(4):   # anel com 4 arcos coloridos
+        a0 = math.pi / 2 * i
+        tube(ellipse(0.55, 0.55, a0 + 0.05, a0 + math.pi / 2 - 0.05, 16, 0.848), 0.02, mat("cor_cartada_%d" % i, cols[i], 0.4, emit=0.3), scale_z=0.25)
+    lathe([(0.05, 0.0), (0.5, 0.0), (0.52, 0.03), (0.42, 0.08), (0.2, 0.14), (0.15, 0.3), (0.19, 0.45),
+           (0.13, 0.58), (0.3, 0.66), (0.05, 0.67)], (0, 0, 0), WOOD)
+    export("mesa_cartada")
+
+
+# ---------------------------------------------------------------- salão maior
+
+def coluna():
+    """Coluna clássica: base, fuste com caneluras e capitel dourado (4,2 m)."""
+    clear()
+    lathe([(0.0, 0.0), (0.42, 0.0), (0.42, 0.12), (0.36, 0.16), (0.36, 0.22), (0.3, 0.26), (0.0, 0.26)], (0, 0, 0), MARBLE)
+    lathe([(0.0, 0.26), (0.27, 0.26), (0.25, 3.7), (0.0, 3.7)], (0, 0, 0), mat("marmore_vinho", (0.4, 0.08, 0.08), 0.3, coat=0.8), steps=48)
+    for i in range(16):   # caneluras (frisos dourados)
+        a = 2 * math.pi * i / 16
+        cyl(0.012, 3.4, (math.cos(a) * 0.262, math.sin(a) * 0.262, 1.98), BRASS, verts=8)
+    lathe([(0.0, 3.7), (0.3, 3.7), (0.36, 3.8), (0.44, 3.95), (0.46, 4.05), (0.44, 4.2), (0.0, 4.2)], (0, 0, 0), BRASS)
+    torus(0.27, 0.03, (0, 0, 0.3), BRASS)
+    export("coluna")
+
+
+def sofa():
+    clear()
+    L = 2.0
+    box((L, 0.85, 0.3), (0, 0, 0.28), VELVET, 0.08, 6)
+    for k in range(3):   # almofadas do assento
+        box((L / 3 - 0.04, 0.68, 0.13), (-L / 3 + k * L / 3, -0.06, 0.49), VELVET, 0.06, 6)
+    box((L, 0.22, 0.55), (0, 0.33, 0.62), VELVET, 0.09, 6)
+    for row in range(2):
+        for col in range(9):
+            ball(0.016, (-0.84 + col * 0.21 + (0.105 if row else 0), 0.215, 0.58 + row * 0.18), BRASS)
+    for x in [-1, 1]:
+        box((0.16, 0.85, 0.32), (x * (L / 2 + 0.02), 0, 0.5), VELVET, 0.06, 6)
+        cyl(0.12, 0.85, (x * (L / 2 + 0.03), 0, 0.68), VELVET, rot=(math.pi / 2, 0, 0), bevel=0.04)
+        for y in [-1, 1]:
+            ball(0.045, (x * (L / 2 - 0.05), y * 0.33, 0.07), WOOD, (1, 1, 1.4))
+    export("sofa")
+
+
+def mesinha():
+    clear()
+    lathe([(0.0, 0.48), (0.5, 0.48), (0.52, 0.5), (0.5, 0.53), (0.0, 0.53)], (0, 0, 0), MARBLE, steps=64)
+    torus(0.51, 0.012, (0, 0, 0.5), BRASS)
+    lathe([(0.0, 0.0), (0.25, 0.0), (0.2, 0.05), (0.05, 0.1), (0.04, 0.3), (0.07, 0.45), (0.0, 0.48)], (0, 0, 0), BRASS, steps=32)
+    # copos e um baralho em cima
+    for i, (x, y) in enumerate([(0.2, 0.1), (-0.15, 0.2)]):
+        lathe([(0.0, 0.0), (0.035, 0.0), (0.04, 0.09), (0.036, 0.09), (0.03, 0.005), (0.0, 0.005)], (x, y, 0.53), mat("vidro", (0.8, 0.9, 1.0), 0.05), steps=20)
+    box((0.09, 0.13, 0.025), (-0.1, -0.15, 0.545), mat("baralho", (0.7, 0.1, 0.12), 0.5), 0.004)
+    export("mesinha")
+
+
+ALL = [mesa_poker, mesa_domino, cadeira, poltrona, balcao, banqueta, luminaria, lustre, luminaria_mesa, vaso_planta,
+       estatua, cortina, mesa_blackjack, mesa_roleta, mesa_sinuca, mesa_cartada, coluna, sofa, mesinha]
+
+if __name__ == "__main__":
+    import sys
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for fn in ALL:
+        if not wanted or fn.__name__ in wanted:
+            fn()
+    print("pronto")

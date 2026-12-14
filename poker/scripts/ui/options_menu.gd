@@ -142,6 +142,7 @@ func _ready() -> void:
 		if Settings.felt_unlocked(i):
 			Settings.felt_color = i)
 	_choice(box, "Conversa dos bichos", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)
+	_choice(box, "Voz dos bichos", Settings.VOICE_MODES, Settings.bot_voice, func(i): Settings.bot_voice = i)
 
 	visibility_changed.connect(_center)
 	_center.call_deferred()
