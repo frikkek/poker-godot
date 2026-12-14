@@ -181,6 +181,9 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.12.1 (2026-12-14) — atualização consertada e nome novo do .exe
+- Bug: o jogo se achava sempre na 0.6.0 (config/version nunca foi aumentado desde a v0.6.0), então pedia atualização sem parar. Agora config/version = 0.12.1. **Toda versão nova precisa aumentar config/version em poker/project.godot.**
+- O executável agora se chama **PorCaria.exe**. A Release leva também uma cópia PokerDosAmigos.exe (mesmo arquivo) para as versões antigas conseguirem se atualizar; o SHA256SUMS.txt lista os dois. Ao abrir, um PokerDosAmigos.exe novo se renomeia para PorCaria.exe; o atualizador instala sempre como PorCaria.exe e apaga os .old.exe dos dois nomes.
 ## v0.12.0 (2026-12-14)
 - Mochila (I) e barra de itens (1 mãos, 2 pistola). Pistola de pólvora (modelo próprio, scripts/pistola.gd): tiro por raio do centro da tela; quem leva fica todo preto (só o branco dos olhos), solta fumaça, cai estabanado (ragdoll) e levanta em ~3 s. Funciona em bichos (host decide a queda) e entre amigos (quem leva se derruba e avisa os outros). Testado host+cliente.
 - Animações da pistola: sacar girando, balanço ao andar, atraso atrás do mouse, coice com molinha, boca de sino que abre, estrela de clarão, fiozinho de fumaça; no boneco o braço coiça.
