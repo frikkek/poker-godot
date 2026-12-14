@@ -218,8 +218,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 			fe._stamp_eyes(args[args.find("--face") + 1])
 		if args.has("--custom"):
-			Settings.character = "coaxo"
-			Settings.hat = "cartola"
+			Settings.character = args[args.find("--char") + 1] if args.has("--char") else "coaxo"
+			Settings.hat = "" if args.has("--char") else "cartola"
 			_open_customize()
 		if args.has("--options"):
 			main_box.visible = false

@@ -311,22 +311,31 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	var spot := SpotLight3D.new()
 	spot.position = pos + Vector3(0, 2.3, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.spot_angle = 48
-	spot.spot_angle_attenuation = 0.6
-	spot.spot_range = 4.0
-	spot.light_energy = 7.0
-	spot.light_color = Color(1, 0.86, 0.66)
-	spot.light_volumetric_fog_energy = 4.0
+	spot.spot_angle = 62
+	spot.spot_angle_attenuation = 1.6   # borda do círculo de luz some aos poucos
+	spot.spot_range = 5.0
+	spot.light_energy = 4.5
+	spot.light_color = Color(1, 0.88, 0.7)
+	spot.light_volumetric_fog_energy = 1.5
+	spot.light_size = 0.35              # lâmpada grande = sombra macia
 	spot.shadow_enabled = true
-	spot.shadow_blur = 3.0   # sombra suave
+	spot.shadow_opacity = 0.55          # embaixo da mesa fica penumbra, não buraco preto
+	spot.shadow_blur = 2.0
+	spot.shadow_bias = 0.05
 	add_child(spot)
+	var fill := OmniLight3D.new()       # luz rebatida do feltro/tapete: clareia embaixo da mesa
+	fill.position = pos + Vector3(0, 0.35, 0)
+	fill.omni_range = 2.6
+	fill.light_energy = 0.6
+	fill.light_color = Color(1, 0.75, 0.55)
+	add_child(fill)
 	# feixe: neblina só debaixo da lâmpada (cone)
 	var fog := FogVolume.new()
 	fog.shape = RenderingServer.FOG_VOLUME_SHAPE_CONE
 	fog.size = Vector3(3.0, 2.3, 3.0)
 	fog.position = pos + Vector3(0, 1.15, 0)
 	var fm := FogMaterial.new()
-	fm.density = 0.35
+	fm.density = 0.12
 	fm.albedo = Color(1, 0.9, 0.75)
 	fm.edge_fade = 0.6
 	fog.material = fm
