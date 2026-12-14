@@ -34,6 +34,15 @@ const CHAT_LINES := [
 ]
 const SEAT_LINES := ["Ahh, que cadeira gostosa.", "Daqui eu vejo todo mundo perdendo.", "Só vou descansar um minutinho.", "Ai minhas costas."]
 
+## Papo do salão: metade com o sotaque do bicho, metade conversa geral.
+func _chat_line() -> String:
+	if randf() < 0.55:
+		var l := Chars.line(look, ["idle", "greet", "taunt", "idle"].pick_random())
+		if l != "":
+			return l
+	return CHAT_LINES.pick_random()
+
+
 const SPEED := 1.5
 const CHAT_GAP := 0.9            # distância entre os dois na conversa
 
@@ -270,7 +279,7 @@ func _physics_process(delta: float) -> void:
 			toon.play_emote(net_emote)
 		if net_talk and not talking:
 			if randf() < 0.5:
-				say(CHAT_LINES.pick_random(), 2.5)
+				say(_chat_line(), 2.5)
 			else:
 				toon.talk(0.5)
 		talking = net_talk
@@ -330,7 +339,7 @@ func _do_intent(delta: float) -> void:
 				if _talk_t <= 0.0:   # minha vez de falar; o outro escuta
 					var secs := randf_range(1.2, 2.6)
 					if randf() < 0.55:
-						var line: String = CHAT_LINES.pick_random()
+						var line: String = _chat_line()
 						secs = clampf(line.length() * 0.06, 1.5, 4.5)
 						say(line, secs)
 					else:

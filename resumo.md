@@ -181,6 +181,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.12.3 (2026-12-14) — sotaques regionais
+- Cada bicho tem região: Bento Buldogue mineiro (uai, sô, trem, nó, nossinhora), Vó Cida nordestina (oxente, visse, abestado), Juca Guaxinim paulista (mano, meu, orra, da hora), Prof. Coruja curitibano (piá, daí, credo, vina), Madame Felina manezinha (ó-lhó-lhó, tás tolo, ixtepô), King Ziriguidum baiano (meu rei, oxe, barril, massa), Jonento gaúcho (bah, tchê, tri, barbaridade, chimarrão), Jubisco carioca (mermão, sinistro, parada), DJ Coaxo recifense (visse, boy, massa, brega funk).
+- Novos eventos por bicho: "tiro" (fala ao levar tiro) e "xingo" (palavrão com o sotaque, usado com a opção boca-suja). O papo do salão mistura falas do bicho com as gerais.
+- Vozes melhores: baixado em vozes/ (fora do git) o Piper (rhasspy, MIT) e 4 vozes pt-BR (faber, cadu, jeff = CC0; edresson = CC BY 4.0). Ainda NÃO ligado no jogo: rodar o piper.exe foi bloqueado pela permissão; falta o usuário liberar para testar.
+
 ## v0.12.2 (2026-12-14) — Criar mundo voltou a funcionar
 - Bug da v0.12.1: o PokerDosAmigos.exe se RENOMEAVA para PorCaria.exe enquanto aberto; o Godot lê as cenas de dentro do próprio .exe durante o jogo, então depois de renomear não carregava o mundo (travava). Agora ele COPIA para PorCaria.exe, abre a cópia e fecha; o PorCaria.exe apaga o PokerDosAmigos.exe. Nunca renomear o .exe que está rodando (o atualizador só renomeia logo antes de fechar).
 - Testado com o .exe exportado: nome antigo → vira PorCaria.exe → mundo abre; anfitrião + amigo conectam.
