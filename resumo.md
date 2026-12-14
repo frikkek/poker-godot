@@ -65,3 +65,12 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Imagem nítida**: pixelado retrô desligado por padrão (opção continua nas Opções); o 3D agora é desenhado na resolução real do monitor (antes ficava esticado de 1280×720). Interface escala com a janela (stretch canvas_items).
 - Luz da lâmpada mais fraca (cartas não estouram), paredes com arandelas de luz quente.
 - Teste de print: `-- --shot arquivo.png --myturn --size 1920x1080`.
+## 2026-12-14 (tarde) — Clube dos bichos cartoon (inspiração: jogos de poker com personagens que conversam)
+- **5 bichos originais** (`scripts/characters.gd`): Vó Cida (tartaruga, cautelosa), Juca Guaxinim (blefador), Prof. Coruja (calculista), Bento Buldogue (paga tudo), Madame Felina (gata cartomante). Cada um tem cores, acessórios, voz (tom do "blá-blá"), estilo de jogo próprio no bot e falas em português.
+- **Bonecos toon** (`scripts/toon.gd`): feitos de formas simples, sombreado toon + contorno preto, luvas brancas, olhos grandes. Física de desenho: respiram, piscam, pulam e esticam ao apostar, olhos saltam e queixo cai no all-in de alguém, murcham com gota de suor ao desistir, comemoram com confete, soltam fumaça pelas orelhas ao perder, estrelinhas girando + "puf" quando quebram.
+- **Balões de fala** em cima da cabeça, com som de "blá" e boca mexendo. Opção "Conversa dos bichos": Calados / Normal / Tagarelas. Funciona também para os amigos (o host manda as falas pela rede).
+- Câmera um pouco atrás da sua cabeça para enxergar os 5 bichos inteiros.
+- **Torneio (modo solo)**: blinds sobem a cada 5 mãos; bicho que quebra sai da mesa; se foi você que quebrou ele, ganha o item que ele apostou (troféu). Fim: "Campeão do clube!" ou "Você quebrou!", com Novo torneio/Menu.
+- **Desbloqueios**: cada torneio vencido libera uma cor de mesa (Opções → Cor da mesa). Menu tem botão **Troféus**.
+- Com amigos (Abrir sala / Hospedar) continua jogo livre: quem quebra ganha fichas de novo; "+ Bot" senta o próximo bicho.
+- Testes de print: `--say` (balões), `--pose shock|win|lose|allin|fold|bust [segundos]`, `--end win|lose`.

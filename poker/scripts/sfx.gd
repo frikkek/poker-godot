@@ -82,3 +82,20 @@ static func tick() -> AudioStreamWAV:
 		var t := float(i) / RATE
 		s[i] = sin(TAU * 1800.0 * t) * exp(-t * 120.0) * 0.4
 	return _wav(s)
+
+
+## "Blá" de desenho animado: sílaba curta de onda quadrada com vibrato (fala dos bichos).
+static func blip(pitch: float) -> AudioStreamWAV:
+	var n := int(RATE * 0.07)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f0 := 220.0 * pitch * randf_range(0.85, 1.2)
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / n
+		var f := f0 * (1.0 + 0.25 * sin(t * PI)) * (1.0 + 0.03 * sin(TAU * 30.0 * t))
+		ph += TAU * f / RATE
+		var sq := 1.0 if sin(ph) > 0.0 else -1.0
+		var env := minf(1.0, t * 12.0) * pow(1.0 - t, 1.5)
+		s[i] = (sq * 0.25 + sin(ph * 2.0) * 0.15) * env
+	return _wav(s)
