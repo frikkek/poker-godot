@@ -1,0 +1,1415 @@
+## Cena da mesa: sala escura com uma lâmpada, mesa oval de 8 lugares, bonecos palito.
+## Você vê pelos olhos do seu boneco (a câmera fica na cabeça).
+## Modos (Net.mode): SOLO (você + bots), HOST (você hospeda; amigos e bots), CLIENT (entrou na mesa de alguém).
+## Visual retrô: o 3D é desenhado em baixa resolução (pixels grandes) e com poucas cores.
+## Controles: botões embaixo | botão direito + mouse = virar a cabeça | Esc = opções.
+extends Control
+
+const Cards := preload("res://scripts/poker/cards.gd")
+const HE := preload("res://scripts/poker/hand_evaluator.gd")
+const Table := preload("res://scripts/poker/table.gd")
+const Bot := preload("res://scripts/poker/bot.gd")
+const CardArt := preload("res://scripts/poker/card_art.gd")
+const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const RetroShader := preload("res://shaders/retro.gdshader")
+const Sfx := preload("res://scripts/sfx.gd")
+const VoiceCodec := preload("res://scripts/voice_codec.gd")
+const TURN_TIME := 30.0   # segundos para jogar (só com amigos); depois passa ou desiste sozinho
+
+const SEATS := 8
+const START_STACK := 1000
+const SMALL_BLIND := 5
+const BIG_BLIND := 10
+const BOT_DELAY := 1.3  # segundos que cada bot "pensa"
+const AUTO_NEXT := 6.0  # segundos até a próxima mão começar sozinha
+
+const TABLE_A := 1.4    # meio-comprimento da mesa (eixo X)
+const TABLE_B := 0.8    # meia-largura da mesa (eixo Z)
+const TABLE_Y := 0.76   # altura do feltro
+const CARD_SIZE := Vector3(0.09, 0.004, 0.125)
+const DECK_POS := Vector3(0.4, TABLE_Y + 0.02, -0.05)
+const OWN_BODY_LAYER := 2   # seu próprio corpo: a sua câmera não desenha a sua cabeça
+
+const CHIP_VALUES := [200, 100, 50, 20, 10, 5]
+const CHIP_COLORS := {
+	200: Color(0.95, 0.8, 0.1), 100: Color(0.93, 0.9, 0.82), 50: Color(0.1, 0.45, 0.2),
+	20: Color(0.7, 0.1, 0.1), 10: Color(0.1, 0.15, 0.35), 5: Color(0.08, 0.08, 0.08),
+}
+
+# --- cena
+var font: Font
+var view3d: SubViewportContainer
+var world: Node3D
+var camera: Camera3D
+var hud: Label
+var log_label: Label
+var lobby_label: Label
+var dynamic_layer: Node3D     # fichas e botão do dealer (redesenhados a cada ação)
+var cards_root: Node3D        # cartas (persistem para poderem ser animadas)
+var card_nodes := {}          # chave → nó  ("h<cadeira>_<n>" ou "b<n>")
+var seat_nodes: Array = []    # por posição VISUAL (0 = você)
+var body_nodes: Array = []
+var head_pivots: Array = []
+var name_tags: Array = []
+var face_quads: Array = []
+var mouths: Array = []
+var voices: Array = []        # por posição visual: alto-falante 3D na cabeça (voz dos amigos)
+var players_panel: PanelContainer        # por posição visual: boca que abre com o microfone
+var _layer := 1
+
+# --- você
+var my_seat := 0
+var head_yaw := 0.0
+var head_pitch := -0.32
+var _head_send := 0.0
+
+# --- estado mostrado na tela (snapshot da mesa, já filtrado para você)
+var state := {}
+var heads := {}               # cadeira → [yaw, pitch] dos outros humanos
+var faces := {}               # cadeira → PackedByteArray (PNG do rosto)
+var kinds: Array = []         # cadeira → "empty" | "you" | "bot" | "peer" | "gone"
+
+# --- só no host/solo
+var table: RefCounted
+var bot := Bot.new()
+var bots_running := false
+var peer_seat := {}           # id do amigo → cadeira
+
+# --- interface
+var btn_fold: Button
+var btn_call: Button
+var btn_raise: Button
+var btn_allin: Button
+var btn_next: Button
+var btn_add_bot: Button
+var btn_open_room: Button
+var _auto_hand := -1
+var btn_copy_ip: Button
+var banner: Label
+var timer_label: Label
+var sfx_player: AudioStreamPlayer
+var sounds := {}
+var _turn_key := ""
+var _turn_started := 0.0
+var _last_tick := -1
+var _prev_to_act := -2
+var _prev_over := true
+var _prev_bets := 0
+var raise_slider: HSlider
+var options: PanelContainer
+var retro_mat: ShaderMaterial
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	font = UITheme.body_font()
+	name_tags.resize(SEATS)
+	face_quads.resize(SEATS)
+	kinds.resize(SEATS)
+	kinds.fill("empty")
+	if Net.is_client():
+		my_seat = Net.my_seat
+
+	_build_view()
+	_build_environment()
+	_build_room()
+	_build_table()
+	for v in SEATS:
+		var s := Node3D.new()
+		world.add_child(s)
+		s.position = _ellipse_point(_seat_angle(v), 0.5)
+		s.rotation.y = atan2(s.position.x, s.position.z)   # vira para o centro
+		seat_nodes.append(s)
+		_build_chair(s)
+		var body := Node3D.new()
+		s.add_child(body)
+		body_nodes.append(body)
+		_layer = OWN_BODY_LAYER if v == 0 else 1
+		_build_stickman(v, body)
+		_layer = 1
+	_build_camera()
+	_build_hud()
+	dynamic_layer = Node3D.new()
+	world.add_child(dynamic_layer)
+	cards_root = Node3D.new()
+	world.add_child(cards_root)
+	_build_deck_pile()
+	Settings.changed.connect(_on_settings_changed)
+	Settings.voice_chunk.connect(_on_my_voice)
+	_apply_retro()
+
+	match Net.mode:
+		Net.Mode.CLIENT:
+			Net.state_received.connect(_on_state)
+			Net.voice_received.connect(_play_voice)
+			Net.heads_received.connect(func(h): heads = h)
+			Net.faces_received.connect(_on_faces)
+			Net.disconnected.connect(_on_disconnected)
+			lobby_label.text = "Conectado em %s — esperando o host começar a mão" % Net.join_address
+		_:
+			_setup_host_table()
+
+	# uso interno: "-- --shot arquivo.png" tira um print e fecha
+	var args := OS.get_cmdline_user_args()
+	var idx := args.find("--shot")
+	if idx != -1 and idx + 1 < args.size():
+		await _screenshot_mode(args[idx + 1], args)
+
+
+# ---------------------------------------------------------------- host / solo
+
+func _setup_host_table() -> void:
+	var names: Array = []
+	for i in SEATS:
+		names.append("")
+	table = Table.new(names, 0, SMALL_BLIND, BIG_BLIND)
+	table.set_seat(0, Settings.player_name, START_STACK)
+	kinds[0] = "you"
+	faces[0] = Settings.load_face().save_png_to_buffer()
+	if Net.is_host():
+		_connect_host_signals()
+		_after_change()
+	else:
+		for i in range(1, 5):
+			_add_bot()
+		lobby_label.text = ""
+		new_hand()
+
+
+func _connect_host_signals() -> void:
+		Net.peer_joined.connect(_on_peer_joined)
+		Net.voice_from_peer.connect(func(id, data):
+			if peer_seat.has(id):
+				_play_voice(peer_seat[id], data)
+				Net.broadcast_voice(peer_seat[id], data, id))
+		Net.peer_left.connect(_on_peer_left)
+		Net.action_requested.connect(_on_action_requested)
+		Net.head_moved.connect(func(id, y, p, m):
+			if peer_seat.has(id):
+				heads[peer_seat[id]] = [y, p, m])
+		var ips: Array = Net.local_addresses()
+		var main_ip: String = ips[0] if not ips.is_empty() else "127.0.0.1"
+		lobby_label.text = "Sala aberta! Os amigos acham a mesa na lista do menu ou digitam o IP: %s" % main_ip
+		btn_add_bot.visible = true
+		btn_open_room.visible = false
+		btn_copy_ip.visible = true
+		btn_copy_ip.pressed.connect(func():
+			DisplayServer.clipboard_set(main_ip)
+			btn_copy_ip.text = "IP copiado!")
+
+
+## Transforma a partida contra bots numa sala que os amigos podem entrar.
+func _open_room() -> void:
+	var err := Net.host()
+	if err != "":
+		lobby_label.text = "Não deu para abrir a sala: " + err
+		return
+	_connect_host_signals()
+	_after_change()
+
+
+func _add_bot() -> void:
+	var seat: int = table.first_empty_seat()
+	if seat == -1:
+		return
+	var n := 1
+	for k in kinds:
+		if k == "bot":
+			n += 1
+	table.set_seat(seat, "Bot %d" % n, START_STACK)
+	kinds[seat] = "bot"
+
+
+func new_hand() -> void:
+	if table == null or not table.hand_over:
+		return
+	# quem saiu libera a cadeira; quem quebrou ganha fichas de novo (é só diversão)
+	for i in SEATS:
+		if kinds[i] == "gone":
+			table.set_seat(i, "", 0)
+			kinds[i] = "empty"
+			faces.erase(i)
+		elif kinds[i] != "empty" and table.players[i].stack == 0:
+			table.players[i].stack = START_STACK
+	if not table.can_start_hand():
+		lobby_label.text = "Precisa de pelo menos 2 jogadores (amigos ou bots)."
+		return
+	if Net.is_host():
+		lobby_label.text = ""
+		Net.broadcast_faces(faces)
+	table.start_hand()
+	_after_change()
+
+
+## Depois de qualquer mudança na mesa: manda para cada amigo a visão dele e redesenha.
+func _after_change() -> void:
+	for id in peer_seat:
+		var snap: Dictionary = table.snapshot_for(peer_seat[id])
+		snap["kinds"] = kinds
+		Net.send_state(id, snap)
+	state = table.snapshot_for(my_seat)
+	state["kinds"] = kinds
+	var seated := 0
+	for k in kinds:
+		if k != "empty" and k != "gone":
+			seated += 1
+	Net.room_players = seated
+	refresh()
+	_run_bots()
+	if table.hand_over and table.hand_number > 0 and _auto_hand != table.hand_number:
+		_auto_hand = table.hand_number
+		var n: int = table.hand_number
+		await get_tree().create_timer(AUTO_NEXT).timeout
+		if table.hand_over and table.hand_number == n:
+			new_hand()
+
+
+## Bots (e quem caiu da mesa) jogam até chegar a vez de um humano.
+func _run_bots() -> void:
+	if bots_running or table == null:
+		return
+	bots_running = true
+	while not table.hand_over and (kinds[table.to_act] == "bot" or kinds[table.to_act] == "gone"):
+		await get_tree().create_timer(BOT_DELAY).timeout
+		if table.hand_over:
+			break
+		var i: int = table.to_act
+		var d: Array = ["fold", 0] if kinds[i] == "gone" else bot.decide(table, i)
+		if table.act(i, d[0], d[1]) != "":
+			table.act(i, "fold")
+		bots_running = false
+		_after_change()
+		bots_running = true
+	bots_running = false
+
+
+func _on_peer_joined(id: int, name: String, face_png: PackedByteArray) -> void:
+	var seat: int = table.first_empty_seat()
+	if seat == -1:
+		Net.send_reject(id, "a mesa está cheia")
+		return
+	table.set_seat(seat, name if name != "" else "Amigo", START_STACK)
+	kinds[seat] = "peer"
+	peer_seat[id] = seat
+	faces[seat] = face_png
+	Net.send_welcome(id, seat)
+	Net.broadcast_faces(faces)
+	_apply_faces()
+	table.history.append("%s sentou na cadeira %d" % [name, seat + 1])
+	_after_change()
+
+
+func _on_peer_left(id: int) -> void:
+	if not peer_seat.has(id):
+		return
+	var seat: int = peer_seat[id]
+	peer_seat.erase(id)
+	heads.erase(seat)
+	table.history.append("%s saiu da mesa" % table.players[seat].name)
+	if table.hand_over:
+		table.set_seat(seat, "", 0)
+		kinds[seat] = "empty"
+		faces.erase(seat)
+	else:
+		kinds[seat] = "gone"   # desiste sozinho quando for a vez dele
+	_after_change()
+
+
+func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if not peer_seat.has(id) or peer_seat[id] != table.to_act:
+		return
+	if table.act(peer_seat[id], action, amount) == "":
+		_after_change()
+
+
+# ---------------------------------------------------------------- cliente
+
+func _on_state(snap: Dictionary) -> void:
+	var old_hand: int = state.get("hand_number", -1)
+	state = snap
+	kinds = snap.get("kinds", kinds)
+	if snap.hand_number != old_hand:
+		_clear_cards()
+	if snap.hand_number > 0:
+		lobby_label.text = ""
+	if not snap.hand_over and not snap.players[my_seat].in_hand:
+		lobby_label.text = "Você está assistindo — entra na próxima mão"
+	refresh()
+
+
+func _on_faces(f: Dictionary) -> void:
+	faces = f
+	_apply_faces()
+
+
+func _on_disconnected(reason: String) -> void:
+	lobby_label.text = "Desconectado: %s" % reason
+	await get_tree().create_timer(2.5).timeout
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+## Você clicou num botão de jogada.
+func _human(action: String, amount := 0) -> void:
+	if state.is_empty() or state.to_act != my_seat or state.hand_over:
+		return
+	if Net.is_client():
+		Net.request_action(action, amount)
+		return
+	if bots_running:
+		return
+	var err: String = table.act(my_seat, action, amount)
+	if err != "":
+		log_label.text = "⚠ " + err
+		return
+	_after_change()
+
+
+func _leave_to_menu() -> void:
+	Net.leave()
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+# ---------------------------------------------------------------- cabeças
+
+## Cadeira de verdade → posição na tela (você sempre na posição 0, perto da câmera).
+func _v(seat: int) -> int:
+	return posmod(seat - my_seat, SEATS)
+
+
+func _process(delta: float) -> void:
+	head_pivots[0].rotation = Vector3(head_pitch, head_yaw, 0)
+	_tick_turn_timer()
+	_update_mouths(delta)
+	# manda a sua cabeça para os outros (10x por segundo)
+	_head_send += delta
+	if _head_send > 0.1 and Net.mode != Net.Mode.SOLO:
+		_head_send = 0.0
+		if Net.is_client():
+			Net.send_head(head_yaw, head_pitch, Settings.mic_level)
+		else:
+			heads[my_seat] = [head_yaw, head_pitch, Settings.mic_level]
+			Net.broadcast_heads(heads)
+	if state.is_empty():
+		return
+	var to_act: int = state.to_act
+	for seat in SEATS:
+		if seat == my_seat:
+			continue
+		var v := _v(seat)
+		var pivot: Node3D = head_pivots[v]
+		var yaw := 0.0
+		var pitch := -0.4
+		if heads.has(seat) and kinds[seat] != "bot":
+			yaw = heads[seat][0]
+			pitch = heads[seat][1]
+		else:
+			# bots olham para quem está jogando (ou para a mesa)
+			var target := Vector3(0, TABLE_Y, 0)
+			if to_act >= 0 and to_act != seat:
+				target = seat_nodes[_v(to_act)].global_position + Vector3(0, 1.2, 0)
+			var local: Vector3 = seat_nodes[v].to_local(target) - pivot.position
+			yaw = clamp(atan2(-local.x, -local.z), -1.3, 1.3)
+			pitch = clamp(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4)
+		pivot.rotation.y = lerp_angle(pivot.rotation.y, yaw, delta * 6.0)
+		pivot.rotation.x = lerp_angle(pivot.rotation.x, pitch, delta * 6.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var my_turn: bool = not state.is_empty() and state.to_act == my_seat and not state.hand_over
+		match event.keycode:
+			KEY_ESCAPE:
+				options.visible = not options.visible
+			KEY_TAB:
+				_toggle_players_panel()
+			KEY_F:
+				if my_turn: _human("fold")
+			KEY_C:
+				if my_turn: _human("check" if state.legal.get("check", false) else "call")
+			KEY_R:
+				if my_turn and state.legal.get("raise", false): _human("raise", int(raise_slider.value))
+			KEY_A:
+				if my_turn: _human("allin")
+			KEY_SPACE, KEY_ENTER:
+				if btn_next.visible: new_hand()
+			KEY_UP:
+				if my_turn: raise_slider.value += raise_slider.step * 2
+			KEY_DOWN:
+				if my_turn: raise_slider.value -= raise_slider.step * 2
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		var k := 0.002 + Settings.mouse_sensitivity * 0.008
+		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
+		head_yaw = clamp(head_yaw - event.relative.x * k, -1.7, 1.7)
+		head_pitch = clamp(head_pitch - dy * k, -1.1, 0.7)
+
+
+# ---------------------------------------------------------------- desenho
+
+func _on_settings_changed() -> void:
+	_clear_cards()
+	_apply_faces()
+	_apply_retro()
+	refresh(false)
+
+
+func _clear_cards() -> void:
+	for key in card_nodes:
+		card_nodes[key].queue_free()
+	card_nodes.clear()
+
+
+func refresh(animate := true) -> void:
+	if not state.is_empty():
+		_on_state_events()
+	if state.is_empty():
+		_update_hud()
+		_update_buttons()
+		return
+	for c in dynamic_layer.get_children():
+		c.queue_free()
+	_sync_cards(animate)
+
+	var players: Array = state.players
+	var pot_in_middle := 0
+	for p in players:
+		pot_in_middle += int(p.total) - int(p.bet)
+	if state.hand_over:
+		pot_in_middle = 0
+	_place_chips(pot_in_middle, Vector3(0, TABLE_Y, 0.28))
+
+	for seat in SEATS:
+		var p: Dictionary = players[seat]
+		var v := _v(seat)
+		var empty: bool = kinds[seat] == "empty"
+		body_nodes[v].visible = not empty
+		var angle := _seat_angle(v)
+		var tangent := Vector3(-sin(angle), 0, cos(angle)).normalized()
+		_place_chips(p.stack, _ellipse_point(angle, -0.12) + tangent * 0.22 + Vector3(0, TABLE_Y, 0))
+		_place_chips(p.bet, _ellipse_point(angle, -0.5) + Vector3(0, TABLE_Y, 0))
+		if seat == state.button:
+			var disc := CylinderMesh.new()
+			disc.top_radius = 0.035
+			disc.bottom_radius = 0.035
+			disc.height = 0.01
+			var d := _mesh(disc, Color.WHITE, _ellipse_point(angle, -0.15) - tangent * 0.2 + Vector3(0, TABLE_Y + 0.005, 0), dynamic_layer)
+			var dl := _flat_label("D", 0.0006, Color.BLACK)
+			dl.position = Vector3(0, 0.006, 0)
+			d.add_child(dl)
+		if name_tags[v] != null:
+			var tag: Label3D = name_tags[v]
+			tag.visible = not empty
+			var status: String = "Saiu" if kinds[seat] == "gone" else p.last_action
+			tag.text = "%s\n%d\n%s" % [p.name, p.stack, status]
+			if seat == state.to_act:
+				tag.modulate = UITheme.GOLD
+			elif p.folded or not p.in_hand:
+				tag.modulate = Color(0.5, 0.5, 0.5)
+			else:
+				tag.modulate = Color.WHITE
+	_update_hud()
+	_update_buttons()
+
+
+## Onde cada carta deve estar: {chave: {xf, code, face}}.
+func _card_targets() -> Dictionary:
+	var out := {}
+	var board: Array = state.board
+	for k in board.size():
+		out["b%d" % k] = {"xf": Transform3D(Basis(), Vector3((k - 2) * 0.11, TABLE_Y + 0.003, -0.05)), "code": board[k], "face": true}
+	var showdown: bool = state.street == Table.Street.SHOWDOWN
+	for seat in SEATS:
+		var p: Dictionary = state.players[seat]
+		if not p.in_hand or p.folded:
+			continue
+		var v := _v(seat)
+		var angle := _seat_angle(v)
+		var tangent := Vector3(-sin(angle), 0, cos(angle)).normalized()
+		var hole: Array = p.hole
+		for j in hole.size():
+			var code: String = hole[j]
+			var xf: Transform3D
+			if showdown and code != "":
+				var pos: Vector3 = _ellipse_point(angle, -0.3) + tangent * (j - 0.5) * 0.1 + Vector3(0, TABLE_Y + 0.003, 0)
+				xf = Transform3D(Basis(Vector3.UP, PI / 2 - angle), pos)
+			else:
+				# na mão, em leque, virada para o dono; as suas mais baixas e inclinadas para os seus olhos
+				var side: float = j - 0.5
+				var tilt := 46.0 if v == 0 else 58.0
+				var pos_local := Vector3(side * 0.075, 0.84, -0.47) if v == 0 else Vector3(side * 0.06, 0.93, -0.34)
+				var b := Basis.from_euler(Vector3(deg_to_rad(tilt), 0, deg_to_rad(-side * 16)))
+				xf = seat_nodes[v].global_transform * Transform3D(b, pos_local)
+			out["h%d_%d" % [seat, j]] = {"xf": xf, "code": code, "face": code != ""}
+	return out
+
+
+## Cria, move (com animação) e recolhe as cartas para bater com o estado da mesa.
+func _sync_cards(animate: bool) -> void:
+	var targets := _card_targets()
+	var deck_xf := Transform3D(Basis(), DECK_POS)
+	var delay := 0.0
+	for key in targets:
+		var t: Dictionary = targets[key]
+		var node: Node3D = card_nodes.get(key)
+		var start := deck_xf
+		var is_new := node == null
+		if node != null and node.get_meta("code") != t.code:
+			start = node.global_transform   # carta revelada: troca o modelo no mesmo lugar
+			node.queue_free()
+			node = null
+		if node == null:
+			node = _make_card(t.code, t.face)
+			node.set_meta("code", t.code)
+			cards_root.add_child(node)
+			node.global_transform = start
+			card_nodes[key] = node
+		if not animate:
+			node.global_transform = t.xf
+			continue
+		var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if is_new:
+			tw.tween_interval(delay)
+			tw.tween_callback(func(): _play("card"))
+			delay += 0.06
+		tw.tween_property(node, "global_transform", t.xf, 0.45 if is_new else 0.35)
+	for key in card_nodes.keys():
+		if not targets.has(key):
+			var node: Node3D = card_nodes[key]
+			card_nodes.erase(key)
+			var tw := create_tween().set_trans(Tween.TRANS_CUBIC)
+			tw.tween_property(node, "global_transform", deck_xf, 0.4)
+			tw.tween_callback(node.queue_free)
+
+
+func _update_hud() -> void:
+	if state.is_empty():
+		hud.text = ""
+		log_label.text = ""
+		return
+	var me: Dictionary = state.players[my_seat]
+	var lines: Array[String] = []
+	var pot: int = state.pot
+	if state.hand_over:
+		pot = 0
+		for r in state.results:
+			pot += int(r.amount)
+	if state.hand_number > 0:
+		lines.append("Mão %d — %s — Pote: %d" % [state.hand_number, Table.STREET_NAMES[state.street], pot])
+	var hole: Array = me.hole
+	if hole.size() == 2 and hole[0] != "":
+		var mine := "Suas cartas: %s %s" % [Cards.short_label(hole[0]), Cards.short_label(hole[1])]
+		if state.board.size() >= 3 and not me.folded:
+			mine += "   →   " + HE.name_of(HE.best_value(hole + state.board))
+		lines.append(mine)
+	lines.append("Suas fichas: %d" % me.stack)
+	if state.hand_over:
+		for r in state.results:
+			var names: Array[String] = []
+			for w in r.winners:
+				names.append(state.players[w].name)
+			var how: String = (" com " + r.hand) if r.hand != "" else ""
+			lines.append("🏆 %s ganhou %d%s" % [", ".join(names), r.amount, how])
+	elif state.to_act == my_seat:
+		lines.append("▶ Sua vez!")
+	elif state.to_act >= 0:
+		lines.append("Vez de %s..." % state.players[state.to_act].name)
+	hud.text = "\n".join(lines)
+	var h: Array[String] = []
+	var hist: Array = state.history
+	for k in range(max(0, hist.size() - 8), hist.size()):
+		h.append(hist[k])
+	log_label.text = "\n".join(h)
+
+
+func _update_buttons() -> void:
+	var my_turn: bool = not state.is_empty() and state.to_act == my_seat and not state.hand_over
+	for b in [btn_fold, btn_call, btn_raise, btn_allin]:
+		b.disabled = not my_turn
+	raise_slider.editable = false
+	var can_deal: bool = table != null and (state.is_empty() or state.hand_over)
+	btn_next.visible = can_deal
+	btn_next.text = "Começar mão ▶" if state.get("hand_number", 0) == 0 else "Próxima mão ▶"
+	if not my_turn:
+		btn_call.text = "Mesa / Pagar"
+		btn_raise.text = "Apostar"
+		return
+	var la: Dictionary = state.legal
+	btn_call.text = "Mesa (check)" if la.check else "Pagar %d" % la.call
+	btn_raise.disabled = not la.raise
+	if la.raise:
+		raise_slider.editable = true
+		raise_slider.min_value = la.min_to
+		raise_slider.max_value = la.max_to
+		raise_slider.step = 5
+		if raise_slider.value < la.min_to or raise_slider.value > la.max_to:
+			raise_slider.value = la.min_to
+		btn_raise.text = "%s para %d" % [la.bet_word, int(raise_slider.value)]
+	else:
+		btn_raise.text = "Aumentar"
+
+
+## Pilha de fichas para "amount": uma coluna por valor; a de cima mostra a arte da referência.
+func _place_chips(amount: int, base: Vector3) -> void:
+	if amount <= 0:
+		return
+	var left := amount
+	var col := 0
+	for v in CHIP_VALUES:
+		var n: int = left / v
+		left -= n * v
+		n = min(n, 20)
+		if n == 0:
+			continue
+		var chip := CylinderMesh.new()
+		chip.top_radius = 0.02
+		chip.bottom_radius = 0.02
+		chip.height = 0.006
+		chip.radial_segments = 12
+		var x := (col - 1.5) * 0.045
+		for k in n:
+			_mesh(chip, CHIP_COLORS[v], base + Vector3(x, 0.003 + k * 0.0065, 0), dynamic_layer)
+		var tex := CardArt.chip_texture(v)
+		if tex != null:
+			var q := QuadMesh.new()
+			q.size = Vector2(0.04, 0.04)
+			var top := MeshInstance3D.new()
+			top.mesh = q
+			top.rotation_degrees = Vector3(-90, 0, 0)
+			top.position = base + Vector3(x, 0.0065 * n + 0.0005, 0)
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = tex
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			top.material_override = m
+			dynamic_layer.add_child(top)
+		col += 1
+	var lbl := _flat_label(str(amount), 0.0006, Color.WHITE)
+	lbl.font_size = 96
+	lbl.no_depth_test = true
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.position = base + Vector3(0, 0.07, 0)
+	lbl.outline_size = 8
+	dynamic_layer.add_child(lbl)
+
+
+## Usado pelo Claude para conferir o visual: os bots jogam por você e tira um print.
+func _screenshot_mode(path: String, args: PackedStringArray) -> void:
+	if args.has("--fake-voice"):   # teste: manda um tom como se fosse voz
+		var t := Timer.new()
+		t.wait_time = 0.04
+		t.autostart = true
+		add_child(t)
+		var phase := [0.0]
+		t.timeout.connect(func():
+			var s := PackedFloat32Array()
+			for i in 480:
+				phase[0] += TAU * 440.0 / VoiceCodec.RATE
+				s.append(sin(phase[0]) * 0.5)
+			_on_my_voice(VoiceCodec.encode(s)))
+	if args.has("--mouth"):   # teste: todo mundo de boca aberta
+		for s in SEATS:
+			heads[s] = [0.0, -0.3, 1.0]
+	if Net.is_client():
+		for _i in 80:
+			await get_tree().create_timer(0.1).timeout
+			if not state.is_empty() and state.hand_number > 0:
+				break
+		await get_tree().create_timer(1.0).timeout
+	elif Net.is_host():
+		_add_bot()
+		_add_bot()
+		for _i in 100:   # espera um amigo entrar
+			await get_tree().create_timer(0.1).timeout
+			if not peer_seat.is_empty():
+				break
+		new_hand()
+		await get_tree().create_timer(4.0).timeout
+	else:
+		var to_showdown := args.has("--showdown")
+
+		var stop_at: int = Table.Street.SHOWDOWN if to_showdown else Table.Street.FLOP
+		var guard := 0
+		while not table.hand_over and table.street < stop_at and guard < 200:
+			guard += 1
+			var i: int = table.to_act
+			var d: Array = bot.decide(table, i)
+			if d[0] == "fold" or (to_showdown and d[0] == "raise"):
+				d = ["call", 0] if table.to_call(i) > 0 else ["check", 0]
+			if table.act(i, d[0], d[1]) != "":
+				table.act(i, "fold")
+		state = table.snapshot_for(my_seat)
+		state["kinds"] = kinds
+		refresh(false)
+	for _f in 30:
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path)
+	get_tree().quit()
+
+
+# ---------------------------------------------------------------- posições
+
+## Posição visual 0 fica no lado +Z (perto da câmera); as outras seguem em volta.
+func _seat_angle(v: int) -> float:
+	return PI / 2 + TAU * v / SEATS
+
+
+func _ellipse_point(angle: float, extra: float) -> Vector3:
+	return Vector3(cos(angle) * (TABLE_A + extra), 0, sin(angle) * (TABLE_B + extra))
+
+
+# ---------------------------------------------------------------- construção
+
+## O 3D fica dentro de um SubViewport desenhado em resolução menor (pixels grandes, estilo PS1/N64).
+func _build_view() -> void:
+	view3d = SubViewportContainer.new()
+	view3d.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view3d.stretch = true
+	view3d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(view3d)
+	var vp := SubViewport.new()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	view3d.add_child(vp)
+	world = Node3D.new()
+	vp.add_child(world)
+	retro_mat = ShaderMaterial.new()
+	retro_mat.shader = RetroShader
+	view3d.material = retro_mat
+
+
+func _apply_retro() -> void:
+	var scale: int = Settings.RETRO_SCALES[Settings.retro_scale]
+	view3d.stretch_shrink = scale
+	retro_mat.set_shader_parameter("dither", Settings.retro_dither and scale > 1)
+	retro_mat.set_shader_parameter("levels", 48.0 if scale > 1 else 255.0)
+	retro_mat.set_shader_parameter("darkness", 0.97)
+
+
+func _mat(color: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return m
+
+
+func _mesh(mesh: Mesh, color: Color, pos: Vector3, parent: Node = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(color)
+	mi.position = pos
+	mi.layers = _layer
+	(parent if parent != null else world).add_child(mi)
+	return mi
+
+
+func _box(size: Vector3, color: Color, pos: Vector3, parent: Node = null) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = size
+	return _mesh(b, color, pos, parent)
+
+
+func _flat_label(text: String, pixel: float, color: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = font
+	l.font_size = 64
+	l.pixel_size = pixel
+	l.outline_size = 0
+	l.modulate = color
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	l.rotation_degrees = Vector3(-90, 0, 0)
+	return l
+
+
+func _limb(parent: Node3D, a: Vector3, b: Vector3, radius := 0.025, color := Color(0.9, 0.9, 0.9)) -> void:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = a.distance_to(b)
+	cyl.radial_segments = 6   # poucos polígonos, estilo retrô
+	var mi := _mesh(cyl, color, Vector3.ZERO, parent)
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3(0, 0, 1))
+	if x.length() < 0.01:
+		x = y.cross(Vector3(1, 0, 0))
+	x = x.normalized()
+	var z := x.cross(y)
+	mi.transform = Transform3D(Basis(x, y, z), (a + b) / 2)
+
+
+## Clima de bar escuro: tudo preto em volta, uma lâmpada forte sobre a mesa, névoa.
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.0, 0.0, 0.0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.3, 0.25, 0.25)
+	env.ambient_light_energy = 0.25
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.05, 0.04, 0.04)
+	env.fog_density = 0.12
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	env.glow_hdr_threshold = 1.3
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world.add_child(we)
+	# lâmpada pendurada: cone de luz forte na mesa
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0, 2.35, 0)
+	spot.rotation_degrees = Vector3(-90, 0, 0)
+	spot.light_color = Color(1.0, 0.86, 0.62)
+	spot.light_energy = 5.0
+	spot.spot_range = 4.0
+	spot.spot_angle = 58.0
+	spot.spot_attenuation = 0.6
+	spot.shadow_enabled = true
+	world.add_child(spot)
+	var fill := OmniLight3D.new()   # luz fraca para os rostos não sumirem
+	fill.position = Vector3(0, 1.8, 0)
+	fill.light_color = Color(1.0, 0.8, 0.6)
+	fill.light_energy = 0.6
+	fill.omni_range = 3.5
+	world.add_child(fill)
+	var shade := CylinderMesh.new()
+	shade.top_radius = 0.1
+	shade.bottom_radius = 0.35
+	shade.height = 0.25
+	shade.radial_segments = 8
+	_mesh(shade, Color(0.12, 0.12, 0.1), Vector3(0, 2.5, 0))
+	var bulb := _mesh(_sphere(0.06), Color(1, 0.9, 0.7), Vector3(0, 2.38, 0))
+	var bm: StandardMaterial3D = bulb.material_override
+	bm.emission_enabled = true
+	bm.emission = Color(1, 0.85, 0.6)
+	bm.emission_energy_multiplier = 4.0
+	_limb(world, Vector3(0, 2.6, 0), Vector3(0, 3.2, 0), 0.01, Color(0.1, 0.1, 0.1))
+
+
+func _build_room() -> void:
+	var floor_color := Color(0.18, 0.05, 0.06)
+	var wall_color := Color(0.12, 0.11, 0.11)
+	_box(Vector3(10, 0.1, 10), floor_color, Vector3(0, -0.05, 0))
+	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, -5))
+	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, 5))
+	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(-5, 1.6, 0))
+	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(5, 1.6, 0))
+	_box(Vector3(10, 0.1, 10), Color(0.05, 0.05, 0.05), Vector3(0, 3.2, 0))
+
+
+func _build_table() -> void:
+	var rail := CylinderMesh.new()
+	rail.top_radius = 1.0
+	rail.bottom_radius = 1.0
+	rail.height = 0.08
+	rail.radial_segments = 32
+	var r := _mesh(rail, Color(0.12, 0.07, 0.04), Vector3(0, TABLE_Y - 0.06, 0))
+	r.scale = Vector3(TABLE_A + 0.18, 1, TABLE_B + 0.18)
+	var felt := CylinderMesh.new()
+	felt.top_radius = 1.0
+	felt.bottom_radius = 1.0
+	felt.height = 0.02
+	felt.radial_segments = 32
+	var f := _mesh(felt, Color(0.08, 0.38, 0.16), Vector3(0, TABLE_Y - 0.01, 0))
+	f.scale = Vector3(TABLE_A, 1, TABLE_B)
+	var pad := TorusMesh.new()
+	pad.inner_radius = 0.93
+	pad.outer_radius = 1.07
+	pad.rings = 32
+	pad.ring_segments = 8
+	var p := _mesh(pad, Color(0.05, 0.05, 0.05), Vector3(0, TABLE_Y, 0))
+	p.scale = Vector3(TABLE_A + 0.1, 0.35, TABLE_B + 0.1)
+	var line := TorusMesh.new()
+	line.inner_radius = 0.985
+	line.outer_radius = 1.0
+	line.rings = 48
+	var l := _mesh(line, Color(0.95, 0.85, 0.2), Vector3(0, TABLE_Y + 0.001, 0))
+	l.scale = Vector3(TABLE_A * 0.62, 0.05, TABLE_B * 0.55)
+	var leg := CylinderMesh.new()
+	leg.top_radius = 0.15
+	leg.bottom_radius = 0.35
+	leg.height = TABLE_Y - 0.06
+	leg.radial_segments = 8
+	_mesh(leg, Color(0.1, 0.06, 0.04), Vector3(0, (TABLE_Y - 0.06) / 2, 0))
+
+
+func _build_deck_pile() -> void:
+	var pile := _make_card("", false)
+	pile.scale = Vector3(1, 6, 1)
+	pile.position = DECK_POS - Vector3(0, 0.008, 0)
+	world.add_child(pile)
+
+
+func _build_chair(seat: Node3D) -> void:
+	var black := Color(0.06, 0.06, 0.06)
+	_box(Vector3(0.45, 0.06, 0.45), black, Vector3(0, 0.45, 0), seat)
+	_box(Vector3(0.45, 0.6, 0.06), black, Vector3(0, 0.78, 0.22), seat)
+	_limb(seat, Vector3(0, 0, 0), Vector3(0, 0.42, 0), 0.03, black)
+
+
+## Boneco palito sentado, olhando para a mesa (frente = -Z local). A cabeça gira no "pescoço".
+func _build_stickman(v: int, s: Node3D) -> void:
+	var hips := Vector3(0, 0.52, 0)
+	var neck := Vector3(0, 1.08, 0)
+	_limb(s, hips, neck)
+	for side in [-1, 1]:
+		var shoulder := Vector3(0.16 * side, 1.0, 0)
+		var elbow := Vector3(0.2 * side, 0.82, -0.2)
+		var hand := Vector3(0.07 * side, 0.9, -0.33)
+		_limb(s, neck, shoulder)
+		_limb(s, shoulder, elbow)
+		_limb(s, elbow, hand)
+		_limb(s, hips, Vector3(0.1 * side, 0.5, 0))
+		_limb(s, Vector3(0.1 * side, 0.5, 0), Vector3(0.1 * side, 0.5, -0.4))
+		_limb(s, Vector3(0.1 * side, 0.5, -0.4), Vector3(0.1 * side, 0.02, -0.42))
+	var pivot := Node3D.new()
+	pivot.position = Vector3(0, 1.1, 0)
+	s.add_child(pivot)
+	head_pivots.append(pivot)
+	var head := _sphere(0.12)
+	head.radial_segments = 10
+	head.rings = 6
+	_mesh(head, Color(0.95, 0.93, 0.85), Vector3(0, 0.12, 0), pivot)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.2, 0.2)
+	var face := MeshInstance3D.new()
+	face.mesh = quad
+	face.position = Vector3(0, 0.12, -0.115)
+	face.rotation_degrees = Vector3(0, 180, 0)
+	face.layers = _layer
+	pivot.add_child(face)
+	face_quads[v] = face
+	# boca: oval escura na frente do rosto; altura = volume do microfone (0 = fechada, some)
+	var mq := SphereMesh.new()
+	mq.radius = 0.035
+	mq.height = 0.07
+	mq.radial_segments = 8
+	mq.rings = 4
+	var mouth := MeshInstance3D.new()
+	mouth.mesh = mq
+	mouth.material_override = _mat(Color(0.12, 0.02, 0.03))
+	mouth.position = Vector3(0, 0.075, -0.105)
+	mouth.scale = Vector3(1, 0.01, 0.35)
+	mouth.visible = false
+	mouth.layers = _layer
+	pivot.add_child(mouth)
+	mouths.append(mouth)
+	var vp := AudioStreamPlayer3D.new()
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = VoiceCodec.RATE
+	gen.buffer_length = 0.5
+	vp.stream = gen
+	vp.bus = "Voice"
+	vp.unit_size = 2.5
+	vp.position = Vector3(0, 0.08, -0.1)
+	pivot.add_child(vp)
+	voices.append(vp)
+	if v != 0:
+		var tag := Label3D.new()
+		tag.font = font
+		tag.font_size = 64
+		tag.pixel_size = 0.0014
+		tag.outline_size = 16
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.no_depth_test = true
+		tag.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		tag.position = Vector3(0, 1.58, 0)
+		s.add_child(tag)
+		name_tags[v] = tag
+
+
+## Rosto de cada cadeira: o seu desenho, o dos amigos (recebido pela rede) ou o padrão dos bots.
+func _apply_faces() -> void:
+	for seat in SEATS:
+		var img: Image
+		if seat == my_seat:
+			img = Settings.load_face()
+		elif faces.has(seat):
+			img = Image.new()
+			if img.load_png_from_buffer(faces[seat]) != OK:
+				img = Settings.default_face()
+		else:
+			img = Settings.default_face()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.roughness = 1.0
+		face_quads[_v(seat)].material_override = m
+
+
+func _sphere(radius: float) -> SphereMesh:
+	var sp := SphereMesh.new()
+	sp.radius = radius
+	sp.height = radius * 2
+	return sp
+
+
+func _build_camera() -> void:
+	camera = Camera3D.new()
+	camera.fov = 70
+	camera.near = 0.02
+	camera.position = Vector3(0, 0.13, -0.06)
+	camera.cull_mask = 0xFFFFF & ~OWN_BODY_LAYER
+	head_pivots[0].add_child(camera)
+	camera.current = true
+	_apply_faces()
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	hud = _hud_label(20)
+	hud.position = Vector2(16, 12)
+	layer.add_child(hud)
+
+	log_label = _hud_label(15)
+	log_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	log_label.position = Vector2(-16, 12)
+	log_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	log_label.modulate = Color(1, 1, 1, 0.75)
+	layer.add_child(log_label)
+
+	lobby_label = _hud_label(18)
+	lobby_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	lobby_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lobby_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_label.position.y = 150
+	lobby_label.add_theme_color_override("font_color", UITheme.GOLD)
+	layer.add_child(lobby_label)
+
+	var bar := HBoxContainer.new()
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.position.y -= 40
+	bar.add_theme_constant_override("separation", 10)
+	layer.add_child(bar)
+	btn_fold = _action_button("Desistir", func(): _human("fold"))
+	btn_call = _action_button("Mesa / Pagar", func():
+		_human("check" if state.legal.get("check", false) else "call"))
+	raise_slider = HSlider.new()
+	raise_slider.custom_minimum_size = Vector2(220, 40)
+	raise_slider.value_changed.connect(func(_v): _update_buttons())
+	btn_raise = _action_button("Apostar", func(): _human("raise", int(raise_slider.value)))
+	btn_allin = _action_button("All-in", func(): _human("allin"))
+	btn_next = _action_button("Próxima mão ▶", func(): new_hand())
+	btn_add_bot = _action_button("+ Bot", func():
+		_add_bot()
+		_after_change())
+	btn_add_bot.visible = false
+	btn_open_room = _action_button("Abrir sala p/ amigos", _open_room)
+	btn_open_room.visible = Net.mode == Net.Mode.SOLO
+	for c in [btn_fold, btn_call, raise_slider, btn_raise, btn_allin, btn_next, btn_add_bot]:
+		bar.add_child(c)
+
+	var corner := VBoxContainer.new()
+	corner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.position += Vector2(12, -12)
+	corner.add_theme_constant_override("separation", 8)
+	layer.add_child(corner)
+	var opt := _action_button("Opções (Esc)", func(): options.visible = not options.visible)
+	opt.custom_minimum_size = Vector2(120, 36)
+	corner.add_child(opt)
+	var back := _action_button("Sair", _leave_to_menu)
+	back.custom_minimum_size = Vector2(80, 36)
+	corner.add_child(back)
+	corner.move_child(btn_open_room if false else back, 0)
+	btn_open_room.custom_minimum_size = Vector2(120, 36)
+	corner.add_child(btn_open_room)
+	corner.move_child(btn_open_room, 0)
+	btn_copy_ip = _action_button("Copiar IP", func(): pass)
+	btn_copy_ip.custom_minimum_size = Vector2(120, 36)
+	btn_copy_ip.visible = false
+	corner.add_child(btn_copy_ip)
+	corner.move_child(btn_copy_ip, 0)
+
+	# faixa grande de quem ganhou a mão
+	banner = Label.new()
+	banner.add_theme_font_override("font", UITheme.title_font())
+	banner.add_theme_font_size_override("font_size", 40)
+	banner.add_theme_color_override("font_color", UITheme.GOLD)
+	banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	banner.add_theme_constant_override("outline_size", 12)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.set_anchors_preset(Control.PRESET_CENTER)
+	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner.grow_vertical = Control.GROW_DIRECTION_BOTH
+	banner.position.y -= 120
+	banner.visible = false
+	layer.add_child(banner)
+
+	# relógio da vez (só com amigos)
+	timer_label = _hud_label(26)
+	timer_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	timer_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	timer_label.position.y = 14
+	layer.add_child(timer_label)
+
+	var keys := _hud_label(13)
+	keys.text = "Atalhos: Tab volume dos jogadores • F desistir • C mesa/pagar • R aumentar • ↑↓ valor • A all-in • Espaço próxima mão"
+	keys.modulate = Color(1, 1, 1, 0.5)
+	keys.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys.position.y -= 18
+	layer.add_child(keys)
+
+	sfx_player = AudioStreamPlayer.new()
+	sfx_player.bus = "SFX"
+	sfx_player.max_polyphony = 6
+	add_child(sfx_player)
+	sounds = {"card": Sfx.card(), "chip": Sfx.chip(), "turn": Sfx.turn(), "win": Sfx.win(), "tick": Sfx.tick()}
+
+	options = OptionsMenu.new()
+	options.visible = false
+	layer.add_child(options)
+
+
+func _hud_label(size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+
+func _action_button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(130, 44)
+	b.pressed.connect(on_press)
+	UITheme.add_juice(b)
+	return b
+
+
+## Carta: caixa fina com duas faces. Em cima a frente (se conhecida) ou o verso; embaixo o verso.
+func _make_card(code: String, face: bool) -> Node3D:
+	var skin: int = Settings.card_skin
+	var black_skin := skin == CardArt.BLACK_SKIN
+	var root := Node3D.new()
+	var edge := Color(0.05, 0.05, 0.06) if black_skin else Color(0.96, 0.94, 0.9)
+	_box(CARD_SIZE, edge, Vector3.ZERO, root)
+	var back_tex := CardArt.back_texture(skin, Settings.back_color)
+	var face_tex: Texture2D = CardArt.face_texture(skin, code) if face and code != "" else null
+	var quad := QuadMesh.new()
+	quad.size = Vector2(CARD_SIZE.x, CARD_SIZE.z)
+	for side in [1, -1]:
+		var q := MeshInstance3D.new()
+		q.mesh = quad
+		q.rotation_degrees = Vector3(-90 * side, 0, 0)
+		q.position = Vector3(0, side * (CARD_SIZE.y / 2 + 0.0004), 0)
+		var m := StandardMaterial3D.new()
+		m.roughness = 1.0
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if side == 1 and face_tex != null:
+			m.albedo_texture = face_tex
+		elif side == 1 and face:
+			m.albedo_color = Color(0.07, 0.07, 0.08) if black_skin else Color(0.96, 0.92, 0.82)
+		else:
+			m.albedo_texture = back_tex
+		q.material_override = m
+		root.add_child(q)
+	if face and code != "" and face_tex == null:
+		var ink: Color
+		if black_skin:
+			ink = CardArt.NEON if Cards.is_red(code) else Color(0.92, 0.94, 1.0)
+		else:
+			ink = Color(0.75, 0.1, 0.1) if Cards.is_red(code) else Color(0.08, 0.08, 0.08)
+		var label := _flat_label(Cards.short_label(code), 0.0007, ink)
+		label.position = Vector3(0, CARD_SIZE.y / 2 + 0.001, 0)
+		root.add_child(label)
+	return root
+
+
+# ---------------------------------------------------------------- sons, relógio e vitória
+
+func _play(name: String) -> void:
+	if sfx_player == null or not sounds.has(name):
+		return
+	sfx_player.stream = sounds[name]
+	sfx_player.play()
+
+
+## Compara o estado novo com o anterior e toca sons / mostra a faixa de vitória.
+func _on_state_events() -> void:
+	var bets := 0
+	for p in state.players:
+		bets += int(p.total)
+	if bets > _prev_bets and not state.hand_over:
+		_play("chip")
+	_prev_bets = bets if not state.hand_over else 0
+	if state.to_act == my_seat and _prev_to_act != my_seat and not state.hand_over:
+		_play("turn")
+	_prev_to_act = state.to_act
+	if state.hand_over and not _prev_over and state.hand_number > 0:
+		_show_banner()
+	elif not state.hand_over:
+		banner.visible = false
+	_prev_over = state.hand_over
+	var key := "%d/%d/%d" % [state.hand_number, state.to_act, state.history.size()]
+	if key != _turn_key:
+		_turn_key = key
+		_turn_started = Time.get_ticks_msec() / 1000.0
+		_last_tick = -1
+
+
+func _show_banner() -> void:
+	var lines: Array[String] = []
+	var i_won := false
+	for r in state.results:
+		var names: Array[String] = []
+		for w in r.winners:
+			names.append(state.players[w].name)
+			if int(w) == my_seat:
+				i_won = true
+		var how: String = ("\n" + r.hand) if r.hand != "" else ""
+		lines.append("%s ganhou %d%s" % [" e ".join(names), r.amount, how])
+	if lines.is_empty():
+		return
+	banner.text = "\n".join(lines)
+	banner.visible = true
+	banner.pivot_offset = banner.size / 2
+	banner.scale = Vector2(0.3, 0.3)
+	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
+	if i_won:
+		_play("win")
+	else:
+		_play("chip")
+
+
+## Relógio: só com amigos. Mostra o tempo de quem está jogando; o host faz a jogada automática.
+func _tick_turn_timer() -> void:
+	if timer_label == null:
+		return
+	if Net.mode == Net.Mode.SOLO or state.is_empty() or state.hand_over or state.to_act < 0 or kinds[state.to_act] == "bot":
+		timer_label.text = ""
+		return
+	var left := TURN_TIME - (Time.get_ticks_msec() / 1000.0 - _turn_started)
+	var secs := int(ceil(max(left, 0.0)))
+	var who: String = "Sua vez" if state.to_act == my_seat else state.players[state.to_act].name
+	timer_label.text = "%s — %ds" % [who, secs]
+	timer_label.modulate = Color(1, 0.35, 0.3) if secs <= 10 else Color.WHITE
+	if state.to_act == my_seat and secs <= 5 and secs != _last_tick:
+		_last_tick = secs
+		_play("tick")
+	if Net.is_host() and left <= 0.0 and table != null and not table.hand_over:
+		var i: int = table.to_act
+		var la: Dictionary = table.legal_actions(i)
+		table.act(i, "check" if la.check else "fold")
+		table.history.append("%s demorou demais" % table.players[i].name)
+		_after_change()
+
+## Boca de cada boneco: abre conforme o microfone (o seu local, os dos amigos pela rede).
+func _update_mouths(delta: float) -> void:
+	for seat in SEATS:
+		var level := 0.0
+		if seat == my_seat:
+			level = Settings.mic_level
+		elif heads.has(seat) and heads[seat].size() > 2:
+			level = float(heads[seat][2])
+		var m: MeshInstance3D = mouths[_v(seat)]
+		var target: float = 0.01 + level * 0.9
+		m.scale.y = lerp(m.scale.y, target, clamp(delta * 18.0, 0.0, 1.0))
+		m.visible = m.scale.y > 0.06
+
+# ---------------------------------------------------------------- chat de voz
+
+## Sua voz: cliente manda para o host; o host manda direto para todos.
+func _on_my_voice(data: PackedByteArray) -> void:
+	if Net.is_client():
+		Net.send_voice(data)
+	elif Net.is_host():
+		Net.broadcast_voice(my_seat, data, 0)
+
+
+## Toca a voz de alguém saindo da cabeça do boneco dele (som 3D: vem do lado certo da mesa).
+func _play_voice(seat: int, data: PackedByteArray) -> void:
+	if seat == my_seat or seat < 0 or seat >= SEATS or state.is_empty():
+		return
+	var vp: AudioStreamPlayer3D = voices[_v(seat)]
+	var vol := Settings.player_volume(str(state.players[seat].name))
+	if vol <= 0.001:
+		return
+	vp.volume_db = linear_to_db(vol)
+	if not vp.playing:
+		vp.play()
+	var pb := vp.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var samples := VoiceCodec.decode(data)
+	if pb.get_frames_available() < samples.size():
+		return   # atrasou demais: descarta este pedaço em vez de acumular atraso
+	for s in samples:
+		pb.push_frame(Vector2(s, s))
+
+
+## Painel (Tab): volume e mudo de cada jogador — fica salvo só no SEU PC.
+func _toggle_players_panel() -> void:
+	if players_panel != null:
+		players_panel.queue_free()
+		players_panel = null
+		return
+	players_panel = PanelContainer.new()
+	players_panel.set_anchors_preset(Control.PRESET_CENTER)
+	players_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	players_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	players_panel.custom_minimum_size = Vector2(460, 0)
+	options.get_parent().add_child(players_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	players_panel.add_child(box)
+	var title := Label.new()
+	title.text = "Jogadores — volume da voz (só para você)"
+	title.add_theme_color_override("font_color", UITheme.GOLD)
+	box.add_child(title)
+	var any := false
+	for seat in SEATS:
+		if seat == my_seat or state.is_empty() or (kinds[seat] != "peer" and kinds[seat] != "you"):
+			continue
+		any = true
+		var pname := str(state.players[seat].name)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		var l := Label.new()
+		l.text = pname
+		l.custom_minimum_size = Vector2(130, 0)
+		row.add_child(l)
+		var s := HSlider.new()
+		s.min_value = 0
+		s.max_value = 200
+		s.value = float(Settings.player_volumes.get(pname, 1.0)) * 100
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(s)
+		var pct := Label.new()
+		pct.custom_minimum_size = Vector2(52, 0)
+		pct.text = "%d%%" % int(s.value)
+		row.add_child(pct)
+		s.value_changed.connect(func(v):
+			pct.text = "%d%%" % int(v)
+			Settings.player_volumes[pname] = v / 100.0
+			Settings.save_settings())
+		var mute := CheckBox.new()
+		mute.text = "Mudo"
+		mute.button_pressed = Settings.player_muted.get(pname, false)
+		mute.toggled.connect(func(on):
+			Settings.player_muted[pname] = on
+			Settings.save_settings())
+		row.add_child(mute)
+	if not any:
+		var l := Label.new()
+		l.text = "Nenhum amigo na mesa ainda (bots não falam)."
+		l.add_theme_color_override("font_color", UITheme.MUTED)
+		box.add_child(l)
+	var close := Button.new()
+	close.text = "Fechar (Tab)"
+	close.pressed.connect(_toggle_players_panel)
+	box.add_child(close)

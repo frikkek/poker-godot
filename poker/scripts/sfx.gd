@@ -1,0 +1,84 @@
+## Sons do jogo gerados por código (não precisa de arquivo de áudio).
+## Cada som é uma onda curta montada aqui: carta deslizando, ficha batendo, aviso de vez, vitória.
+extends RefCounted
+
+const RATE := 22050
+
+
+static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clamp(samples[i], -1.0, 1.0) * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = data
+	return w
+
+
+## Carta: chiado curto que some rápido (papel deslizando).
+static func card() -> AudioStreamWAV:
+	var n := int(RATE * 0.09)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var last := 0.0
+	for i in n:
+		var t := float(i) / n
+		var noise := randf_range(-1.0, 1.0)
+		last = lerp(last, noise, 0.35)   # filtro simples: tira o agudo demais
+		s[i] = last * 0.6 * pow(1.0 - t, 2.0) * min(1.0, t * 20.0)
+	return _wav(s)
+
+
+## Ficha: dois "tecs" de plástico batendo.
+static func chip() -> AudioStreamWAV:
+	var n := int(RATE * 0.16)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for hit: Array in [[0.0, 1.0], [0.055, 0.6]]:
+		var start := int(float(hit[0]) * RATE)
+		for i in range(start, n):
+			var t := float(i - start) / RATE
+			var env: float = exp(-t * 90.0) * float(hit[1])
+			s[i] += env * (sin(TAU * 3100.0 * t) * 0.5 + sin(TAU * 5200.0 * t) * 0.3 + randf_range(-0.4, 0.4))
+	return _wav(s)
+
+
+## Sua vez: "dim-dom" suave.
+static func turn() -> AudioStreamWAV:
+	var n := int(RATE * 0.5)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var f: float = 880.0 if t < 0.16 else 660.0
+		var tt: float = t if t < 0.16 else t - 0.16
+		s[i] = sin(TAU * f * t) * exp(-tt * 9.0) * 0.45
+	return _wav(s)
+
+
+## Vitória: arpejo curto subindo.
+static func win() -> AudioStreamWAV:
+	var notes := [523.25, 659.25, 783.99, 1046.5]
+	var step := 0.09
+	var n := int(RATE * (step * notes.size() + 0.4))
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for k in notes.size():
+		var start := int(k * step * RATE)
+		for i in range(start, n):
+			var t := float(i - start) / RATE
+			s[i] += (sin(TAU * notes[k] * t) + 0.3 * sin(TAU * notes[k] * 2.0 * t)) * exp(-t * 5.0) * 0.22
+	return _wav(s)
+
+
+## Tique do relógio quando o tempo está acabando.
+static func tick() -> AudioStreamWAV:
+	var n := int(RATE * 0.05)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		s[i] = sin(TAU * 1800.0 * t) * exp(-t * 120.0) * 0.4
+	return _wav(s)

@@ -1,0 +1,250 @@
+## Configurações do jogador, salvas em user://settings.cfg.
+## Fica sempre carregado (autoload "Settings").
+extends Node
+
+const VoiceCodec := preload("res://scripts/voice_codec.gd")
+
+signal changed
+
+const PATH := "user://settings.cfg"
+const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const WINDOW_MODES := ["Janela", "Tela cheia", "Tela cheia exclusiva"]
+const CARD_SKINS := ["Clássica ilustrada", "Padrão", "Cartoon", "Preta (neon azul)"]
+const RETRO_SCALES := [1, 2, 3]   # 1 = desligado; 2 = leve (padrão); 3 = forte
+const BACK_COLORS := ["Vermelho", "Azul"]
+
+var master_volume := 0.8   # 0 a 1
+var music_volume := 0.7
+var sfx_volume := 0.8
+var voice_volume := 0.8    # para o chat de voz (futuro)
+var window_mode := 0
+var resolution := 0
+var card_skin := 0
+var back_color := 0
+var retro_scale := 1      # índice em RETRO_SCALES (padrão: leve)
+var retro_dither := false
+var player_name := "Jogador"
+var last_ip := ""
+var mouse_sensitivity := 0.5   # 0 a 1
+var invert_y := false
+var output_device := "Default"   # fone/caixa de som
+var input_device := "Default"    # microfone
+var mic_gain := 1.0              # 1 = normal; até 3 = 300%
+var mic_mouth := true      # a boca do seu boneco mexe com o microfone
+signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
+var voice_chat := true     # mandar a sua voz para a mesa
+var player_volumes := {}   # nome do jogador → volume dele para VOCÊ (0..2); é só no seu PC
+var player_muted := {}     # nome → true se você silenciou
+var _voice_acc := PackedFloat32Array()
+var _dec_phase := 0.0
+var _talk_hold := 0.0
+var mic_level := 0.0       # 0..1, volume atual do microfone (lido a cada quadro)
+var _mic_capture: AudioEffectCapture
+var _mic_player: AudioStreamPlayer
+
+const FACE_PATH := "user://face.png"
+const FACE_SIZE := 256
+
+
+## Rosto desenhado pelo jogador (ou um rosto padrão se nunca desenhou).
+func load_face() -> Image:
+	if FileAccess.file_exists(FACE_PATH):
+		var img := Image.load_from_file(FACE_PATH)
+		if img != null:
+			return img
+	return default_face()
+
+
+func save_face(img: Image) -> void:
+	img.save_png(FACE_PATH)
+	changed.emit()
+
+
+## Rosto padrão: dois olhos e um sorriso.
+static func default_face() -> Image:
+	var img := Image.create(FACE_SIZE, FACE_SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var ink := Color(0.1, 0.1, 0.1)
+	for x in FACE_SIZE:
+		for y in FACE_SIZE:
+			var e1 := Vector2(x - 88, y - 100).length() < 14
+			var e2 := Vector2(x - 168, y - 100).length() < 14
+			var d := Vector2(x - 128, y - 130).length()
+			var smile := d > 58 and d < 68 and y > 150
+			if e1 or e2 or smile:
+				img.set_pixel(x, y, ink)
+	return img
+
+
+func _ready() -> void:
+	for bus in ["Music", "SFX", "Voice"]:
+		if AudioServer.get_bus_index(bus) == -1:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	load_settings()
+	_setup_mic()
+	get_tree().root.theme = preload("res://scripts/ui/ui_theme.gd").build()
+	apply()
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return
+	master_volume = cfg.get_value("audio", "master", master_volume)
+	music_volume = cfg.get_value("audio", "music", music_volume)
+	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
+	voice_volume = cfg.get_value("audio", "voice", voice_volume)
+	window_mode = cfg.get_value("video", "window_mode", window_mode)
+	resolution = cfg.get_value("video", "resolution", resolution)
+	card_skin = cfg.get_value("game", "card_skin", card_skin)
+	back_color = cfg.get_value("game", "back_color", back_color)
+	retro_scale = cfg.get_value("video", "retro_px", retro_scale)
+	retro_dither = cfg.get_value("video", "retro_dith2", retro_dither)
+	player_name = cfg.get_value("game", "player_name", player_name)
+	last_ip = cfg.get_value("game", "last_ip", last_ip)
+	mouse_sensitivity = cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	invert_y = cfg.get_value("controls", "invert_y", invert_y)
+	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
+	output_device = cfg.get_value("audio", "output_device", output_device)
+	input_device = cfg.get_value("audio", "input_device", input_device)
+	mic_gain = cfg.get_value("audio", "mic_gain", mic_gain)
+	voice_chat = cfg.get_value("audio", "voice_chat", voice_chat)
+	player_volumes = cfg.get_value("audio", "player_volumes", player_volumes)
+	player_muted = cfg.get_value("audio", "player_muted", player_muted)
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "master", master_volume)
+	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("audio", "voice", voice_volume)
+	cfg.set_value("video", "window_mode", window_mode)
+	cfg.set_value("video", "resolution", resolution)
+	cfg.set_value("game", "card_skin", card_skin)
+	cfg.set_value("game", "back_color", back_color)
+	cfg.set_value("video", "retro_px", retro_scale)
+	cfg.set_value("video", "retro_dith2", retro_dither)
+	cfg.set_value("game", "player_name", player_name)
+	cfg.set_value("game", "last_ip", last_ip)
+	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
+	cfg.set_value("controls", "invert_y", invert_y)
+	cfg.set_value("controls", "mic_mouth", mic_mouth)
+	cfg.set_value("audio", "output_device", output_device)
+	cfg.set_value("audio", "input_device", input_device)
+	cfg.set_value("audio", "mic_gain", mic_gain)
+	cfg.set_value("audio", "voice_chat", voice_chat)
+	cfg.set_value("audio", "player_volumes", player_volumes)
+	cfg.set_value("audio", "player_muted", player_muted)
+	cfg.save(PATH)
+
+
+## Aplica volumes e tela, salva e avisa quem estiver ouvindo (ex.: a mesa redesenha as cartas).
+func apply() -> void:
+	_set_volume("Master", master_volume)
+	_set_volume("Music", music_volume)
+	_set_volume("SFX", sfx_volume)
+	_set_volume("Voice", voice_volume)
+	apply_devices()
+	if DisplayServer.get_name() != "headless":
+		match window_mode:
+			0:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+				DisplayServer.window_set_size(RESOLUTIONS[resolution])
+			1:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+			2:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	save_settings()
+	changed.emit()
+
+
+func _set_volume(bus: String, v: float) -> void:
+	var idx := AudioServer.get_bus_index(bus)
+	if idx == -1:
+		return
+	AudioServer.set_bus_mute(idx, v <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(max(v, 0.001)))
+
+
+# ---------------------------------------------------------------- microfone (boca mexendo)
+
+## Liga o microfone num canal de áudio "Mic" que você NÃO escuta (volume no mínimo);
+## um efeito de captura lê o som antes do volume para medir o quanto você está falando.
+func _setup_mic() -> void:
+	var idx := AudioServer.get_bus_index("Mic")
+	if idx == -1:
+		AudioServer.add_bus()
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, "Mic")
+	AudioServer.set_bus_volume_db(idx, -80.0)
+	_mic_capture = AudioEffectCapture.new()
+	AudioServer.add_bus_effect(idx, _mic_capture)
+	_set_mic_on(mic_mouth or voice_chat)
+
+
+func _set_mic_on(on: bool) -> void:
+	if on and _mic_player == null:
+		_mic_player = AudioStreamPlayer.new()
+		_mic_player.stream = AudioStreamMicrophone.new()
+		_mic_player.bus = "Mic"
+		add_child(_mic_player)
+		_mic_player.play()
+	elif not on and _mic_player != null:
+		_mic_player.queue_free()
+		_mic_player = null
+		mic_level = 0.0
+
+
+func _process(delta: float) -> void:
+	if _mic_player == null or _mic_capture == null:
+		return
+	var frames := _mic_capture.get_frames_available()
+	if frames <= 0:
+		mic_level = move_toward(mic_level, 0.0, delta * 4.0)
+		return
+	var buf := _mic_capture.get_buffer(frames)
+	var peak := 0.0
+	for v in buf:
+		peak = max(peak, abs(v.x), abs(v.y))
+	# ignora chiado baixo; fala normal enche a boca
+	var target: float = clamp((peak * mic_gain - 0.03) * 4.0, 0.0, 1.0)
+	mic_level = lerp(mic_level, target, 0.5 if target > mic_level else 0.2) if mic_mouth or voice_chat else 0.0
+	_collect_voice(buf, delta)
+
+
+## Voz: só envia enquanto você fala (e um pouquinho depois, para não cortar o fim das palavras).
+func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
+	if not voice_chat:
+		return
+	if mic_level > 0.04:
+		_talk_hold = 0.4
+	else:
+		_talk_hold -= delta
+	if _talk_hold <= 0.0:
+		_voice_acc.clear()
+		return
+	# mistura os 2 lados (mono), aplica o ganho e reduz para 12 kHz
+	var step: float = AudioServer.get_mix_rate() / VoiceCodec.RATE
+	for v in buf:
+		_dec_phase += 1.0
+		if _dec_phase >= step:
+			_dec_phase -= step
+			_voice_acc.append(clamp((v.x + v.y) * 0.5 * mic_gain, -1.0, 1.0))
+	while _voice_acc.size() >= 480:
+		voice_chunk.emit(VoiceCodec.encode(_voice_acc.slice(0, 480)))
+		_voice_acc = _voice_acc.slice(480)
+
+
+func player_volume(name: String) -> float:
+	if player_muted.get(name, false):
+		return 0.0
+	return float(player_volumes.get(name, 1.0))
+
+## Escolhe o fone (saída) e o microfone (entrada). Se o aparelho salvo sumiu, volta ao padrão.
+func apply_devices() -> void:
+	var outs := AudioServer.get_output_device_list()
+	AudioServer.output_device = output_device if outs.has(output_device) else "Default"
+	var ins := AudioServer.get_input_device_list()
+	AudioServer.input_device = input_device if ins.has(input_device) else "Default"

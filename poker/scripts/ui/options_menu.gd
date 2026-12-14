@@ -1,0 +1,212 @@
+## Painel de opções: volumes, tela e skin das cartas.
+## Usado no menu inicial e dentro do jogo (tecla ESC).
+extends PanelContainer
+
+signal closed
+
+const FaceEditor := preload("res://scripts/ui/face_editor.gd")
+
+var mic_meter: ProgressBar
+
+
+func _process(_delta: float) -> void:
+	if visible and mic_meter != null:
+		mic_meter.value = Settings.mic_level
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_CENTER)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	custom_minimum_size = Vector2(520, 0)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.07, 0.09, 0.96)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(24)
+	# visual do painel vem do tema (ui_theme.gd)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(500, 580)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+
+	var title := Label.new()
+	title.text = "Opções"
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	_section(box, "Som")
+	_slider(box, "Volume geral", Settings.master_volume, func(v): Settings.master_volume = v)
+	_slider(box, "Música", Settings.music_volume, func(v): Settings.music_volume = v)
+	_slider(box, "Efeitos", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
+	_slider(box, "Voz dos amigos", Settings.voice_volume, func(v): Settings.voice_volume = v)
+
+	_section(box, "Fone e microfone")
+	_device_choice(box, "Saída (fone/caixa)", AudioServer.get_output_device_list(), Settings.output_device, func(d): Settings.output_device = d)
+	_device_choice(box, "Microfone", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
+	_slider(box, "Ganho do microfone", Settings.mic_gain / 3.0, func(v): Settings.mic_gain = v * 3.0, 3.0)
+	var vc_row := _row(box, "Chat de voz (falar na mesa)")
+	var vc := CheckBox.new()
+	vc.button_pressed = Settings.voice_chat
+	vc.toggled.connect(func(on):
+		Settings.voice_chat = on
+		Settings._set_mic_on(on or Settings.mic_mouth)
+		Settings.save_settings())
+	vc_row.add_child(vc)
+	var meter_row := _row(box, "Teste do microfone")
+	mic_meter = ProgressBar.new()
+	mic_meter.max_value = 1.0
+	mic_meter.show_percentage = false
+	mic_meter.custom_minimum_size = Vector2(0, 18)
+	mic_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mic_meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.5)
+	bg.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.3, 0.85, 0.4)
+	fill.set_corner_radius_all(4)
+	mic_meter.add_theme_stylebox_override("background", bg)
+	mic_meter.add_theme_stylebox_override("fill", fill)
+	meter_row.add_child(mic_meter)
+
+	_section(box, "Tela")
+	_choice(box, "Modo", Settings.WINDOW_MODES, Settings.window_mode, func(i): Settings.window_mode = i)
+	var res_names: Array = []
+	for r in Settings.RESOLUTIONS:
+		res_names.append("%d × %d" % [r.x, r.y])
+	_choice(box, "Tamanho da janela", res_names, Settings.resolution, func(i): Settings.resolution = i)
+
+	_choice(box, "Pixels (estilo retrô)", ["Desligado (nítido)", "Leve (padrão)", "Forte (PS1)"], Settings.retro_scale, func(i): Settings.retro_scale = i)
+	var dither_row := _row(box, "Pontilhado de cores")
+	var dither := CheckBox.new()
+	dither.button_pressed = Settings.retro_dither
+	dither.toggled.connect(func(on):
+		Settings.retro_dither = on
+		Settings.apply())
+	dither_row.add_child(dither)
+
+	_section(box, "Controles (olhar com a cabeça: botão direito + mouse)")
+	_slider(box, "Sensibilidade", Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
+	var inv_row := _row(box, "Inverter eixo Y")
+	var inv := CheckBox.new()
+	inv.button_pressed = Settings.invert_y
+	inv.toggled.connect(func(on):
+		Settings.invert_y = on
+		Settings.apply())
+	inv_row.add_child(inv)
+
+	var mic_row := _row(box, "Boca mexe com o microfone")
+	var mic := CheckBox.new()
+	mic.button_pressed = Settings.mic_mouth
+	mic.toggled.connect(func(on):
+		Settings.mic_mouth = on
+		Settings._set_mic_on(on or Settings.voice_chat)
+		Settings.save_settings())
+	mic_row.add_child(mic)
+
+	_section(box, "Personalização")
+	var face_row := _row(box, "Rosto do boneco")
+	var face_btn := Button.new()
+	face_btn.text = "Desenhar rosto"
+	face_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	face_btn.pressed.connect(func():
+		var ed := FaceEditor.new()
+		visible = false
+		ed.closed.connect(func(): visible = true)
+		get_parent().add_child(ed))
+	face_row.add_child(face_btn)
+
+	_section(box, "Cartas")
+	_choice(box, "Skin", Settings.CARD_SKINS, Settings.card_skin, func(i): Settings.card_skin = i)
+	_choice(box, "Cor do verso", Settings.BACK_COLORS, Settings.back_color, func(i): Settings.back_color = i)
+
+	visibility_changed.connect(_center)
+	_center.call_deferred()
+
+	var close := Button.new()
+	close.text = "Fechar"
+	close.custom_minimum_size = Vector2(0, 44)
+	close.pressed.connect(func():
+		visible = false
+		closed.emit())
+	box.add_child(close)
+
+
+## Centraliza o painel na tela (o tamanho só é conhecido depois de montar).
+func _center() -> void:
+	if not is_inside_tree():
+		return
+	reset_size()
+	position = (get_viewport_rect().size - size) / 2
+
+
+func _section(box: VBoxContainer, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+	box.add_child(l)
+
+
+func _row(box: VBoxContainer, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(190, 0)
+	row.add_child(l)
+	box.add_child(row)
+	return row
+
+
+func _slider(box: VBoxContainer, text: String, value: float, setter: Callable, shown := 1.0) -> void:
+	var row := _row(box, text)
+	var s := HSlider.new()
+	s.min_value = 0
+	s.max_value = 100
+	s.value = value * 100
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pct := Label.new()
+	pct.custom_minimum_size = Vector2(50, 0)
+	pct.text = "%d%%" % roundi(s.value * shown)
+	s.value_changed.connect(func(v):
+		pct.text = "%d%%" % roundi(v * shown)
+		setter.call(v / 100.0)
+		Settings.apply())
+	row.add_child(s)
+	row.add_child(pct)
+
+
+func _choice(box: VBoxContainer, text: String, options: Array, selected: int, setter: Callable) -> void:
+	var row := _row(box, text)
+	var ob := OptionButton.new()
+	for o in options:
+		ob.add_item(o)
+	ob.selected = selected
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.item_selected.connect(func(i):
+		setter.call(i)
+		Settings.apply())
+	row.add_child(ob)
+
+
+func _device_choice(box: VBoxContainer, text: String, devices: PackedStringArray, current: String, setter: Callable) -> void:
+	var row := _row(box, text)
+	var ob := OptionButton.new()
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.clip_text = true
+	ob.custom_minimum_size = Vector2(200, 0)
+	for i in devices.size():
+		ob.add_item("Padrão do Windows" if devices[i] == "Default" else devices[i])
+		if devices[i] == current:
+			ob.selected = i
+	ob.item_selected.connect(func(i):
+		setter.call(devices[i])
+		Settings.apply()
+		Settings.save_settings())
+	row.add_child(ob)

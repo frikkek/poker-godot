@@ -1,0 +1,320 @@
+## Rede: hospedar e entrar numa mesa (autoload "Net").
+## Quem hospeda (host) é a autoridade: guarda o baralho e as regras.
+## Cada cliente só recebe as próprias cartas (o resto chega como "" até o showdown).
+extends Node
+
+signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
+signal join_failed(reason: String)
+signal disconnected(reason: String)
+signal state_received(snap: Dictionary)          # cliente: estado novo da mesa
+signal heads_received(heads: Dictionary)         # {cadeira: [yaw, pitch]}
+signal faces_received(faces: Dictionary)         # {cadeira: PackedByteArray PNG}
+signal peer_joined(peer_id: int, name: String, face_png: PackedByteArray)   # host
+signal peer_left(peer_id: int)                   # host
+signal action_requested(peer_id: int, action: String, amount: int)          # host
+signal head_moved(peer_id: int, yaw: float, pitch: float, mouth: float)                  # host
+signal voice_from_peer(peer_id: int, data: PackedByteArray)               # host
+signal voice_received(seat: int, data: PackedByteArray)                     # todos
+signal rooms_changed(rooms: Array)               # menu: salas achadas na rede [{ip, name, players, port}]
+
+const DEFAULT_PORT := 7777
+const MAX_CLIENTS := 11
+const DISCOVERY_PORT := 7778    # o host avisa "tem mesa aqui" nesta porta (UDP), 1x por segundo
+const ROOM_TIMEOUT := 4.0       # some da lista se parar de avisar
+
+enum Mode { SOLO, HOST, CLIENT }
+var mode := Mode.SOLO
+var join_address := "127.0.0.1"
+var my_seat := 0          # cliente: cadeira dada pelo host
+var port := DEFAULT_PORT
+var room_players := 1      # host: quantos estão sentados (vai no aviso)
+
+var _announce: PacketPeerUDP
+var _announce_timer := 0.0
+var _listen: PacketPeerUDP
+var _rooms := {}           # id da sala → {ip, name, players, port, seen}
+var _room_id := str(randi())   # o mesmo PC aparece por vários IPs; o id junta tudo numa sala só
+
+
+func is_host() -> bool:
+	return mode == Mode.HOST
+
+
+func is_client() -> bool:
+	return mode == Mode.CLIENT
+
+
+## Começa a hospedar. Retorna "" ou a mensagem de erro.
+func host(p := DEFAULT_PORT) -> String:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(p, MAX_CLIENTS)
+	if err != OK:
+		return "não deu para abrir a porta %d (erro %d)" % [p, err]
+	multiplayer.multiplayer_peer = peer
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	mode = Mode.HOST
+	port = p
+	_announce = PacketPeerUDP.new()
+	_announce.set_broadcast_enabled(true)
+	return ""
+
+
+## Entra na mesa de alguém. O resultado chega pelos sinais joined/join_failed.
+func join(address: String, p := DEFAULT_PORT) -> String:
+	leave()
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(address, p)
+	if err != OK:
+		return "endereço inválido (erro %d)" % err
+	multiplayer.multiplayer_peer = peer
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(_on_failed)
+	multiplayer.server_disconnected.connect(_on_server_gone)
+	mode = Mode.CLIENT
+	join_address = address
+	port = p
+	return ""
+
+
+func leave() -> void:
+	for pair in [
+		[multiplayer.peer_connected, _on_peer_connected], [multiplayer.peer_disconnected, _on_peer_disconnected],
+		[multiplayer.connected_to_server, _on_connected], [multiplayer.connection_failed, _on_failed],
+		[multiplayer.server_disconnected, _on_server_gone]]:
+		if pair[0].is_connected(pair[1]):
+			pair[0].disconnect(pair[1])
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	mode = Mode.SOLO
+	if _announce != null:
+		_announce.close()
+		_announce = null
+
+
+# ---------------------------------------------------------------- achar salas na rede (LAN / Radmin)
+
+## Para onde o host manda o aviso: broadcast geral, o broadcast de cada rede deste PC e o próprio PC.
+func _broadcast_targets() -> Array:
+	var out := ["255.255.255.255", "127.0.0.1"]
+	for a in local_addresses():
+		var p: PackedStringArray = a.split(".")
+		if p.size() != 4:
+			continue
+		if p[0] == "26":    # Radmin VPN usa a rede 26.0.0.0/8
+			out.append("26.255.255.255")
+		out.append("%s.%s.%s.255" % [p[0], p[1], p[2]])
+	return out
+
+
+func _process(delta: float) -> void:
+	if _announce != null and is_host():
+		_announce_timer -= delta
+		if _announce_timer <= 0.0:
+			_announce_timer = 1.0
+			var msg := JSON.stringify({"poker": 1, "id": _room_id, "name": Settings.player_name, "players": room_players, "port": port}).to_utf8_buffer()
+			for t in _broadcast_targets():
+				_announce.set_dest_address(t, DISCOVERY_PORT)
+				_announce.put_packet(msg)
+	if _listen != null:
+		var changed := false
+		while _listen.get_available_packet_count() > 0:
+			var data := _listen.get_packet().get_string_from_utf8()
+			var ip := _listen.get_packet_ip()
+			var info = JSON.parse_string(data)
+			if typeof(info) != TYPE_DICTIONARY or not info.has("poker"):
+				continue
+			var key := str(info.get("id", ip))
+			if not _rooms.has(key):
+				changed = true
+			elif _ip_rank(_rooms[key].ip) > _ip_rank(ip):
+				ip = _rooms[key].ip   # já tem um IP melhor guardado
+			_rooms[key] = {"ip": ip, "name": str(info.get("name", "?")), "players": int(info.get("players", 1)),
+				"port": int(info.get("port", DEFAULT_PORT)), "seen": Time.get_ticks_msec()}
+		var now := Time.get_ticks_msec()
+		for key in _rooms.keys():
+			if now - int(_rooms[key].seen) > ROOM_TIMEOUT * 1000:
+				_rooms.erase(key)
+				changed = true
+		if changed:
+			rooms_changed.emit(rooms())
+
+
+## Qual IP mostrar quando a sala chega por vários: Radmin > rede de casa > o próprio PC.
+func _ip_rank(ip: String) -> int:
+	if ip.begins_with("26."):
+		return 3
+	if ip.begins_with("127."):
+		return 1
+	return 2
+
+
+## Menu: começa a escutar os avisos das salas. Retorna "" ou erro.
+func start_discovery() -> String:
+	stop_discovery()
+	_listen = PacketPeerUDP.new()
+	var err := _listen.bind(DISCOVERY_PORT)
+	if err != OK:
+		_listen = null
+		return "não deu para procurar salas (porta %d ocupada)" % DISCOVERY_PORT
+	return ""
+
+
+func stop_discovery() -> void:
+	if _listen != null:
+		_listen.close()
+		_listen = null
+	_rooms.clear()
+
+
+## Salas achadas; se o mesmo host aparecer por 127.0.0.1 e por outro IP, mostra o outro.
+func rooms() -> Array:
+	var out: Array = []
+	for r in _rooms.values():
+		out.append(r)
+	return out
+
+
+## Endereços deste PC para passar aos amigos (rede local / Tailscale / ZeroTier / Radmin).
+func local_addresses() -> Array:
+	var out: Array = []
+	for a in IP.get_local_addresses():
+		if a.contains(".") and not a.begins_with("127.") and not a.begins_with("169.254."):
+			out.append(a)
+	# o IP do Radmin (26.x) primeiro: é o que os amigos vão usar
+	out.sort_custom(func(x, y): return x.begins_with("26.") and not y.begins_with("26."))
+	return out
+
+
+# ---------------------------------------------------------------- eventos
+
+func _on_peer_connected(_id: int) -> void:
+	pass   # espera o "hello" com nome e rosto
+
+
+func _on_peer_disconnected(id: int) -> void:
+	peer_left.emit(id)
+
+
+func _on_connected() -> void:
+	var face := Settings.load_face()
+	_hello.rpc_id(1, Settings.player_name, face.save_png_to_buffer())
+
+
+func _on_failed() -> void:
+	leave()
+	join_failed.emit("não conectou. Confira: o IP está certo? o host clicou em Hospedar? o Radmin está ligado nos dois? o firewall do host deu Permitir?")
+
+
+func _on_server_gone() -> void:
+	leave()
+	disconnected.emit("o host fechou a mesa")
+
+
+# ---------------------------------------------------------------- mensagens
+
+## cliente → host: "oi, meu nome é ... e esse é o meu rosto"
+@rpc("any_peer", "reliable")
+func _hello(name: String, face_png: PackedByteArray) -> void:
+	if is_host():
+		peer_joined.emit(multiplayer.get_remote_sender_id(), name.substr(0, 16), face_png)
+
+
+## host → cliente: "sua cadeira é X"
+func send_welcome(peer_id: int, seat: int) -> void:
+	_welcome.rpc_id(peer_id, seat)
+
+
+@rpc("authority", "reliable")
+func _welcome(seat: int) -> void:
+	joined.emit(seat)
+
+
+## host → cliente: "mesa cheia"
+func send_reject(peer_id: int, reason: String) -> void:
+	_reject.rpc_id(peer_id, reason)
+
+
+@rpc("authority", "reliable")
+func _reject(reason: String) -> void:
+	join_failed.emit(reason)
+	leave()
+
+
+## host → cliente: estado da mesa (já filtrado para aquela cadeira)
+func send_state(peer_id: int, snap: Dictionary) -> void:
+	_state.rpc_id(peer_id, snap)
+
+
+@rpc("authority", "reliable")
+func _state(snap: Dictionary) -> void:
+	state_received.emit(snap)
+
+
+## cliente → host: "quero fazer esta jogada"
+func request_action(action: String, amount: int) -> void:
+	_action.rpc_id(1, action, amount)
+
+
+@rpc("any_peer", "reliable")
+func _action(action: String, amount: int) -> void:
+	if is_host():
+		action_requested.emit(multiplayer.get_remote_sender_id(), action, amount)
+
+
+## cliente → host: para onde a minha cabeça está virada (várias vezes por segundo)
+func send_head(yaw: float, pitch: float, mouth: float) -> void:
+	_head.rpc_id(1, yaw, pitch, mouth)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _head(yaw: float, pitch: float, mouth: float) -> void:
+	if is_host():
+		head_moved.emit(multiplayer.get_remote_sender_id(), yaw, pitch, mouth)
+
+
+## host → todos: cabeças de todo mundo
+func broadcast_heads(heads: Dictionary) -> void:
+	_heads.rpc(heads)
+
+
+@rpc("authority", "unreliable_ordered")
+func _heads(heads: Dictionary) -> void:
+	heads_received.emit(heads)
+
+
+## host → todos: rostos desenhados
+func broadcast_faces(faces: Dictionary) -> void:
+	_faces.rpc(faces)
+
+
+@rpc("authority", "reliable")
+func _faces(faces: Dictionary) -> void:
+	faces_received.emit(faces)
+
+
+# ---------------------------------------------------------------- voz (canal 2, para não atrasar o jogo)
+
+## cliente → host: pedaço da minha voz
+func send_voice(data: PackedByteArray) -> void:
+	_voice_up.rpc_id(1, data)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 2)
+func _voice_up(data: PackedByteArray) -> void:
+	if is_host() and data.size() <= 2000:
+		voice_from_peer.emit(multiplayer.get_remote_sender_id(), data)
+
+
+## host → todos (menos quem falou): voz da cadeira X
+func broadcast_voice(seat: int, data: PackedByteArray, except_peer: int) -> void:
+	for id in multiplayer.get_peers():
+		if id != except_peer:
+			_voice_down.rpc_id(id, seat, data)
+
+
+@rpc("authority", "unreliable_ordered", "call_remote", 2)
+func _voice_down(seat: int, data: PackedByteArray) -> void:
+	voice_received.emit(seat, data)
