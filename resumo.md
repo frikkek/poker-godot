@@ -49,3 +49,8 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 
 - **Entrar com amigos (Radmin):** todos na mesma rede do Radmin; um clica Hospedar mesa (Permitir no firewall); os outros veem a mesa na lista do menu e clicam. Portas: 7777 (jogo) e 7778 (lista de salas).
 - Gameplay: sons, relógio de 30 s, atalhos de teclado, faixa de vitória.
+
+## GitHub e .exe (2026-12-13)
+- Repositório privado: https://github.com/frikkek/poker-godot (branch main).
+- Gerar o .exe: `Godot_v4.8-stable_win64_console.exe --headless --path poker --export-release "Windows" G:/jogos/GODOT/build/PokerDosAmigos.exe` (template em build/templates, fora do git).
+- Publicar versão: `gh release create vX.Y build\PokerDosAmigos.exe` — amigos precisam ser convidados (repo privado).
