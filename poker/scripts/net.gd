@@ -29,6 +29,8 @@ var join_address := "127.0.0.1"
 var my_seat := 0          # cliente: cadeira dada pelo host
 var port := DEFAULT_PORT
 var room_players := 1      # host: quantos estão sentados (vai no aviso)
+var game := "poker"         # "poker" ou "domino": qual jogo esta sala é
+var room_max := 8
 
 var _announce: PacketPeerUDP
 var _announce_timer := 0.0
@@ -115,7 +117,7 @@ func _process(delta: float) -> void:
 		_announce_timer -= delta
 		if _announce_timer <= 0.0:
 			_announce_timer = 1.0
-			var msg := JSON.stringify({"poker": 1, "id": _room_id, "name": Settings.player_name, "players": room_players, "port": port}).to_utf8_buffer()
+			var msg := JSON.stringify({"poker": 1, "id": _room_id, "name": Settings.player_name, "players": room_players, "port": port, "game": game, "max": room_max}).to_utf8_buffer()
 			for t in _broadcast_targets():
 				_announce.set_dest_address(t, DISCOVERY_PORT)
 				_announce.put_packet(msg)
@@ -133,7 +135,8 @@ func _process(delta: float) -> void:
 			elif _ip_rank(_rooms[key].ip) > _ip_rank(ip):
 				ip = _rooms[key].ip   # já tem um IP melhor guardado
 			_rooms[key] = {"ip": ip, "name": str(info.get("name", "?")), "players": int(info.get("players", 1)),
-				"port": int(info.get("port", DEFAULT_PORT)), "seen": Time.get_ticks_msec()}
+				"port": int(info.get("port", DEFAULT_PORT)), "seen": Time.get_ticks_msec(),
+				"game": str(info.get("game", "poker")), "max": int(info.get("max", 8))}
 		var now := Time.get_ticks_msec()
 		for key in _rooms.keys():
 			if now - int(_rooms[key].seen) > ROOM_TIMEOUT * 1000:
@@ -225,11 +228,12 @@ func _hello(name: String, face_png: PackedByteArray) -> void:
 
 ## host → cliente: "sua cadeira é X"
 func send_welcome(peer_id: int, seat: int) -> void:
-	_welcome.rpc_id(peer_id, seat)
+	_welcome.rpc_id(peer_id, seat, game)
 
 
 @rpc("authority", "reliable")
-func _welcome(seat: int) -> void:
+func _welcome(seat: int, g: String) -> void:
+	game = g
 	joined.emit(seat)
 
 

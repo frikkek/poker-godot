@@ -4,6 +4,9 @@ extends Control
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const GAME_SCENE := "res://scenes/main.tscn"
+const DOMINO_SCENE := "res://scenes/domino.tscn"
+const Updater := preload("res://scripts/updater.gd")
+var updater: Node
 const JOIN_TIMEOUT := 10.0
 
 var options: PanelContainer
@@ -32,7 +35,7 @@ func _ready() -> void:
 	add_child(main_box)
 
 	var title := Label.new()
-	title.text = "♠ POKER ♥"
+	title.text = "♠ CLUBE DOS BICHOS ♥"
 	title.add_theme_font_override("font", UITheme.title_font())
 	title.add_theme_font_size_override("font_size", 60)
 	title.add_theme_color_override("font_color", UITheme.GOLD)
@@ -50,11 +53,32 @@ func _ready() -> void:
 		Settings.save_settings())
 	main_box.add_child(name_edit)
 
-	_button("Jogar contra bots", func():
+	_button("Poker contra os bichos", func():
 		Net.stop_discovery()
 		Net.leave()
+		Net.game = "poker"
 		get_tree().change_scene_to_file(GAME_SCENE))
-	_button("Hospedar mesa", _host)
+	var host_row := HBoxContainer.new()
+	host_row.add_theme_constant_override("separation", 8)
+	main_box.add_child(host_row)
+	var dom_row := HBoxContainer.new()
+	dom_row.add_theme_constant_override("separation", 8)
+	for spec in [[host_row, "Hospedar poker", func(): _host("poker")],
+			[dom_row, "Dominó contra bichos", func():
+				Net.stop_discovery()
+				Net.leave()
+				Net.game = "domino"
+				get_tree().change_scene_to_file(DOMINO_SCENE)],
+			[dom_row, "Hospedar dominó", func(): _host("domino")]]:
+		var b := Button.new()
+		b.text = spec[1]
+		b.custom_minimum_size = Vector2(0, 50)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 19)
+		b.pressed.connect(spec[2])
+		UITheme.add_juice(b)
+		spec[0].add_child(b)
+	main_box.add_child(dom_row)
 
 	# --- salas abertas na rede (mesma rede de casa ou mesma rede do Radmin)
 	var rooms_title := Label.new()
@@ -68,7 +92,7 @@ func _ready() -> void:
 	rooms_box.add_theme_constant_override("separation", 6)
 	rooms_panel.add_child(rooms_box)
 	rooms_empty = Label.new()
-	rooms_empty.text = "Procurando mesas...\n(o amigo precisa clicar em Hospedar mesa)"
+	rooms_empty.text = "Procurando mesas...\n(o amigo precisa clicar em Hospedar poker ou Hospedar dominó)"
 	rooms_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rooms_empty.add_theme_color_override("font_color", UITheme.MUTED)
 	rooms_empty.add_theme_font_size_override("font_size", 15)
@@ -106,6 +130,36 @@ func _ready() -> void:
 		UITheme.add_juice(b)
 		row.add_child(b)
 
+	# atualização (igual aos outros apps: baixa do GitHub Releases e confere o SHA-256)
+	var up_row := HBoxContainer.new()
+	up_row.add_theme_constant_override("separation", 8)
+	main_box.add_child(up_row)
+	var ver := Label.new()
+	ver.text = "Versão %s" % Updater.current_version()
+	ver.add_theme_color_override("font_color", UITheme.MUTED)
+	ver.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ver.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	up_row.add_child(ver)
+	var up_btn := Button.new()
+	up_btn.text = "Procurar atualização"
+	up_btn.custom_minimum_size = Vector2(0, 38)
+	up_btn.add_theme_font_size_override("font_size", 15)
+	UITheme.add_juice(up_btn)
+	up_row.add_child(up_btn)
+	updater = Updater.new()
+	add_child(updater)
+	updater.status_changed.connect(func(s): status.text = s)
+	updater.update_available.connect(func(v):
+		up_btn.text = "⬇ Atualizar para %s" % v
+		up_btn.add_theme_stylebox_override("normal", UITheme._box(UITheme.GREEN, UITheme.GREEN.darkened(0.5))))
+	up_btn.pressed.connect(func():
+		if updater.latest != "":
+			updater.install()
+		else:
+			updater.check(false))
+	Updater.remove_old()
+	updater.check.call_deferred(true)
+
 	status = Label.new()
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -128,8 +182,11 @@ func _ready() -> void:
 
 	# uso interno (testes do Claude)
 	var args := OS.get_cmdline_user_args()
+	if args.has("--host-domino"):
+		_host.call_deferred("domino")
+		return
 	if args.has("--host-auto"):
-		_host.call_deferred()
+		_host.call_deferred("poker")
 		return
 	var j := args.find("--join-auto")
 	if j != -1 and j + 1 < args.size():
@@ -160,7 +217,7 @@ func _show_rooms(rooms: Array) -> void:
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
 		var b := Button.new()
-		b.text = "Mesa de %s   •   %d/8 jogadores   •   %s" % [r.name, r.players, r.ip]
+		b.text = "%s de %s   •   %d/%d jogadores   •   %s" % ["Dominó" if r.get("game", "poker") == "domino" else "Poker", r.name, r.players, r.get("max", 8), r.ip]
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_size_override("font_size", 16)
 		var ip: String = r.ip
@@ -169,14 +226,16 @@ func _show_rooms(rooms: Array) -> void:
 		rooms_box.add_child(b)
 
 
-func _host() -> void:
+func _host(g: String) -> void:
 	Net.stop_discovery()
+	Net.game = g
+	Net.room_max = 4 if g == "domino" else 8
 	var err := Net.host()
 	if err != "":
 		status.text = "Não deu para hospedar: " + err + "\n(o jogo já está aberto hospedando em outra janela?)"
 		Net.start_discovery()
 		return
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file(DOMINO_SCENE if g == "domino" else GAME_SCENE)
 
 
 func _join(address: String) -> void:
@@ -213,7 +272,7 @@ func _on_joined(seat: int) -> void:
 	_joining = false
 	Net.my_seat = seat
 	Net.stop_discovery()
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file(DOMINO_SCENE if Net.game == "domino" else GAME_SCENE)
 
 
 func _button(text: String, on_press: Callable) -> Button:

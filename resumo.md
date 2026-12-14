@@ -74,3 +74,13 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Desbloqueios**: cada torneio vencido libera uma cor de mesa (Opções → Cor da mesa). Menu tem botão **Troféus**.
 - Com amigos (Abrir sala / Hospedar) continua jogo livre: quem quebra ganha fichas de novo; "+ Bot" senta o próximo bicho.
 - Testes de print: `--say` (balões), `--pose shock|win|lose|allin|fold|bust [segundos]`, `--end win|lose`.
+## 2026-12-14 (noite) — Dominó, vitória com mortal e botão de atualizar (versão 0.3.0)
+- **Menu "Clube dos Bichos"**: Poker contra os bichos, Hospedar poker, Dominó contra bichos, Hospedar dominó. Quem hospeda escolhe o jogo; a lista de salas mostra "Poker de X" ou "Dominó de X" (n/4). O amigo entra e cai direto no jogo certo (o host manda o jogo no "welcome").
+- **Dominó** (`scripts/domino/`): `domino_game.gd` (regras, sem desenho), `domino_art.gd` (peças desenhadas por código), `domino_main.gd` (cena). Mesa **quadrada** 3D com 4 cadeiras, bichos toon, 2 a 4 jogadores (amigos e/ou bichos; "+ Bicho"/"− Bicho" no saguão).
+  - Regras: 28 peças, 7 cada; com 2–3 sobra monte para comprar; começa a maior carroça (depois quem ganhou); quem bate soma os pontos da mão dos outros; trancou → ganha quem tem menos pontos (empate ninguém pontua); partida até 50.
+  - Peças na mesa em zigue-zague a partir da primeira (carroça atravessada). Sua mão na bandeja de baixo: as que encaixam acendem; se encaixa nas duas pontas, escolhe "◀ Ponta x" / "Ponta y ▶". Comprar/Passar aparecem só quando precisa.
+  - Amigo que sai no meio da partida: um bicho assume as peças dele. Entrar com a partida rolando é recusado.
+  - Testes: `tests/run_domino_tests.gd` (16, incluindo 300 partidas de bots).
+- **Vitória**: o bicho que ganha sobe na mesa, esbugalha os olhos, dá um mortal para trás, solta confete e volta para a cadeira (poker e dominó).
+- **Botão de atualizar** (`scripts/updater.gd`, igual ao HandDump): procura no GitHub Releases, baixa o PokerDosAmigos.exe, confere o SHA-256 com o SHA256SUMS.txt da Release, renomeia o .exe atual para .old.exe, põe o novo, reabre (o novo apaga o .old). Publicar: `tools\publicar_versao.ps1 0.3.1 "notas"`.
+  - **Pendente**: o repositório `frikkek/poker-godot` é privado; a API do GitHub não deixa o jogo ver as Releases sem token. Precisa tornar o repositório público ou criar um repositório público só para as versões (decisão do usuário).

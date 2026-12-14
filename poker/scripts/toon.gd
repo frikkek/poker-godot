@@ -343,7 +343,7 @@ func react(kind: String) -> void:
 			_hop(0.35, 1.35, true)
 			_pop_eyes(1.0)
 		"fold": _deflate()
-		"win": _win()
+		"win": _victory()
 		"lose": _lose()
 		"shock":
 			_pop_eyes(1.2)
@@ -414,6 +414,65 @@ func _deflate() -> void:
 	tw.parallel().tween_property(head_fx, "rotation:x", 0.0, 0.6)
 	tw.tween_callback(func(): _busy = false)
 	_drop(Color(0.5, 0.8, 1.0), Vector3(0.13, 0.4, -0.08))   # gota de suor
+
+
+## Vitória: sobe em cima da mesa, esbugalha os olhos, dá um mortal para trás e volta para a cadeira.
+func _victory() -> void:
+	_busy = true
+	var home := position
+	var top := home + Vector3(0, 0.78, -0.55)   # pés em cima do tampo da mesa
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
+	_squash_to(tw, 0.7, 0.1)                          # agacha
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position", home.lerp(top, 0.5) + Vector3(0, 0.45, 0), 0.22)
+	tw.parallel().tween_property(body, "scale", Vector3(0.82, 1.35, 0.82), 0.22)
+	tw.set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "position", top, 0.18)   # pousa na mesa
+	_squash_to(tw, 0.65, 0.06)
+	tw.tween_callback(func(): _pop_eyes(1.6))         # olhos saltam
+	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.35)
+	# mortal para trás
+	tw.set_trans(Tween.TRANS_QUAD)
+	_squash_to(tw, 0.7, 0.08)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position:y", top.y + 0.55, 0.3)
+	tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.25, 0.85), 0.3)
+	tw.parallel().tween_property(body, "rotation:x", TAU * 0.5, 0.3).from(0.0)
+	tw.set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "position:y", top.y, 0.3)
+	tw.parallel().tween_property(body, "rotation:x", TAU, 0.3)
+	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
+	tw.tween_callback(func():
+		body.rotation.x = 0.0
+		_confetti())
+	_squash_to(tw, 0.7, 0.06)
+	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
+	tw.tween_interval(1.0)
+	# volta para a cadeira
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(self, "position", home.lerp(top, 0.5) + Vector3(0, 0.35, 0), 0.25)
+	tw.tween_property(self, "position", home, 0.2)
+	_squash_to(tw, 0.75, 0.06)
+	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
+	tw.tween_callback(func(): _busy = false)
+
+
+func _confetti() -> void:
+	for i in 18:
+		var c := Color.from_hsv(randf(), 0.8, 1.0)
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.03, 0.03, 0.005)
+		var p := _fx_mesh(bx, c, Vector3(0, 0.45, 0))
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.8, 1.6), randf_range(-1, 1)).normalized() * randf_range(0.4, 0.7)
+		var ct := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		ct.tween_property(p, "position", p.position + dir, 0.5)
+		ct.parallel().tween_property(p, "rotation", Vector3(randf() * 9, randf() * 9, randf() * 9), 1.1)
+		ct.set_ease(Tween.EASE_IN)
+		ct.tween_property(p, "position:y", p.position.y + dir.y - 0.6, 0.6)
+		ct.tween_callback(p.queue_free)
 
 
 func _win() -> void:
