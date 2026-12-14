@@ -48,6 +48,7 @@ var up_states := {}       # host: último estado de cada amigo
 var _send_t := 0.0
 var mic_label: Label
 var _mic_silent := 0.0
+var lobby_faces := {}      # peer_id → png do rosto desenhado (o host junta e manda para todos)
 var stunned := false      # levou garrafada: caído no chão por uns segundos
 
 
@@ -787,6 +788,11 @@ func _net_setup() -> void:
 		Net.lobby_states.connect(_on_states)
 		Net.lobby_roster.connect(_on_roster)
 		Net.lobby_event.connect(_on_event)
+		Net.hook(self, Net.faces_received, func(f: Dictionary):
+			lobby_faces = f
+			_apply_remote_faces())
+		if not Net.last_faces.is_empty():
+			lobby_faces = Net.last_faces
 		Net.hook(self, Net.disconnected, func(reason):
 			status.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.0).timeout
@@ -800,12 +806,17 @@ func _net_setup() -> void:
 	_spawn_npcs(ids.slice(0, 5))
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
-		Net.hook(self, Net.peer_joined, func(id: int, pname: String, _face: PackedByteArray, look: String):
+		lobby_faces[1] = Settings.load_face().save_png_to_buffer()
+		Net.hook(self, Net.peer_joined, func(id: int, pname: String, face: PackedByteArray, look: String):
 			Net.send_welcome(id, 0)
 			roster[id] = [pname, look]
-			_send_roster())
+			if not face.is_empty():
+				lobby_faces[id] = face
+			_send_roster()
+			Net.broadcast_faces(lobby_faces))
 		Net.hook(self, Net.peer_left, func(id: int):
 			roster.erase(id)
+			lobby_faces.erase(id)
 			up_states.erase(id)
 			_send_roster())
 		Net.hook(self, Net.lobby_up, func(id: int, st: Array): up_states[id] = st)
@@ -813,10 +824,14 @@ func _net_setup() -> void:
 		Net.hook(self, Net.voice_from_peer, func(id: int, data: PackedByteArray):
 			_play_voice(id, data)
 			Net.broadcast_voice(id, data, id))
-		Net.hook(self, Net.look_from_peer, func(id: int, _face: PackedByteArray, look: String):
+		Net.hook(self, Net.look_from_peer, func(id: int, face: PackedByteArray, look: String):
 			if roster.has(id):
 				roster[id][1] = look
-				_send_roster())
+				if not face.is_empty():
+					lobby_faces[id] = face
+				_send_roster()
+				Net.broadcast_faces(lobby_faces)
+				_apply_remote_faces())
 
 
 func _send_roster() -> void:
@@ -871,6 +886,23 @@ func _on_roster(payload: Dictionary) -> void:
 		remotes[id] = _make_remote(str(players[id][0]), look, pos)
 	if npcs.is_empty() and Net.is_client():
 		_spawn_npcs(payload.get("npcs", []), true)
+	_apply_remote_faces()
+
+
+## Põe o rosto desenhado de cada amigo no boneco dele (só aparece no visual "Você", que tem rosto).
+func _apply_remote_faces() -> void:
+	for id in remotes:
+		var t: Node3D = remotes[id].toon
+		if t == null or t.face_quad == null or not lobby_faces.has(id):
+			continue
+		var img := Image.new()
+		if img.load_png_from_buffer(lobby_faces[id]) != OK:
+			continue
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.roughness = 1.0
+		t.face_quad.material_override = m
 
 
 func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
