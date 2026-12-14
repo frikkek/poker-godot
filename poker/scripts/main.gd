@@ -21,14 +21,19 @@ const SEATS := 8
 const START_STACK := 1000
 const SMALL_BLIND := 5
 const BIG_BLIND := 10
-const BOT_DELAY := 1.3  # segundos que cada bot "pensa"
-const AUTO_NEXT := 6.0  # segundos até a próxima mão começar sozinha
+const BOT_MIN := 1.7     # cada bot "pensa" entre BOT_MIN e BOT_MAX segundos
+const BOT_MAX := 2.9
+const STREET_PAUSE := 1.5  # pausa extra quando abre flop / turn / river (dá tempo de ver as cartas)
+const AUTO_NEXT := 9.0  # segundos até a próxima mão começar sozinha
+const BOARD_SCALE := 1.7   # cartas da mesa maiores que as da mão
+const CARD_UI := Vector2(84, 118)   # cartas na bandeja de baixo da tela
+const TRAY_H := 184.0
 
 const TABLE_A := 1.4    # meio-comprimento da mesa (eixo X)
 const TABLE_B := 0.8    # meia-largura da mesa (eixo Z)
 const TABLE_Y := 0.76   # altura do feltro
 const CARD_SIZE := Vector3(0.09, 0.004, 0.125)
-const DECK_POS := Vector3(0.4, TABLE_Y + 0.02, -0.05)
+const DECK_POS := Vector3(0.62, TABLE_Y + 0.02, -0.22)
 const OWN_BODY_LAYER := 2   # seu próprio corpo: a sua câmera não desenha a sua cabeça
 
 const CHIP_VALUES := [200, 100, 50, 20, 10, 5]
@@ -42,7 +47,17 @@ var font: Font
 var view3d: SubViewportContainer
 var world: Node3D
 var camera: Camera3D
-var hud: Label
+var info_title: Label
+var info_pot: Label
+var info_stack: Label
+var tray_hand: Array = []     # 2 espaços de carta (sua mão) na bandeja
+var tray_board: Array = []    # 5 espaços (cartas da mesa)
+var hand_name: Label
+var status_label: Label
+var raise_row: HBoxContainer
+var raise_value: Label
+var _next_deadline := 0.0
+var _bot_street := -1
 var log_label: Label
 var lobby_label: Label
 var dynamic_layer: Node3D     # fichas e botão do dealer (redesenhados a cada ação)
@@ -112,6 +127,7 @@ func _ready() -> void:
 		my_seat = Net.my_seat
 
 	_build_view()
+	get_viewport().size_changed.connect(_fit_view)
 	_build_environment()
 	_build_room()
 	_build_table()
@@ -260,18 +276,25 @@ func _after_change() -> void:
 	if table.hand_over and table.hand_number > 0 and _auto_hand != table.hand_number:
 		_auto_hand = table.hand_number
 		var n: int = table.hand_number
+		_next_deadline = Time.get_ticks_msec() / 1000.0 + AUTO_NEXT
 		await get_tree().create_timer(AUTO_NEXT).timeout
 		if table.hand_over and table.hand_number == n:
 			new_hand()
 
 
 ## Bots (e quem caiu da mesa) jogam até chegar a vez de um humano.
+## Cada bot demora um pouco (aleatório) e há uma pausa extra quando vira o flop/turn/river.
 func _run_bots() -> void:
 	if bots_running or table == null:
 		return
 	bots_running = true
 	while not table.hand_over and (kinds[table.to_act] == "bot" or kinds[table.to_act] == "gone"):
-		await get_tree().create_timer(BOT_DELAY).timeout
+		var wait := 0.6 if kinds[table.to_act] == "gone" else randf_range(BOT_MIN, BOT_MAX)
+		if table.street != _bot_street:
+			if _bot_street != -1:
+				wait += STREET_PAUSE
+			_bot_street = table.street
+		await get_tree().create_timer(wait).timeout
 		if table.hand_over:
 			break
 		var i: int = table.to_act
@@ -381,6 +404,10 @@ func _process(delta: float) -> void:
 	head_pivots[0].rotation = Vector3(head_pitch, head_yaw, 0)
 	_tick_turn_timer()
 	_update_mouths(delta)
+	if btn_next.visible:
+		var left := _next_deadline - Time.get_ticks_msec() / 1000.0
+		var base: String = "Começar mão ▶" if state.get("hand_number", 0) == 0 else "Próxima mão ▶"
+		btn_next.text = base + (" (%d)" % ceili(left) if left > 0.0 and state.get("hand_over", false) else "")
 	# manda a sua cabeça para os outros (10x por segundo)
 	_head_send += delta
 	if _head_send > 0.1 and Net.mode != Net.Mode.SOLO:
@@ -476,7 +503,7 @@ func refresh(animate := true) -> void:
 		pot_in_middle += int(p.total) - int(p.bet)
 	if state.hand_over:
 		pot_in_middle = 0
-	_place_chips(pot_in_middle, Vector3(0, TABLE_Y, 0.28))
+	_place_chips(pot_in_middle, Vector3(0, TABLE_Y, 0.34))
 
 	for seat in SEATS:
 		var p: Dictionary = players[seat]
@@ -485,7 +512,7 @@ func refresh(animate := true) -> void:
 		body_nodes[v].visible = not empty
 		var angle := _seat_angle(v)
 		var tangent := Vector3(-sin(angle), 0, cos(angle)).normalized()
-		_place_chips(p.stack, _ellipse_point(angle, -0.12) + tangent * 0.22 + Vector3(0, TABLE_Y, 0))
+		_place_chips(p.stack, _ellipse_point(angle, -0.12) + tangent * 0.22 + Vector3(0, TABLE_Y, 0), false)
 		_place_chips(p.bet, _ellipse_point(angle, -0.5) + Vector3(0, TABLE_Y, 0))
 		if seat == state.button:
 			var disc := CylinderMesh.new()
@@ -516,7 +543,8 @@ func _card_targets() -> Dictionary:
 	var out := {}
 	var board: Array = state.board
 	for k in board.size():
-		out["b%d" % k] = {"xf": Transform3D(Basis(), Vector3((k - 2) * 0.11, TABLE_Y + 0.003, -0.05)), "code": board[k], "face": true}
+		var bb := Basis().scaled(Vector3(BOARD_SCALE, 1, BOARD_SCALE))
+		out["b%d" % k] = {"xf": Transform3D(bb, Vector3((k - 2) * 0.172, TABLE_Y + 0.003, 0.0)), "code": board[k], "face": true}
 	var showdown: bool = state.street == Table.Street.SHOWDOWN
 	for seat in SEATS:
 		var p: Dictionary = state.players[seat]
@@ -530,8 +558,8 @@ func _card_targets() -> Dictionary:
 			var code: String = hole[j]
 			var xf: Transform3D
 			if showdown and code != "":
-				var pos: Vector3 = _ellipse_point(angle, -0.3) + tangent * (j - 0.5) * 0.1 + Vector3(0, TABLE_Y + 0.003, 0)
-				xf = Transform3D(Basis(Vector3.UP, PI / 2 - angle), pos)
+				var pos: Vector3 = _ellipse_point(angle, -0.3) + tangent * (j - 0.5) * 0.14 + Vector3(0, TABLE_Y + 0.003, 0)
+				xf = Transform3D(Basis(Vector3.UP, PI / 2 - angle).scaled(Vector3(1.35, 1, 1.35)), pos)
 			else:
 				# na mão, em leque, virada para o dono; as suas mais baixas e inclinadas para os seus olhos
 				var side: float = j - 0.5
@@ -583,40 +611,49 @@ func _sync_cards(animate: bool) -> void:
 
 func _update_hud() -> void:
 	if state.is_empty():
-		hud.text = ""
+		info_title.text = "Mesa"
+		info_pot.text = ""
+		info_stack.text = ""
 		log_label.text = ""
+		hand_name.text = ""
+		for s in tray_hand + tray_board:
+			_set_slot(s, "-")
 		return
 	var me: Dictionary = state.players[my_seat]
-	var lines: Array[String] = []
 	var pot: int = state.pot
 	if state.hand_over:
 		pot = 0
 		for r in state.results:
 			pot += int(r.amount)
 	if state.hand_number > 0:
-		lines.append("Mão %d — %s — Pote: %d" % [state.hand_number, Table.STREET_NAMES[state.street], pot])
+		info_title.text = "Mão %d  •  %s" % [state.hand_number, Table.STREET_NAMES[state.street]]
+	else:
+		info_title.text = "Esperando a primeira mão"
+	info_pot.text = "Pote  %d" % pot
+	info_stack.text = "Suas fichas  %d" % me.stack
+
+	# bandeja: suas cartas e as da mesa, grandes e sempre legíveis
 	var hole: Array = me.hole
-	if hole.size() == 2 and hole[0] != "":
-		var mine := "Suas cartas: %s %s" % [Cards.short_label(hole[0]), Cards.short_label(hole[1])]
-		if state.board.size() >= 3 and not me.folded:
-			mine += "   →   " + HE.name_of(HE.best_value(hole + state.board))
-		lines.append(mine)
-	lines.append("Suas fichas: %d" % me.stack)
-	if state.hand_over:
-		for r in state.results:
-			var names: Array[String] = []
-			for w in r.winners:
-				names.append(state.players[w].name)
-			var how: String = (" com " + r.hand) if r.hand != "" else ""
-			lines.append("🏆 %s ganhou %d%s" % [", ".join(names), r.amount, how])
-	elif state.to_act == my_seat:
-		lines.append("▶ Sua vez!")
-	elif state.to_act >= 0:
-		lines.append("Vez de %s..." % state.players[state.to_act].name)
-	hud.text = "\n".join(lines)
+	var has_cards: bool = hole.size() == 2 and hole[0] != ""
+	for j in 2:
+		_set_slot(tray_hand[j], hole[j] if has_cards else "-", me.folded)
+	var board: Array = state.board
+	for k in 5:
+		_set_slot(tray_board[k], board[k] if k < board.size() else "-")
+	if not has_cards:
+		hand_name.text = "Fora desta mão"
+	elif me.folded:
+		hand_name.text = "Você desistiu"
+	elif board.size() >= 3:
+		hand_name.text = HE.name_of(HE.best_value(hole + board))
+	elif Cards.short_label(hole[0]).left(-1) == Cards.short_label(hole[1]).left(-1):
+		hand_name.text = "Par na mão!"
+	else:
+		hand_name.text = ""
+
 	var h: Array[String] = []
 	var hist: Array = state.history
-	for k in range(max(0, hist.size() - 8), hist.size()):
+	for k in range(max(0, hist.size() - 7), hist.size()):
 		h.append(hist[k])
 	log_label.text = "\n".join(h)
 
@@ -624,32 +661,87 @@ func _update_hud() -> void:
 func _update_buttons() -> void:
 	var my_turn: bool = not state.is_empty() and state.to_act == my_seat and not state.hand_over
 	for b in [btn_fold, btn_call, btn_raise, btn_allin]:
-		b.disabled = not my_turn
-	raise_slider.editable = false
-	var can_deal: bool = table != null and (state.is_empty() or state.hand_over)
-	btn_next.visible = can_deal
-	btn_next.text = "Começar mão ▶" if state.get("hand_number", 0) == 0 else "Próxima mão ▶"
+		b.visible = my_turn
+	raise_row.visible = false
+	var over: bool = state.is_empty() or state.hand_over
+	btn_next.visible = table != null and over
+	if not btn_next.visible:
+		_next_deadline = 0.0
+
+	# linha de status: de quem é a vez
+	status_label.add_theme_color_override("font_color", UITheme.INK)
+	if state.is_empty():
+		status_label.text = "Aperte Começar mão" if table != null else "Esperando o host começar..."
+	elif state.hand_over:
+		status_label.text = "Mão encerrada" if table != null else "Mão encerrada — esperando a próxima..."
+	elif my_turn:
+		status_label.text = "▶  SUA VEZ"
+		status_label.add_theme_color_override("font_color", UITheme.GOLD)
+	elif state.to_act >= 0:
+		var who: String = state.players[state.to_act].name
+		var me: Dictionary = state.players[my_seat]
+		status_label.text = ("Você desistiu  •  " if me.folded else "") + "Vez de %s..." % who
 	if not my_turn:
-		btn_call.text = "Mesa / Pagar"
-		btn_raise.text = "Apostar"
 		return
 	var la: Dictionary = state.legal
-	btn_call.text = "Mesa (check)" if la.check else "Pagar %d" % la.call
+	btn_call.text = "Mesa (C)" if la.check else "Pagar %d (C)" % la.call
 	btn_raise.disabled = not la.raise
+	btn_raise.text = "%s (R)" % la.bet_word
 	if la.raise:
-		raise_slider.editable = true
+		raise_row.visible = true
 		raise_slider.min_value = la.min_to
 		raise_slider.max_value = la.max_to
 		raise_slider.step = 5
 		if raise_slider.value < la.min_to or raise_slider.value > la.max_to:
 			raise_slider.value = la.min_to
-		btn_raise.text = "%s para %d" % [la.bet_word, int(raise_slider.value)]
+		raise_value.text = "%s para %d" % [la.bet_word, int(raise_slider.value)]
+
+
+## Valor rápido de aposta: fração do pote (½ pote, pote).
+func _raise_to_pot(frac: float) -> void:
+	if state.is_empty() or not state.legal.get("raise", false):
+		return
+	var la: Dictionary = state.legal
+	var me: Dictionary = state.players[my_seat]
+	var call_amt: int = la.call
+	var to := int(me.bet) + call_amt + int((int(state.pot) + call_amt) * frac)
+	raise_slider.value = clamp(to, la.min_to, la.max_to)
+
+
+## Um espaço de carta na bandeja: "-" vazio, "" verso, ou o código da carta.
+func _set_slot(slot: Panel, code: String, dim := false) -> void:
+	var tr: TextureRect = slot.get_child(0)
+	var l: Label = slot.get_child(1)
+	var old: String = slot.get_meta("code", "-")
+	slot.set_meta("code", code)
+	slot.modulate = Color(0.45, 0.45, 0.45) if dim else Color.WHITE
+	l.text = ""
+	l.remove_theme_stylebox_override("normal")
+	tr.texture = null
+	if code == "-":
+		return
+	var skin: int = Settings.card_skin
+	if code == "":
+		tr.texture = CardArt.back_texture(skin, Settings.back_color)
 	else:
-		btn_raise.text = "Aumentar"
+		tr.texture = CardArt.face_texture(skin, code)
+		if tr.texture == null:   # skin preta: desenha o texto
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.05, 0.05, 0.06)
+			sb.border_color = CardArt.NEON
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(8)
+			l.add_theme_stylebox_override("normal", sb)
+			l.text = Cards.short_label(code)
+			l.add_theme_color_override("font_color", CardArt.NEON if Cards.is_red(code) else Color(0.92, 0.94, 1.0))
+	if old != code:   # carta nova: "pula" na bandeja
+		slot.pivot_offset = slot.size / 2
+		slot.scale = Vector2(0.7, 0.7)
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(slot, "scale", Vector2.ONE, 0.3)
 
 
 ## Pilha de fichas para "amount": uma coluna por valor; a de cima mostra a arte da referência.
-func _place_chips(amount: int, base: Vector3) -> void:
+func _place_chips(amount: int, base: Vector3, label := true) -> void:
 	if amount <= 0:
 		return
 	var left := amount
@@ -683,6 +775,8 @@ func _place_chips(amount: int, base: Vector3) -> void:
 			top.material_override = m
 			dynamic_layer.add_child(top)
 		col += 1
+	if not label:
+		return
 	var lbl := _flat_label(str(amount), 0.0006, Color.WHITE)
 	lbl.font_size = 96
 	lbl.no_depth_test = true
@@ -694,6 +788,10 @@ func _place_chips(amount: int, base: Vector3) -> void:
 
 ## Usado pelo Claude para conferir o visual: os bots jogam por você e tira um print.
 func _screenshot_mode(path: String, args: PackedStringArray) -> void:
+	var si := args.find("--size")   # teste: tamanho de janela, ex. 1920x1080
+	if si != -1 and si + 1 < args.size():
+		var wh := args[si + 1].split("x")
+		DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
 	if args.has("--fake-voice"):   # teste: manda um tom como se fosse voz
 		var t := Timer.new()
 		t.wait_time = 0.04
@@ -729,7 +827,8 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 
 		var stop_at: int = Table.Street.SHOWDOWN if to_showdown else Table.Street.FLOP
 		var guard := 0
-		while not table.hand_over and table.street < stop_at and guard < 200:
+		var my_turn_shot := args.has("--myturn")   # teste: para quando for a sua vez
+		while not table.hand_over and (table.street < stop_at or (my_turn_shot and table.to_act != my_seat)) and guard < 200:
 			guard += 1
 			var i: int = table.to_act
 			var d: Array = bot.decide(table, i)
@@ -762,8 +861,8 @@ func _ellipse_point(angle: float, extra: float) -> Vector3:
 ## O 3D fica dentro de um SubViewport desenhado em resolução menor (pixels grandes, estilo PS1/N64).
 func _build_view() -> void:
 	view3d = SubViewportContainer.new()
-	view3d.set_anchors_preset(Control.PRESET_FULL_RECT)
-	view3d.stretch = true
+	view3d.stretch = false   # o tamanho é ajustado em _fit_view (resolução real do monitor)
+	view3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view3d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(view3d)
 	var vp := SubViewport.new()
@@ -779,10 +878,24 @@ func _build_view() -> void:
 
 func _apply_retro() -> void:
 	var scale: int = Settings.RETRO_SCALES[Settings.retro_scale]
-	view3d.stretch_shrink = scale
+	_fit_view()
 	retro_mat.set_shader_parameter("dither", Settings.retro_dither and scale > 1)
 	retro_mat.set_shader_parameter("levels", 48.0 if scale > 1 else 255.0)
 	retro_mat.set_shader_parameter("darkness", 0.97)
+
+
+## O 3D é desenhado na resolução REAL da janela (dividida pelo "pixelado retrô", se ligado).
+func _fit_view() -> void:
+	var shrink: int = Settings.RETRO_SCALES[Settings.retro_scale]
+	var k: float = get_viewport().get_final_transform().get_scale().x
+	if k <= 0.0:
+		k = 1.0
+	var vp: SubViewport = view3d.get_child(0)
+	var px: Vector2 = get_viewport_rect().size * k
+	vp.size = Vector2i(maxi(1, int(px.x / shrink)), maxi(1, int(px.y / shrink)))
+	view3d.position = Vector2.ZERO
+	view3d.size = Vector2(vp.size)
+	view3d.scale = Vector2.ONE * (float(shrink) / k)
 
 
 func _mat(color: Color, rough := 0.9) -> StandardMaterial3D:
@@ -845,14 +958,14 @@ func _build_environment() -> void:
 	env.background_color = Color(0.0, 0.0, 0.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.3, 0.25, 0.25)
-	env.ambient_light_energy = 0.25
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.05, 0.04, 0.04)
 	env.fog_density = 0.12
 	env.glow_enabled = true
 	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 1.3
+	env.glow_hdr_threshold = 2.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -861,7 +974,7 @@ func _build_environment() -> void:
 	spot.position = Vector3(0, 2.35, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
 	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 5.0
+	spot.light_energy = 2.6
 	spot.spot_range = 4.0
 	spot.spot_angle = 58.0
 	spot.spot_attenuation = 0.6
@@ -889,13 +1002,26 @@ func _build_environment() -> void:
 
 func _build_room() -> void:
 	var floor_color := Color(0.18, 0.05, 0.06)
-	var wall_color := Color(0.12, 0.11, 0.11)
+	var wall_color := Color(0.22, 0.12, 0.1)
 	_box(Vector3(10, 0.1, 10), floor_color, Vector3(0, -0.05, 0))
 	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, -5))
 	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, 5))
 	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(-5, 1.6, 0))
 	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(5, 1.6, 0))
 	_box(Vector3(10, 0.1, 10), Color(0.05, 0.05, 0.05), Vector3(0, 3.2, 0))
+	# arandelas nas paredes: um pouco de luz quente para a sala ter fundo (não ficar um breu)
+	for p in [Vector3(-2.2, 1.9, -4.9), Vector3(2.2, 1.9, -4.9), Vector3(-2.2, 1.9, 4.9), Vector3(2.2, 1.9, 4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0)]:
+		var lamp := _box(Vector3(0.22, 0.32, 0.22), Color(1, 0.7, 0.4), p)
+		var lm: StandardMaterial3D = lamp.material_override
+		lm.emission_enabled = true
+		lm.emission = Color(1, 0.6, 0.3)
+		lm.emission_energy_multiplier = 2.5
+		var ol := OmniLight3D.new()
+		ol.position = p * 0.94
+		ol.light_color = Color(1, 0.6, 0.35)
+		ol.light_energy = 1.2
+		ol.omni_range = 3.0
+		world.add_child(ol)
 
 
 func _build_table() -> void:
@@ -1060,85 +1186,177 @@ func _build_camera() -> void:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	hud = _hud_label(20)
-	hud.position = Vector2(16, 12)
-	layer.add_child(hud)
 
-	log_label = _hud_label(15)
-	log_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	log_label.position = Vector2(-16, 12)
-	log_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	log_label.modulate = Color(1, 1, 1, 0.75)
-	layer.add_child(log_label)
-
-	lobby_label = _hud_label(18)
-	lobby_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	lobby_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lobby_label.position.y = 150
-	lobby_label.add_theme_color_override("font_color", UITheme.GOLD)
-	layer.add_child(lobby_label)
-
-	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.position.y -= 40
-	bar.add_theme_constant_override("separation", 10)
-	layer.add_child(bar)
-	btn_fold = _action_button("Desistir", func(): _human("fold"))
-	btn_call = _action_button("Mesa / Pagar", func():
-		_human("check" if state.legal.get("check", false) else "call"))
-	raise_slider = HSlider.new()
-	raise_slider.custom_minimum_size = Vector2(220, 40)
-	raise_slider.value_changed.connect(func(_v): _update_buttons())
-	btn_raise = _action_button("Apostar", func(): _human("raise", int(raise_slider.value)))
-	btn_allin = _action_button("All-in", func(): _human("allin"))
-	btn_next = _action_button("Próxima mão ▶", func(): new_hand())
-	btn_add_bot = _action_button("+ Bot", func():
+	# --- canto de cima à esquerda: mão, pote, suas fichas e os botões do menu
+	var left_col := VBoxContainer.new()
+	left_col.position = Vector2(12, 12)
+	left_col.add_theme_constant_override("separation", 8)
+	layer.add_child(left_col)
+	var info := PanelContainer.new()
+	info.add_theme_stylebox_override("panel", _hud_box(Color(0.05, 0.04, 0.05, 0.94)))
+	left_col.add_child(info)
+	var ib := VBoxContainer.new()
+	ib.add_theme_constant_override("separation", -2)
+	info.add_child(ib)
+	info_title = _hud_label(15)
+	info_title.add_theme_color_override("font_color", UITheme.MUTED)
+	info_pot = _hud_label(30)
+	info_pot.add_theme_font_override("font", UITheme.title_font())
+	info_pot.add_theme_color_override("font_color", UITheme.GOLD)
+	info_stack = _hud_label(17)
+	for l in [info_title, info_pot, info_stack]:
+		ib.add_child(l)
+	info.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var right_col := VBoxContainer.new()
+	right_col.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right_col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right_col.position = Vector2(-12, 12)
+	right_col.add_theme_constant_override("separation", 8)
+	layer.add_child(right_col)
+	var menu_row := HBoxContainer.new()
+	menu_row.add_theme_constant_override("separation", 6)
+	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_col.add_child(menu_row)
+	var back := _small_button("Sair", _leave_to_menu)
+	var opt := _small_button("Opções (Esc)", func(): options.visible = not options.visible)
+	btn_open_room = _small_button("Abrir sala p/ amigos", _open_room)
+	btn_open_room.visible = Net.mode == Net.Mode.SOLO
+	btn_copy_ip = _small_button("Copiar IP", func(): pass)
+	btn_copy_ip.visible = false
+	btn_add_bot = _small_button("+ Bot", func():
 		_add_bot()
 		_after_change())
 	btn_add_bot.visible = false
-	btn_open_room = _action_button("Abrir sala p/ amigos", _open_room)
-	btn_open_room.visible = Net.mode == Net.Mode.SOLO
-	for c in [btn_fold, btn_call, raise_slider, btn_raise, btn_allin, btn_next, btn_add_bot]:
+	for b in [btn_add_bot, btn_copy_ip, btn_open_room, opt, back]:
+		menu_row.add_child(b)
+
+	# --- canto de cima à direita: o que aconteceu (últimas jogadas)
+	var log_panel := PanelContainer.new()
+	log_panel.add_theme_stylebox_override("panel", _hud_box(Color(0.05, 0.04, 0.05, 0.88)))
+	log_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_col.add_child(log_panel)
+	log_label = _hud_label(14)
+	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	log_label.modulate = Color(1, 1, 1, 0.85)
+	log_panel.add_child(log_label)
+
+	lobby_label = _hud_label(20)
+	lobby_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	lobby_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lobby_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_label.position.y = 70
+	lobby_label.add_theme_color_override("font_color", UITheme.GOLD)
+	layer.add_child(lobby_label)
+
+	# --- bandeja de baixo: sua mão | cartas da mesa | jogadas
+	var tray := PanelContainer.new()
+	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tray.offset_top = -TRAY_H
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.05, 0.06, 1.0)
+	sb.border_color = UITheme.GOLD.darkened(0.35)
+	sb.border_width_top = 3
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 12
+	tray.add_theme_stylebox_override("panel", sb)
+	layer.add_child(tray)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 26)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tray.add_child(row)
+
+	var hand_box := _tray_section(row, "SUA MÃO")
+	var hc := HBoxContainer.new()
+	hc.add_theme_constant_override("separation", 6)
+	hand_box.add_child(hc)
+	for j in 2:
+		var s := _card_slot()
+		hc.add_child(s)
+		tray_hand.append(s)
+	hand_name = _hud_label(16)
+	hand_name.add_theme_color_override("font_color", UITheme.GOLD)
+	hand_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hand_box.add_child(hand_name)
+
+	var board_box := _tray_section(row, "MESA")
+	var bc := HBoxContainer.new()
+	bc.add_theme_constant_override("separation", 8)
+	board_box.add_child(bc)
+	for k in 5:
+		var s := _card_slot()
+		bc.add_child(s)
+		tray_board.append(s)
+
+	var act := VBoxContainer.new()
+	act.custom_minimum_size = Vector2(470, 0)
+	act.alignment = BoxContainer.ALIGNMENT_CENTER
+	act.add_theme_constant_override("separation", 8)
+	row.add_child(act)
+	status_label = _hud_label(24)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	act.add_child(status_label)
+
+	raise_row = HBoxContainer.new()
+	raise_row.add_theme_constant_override("separation", 8)
+	act.add_child(raise_row)
+	raise_row.add_child(_small_button("½ Pote", func(): _raise_to_pot(0.5)))
+	raise_row.add_child(_small_button("Pote", func(): _raise_to_pot(1.0)))
+	raise_slider = HSlider.new()
+	raise_slider.custom_minimum_size = Vector2(150, 30)
+	raise_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	raise_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	raise_slider.value_changed.connect(func(_v): _update_buttons())
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.18)
+	track.set_corner_radius_all(5)
+	track.content_margin_top = 5
+	track.content_margin_bottom = 5
+	var fill: StyleBoxFlat = track.duplicate()
+	fill.bg_color = UITheme.GOLD
+	raise_slider.add_theme_stylebox_override("slider", track)
+	raise_slider.add_theme_stylebox_override("grabber_area", fill)
+	raise_slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	raise_row.add_child(raise_slider)
+	raise_value = _hud_label(16)
+	raise_value.custom_minimum_size = Vector2(130, 0)
+	raise_row.add_child(raise_value)
+
+	var bar := HBoxContainer.new()
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 8)
+	act.add_child(bar)
+	btn_fold = _action_button("Desistir (F)", func(): _human("fold"))
+	btn_call = _action_button("Pagar (C)", func():
+		_human("check" if state.legal.get("check", false) else "call"))
+	btn_raise = _action_button("Aumentar (R)", func(): _human("raise", int(raise_slider.value)))
+	btn_allin = _action_button("All-in (A)", func(): _human("allin"))
+	btn_next = _action_button("Próxima mão ▶", func(): new_hand())
+	btn_next.custom_minimum_size = Vector2(220, 46)
+	for c in [btn_fold, btn_call, btn_raise, btn_allin, btn_next]:
 		bar.add_child(c)
 
-	var corner := VBoxContainer.new()
-	corner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	corner.position += Vector2(12, -12)
-	corner.add_theme_constant_override("separation", 8)
-	layer.add_child(corner)
-	var opt := _action_button("Opções (Esc)", func(): options.visible = not options.visible)
-	opt.custom_minimum_size = Vector2(120, 36)
-	corner.add_child(opt)
-	var back := _action_button("Sair", _leave_to_menu)
-	back.custom_minimum_size = Vector2(80, 36)
-	corner.add_child(back)
-	corner.move_child(btn_open_room if false else back, 0)
-	btn_open_room.custom_minimum_size = Vector2(120, 36)
-	corner.add_child(btn_open_room)
-	corner.move_child(btn_open_room, 0)
-	btn_copy_ip = _action_button("Copiar IP", func(): pass)
-	btn_copy_ip.custom_minimum_size = Vector2(120, 36)
-	btn_copy_ip.visible = false
-	corner.add_child(btn_copy_ip)
-	corner.move_child(btn_copy_ip, 0)
+	_color_button(btn_fold, Color(0.32, 0.3, 0.34))
+	_color_button(btn_call, UITheme.BLUE)
+	_color_button(btn_raise, UITheme.GREEN)
+	_color_button(btn_allin, UITheme.RED)
+	_color_button(btn_next, Color(0.85, 0.55, 0.1))
 
 	# faixa grande de quem ganhou a mão
 	banner = Label.new()
 	banner.add_theme_font_override("font", UITheme.title_font())
-	banner.add_theme_font_size_override("font_size", 40)
+	banner.add_theme_font_size_override("font_size", 44)
 	banner.add_theme_color_override("font_color", UITheme.GOLD)
 	banner.add_theme_color_override("font_outline_color", Color.BLACK)
-	banner.add_theme_constant_override("outline_size", 12)
+	banner.add_theme_constant_override("outline_size", 14)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.set_anchors_preset(Control.PRESET_CENTER)
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	banner.grow_vertical = Control.GROW_DIRECTION_BOTH
-	banner.position.y -= 120
+	banner.position.y -= 150
 	banner.visible = false
 	layer.add_child(banner)
 
@@ -1150,15 +1368,6 @@ func _build_hud() -> void:
 	timer_label.position.y = 14
 	layer.add_child(timer_label)
 
-	var keys := _hud_label(13)
-	keys.text = "Atalhos: Tab volume dos jogadores • F desistir • C mesa/pagar • R aumentar • ↑↓ valor • A all-in • Espaço próxima mão"
-	keys.modulate = Color(1, 1, 1, 0.5)
-	keys.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	keys.position.y -= 18
-	layer.add_child(keys)
-
 	sfx_player = AudioStreamPlayer.new()
 	sfx_player.bus = "SFX"
 	sfx_player.max_polyphony = 6
@@ -1168,6 +1377,75 @@ func _build_hud() -> void:
 	options = OptionsMenu.new()
 	options.visible = false
 	layer.add_child(options)
+
+
+func _hud_box(bg: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = Color(1, 1, 1, 0.08)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	return s
+
+
+func _tray_section(parent: Control, title: String) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	parent.add_child(box)
+	var l := _hud_label(13)
+	l.text = title
+	l.add_theme_color_override("font_color", UITheme.MUTED)
+	box.add_child(l)
+	return box
+
+
+func _card_slot() -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = CARD_UI
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.03)
+	sb.border_color = Color(1, 1, 1, 0.14)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	p.add_theme_stylebox_override("panel", sb)
+	var tr := TextureRect.new()
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	p.add_child(tr)
+	var l := Label.new()
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", 34)
+	p.add_child(l)
+	return p
+
+
+func _small_button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 32)
+	b.add_theme_font_size_override("font_size", 14)
+	b.pressed.connect(on_press)
+	_color_button(b, Color(0.22, 0.2, 0.24), 3)
+	return b
+
+
+## Botão colorido com "sombra dura" embaixo (estilo cartinha de jogo).
+func _color_button(b: Button, c: Color, depth := 5) -> void:
+	b.add_theme_stylebox_override("normal", UITheme._box(c, c.darkened(0.55), 10, 8, depth))
+	b.add_theme_stylebox_override("hover", UITheme._box(c.lightened(0.15), c.darkened(0.55), 10, 8, depth))
+	b.add_theme_stylebox_override("pressed", UITheme._box(c.darkened(0.15), c.darkened(0.55), 10, 8, 1))
+	b.add_theme_stylebox_override("disabled", UITheme._box(c.darkened(0.6), c.darkened(0.7), 10, 8, depth))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
 
 
 func _hud_label(size: int) -> Label:
@@ -1182,7 +1460,7 @@ func _hud_label(size: int) -> Label:
 func _action_button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(130, 44)
+	b.custom_minimum_size = Vector2(110, 46)
 	b.pressed.connect(on_press)
 	UITheme.add_juice(b)
 	return b
