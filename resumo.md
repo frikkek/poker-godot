@@ -101,3 +101,10 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 
 ## Próximo: Etapa 2
 Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços (Q/E + cliques), roda de emotes (B), keybinds, itens arremessáveis com ragdoll, cenário (bar, cortinas, piso chevron, poltronas, estátua, luz volumétrica, feltro), jukebox detalhada. Depois a Etapa 3: sinuca, roleta, blackjack e UNO próprio.
+## v0.4.1 (2026-12-14) — lobby
+- Lobby para andar (menu → "Entrar no lobby"): salão com móveis feitos no **Blender** (tools/blender_modelos.py → poker/assets/models/*.glb; rodar: `blender.exe -b --factory-startup -P tools/blender_modelos.py`, Blender em G:\SteamLibrary\steamapps\common\Blender): mesas, cadeiras estofadas, poltronas capitonê, balcão acolchoado, banquetas, luminárias, lustre de cristal, pendentes verdes, vasos, estátua de leão e cortinas de pano com bandô. Jukebox refeita (CSG arredondado, tubos curvos, cúpula, alto-falante em leque). Feixe de luz volumétrico (FogVolume em cone) sobre as mesas.
+- Bichos andando pelo lobby (lobby_npc.gd) com animação de andar, olhar em volta e emotes.
+- Bonecos em pé com braços e pernas em pivôs: andar balançando, braços Big Walk (Q/E levanta, + clique do mesmo lado abre), roda de emotes segurando B (8 emotes).
+- Garrafas: F no bar pega, clique arremessa; acertou → ragdoll (RigidBody), se debate e levanta devagar; vidro quebra com som e cacos.
+- F entra na mesa (E virou braço direito). Controles só no painel do Esc.
+- Falta: lobby em rede (ver os amigos andando), keybinds configuráveis.

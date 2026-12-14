@@ -99,3 +99,27 @@ static func blip(pitch: float) -> AudioStreamWAV:
 		var env := minf(1.0, t * 12.0) * pow(1.0 - t, 1.5)
 		s[i] = (sq * 0.25 + sin(ph * 2.0) * 0.15) * env
 	return _wav(s)
+
+## Vidro quebrando: estalo forte + vários tilintares agudos espalhados.
+static func glass() -> AudioStreamWAV:
+	var n := int(RATE * 0.9)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var last := 0.0
+	for i in n:   # estalo inicial (ruído agudo que some rápido)
+		var t := float(i) / RATE
+		var noise := randf_range(-1.0, 1.0)
+		var hp := noise - last   # só o agudo
+		last = noise
+		s[i] = hp * 0.55 * exp(-t * 18.0)
+	for k in 22:   # cacos tilintando
+		var start := int(RATE * randf_range(0.01, 0.6))
+		var f := randf_range(2500.0, 7500.0)
+		var dur := int(RATE * randf_range(0.04, 0.15))
+		var amp := randf_range(0.08, 0.25) * (1.0 - float(start) / n)
+		for j in dur:
+			if start + j >= n:
+				break
+			var tt := float(j) / RATE
+			s[start + j] += sin(TAU * f * tt) * amp * exp(-tt * 40.0)
+	return _wav(s)
