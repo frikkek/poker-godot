@@ -57,11 +57,19 @@ static func remove_old() -> void:
 		return
 	var exe := OS.get_executable_path()
 	var dir := exe.get_base_dir()
-	# nome novo: se este é o PokerDosAmigos.exe antigo, passa a se chamar PorCaria.exe
-	# (o Windows deixa renomear o .exe aberto; na próxima vez abre pelo nome novo)
-	if exe.get_file().to_lower() == OLD_ASSET.to_lower() and not FileAccess.file_exists(dir.path_join(ASSET)):
-		DirAccess.rename_absolute(exe, dir.path_join(ASSET))
-	for old in [exe.get_basename() + ".old.exe", dir.path_join("PokerDosAmigos.old.exe"), dir.path_join("PorCaria.old.exe")]:
+	# Nome novo. NÃO dá para renomear o .exe aberto: o jogo lê as cenas de dentro dele
+	# enquanto roda (renomear quebrava "Criar mundo"). Então o PokerDosAmigos.exe faz uma
+	# cópia PorCaria.exe, abre a cópia e fecha; o PorCaria.exe apaga o nome antigo.
+	if exe.get_file().to_lower() == OLD_ASSET.to_lower():
+		var novo := dir.path_join(ASSET)
+		if not FileAccess.file_exists(novo):
+			DirAccess.copy_absolute(exe, novo)
+		if FileAccess.file_exists(novo) and FileAccess.get_size(novo) == FileAccess.get_size(exe):
+			var user_args := OS.get_cmdline_user_args()
+			OS.create_process(novo, (["--"] + Array(user_args)) if user_args.size() > 0 else [])
+			(Engine.get_main_loop() as SceneTree).quit()
+		return
+	for old in [exe.get_basename() + ".old.exe", dir.path_join("PokerDosAmigos.old.exe"), dir.path_join("PorCaria.old.exe"), dir.path_join(OLD_ASSET)]:
 		for i in 20:
 			if not FileAccess.file_exists(old) or DirAccess.remove_absolute(old) == OK:
 				break

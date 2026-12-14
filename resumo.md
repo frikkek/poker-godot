@@ -181,6 +181,10 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.12.2 (2026-12-14) — Criar mundo voltou a funcionar
+- Bug da v0.12.1: o PokerDosAmigos.exe se RENOMEAVA para PorCaria.exe enquanto aberto; o Godot lê as cenas de dentro do próprio .exe durante o jogo, então depois de renomear não carregava o mundo (travava). Agora ele COPIA para PorCaria.exe, abre a cópia e fecha; o PorCaria.exe apaga o PokerDosAmigos.exe. Nunca renomear o .exe que está rodando (o atualizador só renomeia logo antes de fechar).
+- Testado com o .exe exportado: nome antigo → vira PorCaria.exe → mundo abre; anfitrião + amigo conectam.
+
 ## v0.12.1 (2026-12-14) — atualização consertada e nome novo do .exe
 - Bug: o jogo se achava sempre na 0.6.0 (config/version nunca foi aumentado desde a v0.6.0), então pedia atualização sem parar. Agora config/version = 0.12.1. **Toda versão nova precisa aumentar config/version em poker/project.godot.**
 - O executável agora se chama **PorCaria.exe**. A Release leva também uma cópia PokerDosAmigos.exe (mesmo arquivo) para as versões antigas conseguirem se atualizar; o SHA256SUMS.txt lista os dois. Ao abrir, um PokerDosAmigos.exe novo se renomeia para PorCaria.exe; o atualizador instala sempre como PorCaria.exe e apaga os .old.exe dos dois nomes.
