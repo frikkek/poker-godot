@@ -181,6 +181,16 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.11.0 (2026-12-14)
+- Salão maior (30 x 22), com colunas de mármore, 3 lustres, lambri de madeira na parede do bar, sanca dourada, vigas no teto e canto de estar (sofá, poltronas, mesinha de mármore, tapete).
+- Modelos novos no Blender (tools/blender_modelos.py): mesa de blackjack (meia-lua), roleta (roda + tabuleiro), sinuca (pés torneados, caçapas), Cartada (redonda), coluna, sofá, mesinha; mesa de poker e cadeira refeitas.
+- Texturas geradas por código (scripts/materiais.gd, ruído, triplanar): feltro, madeira com veio e verniz, veludo, couro, latão escovado, mármore; o chão ganhou relevo e verniz. Trocadas pelo nome do material ao carregar os modelos.
+- Colisões: cadeiras, banquetas, colunas, sofá e mesas novas têm colisão; cápsula dos bonecos mais fina (0,24).
+- Sentar: tecla C senta na cadeira/sofá/poltrona/banqueta livre mais perto (andar ou C levanta). Os bichos também sentam (intenção "sentar"); sincroniza na rede.
+- Roda de emotes (B) com abas Gestos / Danças / Zoeira (rodinha do mouse, Tab ou 1-2-3). 9 danças próprias (robô, galinha, hélice, polichinelo, sapateado, agachadinho, onda, gingado, requebra) + chorar, bravo, desmaiar.
+- Vozes faladas: o computador lê as falas dos bichos (TTS do Windows, voz pt-BR) com tom e velocidade de cada personagem (scripts/fala.gd). Opção "Voz dos bichos" (Resmungo / Falada). No salão os bichos falam frases quando você está perto (balão em cima da cabeça).
+- Blackjack: interface igual à do poker (faixa de madeira embaixo, menu ☰, histórico com L).
+- Danças tipo Fortnite: não dá (são da Epic). Opção futura: o usuário baixa danças do Mixamo (conta Adobe grátis) em pasta ignorada pelo git, e um script do Blender converte para os pivôs do boneco.
 ## v0.10.1 (2026-12-14)
 - Sinuca estava injogável: a raiz Control (tela cheia) engolia o mouse (mouse_filter STOP) e cursor batia na borda. Agora mouse_filter IGNORE; mouse preso na câmera atrás da branca durante a sua vez; vista de cima (V) = taco aponta para o cursor; força enche em 1,3 s e para no máximo; botão direito/Esc cancela; A/D giram a mira. Teste com eventos reais: sinuca.tscn -- --shot f.png --play [--top].
 - Blackjack com os termos em inglês (Hit, Stand, Double, Bet, Bust, Push, Win, Lose, Dealer; placa BLACKJACK PAYS 3 TO 2 / DEALER STANDS ON 17), resto em português como no poker.

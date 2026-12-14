@@ -9,12 +9,19 @@ const Chars := preload("res://scripts/characters.gd")
 const Jukebox := preload("res://scripts/jukebox.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Npc := preload("res://scripts/lobby_npc.gd")
+const Mat := preload("res://scripts/materiais.gd")
+const Fala := preload("res://scripts/fala.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-const EMOTES := [["acenar", "👋 Acenar"], ["dancar", "💃 Dançar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["flexao", "💪 Músculo"]]
+## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou 1/2/3 trocam a aba).
+const EMOTE_TABS := [
+	["Gestos", [["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"]]],
+	["Danças", [["dancar", "💃 Requebra"], ["robo", "🤖 Robô"], ["gingado", "🕺 Gingado"], ["galinha", "🐔 Galinha"], ["helice", "🌀 Hélice"], ["polichinelo", "⭐ Polichinelo"], ["sapateado", "👞 Sapateado"], ["agachadinho", "🍑 Agachadinho"], ["onda", "🌊 Onda"]]],
+	["Zoeira", [["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"]]],
+]
 const GAME_SCENE := "res://scenes/main.tscn"
 const DOMINO_SCENE := "res://scenes/domino.tscn"
 
-const ROOM := Vector2(22.0, 16.0)
+const ROOM := Vector2(30.0, 22.0)
 const WALK := 2.6
 const RUN := 5.0
 const EYE := 1.05
@@ -29,6 +36,8 @@ var third := false
 var yaw := 0.0
 var pitch := -0.15
 var tables: Array = []          # [{pos, game, name}]
+var seats: Array = []           # assentos do salão: {pos (mundo, altura do boneco sentado), yaw, out (onde levanta), table, who}
+var my_seat: Dictionary = {}     # onde eu estou sentado (vazio = em pé)
 var hint: Label
 var status: Label
 var options: PanelContainer
@@ -39,6 +48,8 @@ var wheel: Control                 # roda de emotes (segurar B)
 var wheel_pick := -1
 var wheel_vec := Vector2.ZERO
 var wheel_labels: Array[Label] = []
+var wheel_tab := 0
+var wheel_tabs_label: Label
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
 var roster := {}          # host: {peer_id: [nome, visual]}
@@ -57,12 +68,12 @@ func _ready() -> void:
 	_environment()
 	_room()
 	_bar(BAR_AT)
-	_table_spot(Vector3(-3.5, 0, -1.5), "poker", "Poker Texas Hold'em")
-	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
-	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
-	_table_spot(Vector3(4.5, 0, 4.6), "roulette", "Roleta")
-	_table_spot(Vector3(0, 0, -5.0), "cartada", "Cartada Maluca (até 8)")
-	_table_spot(Vector3(0, 0, 5.4), "sinuca", "Sinuca (1x1 ou 2x2)")
+	_table_spot(Vector3(-5.0, 0, -2.2), "poker", "Poker Texas Hold'em")
+	_table_spot(Vector3(5.0, 0, -2.2), "domino", "Dominó")
+	_table_spot(Vector3(-6.5, 0, 6.0), "blackjack", "Blackjack (21)")
+	_table_spot(Vector3(6.5, 0, 6.0), "roulette", "Roleta")
+	_table_spot(Vector3(0, 0, -6.8), "cartada", "Cartada Maluca (até 8)")
+	_table_spot(Vector3(0, 0, 7.2), "sinuca", "Sinuca (1x1 ou 2x2)")
 	_decor()
 	_shrink_scenery()
 	_player()
@@ -84,6 +95,20 @@ func _ready() -> void:
 			yaw = deg_to_rad(float(v[2]))
 			pitch = -0.1
 			cam_pivot.rotation = Vector3(pitch, yaw, 0)
+		if args.has("--sit"):   # teste: senta no assento mais perto e olha de volta para a câmera
+			await get_tree().physics_frame
+			_toggle_sit()
+			print("SENTOU: ", not my_seat.is_empty())
+			yaw = (my_seat.yaw if not my_seat.is_empty() else yaw) + PI / 2
+			pitch = -0.3
+			cam_pivot.rotation = Vector3(pitch, yaw, 0)
+		if args.has("--emote"):   # teste: dança/emote antes da foto
+			toon.play_emote(args[args.find("--emote") + 1])
+		if args.has("--wheel"):   # teste: roda aberta numa aba
+			wheel_tab = int(args[args.find("--wheel") + 1])
+			_fill_wheel()
+			_open_wheel()
+		print("TTS voz: '", Fala.voice_id(), "'")
 		var frames := 150 if Net.is_client() else 30
 		if args.has("--wait"):   # teste: deixa os bichos fazerem as coisas deles antes da foto
 			frames = int(args[args.find("--wait") + 1]) * 60
@@ -150,7 +175,7 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	we.environment = env
 	add_child(we)
-	for p in [Vector3(-6, 3.6, 3), Vector3(6, 3.6, 3), Vector3(0, 3.6, -5), Vector3(0, 3.6, 5)]:   # luz geral fraca e quente
+	for p in [Vector3(-8, 3.6, 4), Vector3(8, 3.6, 4), Vector3(0, 3.6, -7), Vector3(0, 3.6, 7), Vector3(-8, 3.6, -5), Vector3(8, 3.6, -5)]:   # luz geral fraca e quente
 		var ol := OmniLight3D.new()
 		ol.position = p
 		ol.light_color = Color(1, 0.75, 0.55)
@@ -247,7 +272,13 @@ func _room() -> void:
 	var floor_mat := StandardMaterial3D.new()
 	floor_mat.albedo_texture = _chevron_texture()
 	floor_mat.uv1_scale = Vector3(ROOM.x / 2.5, ROOM.y / 2.5, 1)
-	floor_mat.roughness = 0.45
+	floor_mat.roughness = 0.35
+	floor_mat.normal_enabled = true   # relevo das tábuas e verniz por cima
+	floor_mat.normal_texture = Mat.noise("tabua", 0.04, true)
+	floor_mat.normal_scale = 0.3
+	floor_mat.clearcoat_enabled = true
+	floor_mat.clearcoat = 0.5
+	floor_mat.clearcoat_roughness = 0.25
 	floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var plane := PlaneMesh.new()
 	plane.size = ROOM
@@ -265,13 +296,34 @@ func _room() -> void:
 	_box(Vector3(0.2, h, ROOM.y), Vector3(ROOM.x / 2, h / 2, 0), wall, true)
 	_box(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, h, 0), _mat(Color(0.06, 0.03, 0.03)))
 	# cortinas de veludo (modelo do Blender com dobras de pano), viradas para dentro do salão
-	for k in 6:   # parede do fundo e da frente
-		var x := -ROOM.x / 2 + 1.85 + k * 3.66
-		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(0.93, 1, 1)
-		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(0.93, 1, 1)
-	for k in 4:   # parede da direita
-		var z := -ROOM.y / 2 + 2.0 + k * 4.0
-		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2)	# rodapé dourado
+	var nx := int(ROOM.x / 3.7)
+	for k in nx:   # parede do fundo e da frente
+		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
+		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
+		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
+	var nz := int(ROOM.y / 4.0)
+	for k in nz:   # parede da direita
+		var z := -ROOM.y / 2 + ROOM.y / nz * (k + 0.5)
+		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2).scale = Vector3(ROOM.y / nz / 4.0 * 1.06, 1, 1)
+	# parede do bar (esquerda): lambri de madeira com filete de latão, em vez de cortina
+	var panel := Mat.wood(Color(0.26, 0.11, 0.05))
+	_box(Vector3(0.08, 1.2, ROOM.y), Vector3(-ROOM.x / 2 + 0.14, 0.6, 0), panel)
+	_box(Vector3(0.05, 0.04, ROOM.y), Vector3(-ROOM.x / 2 + 0.2, 1.22, 0), Mat.brass(Color(0.85, 0.62, 0.25)))
+	for k in int(ROOM.y / 1.4):   # almofadas do lambri
+		_box(Vector3(0.04, 0.8, 1.1), Vector3(-ROOM.x / 2 + 0.19, 0.6, -ROOM.y / 2 + 0.7 + k * 1.4), panel)
+	var damask := Mat.velvet(Color(0.3, 0.07, 0.07))   # parede de tecido acima do lambri
+	_box(Vector3(0.04, h - 1.25, ROOM.y), Vector3(-ROOM.x / 2 + 0.12, 1.25 + (h - 1.25) / 2, 0), damask)
+	# sanca dourada lá em cima e vigas de madeira no teto
+	var crown := Mat.brass(Color(0.75, 0.55, 0.2))
+	_box(Vector3(ROOM.x, 0.18, 0.18), Vector3(0, h - 0.1, -ROOM.y / 2 + 0.15), crown)
+	_box(Vector3(ROOM.x, 0.18, 0.18), Vector3(0, h - 0.1, ROOM.y / 2 - 0.15), crown)
+	_box(Vector3(0.18, 0.18, ROOM.y), Vector3(-ROOM.x / 2 + 0.15, h - 0.1, 0), crown)
+	_box(Vector3(0.18, 0.18, ROOM.y), Vector3(ROOM.x / 2 - 0.15, h - 0.1, 0), crown)
+	var beam := Mat.wood(Color(0.2, 0.09, 0.04))
+	for k in range(1, int(ROOM.x / 5.0)):
+		_box(Vector3(0.3, 0.25, ROOM.y), Vector3(-ROOM.x / 2 + k * 5.0, h - 0.13, 0), beam)
+	for k in range(1, int(ROOM.y / 5.0) + 1):
+		_box(Vector3(ROOM.x, 0.2, 0.25), Vector3(0, h - 0.11, -ROOM.y / 2 + k * ROOM.y / (int(ROOM.y / 5.0) + 1)), beam)	# rodapé dourado
 	var gold := _mat(Color(0.75, 0.55, 0.2), 0.35, 0.8)
 	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
 	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
@@ -296,10 +348,9 @@ func _shrink_scenery() -> void:
 
 ## Mesa de sinuca do salão (só enfeite + lugar para apertar F): feltro, tabelas, madeira e bolinhas.
 func _pool_table(pos: Vector3) -> void:
-	var wood := Color(0.32, 0.15, 0.07)
-	_box(Vector3(2.5, 0.08, 1.4), Vector3(pos.x, 0.76, pos.z), _mat(wood), true)
-	_box(Vector3(2.24, 0.02, 1.12), Vector3(pos.x, 0.81, pos.z), _mat(Color(0.12, 0.5, 0.25)))
-	_box(Vector3(2.3, 0.6, 1.2), Vector3(pos.x, 0.42, pos.z), _mat(wood.darkened(0.3)))
+	_model("mesa_sinuca", pos)
+	_collider(Vector3(2.8, 0.9, 1.7), pos + Vector3(0, 0.45, 0))
+
 	var cols := [Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1), Color(0.05, 0.05, 0.06), Color(0.1, 0.55, 0.25), Color(0.98, 0.5, 0.1)]
 	for k in cols.size():
 		var s := SphereMesh.new()
@@ -308,7 +359,7 @@ func _pool_table(pos: Vector3) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = s
 		mi.material_override = _mat(cols[k])
-		mi.position = Vector3(pos.x + 0.45 + (k % 3) * 0.05, 0.848, pos.z + (k / 3 - 0.5) * 0.06 + (k % 3) * 0.02)
+		mi.position = Vector3(pos.x + 0.45 + (k % 3) * 0.05, 0.838, pos.z + (k / 3 - 0.5) * 0.06 + (k % 3) * 0.02)
 		add_child(mi)
 	var cue := SphereMesh.new()
 	cue.radius = 0.028
@@ -316,7 +367,7 @@ func _pool_table(pos: Vector3) -> void:
 	var cb := MeshInstance3D.new()
 	cb.mesh = cue
 	cb.material_override = _mat(Color(0.97, 0.96, 0.9))
-	cb.position = Vector3(pos.x - 0.55, 0.848, pos.z)
+	cb.position = Vector3(pos.x - 0.55, 0.838, pos.z)
 	add_child(cb)
 
 
@@ -341,6 +392,7 @@ func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
 	if not ResourceLoader.exists(path):
 		return Node3D.new()
 	var n: Node3D = (load(path) as PackedScene).instantiate()
+	Mat.apply_to(n)   # feltro, madeira, veludo... com textura
 	n.position = pos
 	n.rotation.y = rot_y
 	n.scale = Vector3.ONE * sc
@@ -378,6 +430,8 @@ func _bar(at: Vector3) -> void:
 	add_child(strip)
 	for k in 5:
 		_model("banqueta", at + Vector3(1.75, 0, -2.4 + k * 1.2))
+		_collider(Vector3(0.36, 0.85, 0.36), at + Vector3(1.75, 0.42, -2.4 + k * 1.2))
+		_seat(at + Vector3(1.75, 0, -2.4 + k * 1.2), -PI / 2, Vector3(0, 0.86, 0), true)
 
 
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
@@ -388,9 +442,18 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	elif game == "domino":
 		_model("mesa_domino", pos)
 		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
+	elif game == "blackjack":
+		_model("mesa_blackjack", pos)
+		_collider(Vector3(2.7, 0.9, 1.6), pos + Vector3(0, 0.45, 0.25))
+	elif game == "roulette":
+		_model("mesa_roleta", pos)
+		_collider(Vector3(2.7, 0.9, 1.5), pos + Vector3(0, 0.45, 0))
+	elif game == "cartada":
+		_model("mesa_cartada", pos)
+		_collider(Vector3(2.4, 0.9, 2.4), pos + Vector3(0, 0.45, 0))
 	else:
 		_model("mesa_poker", pos)
-		if game == "roulette":   # rodinha de enfeite em cima da mesa
+		if false:   # (a roleta agora tem a roda no próprio modelo)
 			var wh := MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.42
@@ -410,7 +473,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.standing = true
 		dealer.setup(Chars.by_id("ziriguidum" if game == "blackjack" else "gata"), 1)
 		dealer.scale = Vector3.ONE * 1.25
-		dealer.position = pos + Vector3(0, 0, -1.55)
+		dealer.position = pos + Vector3(0, 0, -1.0 if game == "blackjack" else -1.1)
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
@@ -421,7 +484,10 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		var rz := 1.25 if game == "domino" else 1.45
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
-		_model("cadeira", cp, atan2(cos(a), sin(a)) + PI)
+		var cr := atan2(cos(a), sin(a)) + PI
+		_model("cadeira", cp, cr)
+		_collider(Vector3(0.42, 0.9, 0.42), cp + Vector3(0, 0.45, 0))
+		_seat(cp, cr, Vector3(0, 0.52, -0.02), true)
 	_model("luminaria_mesa", pos + Vector3(0, 2.35, 0))
 	var spot := SpotLight3D.new()
 	spot.position = pos + Vector3(0, 2.3, 0)
@@ -468,6 +534,18 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	tables.append({"pos": pos, "game": game, "name": title})
 
 
+## Guarda um lugar para sentar. at/rot_y = posição e giro do móvel (antes de encolher o cenário);
+## local = (x, altura do assento, z) no móvel, cuja frente é +Z. table: levanta para trás (a mesa fica na frente).
+func _seat(at: Vector3, rot_y: float, local: Vector3, table := false) -> void:
+	var b := Basis(Vector3.UP, rot_y)
+	var fwd := b * Vector3(0, 0, 1)
+	var p := (at + b * Vector3(local.x, 0, local.z)) * SET
+	p.y = local.y * SET - 0.4   # o quadril do boneco (escala 1.25) fica ~0.4 acima dos pés
+	var out := p + fwd * (-0.55 if table else 0.6)
+	out.y = 0.05
+	seats.append({"pos": p, "yaw": atan2(-fwd.x, -fwd.z), "out": out, "table": table, "who": null})
+
+
 ## Tapete redondo com borda e desenho (textura por código).
 func _rug(pos: Vector3, r: float) -> void:
 	var n := 512
@@ -510,23 +588,38 @@ func _decor() -> void:
 	jb.scale = Vector3.ONE * 1.4
 	add_child(jb)
 	_collider(Vector3(1.6, 2.6, 0.9), Vector3(0, 1.3, -ROOM.y / 2 + 0.8))
-	# lustre de cristal no meio do salão
-	_model("lustre", Vector3(0, 3.1, 1.5))
-	var chand := OmniLight3D.new()
-	chand.position = Vector3(0, 2.9, 1.5)
-	chand.light_color = Color(1, 0.82, 0.6)
-	chand.light_energy = 1.6
-	chand.omni_range = 8.0
-	chand.shadow_enabled = true
-	add_child(chand)
-	# canto de estar: poltronas, mesinha e luminária
-	for p in [[Vector3(7.6, 0, 4.6), PI * 0.8], [Vector3(9.4, 0, 3.6), PI * 1.2], [Vector3(7.8, 0, -5.4), PI * 0.1]]:
+	# lustres de cristal: um no meio e dois nas laterais
+	for lp in [Vector3(0, 3.1, 1.5), Vector3(-9.0, 3.1, 1.0), Vector3(9.0, 3.1, 1.0)]:
+		_model("lustre", lp)
+		var chand := OmniLight3D.new()
+		chand.position = lp - Vector3(0, 0.2, 0)
+		chand.light_color = Color(1, 0.82, 0.6)
+		chand.light_energy = 1.6 if lp.x == 0 else 1.1
+		chand.omni_range = 8.0
+		chand.shadow_enabled = lp.x == 0
+		add_child(chand)
+	# colunas de mármore com capitel dourado
+	for cp in [Vector3(-10.5, 0, -6.5), Vector3(10.5, 0, -6.5), Vector3(-10.5, 0, 7.0), Vector3(10.5, 0, 7.0), Vector3(-3.2, 0, 2.4), Vector3(3.2, 0, 2.4)]:
+		_model("coluna", cp)
+		_collider(Vector3(0.8, 4.2, 0.8), cp + Vector3(0, 2.1, 0))
+	# canto de estar na parede da direita: sofá, poltronas, mesinha e tapete
+	var lounge := Vector3(ROOM.x / 2 - 2.6, 0, 0.5)
+	_rug(lounge + Vector3(-0.6, 0, 0), 2.4)
+	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
+	_collider(Vector3(0.9, 0.9, 2.2), lounge + Vector3(1.2, 0.45, 0))
+	for sx in [-0.67, 0.0, 0.67]:
+		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, 0.56, 0.08))
+	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
+	_collider(Vector3(1.0, 0.6, 1.0), lounge + Vector3(-0.4, 0.3, 0))
+	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
 		_collider(Vector3(0.9, 0.9, 0.9), p[0] + Vector3(0, 0.45, 0))
-	_model("luminaria", Vector3(10.2, 0, 5.4))
-	_model("luminaria", Vector3(10.2, 0, -6.6))
-	_model("luminaria", Vector3(-9.9, 0, 6.6))
-	for p in [Vector3(10.2, 1.7, 5.4), Vector3(10.2, 1.7, -6.6), Vector3(-9.9, 1.7, 6.6)]:
+		_seat(p[0], p[1], Vector3(0, 0.58, 0.06))
+	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
+	for lp in lamps:
+		_model("luminaria", lp)
+	for lp in lamps:
+		var p: Vector3 = lp + Vector3(0, 1.7, 0)
 		var ol := OmniLight3D.new()
 		ol.position = p
 		ol.light_color = Color(1, 0.7, 0.45)
@@ -534,7 +627,8 @@ func _decor() -> void:
 		ol.omni_range = 4.0
 		add_child(ol)
 	# plantas nos cantos
-	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8)]:
+	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 2.2), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8),
+			Vector3(-ROOM.x / 2 + 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(ROOM.x / 2 - 0.8, 0, 3.2), Vector3(ROOM.x / 2 - 0.8, 0, -2.2), Vector3(-6.0, 0, ROOM.y / 2 - 0.8), Vector3(6.0, 0, ROOM.y / 2 - 0.8)]:
 		_model("vaso_planta", p, randf() * TAU, 1.3)
 	# estátua de leão de mármore com luz de baixo
 	var sp := Vector3(ROOM.x / 2 - 1.6, 0, ROOM.y / 2 - 1.6)
@@ -555,12 +649,15 @@ func _player() -> void:
 	player.position = Vector3(0, 0.05, 2.8)
 	add_child(player)
 	var cs := CollisionShape3D.new()
+	cs.name = "Corpo"
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.3
-	cap.height = 1.5
+	cap.radius = 0.24
+	cap.height = 1.45
 	cs.shape = cap
-	cs.position = Vector3(0, 0.75, 0)
+	cs.position = Vector3(0, 0.725, 0)
 	player.add_child(cs)
+	player.floor_snap_length = 0.2
+	player.safe_margin = 0.02
 	toon = Toon.new()
 	toon.standing = true
 	toon.setup(Chars.by_id(Settings.look_key()), 2)
@@ -614,6 +711,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		wheel_vec = (wheel_vec + event.relative).limit_length(120.0)
 		_update_wheel()
 		return
+	if wheel != null and wheel.visible:   # roda aberta: rodinha do mouse / Tab / 1-2-3 trocam a aba
+		var nt := wheel_tab
+		if event is InputEventMouseButton and event.pressed:
+			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: nt += 1
+			elif event.button_index == MOUSE_BUTTON_WHEEL_UP: nt -= 1
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_TAB: nt += 1
+			elif event.keycode >= KEY_1 and event.keycode <= KEY_3: nt = event.keycode - KEY_1
+		if nt != wheel_tab:
+			wheel_tab = posmod(nt, EMOTE_TABS.size())
+			_fill_wheel()
+			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 1.0)
@@ -625,6 +734,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_V: _toggle_view()
+			KEY_C: _toggle_sit()
 			KEY_F:   # interagir: mesa ou garrafa
 				if not _near_table().is_empty():
 					_enter_table()
@@ -647,6 +757,16 @@ func _physics_process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_W): input.y -= 1
 		if Input.is_key_pressed(KEY_S): input.y += 1
 		input = input.limit_length(1.0)
+	if not my_seat.is_empty():   # sentado: andar levanta; senão fica parado no assento
+		if input.length() > 0.5:
+			_stand_up()
+		else:
+			cam_pivot.rotation = Vector3(pitch, yaw, 0)
+			toon.walk_speed = 0.0
+			_net_tick(delta)
+			_move_remotes(delta)
+			hint.text = "[C] ou andar: levantar"
+			return
 	var basis := Basis(Vector3.UP, yaw)
 	var dir := basis * Vector3(input.x, 0, input.y)
 	var speed := RUN if Input.is_key_pressed(KEY_SHIFT) else WALK
@@ -670,6 +790,8 @@ func _physics_process(delta: float) -> void:
 	hint.text = ("[F] Jogar %s" % near.name) if not near.is_empty() else ""
 	if _near_bar() and held == null:
 		hint.text = "[F] Pegar uma garrafa"
+	if not _free_seat().is_empty():
+		hint.text += ("   ·   " if hint.text != "" else "") + "[C] Sentar"
 	elif held != null and hint.text == "":
 		hint.text = "Clique para arremessar a garrafa"
 
@@ -691,7 +813,7 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 	for t in tables:
 		centers.append(Vector3(t.pos.x, 0, t.pos.z) * SET)
 	for n in npcs:
-		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET}
+		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET, "seats": seats}
 		n.others = npcs
 
 
@@ -858,7 +980,7 @@ func _send_roster() -> void:
 
 func _my_state() -> Array:
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
-		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote]
+		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting]
 
 
 func _net_tick(delta: float) -> void:
@@ -876,7 +998,7 @@ func _net_tick(delta: float) -> void:
 		p[id] = up_states[id]
 	var n: Array = []
 	for npc in npcs:
-		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking])
+		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking, npc.global_position.y, npc.toon.sitting])
 	Net.lobby_broadcast({"p": p, "n": n})
 	_on_states({"p": p})
 
@@ -926,10 +1048,10 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.3
-	cap.height = 1.5
+	cap.radius = 0.24
+	cap.height = 1.45
 	cs.shape = cap
-	cs.position = Vector3(0, 0.75, 0)
+	cs.position = Vector3(0, 0.725, 0)
 	body.add_child(cs)
 	add_child(body)
 	body.global_position = pos
@@ -965,6 +1087,7 @@ func _on_states(states: Dictionary) -> void:
 		r.yaw = float(st[3])
 		r.walk = float(st[4])
 		r.toon.arm_pose = [int(st[5]), int(st[6])]
+		r.toon.sitting = st.size() > 8 and bool(st[8])
 		var em := str(st[7])
 		if em != r.emote:
 			r.emote = em
@@ -979,6 +1102,9 @@ func _on_states(states: Dictionary) -> void:
 			if n[i].size() >= 6:
 				npcs[i].net_emote = str(n[i][4])
 				npcs[i].net_talk = bool(n[i][5])
+			if n[i].size() >= 8:
+				npcs[i].net_pos.y = float(n[i][6])
+				npcs[i].toon.sitting = bool(n[i][7])
 
 
 ## Voz no mundo: cliente manda para o host; o host repassa para todos (o "assento" aqui é o id do amigo).
@@ -1020,6 +1146,7 @@ func _mic_tick(delta: float) -> void:
 func _knock_me(impulse: Vector3) -> void:
 	if stunned:
 		return
+	_stand_up()
 	stunned = true
 	var was_third := third
 	if not third:
@@ -1140,25 +1267,30 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	var bg := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.03, 0.04, 0.7)
-	sb.set_corner_radius_all(170)
+	sb.set_corner_radius_all(195)
 	sb.border_color = Color(1, 0.85, 0.4, 0.6)
 	sb.set_border_width_all(3)
 	bg.add_theme_stylebox_override("panel", sb)
-	bg.size = Vector2(340, 340)
-	bg.position = Vector2(-170, -170)
+	bg.size = Vector2(390, 390)
+	bg.position = Vector2(-195, -195)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel.add_child(bg)
-	for i in EMOTES.size():
-		var a := -PI / 2 + TAU * i / EMOTES.size()
-		var l := Label.new()
-		l.text = EMOTES[i][1]
-		l.add_theme_font_size_override("font_size", 18)
-		l.add_theme_constant_override("outline_size", 6)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.size = Vector2(130, 30)
-		l.position = Vector2(cos(a), sin(a)) * 120.0 - l.size / 2
-		wheel.add_child(l)
-		wheel_labels.append(l)
+	wheel_tabs_label = Label.new()
+	wheel_tabs_label.add_theme_font_size_override("font_size", 17)
+	wheel_tabs_label.add_theme_constant_override("outline_size", 6)
+	wheel_tabs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_tabs_label.size = Vector2(420, 30)
+	wheel_tabs_label.position = Vector2(-210, -232)
+	wheel.add_child(wheel_tabs_label)
+	var tip := Label.new()
+	tip.text = "rodinha do mouse / Tab / 1 2 3: trocar aba"
+	tip.add_theme_font_size_override("font_size", 13)
+	tip.modulate = Color(1, 1, 1, 0.55)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.size = Vector2(400, 20)
+	tip.position = Vector2(-200, 200)
+	wheel.add_child(tip)
+	_fill_wheel()
 	var c := Label.new()
 	c.text = "solte o B"
 	c.modulate = Color(1, 1, 1, 0.6)
@@ -1166,6 +1298,31 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	c.position = Vector2(-50, -12)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wheel.add_child(c)
+
+
+## Põe os emotes da aba atual em volta da roda.
+func _fill_wheel() -> void:
+	for l in wheel_labels:
+		l.queue_free()
+	wheel_labels.clear()
+	var list: Array = EMOTE_TABS[wheel_tab][1]
+	for i in list.size():
+		var a := -PI / 2 + TAU * i / list.size()
+		var l := Label.new()
+		l.text = list[i][1]
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_constant_override("outline_size", 6)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.size = Vector2(130, 30)
+		l.pivot_offset = l.size / 2
+		l.position = Vector2(cos(a), sin(a)) * 132.0 - l.size / 2
+		wheel.add_child(l)
+		wheel_labels.append(l)
+	var parts: Array = []
+	for k in EMOTE_TABS.size():
+		parts.append(("[ %s ]" if k == wheel_tab else "%s") % EMOTE_TABS[k][0])
+	wheel_tabs_label.text = "   ".join(parts)
+	_update_wheel()
 
 
 func _open_wheel() -> void:
@@ -1177,9 +1334,10 @@ func _open_wheel() -> void:
 
 func _update_wheel() -> void:
 	wheel_pick = -1
-	if wheel_vec.length() > 30.0:
-		var a := fposmod(wheel_vec.angle() + PI / 2 + PI / EMOTES.size(), TAU)
-		wheel_pick = int(a / (TAU / EMOTES.size())) % EMOTES.size()
+	var n: int = wheel_labels.size()
+	if wheel_vec.length() > 30.0 and n > 0:
+		var a := fposmod(wheel_vec.angle() + PI / 2 + PI / n, TAU)
+		wheel_pick = int(a / (TAU / n)) % n
 	for i in wheel_labels.size():
 		wheel_labels[i].scale = Vector2.ONE * (1.25 if i == wheel_pick else 1.0)
 		wheel_labels[i].modulate = Color(1, 0.85, 0.4) if i == wheel_pick else Color(1, 1, 1, 0.85)
@@ -1190,7 +1348,7 @@ func _close_wheel() -> void:
 		return
 	wheel.visible = false
 	if wheel_pick != -1:
-		toon.play_emote(EMOTES[wheel_pick][0])
+		toon.play_emote(EMOTE_TABS[wheel_tab][1][wheel_pick][0])
 
 
 ## Garrafa quebrando: cacos de vidro que voam e somem.
@@ -1217,6 +1375,48 @@ func _shatter(at: Vector3, m: Material) -> void:
 		tw.tween_interval(2.0)
 		tw.tween_property(mi, "scale", Vector3.ZERO, 0.5)
 		tw.tween_callback(shard.queue_free)
+
+
+## Assento livre mais perto (até 1,1 m).
+func _free_seat() -> Dictionary:
+	var best := {}
+	var bd := 1.1
+	for s in seats:
+		if s.who != null:
+			continue
+		var p: Vector3 = s.pos
+		var d := Vector2(player.position.x - p.x, player.position.z - p.z).length()
+		if d < bd:
+			bd = d
+			best = s
+	return best
+
+
+func _toggle_sit() -> void:
+	if not my_seat.is_empty():
+		_stand_up()
+		return
+	var s := _free_seat()
+	if s.is_empty() or held != null or stunned:
+		return
+	s.who = player
+	my_seat = s
+	player.get_node("Corpo").disabled = true   # sem colisão enquanto sentado (encaixa na cadeira)
+	player.velocity = Vector3.ZERO
+	player.global_position = s.pos
+	toon.rotation.y = s.yaw
+	toon.sitting = true
+	yaw = s.yaw
+
+
+func _stand_up() -> void:
+	if my_seat.is_empty():
+		return
+	player.global_position = my_seat.out
+	my_seat.who = null
+	my_seat = {}
+	toon.sitting = false
+	player.get_node("Corpo").disabled = false
 
 
 func _near_table() -> Dictionary:
@@ -1287,7 +1487,7 @@ func _hud() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var keys := Label.new()
-	keys.text = "WASD — andar     Shift — correr\nMouse — olhar     V — 1ª / 3ª pessoa\nF — entrar na mesa / pegar garrafa\nClique — arremessar a garrafa\nQ / E — levantar braço esquerdo / direito\nQ + clique esq. / E + clique dir. — abrir o braço\nB (segurar) — roda de emotes\nJ — próxima música da jukebox"
+	keys.text = "WASD — andar     Shift — correr\nMouse — olhar     V — 1ª / 3ª pessoa\nF — entrar na mesa / pegar garrafa\nClique — arremessar a garrafa\nQ / E — levantar braço esquerdo / direito\nQ + clique esq. / E + clique dir. — abrir o braço\nB (segurar) — roda de emotes (rodinha do mouse troca a aba)\nC — sentar / levantar (cadeiras, sofá, banquetas)\nJ — próxima música da jukebox"
 	keys.add_theme_font_size_override("font_size", 16)
 	box.add_child(keys)
 	for spec in [["Continuar", _close_pause], ["Opções", func():

@@ -62,6 +62,12 @@ var info_title: Label
 var log_label: Label
 var status_label: Label
 var hand_label: Label
+var round_title: Label
+var info_bet: Label
+var info_chips: Label
+var player_bar: HBoxContainer
+var log_box: PanelContainer
+const RIBBON_H := 64.0
 var bet_row: HBoxContainer
 var act_row: HBoxContainer
 var btn_double: Button
@@ -518,52 +524,49 @@ func _update_hud() -> void:
 		lines.append("Lugar %d:  %s" % [s + 1, who])
 	lobby_list.text = "\n".join(lines)
 	for s in SEATS:
-		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
+		tags[s].text = ""   # nomes ficam na faixa de cima, como no poker
+	_update_player_bar()
 	if lobby:
-		info_title.text = "Blackjack  •  esperando jogadores"
-		log_label.text = "Chegue o mais perto de 21 sem passar (Bust).\nDealer compra até 17. Blackjack paga 3:2."
+		round_title.text = "BLACKJACK"
+		info_title.text = "Esperando jogadores  •  Blackjack paga 3:2"
+		log_label.text = ""
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
+		info_bet.text = ""
+		info_chips.text = ""
 		hand_label.text = ""
 		bet_row.visible = false
+		bet_btn.visible = false
 		act_row.visible = false
 		return
 
 	var ps: Array = state.players
 	var my_gi := order.find(my_seat)
 	var phase: String = state.phase
-	info_title.text = "Rodada %d  •  Dealer: %s" % [int(state.round_number), str(state.dealer_value) if not state.dealer.is_empty() else "—"]
+	round_title.text = "RODADA %02d" % int(state.round_number)
+	info_title.text = "Dealer: %s  •  Bet mínima %d" % [str(state.dealer_value) if not state.dealer.is_empty() else "—", BJ.MIN_BET]
 	log_label.text = "\n".join(state.history)
-	for gi in ps.size():
-		var seat: int = order[gi]
-		if seat == my_seat:
-			continue
-		var p: Dictionary = ps[gi]
-		var extra := ""
-		if p.result != "":
-			extra = "\n" + str(p.result)
-		elif not p.hand.is_empty():
-			extra = "\n%d" % int(p.value)
-		tags[seat].text = "%s  •  %d%s" % [p.name, int(p.chips), extra]
-		tags[seat].modulate = UITheme.GOLD if gi == state.to_act else Color.WHITE
 	if my_gi == -1:
 		return
 	var me: Dictionary = ps[my_gi]
-	hand_label.text = "Fichas: %d%s%s" % [int(me.chips), ("   •   Bet: %d" % int(me.bet)) if int(me.bet) > 0 else "",
-		("   •   Sua mão: %d" % int(me.value)) if not me.hand.is_empty() else ""]
-	bet_row.visible = phase == "bet" and me.state == "bet"
+	info_bet.text = "BET: %d" % int(me.bet)
+	info_chips.text = "Fichas %d" % int(me.chips)
+	hand_label.text = ("Sua mão: %d" % int(me.value)) if not me.hand.is_empty() else ""
+	var betting: bool = phase == "bet" and me.state == "bet"
+	bet_row.visible = betting
+	bet_btn.visible = betting
 	var my_turn: bool = phase == "play" and int(state.to_act) == my_gi
 	act_row.visible = my_turn
 	btn_double.visible = my_turn and me.hand.size() == 2 and int(me.chips) >= int(me.bet)
 	bet_amount = clampi(bet_amount, BJ.MIN_BET, maxi(BJ.MIN_BET, int(me.chips)))
 	bet_btn.text = "Bet %d ▶" % bet_amount
-	status_label.add_theme_color_override("font_color", UITheme.INK)
+	status_label.add_theme_color_override("font_color", Color.WHITE)
 	match phase:
 		"bet":
 			status_label.text = "Escolha a Bet" if me.state == "bet" else "Esperando os outros apostarem..."
 		"play":
 			if my_turn:
 				status_label.add_theme_color_override("font_color", UITheme.GOLD)
-				status_label.text = "▶ SUA VEZ — você tem %d" % int(me.value)
+				status_label.text = "▶  SUA VEZ"
 				if _last_phase != "myturn":
 					sfx.stream = Sfx.turn()
 					sfx.play()
@@ -576,6 +579,80 @@ func _update_hud() -> void:
 				_show_banner(r.to_upper(), int(me.delta) > 0)
 	_last_phase = "myturn" if my_turn else phase
 
+
+## Faixa de cima: o Dealer primeiro, depois você e a mesa (nome, jogada e fichas).
+func _update_player_bar() -> void:
+	for c in player_bar.get_children():
+		c.queue_free()
+	if state.get("lobby", true) or not state.has("players"):
+		return
+	var ps: Array = state.players
+	var phase: String = state.phase
+	var dealer_pill := "—"
+	if not state.dealer.is_empty():
+		dealer_pill = "BUST" if int(state.dealer_value) > 21 else str(state.dealer_value)
+	_bar_entry("Dealer", dealer_pill, "♛", false, false)
+	var my_gi := order.find(my_seat)
+	for k in ps.size():
+		var gi := (maxi(my_gi, 0) + k) % ps.size()
+		var p: Dictionary = ps[gi]
+		var pill := ""
+		if phase == "done" and str(p.result) != "":
+			pill = "%s %+d" % [str(p.result), int(p.delta)]
+		elif phase == "bet":
+			pill = "BET %d" % int(p.bet) if p.state != "bet" else "APOSTANDO"
+		elif not p.hand.is_empty():
+			match str(p.state):
+				"bust": pill = "BUST"
+				"blackjack": pill = "BLACKJACK"
+				"stood": pill = "STAND %d" % int(p.value)
+				_: pill = "%d" % int(p.value)
+		var turn: bool = phase == "play" and int(state.to_act) == gi
+		_bar_entry(str(p.name), pill, "%d" % int(p.chips), turn, str(p.state) == "bust")
+
+
+func _bar_entry(pname: String, pill_text: String, big: String, turn: bool, faded: bool) -> void:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(170, 0)
+	box.add_theme_constant_override("separation", 1)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_bar.add_child(box)
+	var nm := _label(pname, 19)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if turn:
+		nm.add_theme_color_override("font_color", UITheme.GOLD)
+	box.add_child(nm)
+	if pill_text != "":
+		var pill := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = _pill_color(pill_text)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 22
+		sb.content_margin_right = 22
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 2
+		pill.add_theme_stylebox_override("panel", sb)
+		pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pill.add_child(_label(pill_text, 17))
+		box.add_child(pill)
+	var st := _label(big, 24)
+	st.add_theme_font_override("font", UITheme.title_font())
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(st)
+	if faded:
+		box.modulate = Color(1, 1, 1, 0.55)
+
+
+func _pill_color(text: String) -> Color:
+	if text.begins_with("WIN") or text.begins_with("BLACKJACK"):
+		return Color(0.2, 0.5, 0.22)
+	if text.begins_with("BUST") or text.begins_with("LOSE"):
+		return Color(0.6, 0.14, 0.12)
+	if text.begins_with("PUSH") or text == "APOSTANDO":
+		return Color(0.32, 0.3, 0.36)
+	if text.begins_with("BET"):
+		return Color(0.13, 0.42, 0.48)
+	return Color(0.55, 0.38, 0.2)
 
 func _show_banner(text: String, won: bool) -> void:
 	banner.text = text
@@ -649,6 +726,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE: options.visible = not options.visible
+			KEY_L: log_box.visible = not log_box.visible
 			KEY_V: _toggle_view()
 			KEY_H: if act_row.visible: _mine("hit")
 			KEY_S: if act_row.visible: _mine("stand")
@@ -838,6 +916,20 @@ func _button(text: String, c: Color) -> Button:
 	return b
 
 
+func _small(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, 32)
+	b.add_theme_font_size_override("font_size", 14)
+	b.pressed.connect(on_press)
+	var c := Color(0.22, 0.2, 0.24)
+	b.add_theme_stylebox_override("normal", UITheme._box(c, c.darkened(0.55), 10, 8, 3))
+	b.add_theme_stylebox_override("hover", UITheme._box(c.lightened(0.15), c.darkened(0.55), 10, 8, 3))
+	b.add_theme_stylebox_override("pressed", UITheme._box(c.darkened(0.15), c.darkened(0.55), 10, 8, 1))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	return b
+
+
 func _panel_box(alpha := 0.9) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(0.05, 0.04, 0.05, alpha)
@@ -859,100 +951,184 @@ func _build_hud() -> void:
 	sfx.volume_db = -7.0
 	add_child(sfx)
 
-	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _panel_box(0.9))
-	info.position = Vector2(12, 12)
-	layer.add_child(info)
-	var ib := VBoxContainer.new()
-	info.add_child(ib)
-	info_title = _label("", 17)
-	info_title.add_theme_color_override("font_color", UITheme.GOLD)
-	ib.add_child(info_title)
+	# --- faixa de cima (igual ao poker): sombra, arabescos e cada jogador com nome, jogada e fichas
+	var shade := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.gradient = Gradient.new()
+	gt.gradient.set_color(0, Color(0, 0, 0, 0.75))
+	gt.gradient.set_color(1, Color(0, 0, 0, 0))
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	shade.texture = gt
+	shade.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	shade.offset_bottom = 150
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(shade)
+	player_bar = HBoxContainer.new()
+	player_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	player_bar.offset_top = 4
+	player_bar.offset_left = 60
+	player_bar.offset_right = -60
+	player_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	player_bar.add_theme_constant_override("separation", 4)
+	player_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(player_bar)
+	for side in [0, 1]:
+		var orn := Label.new()
+		orn.text = "❧" if side == 0 else "☙"
+		orn.add_theme_font_size_override("font_size", 46)
+		orn.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72))
+		orn.set_anchors_preset(Control.PRESET_TOP_LEFT if side == 0 else Control.PRESET_TOP_RIGHT)
+		orn.position = Vector2(10, 4) if side == 0 else Vector2(-56, 4)
+		orn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(orn)
+
+	# --- à esquerda: RODADA 01 e a linha de informação embaixo
+	var top := VBoxContainer.new()
+	top.position = Vector2(18, 122)
+	top.add_theme_constant_override("separation", -6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(top)
+	round_title = _label("", 26)
+	round_title.add_theme_font_override("font", UITheme.title_font())
+	round_title.add_theme_color_override("font_color", UITheme.GOLD)
+	round_title.add_theme_constant_override("outline_size", 12)
+	top.add_child(round_title)
+	info_title = _label("", 16)
+	info_title.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	top.add_child(info_title)
+
+	# --- canto de cima à direita: ☰ Menu (abre a lista)
+	var right_col := VBoxContainer.new()
+	right_col.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right_col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right_col.position = Vector2(-14, 76)
+	right_col.add_theme_constant_override("separation", 6)
+	layer.add_child(right_col)
+	var menu_row := VBoxContainer.new()
+	menu_row.add_theme_constant_override("separation", 4)
+	menu_row.visible = false
+	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var burger := _small("☰  Menu", func(): menu_row.visible = not menu_row.visible)
+	burger.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right_col.add_child(burger)
+	right_col.add_child(menu_row)
+	btn_cam = _small("👁 1ª pessoa (V)", _toggle_view)
+	for b in [_small("Histórico (L)", func(): log_box.visible = not log_box.visible), btn_cam,
+			_small("Opções (Esc)", func(): options.visible = not options.visible), _small("Sair", _leave)]:
+		menu_row.add_child(b)
+
+	# --- histórico (L): escondido como no poker
+	log_box = PanelContainer.new()
+	log_box.add_theme_stylebox_override("panel", _panel_box(0.6))
+	log_box.position = Vector2(14, 190)
+	log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	log_box.visible = false
+	layer.add_child(log_box)
 	log_label = _label("", 14)
-	ib.add_child(log_label)
+	log_label.modulate = Color(1, 1, 1, 0.85)
+	log_box.add_child(log_label)
 
-	var right := HBoxContainer.new()
-	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	right.position = Vector2(-12, 12)
-	right.add_theme_constant_override("separation", 6)
-	layer.add_child(right)
-	btn_cam = _button("👁 1ª pessoa (V)", Color(0.22, 0.2, 0.24))
-	btn_cam.custom_minimum_size = Vector2(0, 32)
-	btn_cam.pressed.connect(_toggle_view)
-	right.add_child(btn_cam)
-	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
-	opt.custom_minimum_size = Vector2(0, 32)
-	opt.pressed.connect(func(): options.visible = not options.visible)
-	right.add_child(opt)
-	var back := _button("Sair", Color(0.22, 0.2, 0.24))
-	back.custom_minimum_size = Vector2(0, 32)
-	back.pressed.connect(_leave)
-	right.add_child(back)
+	# --- faixa de baixo: madeira fina com a BET e as fichas
+	var ribbon := Panel.new()
+	ribbon.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	ribbon.offset_top = -RIBBON_H
+	var rb := StyleBoxFlat.new()
+	rb.bg_color = Color(0.36, 0.17, 0.09)
+	rb.border_color = Color(0.93, 0.83, 0.62)
+	rb.border_width_top = 4
+	rb.shadow_color = Color(0, 0, 0, 0.45)
+	rb.shadow_size = 10
+	ribbon.add_theme_stylebox_override("panel", rb)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ribbon)
+	var inner := Panel.new()
+	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inner.offset_left = 10
+	inner.offset_right = -10
+	inner.offset_top = 8
+	inner.offset_bottom = -8
+	var ib2 := StyleBoxFlat.new()
+	ib2.bg_color = Color(0, 0, 0, 0)
+	ib2.border_color = Color(0.93, 0.83, 0.62, 0.55)
+	ib2.set_border_width_all(2)
+	ib2.set_corner_radius_all(14)
+	inner.add_theme_stylebox_override("panel", ib2)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(inner)
+	var pot_box := HBoxContainer.new()
+	pot_box.position = Vector2(34, 8)
+	pot_box.add_theme_constant_override("separation", 14)
+	pot_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ribbon.add_child(pot_box)
+	info_bet = _label("", 34)
+	info_bet.add_theme_font_override("font", UITheme.title_font())
+	info_bet.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
+	info_bet.add_theme_constant_override("outline_size", 8)
+	pot_box.add_child(info_bet)
+	info_chips = _label("", 15)
+	info_chips.modulate = Color(1, 1, 1, 0.8)
+	info_chips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pot_box.add_child(info_chips)
+	hand_label = _label("", 30)   # sua mão, grande, no meio da madeira
+	hand_label.add_theme_font_override("font", UITheme.title_font())
+	hand_label.add_theme_color_override("font_color", UITheme.GOLD)
+	hand_label.add_theme_constant_override("outline_size", 8)
+	hand_label.set_anchors_preset(Control.PRESET_CENTER)
+	hand_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hand_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	hand_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ribbon.add_child(hand_label)
 
-	# faixa de baixo: fichas e mão | status | botões
-	var tray := PanelContainer.new()
-	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tray.offset_top = -118
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.05, 0.06, 0.95)
-	sb.border_color = UITheme.GOLD.darkened(0.35)
-	sb.border_width_top = 3
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	tray.add_theme_stylebox_override("panel", sb)
-	layer.add_child(tray)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	tray.add_child(col)
-	var top_row := HBoxContainer.new()
-	col.add_child(top_row)
-	hand_label = _label("", 18)
-	hand_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(hand_label)
-	status_label = _label("", 20)
+	# --- jogadas: lado direito, acima da madeira (como no poker)
+	var act := VBoxContainer.new()
+	act.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	act.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	act.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	act.position = Vector2(-16, -RIBBON_H - 14)
+	act.custom_minimum_size = Vector2(470, 0)
+	act.alignment = BoxContainer.ALIGNMENT_END
+	act.add_theme_constant_override("separation", 6)
+	layer.add_child(act)
+	status_label = _label("", 22)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top_row.add_child(status_label)
-	var rows := HBoxContainer.new()
-	rows.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(rows)
+	act.add_child(status_label)
 	bet_row = HBoxContainer.new()
+	bet_row.alignment = BoxContainer.ALIGNMENT_END
 	bet_row.add_theme_constant_override("separation", 8)
-	rows.add_child(bet_row)
+	act.add_child(bet_row)
 	for v in BET_STEPS:
-		var b := _button("+%d" % v, UITheme.BLUE)
-		b.custom_minimum_size = Vector2(70, 44)
+		var b := _small("+%d" % v, func(): pass)
+		b.custom_minimum_size = Vector2(56, 38)
 		var vv: int = v
 		b.pressed.connect(func():
 			bet_amount = vv if bet_amount == BJ.MIN_BET and vv != BJ.MIN_BET else bet_amount + vv
 			_update_hud())
 		bet_row.add_child(b)
-	var clear := _button("Limpar", Color(0.4, 0.38, 0.42))
-	clear.pressed.connect(func():
+	var clear := _small("Limpar", func():
 		bet_amount = BJ.MIN_BET
 		_update_hud())
+	clear.custom_minimum_size = Vector2(0, 38)
 	bet_row.add_child(clear)
 	bet_btn = _button("Bet ▶", UITheme.GREEN)
-	bet_btn.custom_minimum_size = Vector2(170, 44)
+	bet_btn.custom_minimum_size = Vector2(130, 46)
 	bet_btn.pressed.connect(func(): _mine("bet", bet_amount))
-	bet_row.add_child(bet_btn)
+	act.add_child(bet_btn)
+	bet_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	act_row = HBoxContainer.new()
-	act_row.add_theme_constant_override("separation", 10)
-	rows.add_child(act_row)
+	act_row.alignment = BoxContainer.ALIGNMENT_END
+	act_row.add_theme_constant_override("separation", 8)
+	act.add_child(act_row)
 	var hit := _button("Hit (H)", UITheme.GREEN)
-	hit.custom_minimum_size = Vector2(170, 46)
 	hit.pressed.connect(func(): _mine("hit"))
-	var stand := _button("Stand (S)", UITheme.RED)
-	stand.custom_minimum_size = Vector2(150, 46)
+	var stand := _button("Stand (S)", UITheme.BLUE)
 	stand.pressed.connect(func(): _mine("stand"))
-	btn_double = _button("Double (D)", UITheme.BLUE)
-	btn_double.custom_minimum_size = Vector2(150, 46)
+	btn_double = _button("Double (D)", UITheme.RED)
 	btn_double.pressed.connect(func(): _mine("double"))
 	for b in [hit, stand, btn_double]:
+		b.custom_minimum_size = Vector2(130, 46)
 		act_row.add_child(b)
-
 	lobby_panel = PanelContainer.new()
 	var lsb := _panel_box(0.95)
 	lsb.border_color = UITheme.GOLD.darkened(0.3)

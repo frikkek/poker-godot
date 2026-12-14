@@ -2,6 +2,7 @@
 ##  - passear: anda até um ponto qualquer;
 ##  - mesa: vai assistir um jogo, em pé em volta da mesa, olhando o meio (bate palmas, pensa);
 ##  - bar: encosta no balcão um tempo;
+##  - sentar: senta numa cadeira livre da mesa (assistindo), numa banqueta do bar ou no sofá/poltrona;
 ##  - conversa: chama outro bicho livre, os dois se encontram e ficam frente a frente
 ##    revezando a fala (boca mexendo, cabeça balançando, risada de vez em quando);
 ##  - acenar: quando você chega perto pela primeira vez em um tempo, para e acena.
@@ -11,6 +12,27 @@ extends CharacterBody3D
 
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
+const Fala := preload("res://scripts/fala.gd")
+## Papo de salão (falado em voz alta só quando você está perto).
+const CHAT_LINES := [
+	"Ontem eu blefei com um sete e dois. Ganhei. Não me pergunte como.",
+	"Você viu a Madame Felina? Ela conta as cartas até dormindo.",
+	"Esse lustre ainda vai cair na cabeça de alguém.",
+	"Eu não perco, eu só ganho devagar.",
+	"Quem pediu suco de cevadinha sem cevadinha?",
+	"Minha estratégia é simples: all in e reza.",
+	"A sinuca tá torta, juro que a bola fez curva!",
+	"Já te contei da vez que eu fiz um royal flush? Foi num sonho.",
+	"Shhh, ninguém pode saber que eu tô sem ficha.",
+	"Esse tapete é novo? Combina com o meu chapéu.",
+	"Dizem que o Jubisco aposta até o sapato.",
+	"Bora uma partidinha? Prometo não chorar dessa vez.",
+	"Nossa, que calor. Deve ser a minha sorte esquentando.",
+	"Eu aprendi poker vendo pombo jogar dominó.",
+	"Hoje eu tô com cara de quem vai ganhar. Ou de fome.",
+	"Alguém viu meu baralho da sorte? É o que tem uma carta faltando.",
+]
+const SEAT_LINES := ["Ahh, que cadeira gostosa.", "Daqui eu vejo todo mundo perdendo.", "Só vou descansar um minutinho.", "Ai minhas costas."]
 
 const SPEED := 1.5
 const CHAT_GAP := 0.9            # distância entre os dois na conversa
@@ -34,6 +56,9 @@ var _greet_cd := 0.0
 var _rag: RigidBody3D
 var _tag: Label3D
 var _shape: CollisionShape3D
+var seat: Dictionary = {}        # assento escolhido (intenção sentar)
+var look := ""                   # id do personagem (tom da voz)
+var _say: Label3D                 # balãozinho de fala
 var puppet := false              # cliente: só segue a posição que o host manda
 var net_pos := Vector3.ZERO
 var net_yaw := 0.0
@@ -46,10 +71,10 @@ func setup(look_id: String, area: Vector2) -> void:
 	bounds = area
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.3
-	cap.height = 1.5
+	cap.radius = 0.24
+	cap.height = 1.45
 	cs.shape = cap
-	cs.position = Vector3(0, 0.75, 0)
+	cs.position = Vector3(0, 0.725, 0)
 	add_child(cs)
 	_shape = cs
 	toon = Toon.new()
@@ -65,8 +90,35 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.position = Vector3(0, 1.45, 0)
 	add_child(_tag)
+	look = look_id
+	_say = Label3D.new()
+	_say.font_size = 30
+	_say.pixel_size = 0.0035
+	_say.outline_size = 10
+	_say.modulate = Color(1, 0.95, 0.8)
+	_say.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_say.width = 380
+	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_say.position = Vector3(0, 2.0, 0)
+	_say.visible = false
+	add_child(_say)
 	_greet_cd = randf_range(0.0, 6.0)
 	_choose_intent()
+
+
+## Fala uma frase: balão em cima da cabeça e, se você estiver perto, voz falada.
+func say(text: String, secs: float) -> void:
+	toon.talk(secs)
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(global_position) > 5.0 or Settings.talk_level == 0:
+		return
+	_say.text = text
+	_say.visible = true
+	var my := text
+	Net.after(self, maxf(secs, 2.5), func():
+		if _say.text == my:
+			_say.visible = false)
+	Fala.speak(self, text, float(Chars.by_id(look).get("pitch", 1.0)), secs)
 
 
 func busy() -> bool:
@@ -76,6 +128,7 @@ func busy() -> bool:
 # ---------------------------------------------------------------- intenções (host)
 
 func _choose_intent() -> void:
+	_leave_seat()
 	_arrived = false
 	_stuck = 0.0
 	face_to = Vector3.INF
@@ -83,6 +136,8 @@ func _choose_intent() -> void:
 	talking = false
 	var r := randf()
 	var tables: Array = pois.get("tables", [])
+	if r < 0.22 and _pick_seat():
+		return
 	if r < 0.3 and not tables.is_empty():
 		intent = "mesa"
 		var c: Vector3 = tables.pick_random()
@@ -102,6 +157,43 @@ func _choose_intent() -> void:
 		intent = "passear"
 		target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
 		_stay = randf_range(0.5, 3.0)
+
+
+## Escolhe um assento livre a até 9 m: vai até o lado de fora dele e senta.
+func _pick_seat() -> bool:
+	var free: Array = []
+	for s in pois.get("seats", []):
+		if s.who == null and (s.out as Vector3).distance_to(global_position) < 9.0:
+			free.append(s)
+	if free.is_empty():
+		return false
+	seat = free.pick_random()
+	seat.who = self
+	intent = "sentar"
+	target = seat.out
+	face_to = Vector3.INF
+	_stay = randf_range(10.0, 25.0)
+	return true
+
+
+func _sit_down() -> void:
+	_shape.disabled = true
+	global_position = seat.pos
+	toon.rotation.y = seat.yaw
+	toon.sitting = true
+	if randf() < 0.35:
+		say(SEAT_LINES.pick_random(), 2.0)
+
+
+func _leave_seat() -> void:
+	if seat.is_empty():
+		return
+	if toon.sitting:
+		toon.sitting = false
+		global_position = seat.out
+		_shape.disabled = false
+	seat.who = null
+	seat = {}
 
 
 ## Chama um bicho livre para conversar: os dois vão para o ponto do meio.
@@ -137,6 +229,7 @@ func join_chat(other: Node3D, spot: Vector3, mid: Vector3, stay: float) -> void:
 
 
 func _end_intent() -> void:
+	_leave_seat()
 	if intent == "conversa" and is_instance_valid(partner) and partner.partner == self:
 		partner.partner = null
 		partner._stay = minf(partner._stay, 0.3)
@@ -176,7 +269,10 @@ func _physics_process(delta: float) -> void:
 		if net_emote != toon.emote and net_emote != "":
 			toon.play_emote(net_emote)
 		if net_talk and not talking:
-			toon.talk(0.5)
+			if randf() < 0.5:
+				say(CHAT_LINES.pick_random(), 2.5)
+			else:
+				toon.talk(0.5)
 		talking = net_talk
 		return
 	_greet_cd -= delta
@@ -186,6 +282,8 @@ func _physics_process(delta: float) -> void:
 	if not _arrived:
 		if to.length() < 0.25:
 			_arrived = true
+			if intent == "sentar":
+				_sit_down()
 		else:
 			var dir := to.normalized()
 			velocity = dir * SPEED
@@ -206,6 +304,8 @@ func _physics_process(delta: float) -> void:
 			if f.length() > 0.05:
 				toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-f.x, -f.z), delta * 4.0)
 		_do_intent(delta)
+	if toon.sitting:   # sentado: fica parado no assento (sem física)
+		return
 	velocity.y = -2.0
 	move_and_slide()
 
@@ -219,6 +319,9 @@ func _do_intent(delta: float) -> void:
 		"bar":
 			if randf() < 0.002:
 				toon.play_emote(["rir", "pensar"].pick_random())
+		"sentar":
+			if randf() < 0.002:
+				toon.play_emote(["rir", "pensar", "palmas", "joinha"].pick_random())
 		"conversa":
 			if not is_instance_valid(partner) or partner.partner != self:
 				_stay = minf(_stay, 0.0)
@@ -226,7 +329,12 @@ func _do_intent(delta: float) -> void:
 				_talk_t -= delta
 				if _talk_t <= 0.0:   # minha vez de falar; o outro escuta
 					var secs := randf_range(1.2, 2.6)
-					toon.talk(secs)
+					if randf() < 0.55:
+						var line: String = CHAT_LINES.pick_random()
+						secs = clampf(line.length() * 0.06, 1.5, 4.5)
+						say(line, secs)
+					else:
+						toon.talk(secs)
 					talking = true
 					partner.talking = false
 					partner._talk_t = secs + randf_range(0.3, 0.8)
@@ -253,6 +361,10 @@ func _check_greet() -> void:
 		return
 	var d := cam.global_position - global_position
 	d.y = 0
+	if d.length() < 2.6 and toon.sitting:   # sentado: acena de onde está
+		_greet_cd = randf_range(25.0, 45.0)
+		toon.play_emote("acenar")
+		return
 	if d.length() < 2.6:
 		_greet_cd = randf_range(25.0, 45.0)
 		intent = "acenar"
@@ -269,6 +381,9 @@ func knock(impulse: Vector3) -> void:
 		return
 	if intent == "conversa":
 		_end_intent()
+	_leave_seat()
+	if intent == "sentar":
+		intent = "passear"
 	down = true
 	_tag.visible = false
 	_shape.disabled = true
