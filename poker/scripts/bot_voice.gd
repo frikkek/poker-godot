@@ -47,11 +47,11 @@ static func speak(host: Node, pitch: float, secs: float) -> void:
 	if s == null:   # sem arquivo: bipes
 		var n := clampi(int(secs / 0.11), 2, 10)
 		for k in n:
-			host.get_tree().create_timer(k * 0.11).timeout.connect(func():
+			Net.after(p, k * 0.11, func():
 				if is_instance_valid(p):
 					p.stream = Sfx.blip(pitch)
 					p.play())
-		host.get_tree().create_timer(n * 0.11 + 0.3).timeout.connect(p.queue_free)
+		Net.after(p, n * 0.11 + 0.3, p.queue_free)
 		return
 	p.stream = s
 	p.pitch_scale = clampf(pitch, 0.5, 2.0)

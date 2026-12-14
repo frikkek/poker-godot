@@ -136,3 +136,14 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Salão: mesa de blackjack em (-4.5, 4.6) com a banca em pé; Net.SCENES tem "blackjack".
 - Olhos: pupilas (nó "pupil" dentro de cada olho) seguem a câmera de quem está jogando; olhadinhas aleatórias quando a câmera está atrás. No salão os bichos viram a cabeça para você quando chega perto.
 - Próximos jogos: roleta (lugar reservado em (4.5, 4.6)), cartas tipo UNO, sinuca.
+
+## v0.6.1 (2026-12-14) — correções
+- Mouse sumindo: toda troca de cena (Net._go/start_group/menu) e o _ready de cada mesa soltam o mouse (o salão prende).
+- Sinais presos: funções anônimas ligadas a Net/Settings continuavam rodando após trocar de cena (erros "Lambda capture freed", telas trocando sozinhas). Agora usam Net.hook(self, sinal, func) e Net.after(self, segs, func) (Timer filho que morre junto).
+- Bonecos em pé: cabeça encostada no tronco (head y = 0.6*CHIBI-0.05).
+- Salão: tudo construído vai para o nó "Cenario" com escala SET=0.8 (proporcional aos chibis); EYE 1.05; nomes a 1.45 m.
+- Ragdoll do jogador: garrafada em mim → _knock_me (cai, 3ª pessoa por 3 s) e evento "pknock" para os amigos verem. Teste: lobby "--hitme".
+- Música: mp3 lido em thread (WorkerThreadPool) — não trava mais ao trocar de cena.
+- Áudio: Settings.apply não reinicia mais o dispositivo de som nem a janela se nada mudou (dava estalo ao mexer em volume).
+- Interface: tema do jogo vale em todas as telas (ThemeDB default); painel vazio do dominó some.
+- Opção nova: Qualidade (Baixa/Média/Alta) — sombras, neblina volumétrica, SSAO, escala 3D.

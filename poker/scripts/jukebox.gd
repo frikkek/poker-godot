@@ -22,6 +22,9 @@ static var _resume_index := -1     # a música continua de onde parou ao trocar 
 static var _resume_pos := 0.0
 static var _cache := {}             # músicas já carregadas (não lê o arquivo de novo)
 var _beat := 0.0
+var _loading := -1                   # tarefa que está lendo a música em segundo plano
+var _loaded: AudioStream
+var _seek_to := 0.0
 var _t := 0.0
 
 
@@ -39,8 +42,8 @@ func _ready() -> void:
 	if not tracks.is_empty():
 		if _resume_index >= 0 and _resume_index < tracks.size():
 			index = _resume_index - 1
+			_seek_to = _resume_pos
 			next_track()
-			player.seek(_resume_pos)
 		else:
 			next_track()
 
@@ -81,19 +84,30 @@ static func load_track(path: String) -> AudioStream:
 func next_track() -> void:
 	if tracks.is_empty():
 		return
-	for tries in tracks.size():
-		index = (index + 1) % tracks.size()
-		if not _cache.has(tracks[index]):
-			_cache.clear()   # guarda só a atual (mp3 grande ocupa memória)
-			_cache[tracks[index]] = load_track(tracks[index])
-		var s: AudioStream = _cache[tracks[index]]
-		if s != null:
-			if s is AudioStreamMP3:
-				(s as AudioStreamMP3).loop = false
-			player.stream = s
-			player.play()
-			_set_title(_pretty(tracks[index].get_file().get_basename()))
-			return
+	if _loading != -1:
+		return
+	index = (index + 1) % tracks.size()
+	var path := tracks[index]
+	_set_title(_pretty(path.get_file().get_basename()))
+	if _cache.has(path):
+		_start(_cache[path])
+		return
+	# ler um mp3 grande trava o jogo: lê numa thread e toca quando terminar
+	_loaded = null
+	_loading = WorkerThreadPool.add_task(func(): _loaded = load_track(path))
+
+
+func _start(s: AudioStream) -> void:
+	if s == null:   # arquivo ruim: pula para a próxima
+		Net.after(self, 0.2, next_track)
+		return
+	if s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = false
+	_cache.clear()   # guarda só a atual (mp3 grande ocupa memória)
+	_cache[tracks[index]] = s
+	player.stream = s
+	player.play(_seek_to)
+	_seek_to = 0.0
 
 
 static func _pretty(n: String) -> String:
@@ -130,6 +144,10 @@ func _setup_spectrum() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _loading != -1 and WorkerThreadPool.is_task_completed(_loading):
+		WorkerThreadPool.wait_for_task_completion(_loading)
+		_loading = -1
+		_start(_loaded)
 	var level := 0.0
 	if _spectrum != null and player.playing:
 		var m := _spectrum.get_magnitude_for_frequency_range(30, 180)
@@ -361,6 +379,11 @@ func _build() -> void:
 	add_child(label)
 
 func _exit_tree() -> void:
+	if _loading != -1:   # não deixa a thread solta com a cena apagada
+		WorkerThreadPool.wait_for_task_completion(_loading)
+		_loading = -1
+		_resume_index = index
+		_resume_pos = 0.0
 	if player != null and player.playing:
 		_resume_index = index
 		_resume_pos = player.get_playback_position()

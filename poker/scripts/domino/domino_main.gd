@@ -80,6 +80,7 @@ var _picked := -1             # peça escolhida que encaixa nas duas pontas
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	font = UITheme.body_font()
 	if Net.is_client():
 		my_seat = Net.my_seat
@@ -132,17 +133,17 @@ func _ready() -> void:
 	hands_root = Node3D.new()
 	world.add_child(hands_root)
 	_build_hud()
-	Settings.changed.connect(func(): refresh())
+	Net.hook(self, Settings.changed, func(): refresh())
 	Settings.voice_chunk.connect(_on_my_voice)
 
 	if Net.is_client():
 		Net.state_received.connect(_on_state)
-		Net.faces_received.connect(func(f):
+		Net.hook(self, Net.faces_received, func(f):
 			faces = f
 			_apply_faces())
 		Net.toon_event.connect(_toon_event)
 		Net.voice_received.connect(_play_voice)
-		Net.disconnected.connect(func(reason):
+		Net.hook(self, Net.disconnected, func(reason):
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
 			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
@@ -155,7 +156,7 @@ func _ready() -> void:
 			Net.peer_joined.connect(_on_peer_joined)
 			Net.peer_left.connect(_on_peer_left)
 			Net.action_requested.connect(_on_action_requested)
-			Net.voice_from_peer.connect(func(id, data):
+			Net.hook(self, Net.voice_from_peer, func(id, data):
 				if peer_seat.has(id):
 					_play_voice(peer_seat[id], data)
 					Net.broadcast_voice(peer_seat[id], data, id))
@@ -238,7 +239,7 @@ func _after_change() -> void:
 	if game.round_over and not game.match_over and _next_round_at <= 0.0:
 		_next_round_at = Time.get_ticks_msec() / 1000.0 + NEXT_ROUND
 		var rn: int = game.round_number
-		get_tree().create_timer(NEXT_ROUND).timeout.connect(func():
+		Net.after(self, NEXT_ROUND, func():
 			_next_round_at = 0.0
 			if game != null and game.round_over and game.round_number == rn and not game.match_over:
 				game.start_round()
@@ -780,6 +781,7 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 
 
 func _process(delta: float) -> void:
+	log_label.get_parent().visible = log_label.text != ""   # sem histórico: some o quadradinho vazio
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	# os bichos olham para quem está jogando
 	var actor := -1

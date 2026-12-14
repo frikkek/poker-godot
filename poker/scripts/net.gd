@@ -318,6 +318,7 @@ func _welcome(seat: int, g: String) -> void:
 	if _regroup_game != "":   # voltou a conectar depois que o host trocou de cena: vai junto
 		_regroup_game = ""
 		my_seat = seat
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # o salão prende o mouse; a mesa precisa dele solto
 		get_tree().change_scene_to_file(SCENES.get(g, SCENES.lobby))
 		return
 	joined.emit(seat)
@@ -502,6 +503,7 @@ func start_group(g: String) -> String:
 	var err := host()
 	if err != "":
 		return err
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file(SCENES[g])
 	return ""
 
@@ -523,4 +525,27 @@ func _go(g: String) -> void:
 			return   # entrou (o _welcome trocou a cena)
 	_regroup_game = ""
 	leave()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+## Liga um sinal de autoload (Net/Settings) a uma função que vive só enquanto "owner" existe.
+## Funções anônimas ligadas a autoloads não se desligam sozinhas quando a cena troca: continuavam
+## rodando com a cena antiga já apagada (erros, voz e telas trocando sozinhas).
+func hook(owner: Node, sig: Signal, c: Callable) -> void:
+	sig.connect(c)
+	owner.tree_exiting.connect(func():
+		if sig.is_connected(c):
+			sig.disconnect(c))
+
+
+## Chama "c" daqui a "secs" segundos, mas só se "owner" ainda existir (o Timer morre junto com ele).
+func after(owner: Node, secs: float, c: Callable) -> void:
+	var tm := Timer.new()
+	tm.one_shot = true
+	tm.wait_time = maxf(secs, 0.001)
+	tm.timeout.connect(func():
+		tm.queue_free()
+		c.call())
+	owner.add_child(tm)
+	tm.start()

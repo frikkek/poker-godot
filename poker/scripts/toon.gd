@@ -61,7 +61,7 @@ func setup(l: Dictionary, lyr: int) -> void:
 	add_child(body)
 	_build_body()
 	head = Node3D.new()
-	head.position = Vector3(0, 0.6 * CHIBI + 0.02 if standing else 0.6, 0)
+	head.position = Vector3(0, 0.6 * CHIBI - 0.05 if standing else 0.6, 0)   # em pé: cabeça encostada no tronco, sem pescoço
 	body.add_child(head)
 	head_fx = Node3D.new()
 	head.add_child(head_fx)
@@ -655,7 +655,7 @@ func _animate_standing(delta: float) -> void:
 func play_emote(name: String) -> void:
 	emote = name
 	_emote_t = 0.0
-	get_tree().create_timer(2.4).timeout.connect(func():
+	Net.after(self, 2.4, func():
 		if emote == name:
 			emote = ""
 			body.rotation.y = 0.0
@@ -804,7 +804,7 @@ func _pop_eyes(t: float) -> void:
 		mt.tween_property(mouth, "scale:y", 1.6, 0.15)
 		mt.tween_interval(t * 0.6)
 		mt.tween_property(mouth, "scale:y", 0.06, 0.2)
-	get_tree().create_timer(t + 0.4).timeout.connect(func(): _popping = false)
+	Net.after(self, t + 0.4, func(): _popping = false)
 
 
 func _deflate() -> void:

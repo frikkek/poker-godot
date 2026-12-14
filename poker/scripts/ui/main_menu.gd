@@ -22,6 +22,7 @@ var _joining := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.03, 0.04)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)

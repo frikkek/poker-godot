@@ -140,6 +140,7 @@ var options: PanelContainer
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	font = UITheme.body_font()
 	name_tags.resize(SEATS)
 	face_quads.resize(SEATS)
@@ -186,7 +187,7 @@ func _ready() -> void:
 			Net.state_received.connect(_on_state)
 			Net.toon_event.connect(_toon_event)
 			Net.voice_received.connect(_play_voice)
-			Net.heads_received.connect(func(h): heads = h)
+			Net.hook(self, Net.heads_received, func(h): heads = h)
 			Net.faces_received.connect(_on_faces)
 			Net.disconnected.connect(_on_disconnected)
 			lobby_label.text = "Conectado em %s — esperando o host começar a mão" % Net.join_address
@@ -227,16 +228,16 @@ func _setup_host_table() -> void:
 
 func _connect_host_signals() -> void:
 		Net.peer_joined.connect(_on_peer_joined)
-		Net.voice_from_peer.connect(func(id, data):
+		Net.hook(self, Net.voice_from_peer, func(id, data):
 			if peer_seat.has(id):
 				_play_voice(peer_seat[id], data)
 				Net.broadcast_voice(peer_seat[id], data, id))
 		Net.peer_left.connect(_on_peer_left)
-		Net.look_from_peer.connect(func(id, face_png, look):
+		Net.hook(self, Net.look_from_peer, func(id, face_png, look):
 			if peer_seat.has(id):
 				_change_look(peer_seat[id], face_png, look))
 		Net.action_requested.connect(_on_action_requested)
-		Net.head_moved.connect(func(id, y, p, m):
+		Net.hook(self, Net.head_moved, func(id, y, p, m):
 			if peer_seat.has(id):
 				heads[peer_seat[id]] = [y, p, m])
 		var ips: Array = Net.local_addresses()
@@ -316,7 +317,7 @@ func new_hand() -> void:
 			t_level = lvl
 			table.history.append("Blinds subiram para %d/%d!" % BLIND_LEVELS[lvl])
 			lobby_label.text = "Blinds subiram: %d / %d" % BLIND_LEVELS[lvl]
-			get_tree().create_timer(3.0).timeout.connect(func(): lobby_label.text = "")
+			Net.after(self, 3.0, func(): lobby_label.text = "")
 		table.small_blind = BLIND_LEVELS[lvl][0]
 		table.big_blind = BLIND_LEVELS[lvl][1]
 	if not table.can_start_hand():
@@ -2316,10 +2317,10 @@ func _toon_hand_end() -> void:
 				alive += 1
 		if table.players[my_seat].stack == 0:
 			tournament_over = true
-			get_tree().create_timer(3.0).timeout.connect(func(): _end_tournament(false))
+			Net.after(self, 3.0, func(): _end_tournament(false))
 		elif alive == 0:
 			tournament_over = true
-			get_tree().create_timer(3.5).timeout.connect(func(): _end_tournament(true))
+			Net.after(self, 3.5, func(): _end_tournament(true))
 
 
 ## Cumprimentos no começo e conversa fiada enquanto você pensa.
@@ -2329,7 +2330,7 @@ func _toon_greet() -> void:
 		if kinds[i] == "bot" and said < 2 and randf() < 0.6:
 			said += 1
 			var seat := i
-			get_tree().create_timer(0.8 + said * 1.6).timeout.connect(func(): _toon(seat, "", "greet", 1.0))
+			Net.after(self, 0.8 + said * 1.6, func(): _toon(seat, "", "greet", 1.0))
 
 
 func _toon_idle() -> void:
@@ -2367,10 +2368,10 @@ func _win_item(seat: int) -> void:
 		Settings.trophies.append(item)
 		Settings.save_settings()
 	table.history.append("Você ganhou %s!" % item)
-	get_tree().create_timer(2.6).timeout.connect(func():
+	Net.after(self, 2.6, func():
 		lobby_label.text = "🏆 Troféu novo: %s" % item
 		_play("win"))
-	get_tree().create_timer(6.0).timeout.connect(func():
+	Net.after(self, 6.0, func():
 		if lobby_label.text.begins_with("🏆"):
 			lobby_label.text = "")
 

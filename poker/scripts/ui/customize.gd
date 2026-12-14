@@ -219,7 +219,7 @@ func _portrait(id: String) -> Texture2D:
 	cam.fov = 30
 	cam.look_at(Vector3(0, head_y, 0))
 	# congela depois de desenhar (não fica renderizando à toa)
-	get_tree().create_timer(0.3).timeout.connect(func():
+	Net.after(self, 0.3, func():
 		if is_instance_valid(vp):
 			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
 	return vp.get_texture()

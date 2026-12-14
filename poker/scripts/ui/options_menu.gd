@@ -94,6 +94,7 @@ func _ready() -> void:
 
 	_section(box, "Tela")
 	_choice(box, "Modo", Settings.WINDOW_MODES, Settings.window_mode, func(i): Settings.window_mode = i)
+	_choice(box, "Qualidade", Settings.QUALITIES, Settings.quality, func(i): Settings.quality = i)
 	var res_names: Array = []
 	for r in Settings.RESOLUTIONS:
 		res_names.append("%d × %d" % [r.x, r.y])
