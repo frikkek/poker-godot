@@ -16,3 +16,10 @@ desktop.ini
 .vscode/
 .claude/
 __pycache__/
+
+# músicas da jukebox (cada um põe as suas; não vão para o GitHub)
+/musicas/
+
+# referências de terceiros que não podem ir para o repositório público
+/referencias/privado/
+/sons/

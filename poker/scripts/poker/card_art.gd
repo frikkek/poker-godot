@@ -12,8 +12,8 @@ static var _cache := {}
 
 
 ## Pasta de cada skin (mesma ordem de Settings.CARD_SKINS). "" = gerada por código (preta neon).
-const SKIN_FOLDERS := ["classic", "padrao", "cartoon", ""]
-const BLACK_SKIN := 3
+const SKIN_FOLDERS := ["hd_classic", "hd_4color", "hd_neon"]   # tools/gerar_cartas.py
+const BLACK_SKIN := 2
 
 
 ## Frente da carta: recorte das referências do usuário
@@ -35,9 +35,11 @@ static func chip_texture(value: int) -> Texture2D:
 ## Clássica usa os versos recortados da referência floral; a preta é gerada por código.
 static func back_texture(skin: int, color: int) -> Texture2D:
 	if skin != BLACK_SKIN:
-		var path := "res://assets/cards/backs/%s.png" % ("red" if color == 0 else "blue")
+		var path := "res://assets/cards/backs_hd/%s.png" % ("red" if color == 0 else "blue")
 		if ResourceLoader.exists(path):
 			return load(path)
+	if skin == BLACK_SKIN and ResourceLoader.exists("res://assets/cards/backs_hd/neon.png"):
+		return load("res://assets/cards/backs_hd/neon.png")
 	var key := "%d_%d" % [skin, color]
 	if _cache.has(key):
 		return _cache[key]

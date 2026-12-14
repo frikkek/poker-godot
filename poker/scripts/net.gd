@@ -3,24 +3,37 @@
 ## Cada cliente só recebe as próprias cartas (o resto chega como "" até o showdown).
 extends Node
 
+const Chars := preload("res://scripts/characters.gd")
+
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
 signal disconnected(reason: String)
 signal state_received(snap: Dictionary)          # cliente: estado novo da mesa
 signal heads_received(heads: Dictionary)         # {cadeira: [yaw, pitch]}
 signal faces_received(faces: Dictionary)         # {cadeira: PackedByteArray PNG}
-signal peer_joined(peer_id: int, name: String, face_png: PackedByteArray)   # host
+signal peer_joined(peer_id: int, name: String, face_png: PackedByteArray, look: String)   # host
 signal peer_left(peer_id: int)                   # host
+signal look_from_peer(peer_id: int, face_png: PackedByteArray, look: String)    # host: amigo trocou o visual
 signal action_requested(peer_id: int, action: String, amount: int)          # host
 signal head_moved(peer_id: int, yaw: float, pitch: float, mouth: float)                  # host
 signal voice_from_peer(peer_id: int, data: PackedByteArray)               # host
 signal voice_received(seat: int, data: PackedByteArray)                     # todos
+var voice_rx := 0   # pedaços de voz recebidos (diagnóstico)
+var _seq_min := -1
+var _seq_max := -1
+
+func _count_seq(data: PackedByteArray) -> void:
+	var s := data.decode_u32(0)
+	if _seq_min == -1 or s < _seq_min: _seq_min = s
+	_seq_max = maxi(_seq_max, s)
 signal toon_event(seat: int, kind: String, text: String)                   # cliente: bicho reagiu/falou
 signal rooms_changed(rooms: Array)               # menu: salas achadas na rede [{ip, name, players, port}]
 
 const DEFAULT_PORT := 7777
 const MAX_CLIENTS := 11
 const DISCOVERY_PORT := 7778    # o host avisa "tem mesa aqui" nesta porta (UDP), 1x por segundo
+const QUERY_PORT := 7779        # quem procura PERGUNTA aqui e o host responde (passa pelo firewall)
+var _query_timer := 0.0
 const ROOM_TIMEOUT := 4.0       # some da lista se parar de avisar
 
 enum Mode { SOLO, HOST, CLIENT }
@@ -61,6 +74,7 @@ func host(p := DEFAULT_PORT) -> String:
 	port = p
 	_announce = PacketPeerUDP.new()
 	_announce.set_broadcast_enabled(true)
+	_announce.bind(QUERY_PORT)   # também escuta perguntas "tem mesa aí?"
 	return ""
 
 
@@ -117,11 +131,23 @@ func _process(delta: float) -> void:
 		_announce_timer -= delta
 		if _announce_timer <= 0.0:
 			_announce_timer = 1.0
-			var msg := JSON.stringify({"poker": 1, "id": _room_id, "name": Settings.player_name, "players": room_players, "port": port, "game": game, "max": room_max}).to_utf8_buffer()
+			var msg := _room_msg()
 			for t in _broadcast_targets():
 				_announce.set_dest_address(t, DISCOVERY_PORT)
 				_announce.put_packet(msg)
+		# respondem quem perguntou (a resposta volta pelo mesmo caminho: o firewall dele deixa passar)
+		while _announce.get_available_packet_count() > 0:
+			var q := _announce.get_packet().get_string_from_utf8()
+			if q == "tem mesa?":
+				_announce.set_dest_address(_announce.get_packet_ip(), _announce.get_packet_port())
+				_announce.put_packet(_room_msg())
 	if _listen != null:
+		_query_timer -= delta
+		if _query_timer <= 0.0:
+			_query_timer = 1.5
+			for t in _broadcast_targets():
+				_listen.set_dest_address(t, QUERY_PORT)
+				_listen.put_packet("tem mesa?".to_utf8_buffer())
 		var changed := false
 		while _listen.get_available_packet_count() > 0:
 			var data := _listen.get_packet().get_string_from_utf8()
@@ -146,6 +172,35 @@ func _process(delta: float) -> void:
 			rooms_changed.emit(rooms())
 
 
+func _room_msg() -> PackedByteArray:
+	return JSON.stringify({"poker": 1, "id": _room_id, "name": Settings.player_name, "players": room_players, "port": port, "game": game, "max": room_max}).to_utf8_buffer()
+
+
+## Detecta a rede virtual (Radmin, ZeroTier, Tailscale, Hamachi) pelos adaptadores do PC.
+## Devolve {"name": "Radmin VPN", "ip": "26.x.x.x"} ou {} se não achar nenhuma.
+func virtual_network() -> Dictionary:
+	var found := {}   # nome → ip
+	for iface in IP.get_local_interfaces():
+		var label := (str(iface.get("friendly", "")) + " " + str(iface.get("name", ""))).to_lower()
+		for a in iface.get("addresses", []):
+			var ip := str(a)
+			if not ip.contains(".") or ip.begins_with("169.254.") or ip.begins_with("127."):
+				continue
+			var second := int(ip.split(".")[1])
+			if label.contains("radmin") or ip.begins_with("26."):
+				found["Radmin VPN"] = ip
+			elif label.contains("zerotier"):
+				found["ZeroTier"] = ip
+			elif label.contains("tailscale") or (ip.begins_with("100.") and second >= 64 and second < 128):
+				found["Tailscale"] = ip
+			elif label.contains("hamachi") or ip.begins_with("25."):
+				found["Hamachi"] = ip
+	for n in ["Radmin VPN", "ZeroTier", "Tailscale", "Hamachi"]:
+		if found.has(n):
+			return {"name": n, "ip": found[n]}
+	return {}
+
+
 ## Qual IP mostrar quando a sala chega por vários: Radmin > rede de casa > o próprio PC.
 func _ip_rank(ip: String) -> int:
 	if ip.begins_with("26."):
@@ -159,7 +214,11 @@ func _ip_rank(ip: String) -> int:
 func start_discovery() -> String:
 	stop_discovery()
 	_listen = PacketPeerUDP.new()
+	_listen.set_broadcast_enabled(true)
+	_query_timer = 0.0
 	var err := _listen.bind(DISCOVERY_PORT)
+	if err != OK:   # porta ocupada (ex.: outro jogo aberto no PC): usa qualquer porta e só pergunta
+		err = _listen.bind(0)
 	if err != OK:
 		_listen = null
 		return "não deu para procurar salas (porta %d ocupada)" % DISCOVERY_PORT
@@ -204,7 +263,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected() -> void:
 	var face := Settings.load_face()
-	_hello.rpc_id(1, Settings.player_name, face.save_png_to_buffer())
+	_hello.rpc_id(1, Settings.player_name, face.save_png_to_buffer(), Settings.look_key())
 
 
 func _on_failed() -> void:
@@ -221,12 +280,24 @@ func _on_server_gone() -> void:
 
 ## cliente → host: "oi, meu nome é ... e esse é o meu rosto"
 @rpc("any_peer", "reliable")
-func _hello(name: String, face_png: PackedByteArray) -> void:
+func _hello(name: String, face_png: PackedByteArray, look: String) -> void:
 	if is_host():
-		peer_joined.emit(multiplayer.get_remote_sender_id(), name.substr(0, 16), face_png)
+		peer_joined.emit(multiplayer.get_remote_sender_id(), name.substr(0, 16), face_png, Chars.sanitize(look))
 
 
 ## host → cliente: "sua cadeira é X"
+## Cliente: troquei boneco/rosto/chapéu no meio do jogo.
+func send_look() -> void:
+	if is_client():
+		_look_up.rpc_id(1, Settings.load_face().save_png_to_buffer(), Settings.look_key())
+
+
+@rpc("any_peer", "reliable")
+func _look_up(face_png: PackedByteArray, look: String) -> void:
+	if is_host() and face_png.size() < 300000:
+		look_from_peer.emit(multiplayer.get_remote_sender_id(), face_png, Chars.sanitize(look))
+
+
 func send_welcome(peer_id: int, seat: int) -> void:
 	_welcome.rpc_id(peer_id, seat, game)
 
@@ -320,6 +391,8 @@ func send_voice(data: PackedByteArray) -> void:
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 2)
 func _voice_up(data: PackedByteArray) -> void:
+	voice_rx += 1
+	_count_seq(data)
 	if is_host() and data.size() <= 2000:
 		voice_from_peer.emit(multiplayer.get_remote_sender_id(), data)
 
@@ -333,4 +406,10 @@ func broadcast_voice(seat: int, data: PackedByteArray, except_peer: int) -> void
 
 @rpc("authority", "unreliable_ordered", "call_remote", 2)
 func _voice_down(seat: int, data: PackedByteArray) -> void:
+	voice_rx += 1
+	_count_seq(data)
 	voice_received.emit(seat, data)
+
+func _exit_tree() -> void:
+	if "--fake-voice" in OS.get_cmdline_user_args() or "--voice-log" in OS.get_cmdline_user_args():
+		print("VOZ t=%.1fs enviados=%d recebidos=%d faixa=%d..%d (esperado %d)" % [Time.get_ticks_msec() / 1000.0, Settings.voice_sent, voice_rx, _seq_min, _seq_max, _seq_max - _seq_min + 1])

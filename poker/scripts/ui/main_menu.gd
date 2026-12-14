@@ -2,6 +2,7 @@
 extends Control
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const Customize := preload("res://scripts/ui/customize.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const GAME_SCENE := "res://scenes/main.tscn"
 const DOMINO_SCENE := "res://scenes/domino.tscn"
@@ -35,7 +36,7 @@ func _ready() -> void:
 	add_child(main_box)
 
 	var title := Label.new()
-	title.text = "♠ CLUBE DOS BICHOS ♥"
+	title.text = "♠ POR-CARIA ♥"
 	title.add_theme_font_override("font", UITheme.title_font())
 	title.add_theme_font_size_override("font_size", 60)
 	title.add_theme_color_override("font_color", UITheme.GOLD)
@@ -84,7 +85,21 @@ func _ready() -> void:
 	var rooms_title := Label.new()
 	rooms_title.text = "Mesas abertas na rede"
 	rooms_title.add_theme_color_override("font_color", UITheme.GOLD)
-	main_box.add_child(rooms_title)
+	var rooms_head := HBoxContainer.new()
+	main_box.add_child(rooms_head)
+	rooms_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rooms_head.add_child(rooms_title)
+	# rede detectada (igual ao Minecraft com o Radmin: mostra em qual rede você está)
+	var vn: Dictionary = Net.virtual_network()
+	var net_lbl := Label.new()
+	net_lbl.add_theme_font_size_override("font_size", 14)
+	if vn.is_empty():
+		net_lbl.text = "⚠ Radmin não detectado (só acha mesas na mesma casa)"
+		net_lbl.add_theme_color_override("font_color", Color(1, 0.6, 0.4))
+	else:
+		net_lbl.text = "● %s conectado • seu IP %s" % [vn.name, vn.ip]
+		net_lbl.add_theme_color_override("font_color", Color(0.45, 0.95, 0.55))
+	rooms_head.add_child(net_lbl)
 	var rooms_panel := PanelContainer.new()
 	rooms_panel.custom_minimum_size = Vector2(0, 90)
 	main_box.add_child(rooms_panel)
@@ -119,7 +134,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	main_box.add_child(row)
-	for pair in [["Troféus", _show_trophies], ["Opções", func():
+	for pair in [["Personalizar", _open_customize], ["Troféus", _show_trophies], ["Opções", func():
 			main_box.visible = false
 			options.visible = true], ["Sair", func(): get_tree().quit()]]:
 		var b := Button.new()
@@ -194,6 +209,15 @@ func _ready() -> void:
 		return
 	var idx := args.find("--shot")
 	if idx != -1 and idx + 1 < args.size():
+		if args.has("--face"):   # teste: editor com olhos de emoji
+			var fe := preload("res://scripts/ui/face_editor.gd").new()
+			add_child(fe)
+			await get_tree().process_frame
+			fe._stamp_eyes(args[args.find("--face") + 1])
+		if args.has("--custom"):
+			Settings.character = "coaxo"
+			Settings.hat = "cartola"
+			_open_customize()
 		if args.has("--options"):
 			main_box.visible = false
 			options.visible = true
@@ -202,6 +226,13 @@ func _ready() -> void:
 			await get_tree().create_timer(0.1).timeout
 		get_viewport().get_texture().get_image().save_png(args[idx + 1])
 		get_tree().quit()
+
+
+func _open_customize() -> void:
+	main_box.visible = false
+	var c := Customize.new()
+	c.closed.connect(func(): main_box.visible = true)
+	add_child(c)
 
 
 func _exit_tree() -> void:

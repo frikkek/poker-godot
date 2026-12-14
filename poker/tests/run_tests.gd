@@ -71,7 +71,7 @@ func run() -> void:
 	check("Pode usar 1 carta privada (exemplo A, Royal Flush)",
 		one.name == "Royal Flush", one.name)
 	check("Pode usar 2 cartas privadas",
-		ev("Ah Ad", "Ac 7d 2c 9s 4h").name == "Trinca")
+		ev("Ah Ad", "Ac 7d 2c 9s 4h").name == "Three of a Kind")
 	check("Carta repetida é recusada",
 		not ev("As As", "Kd Qc 2h 3s 4d").ok)
 	check("Mão incompleta é recusada",

@@ -4,6 +4,7 @@
 extends Node3D
 
 var look: Dictionary = {}
+var standing := false   # true = em pé (menu/personalização); false = sentado na mesa
 var layer := 1
 var body: Node3D        # tudo que estica/amassa (pivô no assento da cadeira)
 var head: Node3D        # pescoço: o main.gd gira para olhar
@@ -12,6 +13,9 @@ var eyes: Array = []    # nós dos olhos (piscar / saltar)
 var mouth: MeshInstance3D
 var face_quad: MeshInstance3D   # só humanos: o rosto desenhado pela pessoa
 var mic_level := 0.0
+var mouth_wide := 1.0          # boca mais larga (sapo, hipopótamo...)
+var smoke_from := Vector3.ZERO  # ponta do cigarro (solta fumacinha)
+var _smoke_t := 0.0
 
 var _t := 0.0
 var _phase := 0.0
@@ -43,7 +47,45 @@ func setup(l: Dictionary, lyr: int) -> void:
 	head_fx = Node3D.new()
 	head.add_child(head_fx)
 	_build_head()
+	_hat(str(look.get("hat", "")))
 	_apply_layer(self)
+
+
+## Chapéu da personalização, por cima da cabeça.
+func _hat(kind: String) -> void:
+	if kind == "":
+		return
+	var top := 0.38
+	if species() == "frog":   # cabeça achatada
+		top = 0.31
+	match kind:
+		"cartola":
+			_cyl(head_fx, 0.24, 0.015, Color(0.08, 0.08, 0.1), Vector3(0, top, 0))
+			_cyl(head_fx, 0.14, 0.24, Color(0.08, 0.08, 0.1), Vector3(0, top + 0.12, 0))
+			_cyl(head_fx, 0.142, 0.04, Color(0.7, 0.1, 0.15), Vector3(0, top + 0.03, 0))
+		"bone":
+			_ball(head_fx, 0.2, Color(0.15, 0.35, 0.85), Vector3(0, top - 0.08, 0), Vector3(1.0, 0.6, 1.0))
+			var brim := BoxMesh.new()
+			brim.size = Vector3(0.24, 0.018, 0.16)
+			_put(head_fx, brim, Color(0.15, 0.35, 0.85), Vector3(0, top - 0.05, -0.21), Vector3.ONE, Vector3(-8, 0, 0))
+			_ball(head_fx, 0.025, Color(1, 1, 1), Vector3(0, top + 0.04, 0), Vector3.ONE, false)
+		"chapeu":
+			_cyl(head_fx, 0.27, 0.015, Color(0.35, 0.3, 0.25), Vector3(0, top, 0))
+			_cyl(head_fx, 0.14, 0.12, Color(0.35, 0.3, 0.25), Vector3(0, top + 0.06, 0))
+			_cyl(head_fx, 0.142, 0.03, Color(0.1, 0.08, 0.06), Vector3(0, top + 0.02, 0))
+		"touca":
+			_ball(head_fx, 0.2, Color(0.85, 0.25, 0.2), Vector3(0, top - 0.06, 0.0), Vector3(1.03, 0.75, 1.03))
+			_cyl(head_fx, 0.2, 0.05, Color(0.95, 0.95, 0.9), Vector3(0, top - 0.1, 0))
+			_ball(head_fx, 0.05, Color(0.95, 0.95, 0.9), Vector3(0, top + 0.1, 0))
+		"coroa":
+			_cyl(head_fx, 0.13, 0.07, Color(1.0, 0.8, 0.2), Vector3(0, top + 0.02, 0))
+			for k in 6:
+				var a := TAU * k / 6.0
+				_cone(head_fx, 0.025, 0.07, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.12, top + 0.09, sin(a) * 0.12), Vector3.ZERO)
+				_ball(head_fx, 0.014, Color(0.9, 0.1, 0.2), Vector3(cos(a) * 0.13, top + 0.03, sin(a) * 0.13), Vector3.ONE, false)
+		"festa":
+			_cone(head_fx, 0.09, 0.22, Color(0.95, 0.3, 0.7), Vector3(0, top + 0.08, 0), Vector3.ZERO)
+			_ball(head_fx, 0.03, Color(1.0, 0.9, 0.2), Vector3(0, top + 0.2, 0))
 
 
 func species() -> String:
@@ -143,8 +185,26 @@ func _build_body() -> void:
 	var shirt: Color = look.get("shirt", Color.GRAY)
 	var sp := species()
 	var arm: Color = skin if sp != "human" else shirt
+	if sp == "frog":   # sapo sem camisa: corpo verde com barriga clara
+		shirt = skin
 	# tronco gordinho (camisa)
 	_ball(body, 0.2, shirt, Vector3(0, 0.3, 0), Vector3(1.0, 1.2, 0.85))
+	if sp == "frog":
+		_ball(body, 0.17, Color(0.86, 0.92, 0.55), Vector3(0, 0.28, -0.1), Vector3(0.95, 1.2, 0.6), false)   # barriga clara
+		for k in 7:   # pintinhas
+			var a := k * 1.7
+			_ball(body, 0.018, skin.darkened(0.3), Vector3(sin(a) * 0.17, 0.25 + k * 0.04, 0.12 + cos(a) * 0.05), Vector3.ONE, false)
+	if sp == "hippo":   # barrigão
+		_ball(body, 0.27, shirt, Vector3(0, 0.26, -0.04), Vector3(1.15, 1.05, 1.0))
+		_ball(body, 0.16, skin.lightened(0.3), Vector3(0, 0.22, -0.2), Vector3(1.1, 1.0, 0.5))
+	if sp == "lion":   # casaco de pele e correntão de ouro
+		for k in 9:
+			var a := PI * (0.15 + 0.7 * k / 8.0)
+			_ball(body, 0.07, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.2, 0.52 - sin(a) * 0.02, -0.04 - sin(a) * 0.12))
+		for k in 9:
+			var a := PI * (0.2 + 0.6 * k / 8.0)
+			_ball(body, 0.018, Color(1.0, 0.8, 0.2), Vector3(cos(a) * 0.11, 0.48 - sin(a) * 0.12, -0.17), Vector3.ONE, false)
+		_ball(body, 0.035, Color(1.0, 0.82, 0.25), Vector3(0, 0.34, -0.19))
 	if sp == "tortoise":   # casco nas costas
 		_ball(body, 0.26, Color(0.4, 0.3, 0.15), Vector3(0, 0.33, 0.13), Vector3(1.05, 1.2, 0.7))
 		_ball(body, 0.2, Color(0.55, 0.42, 0.2), Vector3(0, 0.34, 0.2), Vector3(1.0, 1.15, 0.5))
@@ -153,13 +213,28 @@ func _build_body() -> void:
 		var shoulder := Vector3(0.17 * s, 0.48, 0)
 		var elbow := Vector3(0.26 * s, 0.28, -0.14)
 		var hand := Vector3(0.17 * s, 0.4, -0.36)
+		if standing:   # braços soltos ao lado do corpo
+			elbow = Vector3(0.25 * s, 0.26, -0.02)
+			hand = Vector3(0.27 * s, 0.06, -0.06)
 		_limb(body, shoulder, elbow, 0.045, arm)
 		_limb(body, elbow, hand, 0.045, arm)
-		_ball(body, 0.065, Color(0.98, 0.98, 0.96), hand, Vector3(1.0, 0.85, 1.2))
+		if sp == "frog":   # mão laranja com dedos de bolinha
+			var orange := Color(1.0, 0.45, 0.1)
+			_ball(body, 0.05, orange, hand, Vector3(1.0, 0.7, 1.1))
+			for k in 4:
+				var fa := deg_to_rad(-60.0 + k * 40.0)
+				var tip := hand + Vector3(sin(fa) * 0.07 * s, 0.0, -cos(fa) * 0.07)
+				_limb(body, hand, tip, 0.012, orange)
+				_ball(body, 0.02, orange, tip, Vector3.ONE, false)
+		else:
+			_ball(body, 0.065, Color(0.98, 0.98, 0.96), hand, Vector3(1.0, 0.85, 1.2))
 		# pernas (quase escondidas pela mesa) e sapatões
-		_limb(body, Vector3(0.1 * s, 0.05, 0), Vector3(0.11 * s, 0.05, -0.34), 0.06, shirt.darkened(0.5))
-		_limb(body, Vector3(0.11 * s, 0.05, -0.34), Vector3(0.11 * s, -0.36, -0.38), 0.055, shirt.darkened(0.5))
-		_ball(body, 0.08, Color(0.12, 0.08, 0.06), Vector3(0.11 * s, -0.4, -0.44), Vector3(1.0, 0.6, 1.5))
+		if standing:   # pernas retas
+			_limb(body, Vector3(0.1 * s, 0.1, 0), Vector3(0.11 * s, -0.4, 0.0), 0.06, shirt.darkened(0.5))
+		else:
+			_limb(body, Vector3(0.1 * s, 0.05, 0), Vector3(0.11 * s, 0.05, -0.34), 0.06, shirt.darkened(0.5))
+			_limb(body, Vector3(0.11 * s, 0.05, -0.34), Vector3(0.11 * s, -0.36, -0.38), 0.055, shirt.darkened(0.5))
+		_ball(body, 0.08, Color(1.0, 0.45, 0.1) if sp == "frog" else Color(0.12, 0.08, 0.06), Vector3(0.11 * s, -0.43, -0.06) if standing else Vector3(0.11 * s, -0.4, -0.44), Vector3(1.3, 0.4, 1.5) if sp == "frog" else Vector3(1.0, 0.6, 1.5))
 	# rabos
 	if sp == "raccoon":
 		for k in 6:
@@ -180,6 +255,10 @@ func _build_head() -> void:
 		"tortoise": hs = Vector3(0.9, 0.95, 1.05)
 		"owl": hs = Vector3(1.12, 1.0, 1.0)
 		"bulldog": hs = Vector3(1.25, 0.95, 1.0)
+		"frog": hs = Vector3(1.3, 0.78, 1.05)
+		"hippo": hs = Vector3(1.2, 1.05, 1.1)
+		"lion": hs = Vector3(1.05, 1.0, 1.0)
+		"critter": hs = Vector3(0.95, 1.12, 1.0)
 	_ball(head_fx, 0.19, skin, Vector3(0, 0.2, 0), hs)
 
 	if sp == "human":
@@ -212,6 +291,20 @@ func _build_head() -> void:
 			iris = Color(0.3, 0.85, 0.3)
 		"tortoise":
 			er = 0.052
+		"frog":
+			er = 0.085
+			ex = 0.11
+			ey = 0.36
+			iris = Color(0.95, 0.3, 0.05)
+		"hippo":
+			er = 0.047
+			ex = 0.085
+			ey = 0.32
+		"critter":
+			er = 0.064
+			ex = 0.066
+			ey = 0.27
+			iris = Color(0.2, 0.6, 0.25)
 	for s in [-1.0, 1.0]:
 		var eye := Node3D.new()
 		eye.position = Vector3(ex * s, ey, -0.15)
@@ -220,7 +313,12 @@ func _build_head() -> void:
 		_ball(eye, er, Color(1, 1, 1), Vector3.ZERO, Vector3(1.0, 1.18, 0.7))
 		if iris != Color(0.05, 0.05, 0.05):
 			_ball(eye, er * 0.55, iris, Vector3(0, 0, -er * 0.55), Vector3(1, 1, 0.5), false)
-		_ball(eye, er * 0.35, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.7), Vector3(1, 1.2, 0.5), false)
+		if sp == "frog":   # olho vermelho grande, pupila horizontal e pálpebra verde por cima
+			_ball(eye, er * 0.82, iris, Vector3(0, 0, -er * 0.3), Vector3(1, 1, 0.6), false)
+			_ball(eye, er * 0.3, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.72), Vector3(1.6, 0.8, 0.5), false)
+			_ball(eye, er * 1.06, skin, Vector3(0, er * 0.52, 0.01), Vector3(1.0, 0.55, 0.8))
+		else:
+			_ball(eye, er * 0.35, Color(0.03, 0.03, 0.03), Vector3(0, 0, -er * 0.7), Vector3(1, 1.2, 0.5), false)
 		_ball(eye, er * 0.12, Color(1, 1, 1), Vector3(er * 0.15, er * 0.2, -er * 0.82), Vector3.ONE, false)
 		eyes.append(eye)
 
@@ -276,6 +374,77 @@ func _build_head() -> void:
 			# turbante com joia
 			_ball(head_fx, 0.19, Color(0.1, 0.6, 0.58), Vector3(0, 0.33, 0.0), Vector3(1.05, 0.55, 1.05))
 			_ball(head_fx, 0.035, Color(0.9, 0.1, 0.2), Vector3(0, 0.36, -0.2))
+		"frog":
+			mouth_wide = 2.4
+			_mouth(Vector3(0, 0.12, -0.2))
+			_ball(head_fx, 0.15, Color(0.86, 0.92, 0.55), Vector3(0, 0.08, -0.06), Vector3(1.2, 0.6, 1.0))   # papo claro
+			for k in 8:   # pintinhas na cabeça
+				var a := k * 0.8 - 2.8
+				_ball(head_fx, 0.014, skin.darkened(0.28), Vector3(sin(a) * 0.2, 0.3 + cos(k * 2.1) * 0.03, 0.06 + cos(a) * 0.1), Vector3.ONE, false)
+			# fone de DJ: arco por cima da cabeça e conchas nos lados
+			for k in 9:
+				var a := PI * k / 8.0
+				_ball(head_fx, 0.022, Color(0.12, 0.12, 0.13), Vector3(cos(a) * 0.25, 0.22 + sin(a) * 0.24, 0.03), Vector3.ONE, false)
+			for s in [-1.0, 1.0]:
+				_cyl(head_fx, 0.075, 0.06, Color(0.85, 0.85, 0.82), Vector3(0.25 * s, 0.2, 0.03), Vector3(0, 0, 90))
+				_cyl(head_fx, 0.055, 0.065, Color(0.3, 0.3, 0.32), Vector3(0.25 * s, 0.2, 0.03), Vector3(0, 0, 90))
+		"hippo":
+			_ball(head_fx, 0.17, skin.lightened(0.12), Vector3(0, 0.1, -0.12), Vector3(1.35, 0.85, 1.05))   # focinho largo
+			for s in [-1.0, 1.0]:
+				_ball(head_fx, 0.022, Color(0.2, 0.12, 0.15), Vector3(0.06 * s, 0.2, -0.26), Vector3(1, 0.7, 1), false)   # narinas
+				_ball(head_fx, 0.045, skin.darkened(0.15), Vector3(0.14 * s, 0.38, 0.03))   # orelhinhas
+				var tooth := BoxMesh.new()
+				tooth.size = Vector3(0.03, 0.04, 0.02)
+				_put(head_fx, tooth, Color(1, 1, 0.95), Vector3(0.07 * s, 0.035, -0.27))
+			_ball(head_fx, 0.03, Color(1.0, 0.6, 0.65), Vector3(0.16, 0.12, -0.2), Vector3(1, 0.6, 0.5), false)
+			_ball(head_fx, 0.03, Color(1.0, 0.6, 0.65), Vector3(-0.16, 0.12, -0.2), Vector3(1, 0.6, 0.5), false)
+			mouth_wide = 2.0
+			_mouth(Vector3(0, 0.04, -0.24))
+		"lion":
+			var mane := Color(0.8, 0.78, 0.74)
+			for k in 14:   # juba grisalha comprida
+				var a := TAU * k / 14.0
+				_ball(head_fx, 0.1, mane, Vector3(cos(a) * 0.2, 0.18 + sin(a) * 0.2, 0.06), Vector3(1, 1.2, 0.8))
+			for k in 5:    # barbona
+				_ball(head_fx, 0.07, mane.lightened(0.1), Vector3((k - 2) * 0.05, 0.02 - absf(k - 2) * -0.02, -0.12))
+			_ball(head_fx, 0.07, skin.lightened(0.2), Vector3(0, 0.14, -0.16), Vector3(1.2, 0.8, 1.0))
+			_ball(head_fx, 0.03, Color(0.3, 0.15, 0.12), Vector3(0, 0.19, -0.23), Vector3(1.4, 0.9, 1))
+			_mouth(Vector3(0, 0.09, -0.2))
+			for k in 4:    # dentes de diamante
+				var tooth := BoxMesh.new()
+				tooth.size = Vector3(0.018, 0.02, 0.01)
+				var dm := _put(head_fx, tooth, Color(0.85, 0.95, 1.0), Vector3((k - 1.5) * 0.02, 0.1, -0.215), Vector3.ONE, Vector3.ZERO, false)
+				var dmm := dm.material_override as StandardMaterial3D
+				dmm.metallic = 0.8
+				dmm.emission_enabled = true
+				dmm.emission = Color(0.6, 0.8, 1.0)
+			_glasses(ex, ey, er)
+			# coroa de ouro com joias
+			var gold := Color(1.0, 0.78, 0.2)
+			_cyl(head_fx, 0.15, 0.07, gold, Vector3(0, 0.39, 0.0))
+			for k in 6:
+				var a := TAU * k / 6.0
+				_cone(head_fx, 0.03, 0.08, gold, Vector3(cos(a) * 0.13, 0.46, sin(a) * 0.13))
+				_ball(head_fx, 0.016, Color(0.2, 0.35, 1.0) if k % 2 == 0 else Color(0.9, 0.1, 0.2), Vector3(cos(a) * 0.152, 0.39, sin(a) * 0.152), Vector3.ONE, false)
+		"critter":
+			for s in [-1.0, 1.0]:   # orelhonas pontudas
+				_cone(head_fx, 0.07, 0.2, skin, Vector3(0.17 * s, 0.36, 0.02), Vector3(0, 0, -40 * s))
+			_ball(head_fx, 0.12, Color(0.95, 0.8, 0.65), Vector3(0, 0.12, -0.12), Vector3(1.3, 0.75, 1.0))   # focinho claro
+			_ball(head_fx, 0.03, Color(0.1, 0.05, 0.08), Vector3(0, 0.17, -0.24), Vector3(1.4, 1.0, 1.0))
+			mouth_wide = 2.2
+			_mouth(Vector3(0, 0.08, -0.22))
+			# fedora cinza com fita preta
+			_cyl(head_fx, 0.25, 0.014, Color(0.3, 0.3, 0.33), Vector3(0, 0.37, 0.02), Vector3(-8, 0, 0))
+			_cyl(head_fx, 0.13, 0.11, Color(0.3, 0.3, 0.33), Vector3(0, 0.43, 0.02))
+			_cyl(head_fx, 0.132, 0.03, Color(0.06, 0.06, 0.07), Vector3(0, 0.395, 0.02))
+			# cigarro no canto da boca com a ponta acesa
+			var cig := _cyl(head_fx, 0.009, 0.1, Color(0.97, 0.97, 0.95), Vector3(0.09, 0.07, -0.25), Vector3(80, -30, 0))
+			cig.material_override.next_pass = null
+			var tip := _ball(head_fx, 0.011, Color(1.0, 0.35, 0.1), Vector3(0.115, 0.07, -0.3), Vector3.ONE, false)
+			var tm := tip.material_override as StandardMaterial3D
+			tm.emission_enabled = true
+			tm.emission = Color(1.0, 0.3, 0.05)
+			smoke_from = Vector3(0.115, 0.08, -0.3)
 
 
 func _mouth(pos: Vector3) -> void:
@@ -289,7 +458,7 @@ func _mouth(pos: Vector3) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mouth.material_override = m
 	mouth.position = pos
-	mouth.scale = Vector3(1, 0.06, 0.4)
+	mouth.scale = Vector3(mouth_wide, 0.06, 0.4)
 	head_fx.add_child(mouth)
 
 
@@ -324,6 +493,15 @@ func _process(delta: float) -> void:
 		mouth.scale.y = lerpf(mouth.scale.y, target, clampf(delta * 20.0, 0.0, 1.0))
 		if face_quad != null:
 			mouth.visible = mouth.scale.y > 0.1
+	if smoke_from != Vector3.ZERO and body.visible:
+		_smoke_t -= delta
+		if _smoke_t <= 0.0:
+			_smoke_t = randf_range(0.5, 1.1)
+			var p := _fx_mesh(_sphere_mesh(0.015), Color(0.85, 0.85, 0.88), smoke_from)
+			var st := create_tween()
+			st.tween_property(p, "position", smoke_from + Vector3(randf_range(-0.03, 0.03), 0.22, 0.02), 1.4)
+			st.parallel().tween_property(p, "scale", Vector3.ONE * 2.5, 1.4)
+			st.tween_callback(p.queue_free)
 
 
 ## Mexe a boca como se estivesse falando por "secs" segundos.
@@ -344,10 +522,8 @@ func react(kind: String) -> void:
 			_pop_eyes(1.0)
 		"fold": _deflate()
 		"win": _victory()
-		"lose": _lose()
-		"shock":
-			_pop_eyes(1.2)
-			_hop(0.08, 1.25)
+		"lose": _lose_species()
+		"shock": _shock_species()
 		"think": _think()
 		"bust": _bust()
 
@@ -438,14 +614,20 @@ func _victory() -> void:
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:y", top.y + 0.55, 0.3)
 	tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.25, 0.85), 0.3)
-	tw.parallel().tween_property(body, "rotation:x", TAU * 0.5, 0.3).from(0.0)
+	var axis := "rotation:x"   # mortal para trás (padrão)
+	match species():
+		"cat", "raccoon", "critter": axis = "rotation:y"   # pirueta
+		"owl", "lion": axis = "rotation:z"                # estrela de lado
+	tw.parallel().tween_property(body, axis, TAU * 0.5, 0.3).from(0.0)
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "position:y", top.y, 0.3)
-	tw.parallel().tween_property(body, "rotation:x", TAU, 0.3)
+	tw.parallel().tween_property(body, axis, TAU, 0.3)
 	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
 	tw.tween_callback(func():
-		body.rotation.x = 0.0
-		_confetti())
+		body.rotation = Vector3.ZERO
+		_confetti()
+		if species() == "hippo" or species() == "frog":   # barriga balança / pulinhos extras
+			_wobble())
 	_squash_to(tw, 0.7, 0.06)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
@@ -529,6 +711,113 @@ func _lose() -> void:
 			st.parallel().tween_property(p, "position", Vector3(0.32 * s, 0.5, 0), 0.4)
 			st.tween_property(p, "scale", Vector3.ZERO, 0.2)
 			st.tween_callback(p.queue_free)
+
+
+func _wobble() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_SINE)
+	for k in 4:
+		tw.tween_property(body, "scale", Vector3(1.15, 0.88, 1.15), 0.1)
+		tw.tween_property(body, "scale", Vector3(0.9, 1.1, 0.9), 0.1)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.15)
+
+
+func _tears() -> void:
+	for i in 8:
+		for s in [-1.0, 1.0]:
+			var d := _fx_mesh(_sphere_mesh(0.018), Color(0.4, 0.7, 1.0), Vector3(0.08 * s, 0.6, -0.18))
+			d.scale = Vector3.ZERO
+			var st := create_tween()
+			st.tween_interval(i * 0.15)
+			st.tween_property(d, "scale", Vector3.ONE, 0.05)
+			st.tween_property(d, "position", Vector3(0.16 * s, 0.2, -0.2), 0.4).set_ease(Tween.EASE_IN)
+			st.tween_callback(d.queue_free)
+
+
+## Perder a mão: cada bicho do seu jeito.
+func _lose_species() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_BACK)
+	match species():
+		"tortoise":   # se esconde no casco
+			_busy = true
+			tw.tween_property(head_fx, "scale", Vector3(0.35, 0.35, 0.35), 0.25)
+			tw.parallel().tween_property(head_fx, "position:y", -0.2, 0.25).as_relative()
+			tw.tween_interval(1.2)
+			tw.tween_property(head_fx, "scale", Vector3.ONE, 0.35)
+			tw.parallel().tween_property(head_fx, "position:y", 0.2, 0.35).as_relative()
+			tw.tween_callback(func(): _busy = false)
+		"owl":   # cabeça girando, tonta
+			tw.set_trans(Tween.TRANS_SINE)
+			tw.tween_property(head_fx, "rotation:y", TAU * 2.0, 1.2).from(0.0)
+			tw.tween_callback(func(): head_fx.rotation.y = 0.0)
+		"frog":   # derrete numa poça
+			_busy = true
+			tw.tween_property(body, "scale", Vector3(1.6, 0.35, 1.6), 0.4)
+			tw.tween_interval(1.0)
+			tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			tw.tween_property(body, "scale", Vector3.ONE, 0.7)
+			tw.tween_callback(func(): _busy = false)
+		"bulldog", "hippo", "lion":   # murcha e chora
+			tw.set_trans(Tween.TRANS_SINE)
+			tw.tween_property(head_fx, "rotation:x", 0.45, 0.3)
+			tw.tween_interval(1.3)
+			tw.tween_property(head_fx, "rotation:x", 0.0, 0.4)
+			_tears()
+		"critter":   # chapéu voa e ele balança a cabeça
+			tw.set_trans(Tween.TRANS_SINE)
+			for k in 6:
+				tw.tween_property(head_fx, "rotation:y", 0.4 if k % 2 == 0 else -0.4, 0.09)
+			tw.tween_property(head_fx, "rotation:y", 0.0, 0.1)
+			_hop(0.06, 1.1)
+		_:
+			tw.kill()
+			_lose()
+
+
+## Susto: cada bicho do seu jeito.
+func _shock_species() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	match species():
+		"owl":   # cabeça vira 180°
+			tw.tween_property(head_fx, "rotation:y", PI, 0.2)
+			tw.tween_interval(0.6)
+			tw.tween_property(head_fx, "rotation:y", 0.0, 0.3)
+		"tortoise":   # pescoço estica
+			tw.tween_property(head_fx, "position:y", 0.18, 0.2).as_relative()
+			tw.tween_interval(0.7)
+			tw.tween_property(head_fx, "position:y", -0.18, 0.3).as_relative()
+			_pop_eyes(0.8)
+		"frog":   # olhos gigantes
+			tw.kill()
+			_pop_eyes(1.8)
+			for e in eyes:
+				var et := create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+				et.tween_property(e, "scale", Vector3(3.0, 3.0, 3.0), 0.4)
+		"hippo":   # cai para trás
+			tw.tween_property(body, "rotation:x", -0.9, 0.25)
+			tw.tween_interval(0.8)
+			tw.set_trans(Tween.TRANS_ELASTIC)
+			tw.tween_property(body, "rotation:x", 0.0, 0.6)
+		"cat":   # pulo de gato assustado
+			tw.kill()
+			_hop(0.45, 1.5)
+			_pop_eyes(1.0)
+		"bulldog":   # bochechas tremendo
+			tw.set_trans(Tween.TRANS_SINE)
+			for k in 10:
+				tw.tween_property(head_fx, "rotation:z", 0.15 if k % 2 == 0 else -0.15, 0.04)
+			tw.tween_property(head_fx, "rotation:z", 0.0, 0.05)
+		"lion":   # juba arrepia
+			tw.tween_property(head_fx, "scale", Vector3(1.3, 1.3, 1.3), 0.15)
+			tw.tween_interval(0.6)
+			tw.tween_property(head_fx, "scale", Vector3.ONE, 0.3)
+			_pop_eyes(0.8)
+		"critter":   # gira no lugar
+			tw.kill()
+			_hop(0.2, 1.3, true)
+		_:
+			tw.kill()
+			_pop_eyes(1.2)
+			_hop(0.08, 1.25)
 
 
 func _think() -> void:

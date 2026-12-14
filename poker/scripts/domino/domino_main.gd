@@ -48,10 +48,14 @@ var camera: Camera3D
 var head_pivot: Node3D
 var head_yaw := 0.0
 var head_pitch := -0.62
+var orbit: Node3D
+var third_person := false
+var btn_cam: Button
 var seat_nodes: Array = []
 var body_nodes: Array = []
 var toons: Array = [null, null, null, null]
 var tags: Array = [null, null, null, null]
+var voices: Array = []        # alto-falante da voz de cada cadeira (posição visual)
 var tiles_root: Node3D
 var hands_root: Node3D
 
@@ -106,21 +110,30 @@ func _ready() -> void:
 		tag.visible = v != 0
 		s.add_child(tag)
 		tags[v] = tag
+		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
+		vo.position = Vector3(0, 1.3, -0.1)
+		s.add_child(vo)
+		voices.append(vo)
 	head_pivot = Node3D.new()
 	head_pivot.position = Vector3(0, 1.07, 0)
 	seat_nodes[0].add_child(head_pivot)
 	camera = Camera3D.new()
-	camera.fov = 66
-	camera.position = Vector3(0, 0.8, 1.0)
+	camera.fov = 70
+	camera.position = Vector3(0, 0.42, 0.3)   # logo acima da cabeça do seu boneco
 	camera.cull_mask = 0xFFFFF & ~OWN_LAYER
 	head_pivot.add_child(camera)
 	camera.current = true
+	orbit = preload("res://scripts/orbit_cam.gd").new()
+	orbit.position = Vector3(0, TABLE_Y, 0)
+	orbit.dist = 2.6
+	world.add_child(orbit)
 	tiles_root = Node3D.new()
 	world.add_child(tiles_root)
 	hands_root = Node3D.new()
 	world.add_child(hands_root)
 	_build_hud()
 	Settings.changed.connect(func(): refresh())
+	Settings.voice_chunk.connect(_on_my_voice)
 
 	if Net.is_client():
 		Net.state_received.connect(_on_state)
@@ -128,6 +141,7 @@ func _ready() -> void:
 			faces = f
 			_apply_faces())
 		Net.toon_event.connect(_toon_event)
+		Net.voice_received.connect(_play_voice)
 		Net.disconnected.connect(func(reason):
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
@@ -135,11 +149,16 @@ func _ready() -> void:
 		status_label.text = "Conectado! Esperando o host começar..."
 	else:
 		names[0] = Settings.player_name
+		looks[0] = Settings.look_key()
 		faces[0] = Settings.load_face().save_png_to_buffer()
 		if Net.is_host():
 			Net.peer_joined.connect(_on_peer_joined)
 			Net.peer_left.connect(_on_peer_left)
 			Net.action_requested.connect(_on_action_requested)
+			Net.voice_from_peer.connect(func(id, data):
+				if peer_seat.has(id):
+					_play_voice(peer_seat[id], data)
+					Net.broadcast_voice(peer_seat[id], data, id))
 		else:
 			_add_bot()   # sozinho: começa com um bicho (dá para chamar mais no "+ Bicho")
 		_after_change()
@@ -279,7 +298,7 @@ func _toon(seat: int, kind: String) -> void:
 	Net.broadcast_toon(seat, kind, "")
 
 
-func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray) -> void:
+func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
 	var s := _free_seat()
 	if s == -1 and game == null:   # mesa cheia de bichos: um bicho levanta para o amigo
 		for b in [3, 1, 2]:
@@ -291,7 +310,7 @@ func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray) -> void:
 		return
 	kinds[s] = "peer"
 	names[s] = pname if pname != "" else "Amigo"
-	looks[s] = "human"
+	looks[s] = look
 	faces[s] = face_png
 	peer_seat[id] = s
 	Net.send_welcome(id, s)
@@ -379,7 +398,7 @@ func refresh() -> void:
 		var v := _v(s)
 		var empty: bool = kinds[s] == "empty"
 		body_nodes[v].visible = not empty
-		_set_look(v, looks[s] if kinds[s] == "bot" else "human")
+		_set_look(v, "human" if kinds[s] == "empty" else str(looks[s]))
 	_apply_faces()
 	_draw_tiles()
 	_draw_hands()
@@ -388,12 +407,13 @@ func refresh() -> void:
 
 func _set_look(v: int, id: String) -> void:
 	var old: Node3D = toons[v]
-	if old != null and str(old.look.get("id", "")) == id:
+	if old != null and str(old.get_meta("key", "")) == id:
 		return
 	if old != null:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if v == 0 else 1)
+	t.set_meta("key", id)
 	body_nodes[v].add_child(t)
 	toons[v] = t
 
@@ -741,6 +761,20 @@ func _toon_event(seat: int, kind: String, _text: String) -> void:
 		t.react(kind)
 
 
+## Sua voz: cliente manda para o host; o host manda para todos.
+func _on_my_voice(data: PackedByteArray) -> void:
+	if Net.is_client():
+		Net.send_voice(data)
+	elif Net.is_host():
+		Net.broadcast_voice(my_seat, data, 0)
+
+
+func _play_voice(seat: int, data: PackedByteArray) -> void:
+	if seat == my_seat or seat < 0 or seat >= SEATS:
+		return
+	voices[_v(seat)].push(data, Settings.player_volume(str(names[seat])))
+
+
 func _process(delta: float) -> void:
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	# os bichos olham para quem está jogando
@@ -760,14 +794,31 @@ func _process(delta: float) -> void:
 		var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4)
 		t.head.rotation.y = lerp_angle(t.head.rotation.y, yaw, delta * 6.0)
 		t.head.rotation.x = lerp_angle(t.head.rotation.x, pitch, delta * 6.0)
-	var me: Node3D = toons[0]
-	if me != null:
-		me.mic_level = Settings.mic_level
+	for v in SEATS:
+		var tt: Node3D = toons[v]
+		if tt != null:
+			tt.mic_level = Settings.mic_level if v == 0 else voices[v].level
+		if tags[v] != null:
+			tags[v].modulate = Color(0.55, 1, 0.6) if v != 0 and voices[v].talking() else Color.WHITE
+
+
+func _toggle_view() -> void:
+	third_person = not third_person
+	if third_person:
+		orbit.camera.current = true
+	else:
+		camera.current = true
+	if btn_cam != null:
+		btn_cam.text = "🎥 3ª pessoa (V)" if third_person else "👁 1ª pessoa (V)"
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		options.visible = not options.visible
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+		_toggle_view()
+	elif third_person and orbit.handle(event):
+		pass
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		var k := 0.002 + Settings.mouse_sensitivity * 0.008
 		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
@@ -859,6 +910,11 @@ func _build_room() -> void:
 		ol.light_energy = 1.2
 		ol.omni_range = 3.0
 		world.add_child(ol)
+	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
+	juke.position = Vector3(-1.45, 0, -4.55)
+	juke.scale = Vector3.ONE * 1.5
+	juke.rotation.y = 0.12
+	world.add_child(juke)
 
 
 ## Mesa quadrada: tampo de feltro, borda de madeira, quatro pés.
@@ -922,6 +978,7 @@ func _build_hud() -> void:
 	add_child(layer)
 	sfx = AudioStreamPlayer.new()
 	sfx.bus = "SFX"
+	sfx.volume_db = -7.0
 	add_child(sfx)
 
 	var info := PanelContainer.new()
@@ -946,6 +1003,10 @@ func _build_hud() -> void:
 	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	menu_row.add_theme_constant_override("separation", 6)
 	right.add_child(menu_row)
+	btn_cam = _button("👁 1ª pessoa (V)", Color(0.22, 0.2, 0.24))
+	btn_cam.custom_minimum_size = Vector2(0, 32)
+	btn_cam.pressed.connect(_toggle_view)
+	menu_row.add_child(btn_cam)
 	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
 	opt.custom_minimum_size = Vector2(0, 32)
 	opt.pressed.connect(func(): options.visible = not options.visible)
@@ -1126,6 +1187,11 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		_add_bot()
 		_start_match()
 		await get_tree().create_timer(2.0).timeout
+	if args.has("--third"):
+		_toggle_view()
+	var st := args.find("--stay")
+	if st != -1:
+		await get_tree().create_timer(float(args[st + 1])).timeout
 	for _f in 40:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
