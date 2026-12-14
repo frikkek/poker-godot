@@ -2265,7 +2265,7 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 	var syll := clampi(text.length() / 4, 2, 10)
 	t.talk(syll * 0.11)
 	var pitch: float = Chars.by_id(str(looks[seat])).get("pitch", 1.0)
-	Fala.speak(self, text, pitch, syll * 0.11)
+	Fala.speak(self, text, pitch, syll * 0.11, str(looks[seat]))
 
 
 ## Host/solo: decide a fala (pela "conversa dos bichos") e manda para todos.

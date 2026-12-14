@@ -181,6 +181,14 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.12.0 (2026-12-14)
+- Mochila (I) e barra de itens (1 mãos, 2 pistola). Pistola de pólvora (modelo próprio, scripts/pistola.gd): tiro por raio do centro da tela; quem leva fica todo preto (só o branco dos olhos), solta fumaça, cai estabanado (ragdoll) e levanta em ~3 s. Funciona em bichos (host decide a queda) e entre amigos (quem leva se derruba e avisa os outros). Testado host+cliente.
+- Animações da pistola: sacar girando, balanço ao andar, atraso atrás do mouse, coice com molinha, boca de sino que abre, estrela de clarão, fiozinho de fumaça; no boneco o braço coiça.
+- Sons de desenho opcionais em sons/cartoon/*.mp3 (tiro, ricochete, bonk, queda, grito, levanta, sacar, guardar), escolhidos da pasta Soundpad do usuário. NÃO vão para o GitHub (terceiros); sem eles usa o estouro gerado por código.
+- Ícones gerados pelo jogo ("-- --icons"): silhueta do boneco em cada pose de emote e foto da pistola (assets/icons). Roda de emotes e barra só com ícones; menos texto na tela.
+- Emote novo: mortal para trás.
+- Vozes: modos Resmungo / Falada / Bichês (língua de bicho sintetizada) / Falada esquisita; padrão Falada com tom moderado (mais fácil de entender); bichês sem chiado. Opção "Bichos boca-suja" (palavrão ao perder, quebrar, levar tiro).
+- Decompilação: o usuário pediu para copiar o código; recusado (código de terceiros, repo público). Só ideias.
 ## v0.11.0 (2026-12-14)
 - Salão maior (30 x 22), com colunas de mármore, 3 lustres, lambri de madeira na parede do bar, sanca dourada, vigas no teto e canto de estar (sofá, poltronas, mesinha de mármore, tapete).
 - Modelos novos no Blender (tools/blender_modelos.py): mesa de blackjack (meia-lua), roleta (roda + tabuleiro), sinuca (pés torneados, caçapas), Cartada (redonda), coluna, sofá, mesinha; mesa de poker e cadeira refeitas.

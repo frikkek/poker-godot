@@ -11,10 +11,14 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Npc := preload("res://scripts/lobby_npc.gd")
 const Mat := preload("res://scripts/materiais.gd")
 const Fala := preload("res://scripts/fala.gd")
+const Pistola := preload("res://scripts/pistola.gd")
+## Inventário: o que dá para segurar na mão (tecla 1, 2... ou I para abrir a mochila).
+const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
+	["pistola", "🔫", "Pistola de pólvora", "Pinta o alvo de pólvora: ele cai e levanta em 3 s."]]
 const Sfx := preload("res://scripts/sfx.gd")
 ## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou 1/2/3 trocam a aba).
 const EMOTE_TABS := [
-	["Gestos", [["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"]]],
+	["Gestos", [["mortal", "🤸 Mortal"], ["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"]]],
 	["Danças", [["dancar", "💃 Requebra"], ["robo", "🤖 Robô"], ["gingado", "🕺 Gingado"], ["galinha", "🐔 Galinha"], ["helice", "🌀 Hélice"], ["polichinelo", "⭐ Polichinelo"], ["sapateado", "👞 Sapateado"], ["agachadinho", "🍑 Agachadinho"], ["onda", "🌊 Onda"]]],
 	["Zoeira", [["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"]]],
 ]
@@ -44,10 +48,21 @@ var options: PanelContainer
 var pause_panel: PanelContainer
 var npcs: Array = []
 var held: MeshInstance3D = null    # garrafa na mão
+var item := ""                     # item na mão (ITEMS): "" = mãos livres
+var gun_view: Node3D               # pistola na tela (1ª pessoa)
+var gun_toon: Node3D               # pistola na mão do meu boneco (3ª pessoa / os outros veem)
+var _gun_cd := 0.0
+var _gun_t := 0.0          # tempo desde que sacou (animação de giro ao sacar)
+var _gun_recoil := 0.0     # coice (1 = acabou de atirar, some sozinho)
+var _gun_sway := Vector2.ZERO   # a arma atrasa um pouco atrás do mouse
+var _gun_bob := 0.0
+const GUN_BASE := Vector3(0.21, -0.2, -0.5)
+var hotbar: HBoxContainer
+var inv_panel: PanelContainer
 var wheel: Control                 # roda de emotes (segurar B)
 var wheel_pick := -1
 var wheel_vec := Vector2.ZERO
-var wheel_labels: Array[Label] = []
+var wheel_labels: Array[Control] = []
 var wheel_tab := 0
 var wheel_tabs_label: Label
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
@@ -109,6 +124,63 @@ func _ready() -> void:
 			_fill_wheel()
 			_open_wheel()
 		print("TTS voz: '", Fala.voice_id(), "'")
+		if args.has("--fxtest"):
+			if args.has("--fx1"): _gun_fx(player.global_position + Vector3(0, 1, -1), player.global_position + Vector3(0, 1, -4), false)
+			if args.has("--fx2"): npcs[0].toon.scorch(3.6)
+			if args.has("--fx3"): Sfx.bang()
+		if args.has("--icons"):
+			await _make_icons()
+		if args.has("--gunpeer"):   # teste em rede: atira no primeiro amigo
+			_equip("pistola")
+			for _k in 600:
+				if not remotes.is_empty():
+					break
+				await get_tree().process_frame
+			await get_tree().create_timer(2.0).timeout
+			if not remotes.is_empty():
+				var rn: Node3D = remotes.values()[0].node
+				var to := rn.global_position + Vector3(0, 0.8, 0) - camera.global_position
+				yaw = atan2(-to.x, -to.z)
+				pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				cam_pivot.rotation = Vector3(pitch, yaw, 0)
+				for _k in 3:
+					await get_tree().physics_frame
+				_fire()
+				print("ATIREI NO AMIGO")
+				await get_tree().create_timer(0.8).timeout
+		if args.has("--gun"):   # teste: pega a pistola e atira no bicho mais perto
+			_equip("pistola")
+			if args.has("--draw"):
+				await get_tree().create_timer(0.22).timeout
+				get_viewport().get_texture().get_image().save_png("G:/jogos/GODOT/prints/saca.png")
+			await get_tree().create_timer(1.0).timeout
+			var best: Node3D = null
+			for n in npcs:
+				if best == null or n.global_position.distance_to(player.global_position) < best.global_position.distance_to(player.global_position):
+					best = n
+			if best != null:
+				for n in npcs:
+					n.set_physics_process(false)
+					if n != best:
+						n.global_position = Vector3(n.global_position.x, 0.05, 6.0)
+				best.global_position = player.global_position + Vector3(-0.8, 0, -2.4)
+				var to := best.global_position + Vector3(0, 0.8, 0) - camera.global_position
+				yaw = atan2(-to.x, -to.z)
+				pitch = atan2(to.y, Vector2(to.x, to.z).length())
+				cam_pivot.rotation = Vector3(pitch, yaw, 0)
+				for _k in 3:
+					await get_tree().physics_frame
+				_fire()
+				await get_tree().create_timer(0.07).timeout
+				get_viewport().get_texture().get_image().save_png("G:/jogos/GODOT/prints/coice.png")
+				print("ATIROU em ", best.toon.look.get("name", "?"), " scorch=", not best.toon._scorched.is_empty(), " caiu=", best.down)
+				await get_tree().create_timer(0.9).timeout
+		if args.has("--biches"):   # teste: gera áudios da língua de bicho
+			var t0 := Time.get_ticks_msec()
+			var w := Fala.biches("Bora uma partidinha? Prometo não chorar dessa vez.", 1.45, "coaxo")
+			print("BICHES %.2f s em %d ms" % [w.get_length(), Time.get_ticks_msec() - t0])
+			w.save_to_wav("G:/jogos/GODOT/prints/biches_agudo.wav")
+			Fala.biches("Eu não perco, eu só ganho devagar.", 0.6, "buldogue").save_to_wav("G:/jogos/GODOT/prints/biches_grave.wav")
 		var frames := 150 if Net.is_client() else 30
 		if args.has("--wait"):   # teste: deixa os bichos fazerem as coisas deles antes da foto
 			frames = int(args[args.find("--wait") + 1]) * 60
@@ -697,6 +769,8 @@ func _toggle_view() -> void:
 	camera.cull_mask = 0xFFFFF if third else (0xFFFFF & ~2)
 	spring.spring_length = 3.2 if third else 0.0
 	spring.position = Vector3(0.45, 0.25, 0) if third else Vector3.ZERO
+	if gun_view != null:
+		gun_view.visible = not third
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -725,12 +799,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
+		_gun_sway = (_gun_sway + event.relative * 0.0012).limit_length(0.12)
 		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 1.0)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if inv_panel != null:
+				inv_panel.visible = false
 		elif event.button_index == MOUSE_BUTTON_LEFT and held != null and not Input.is_key_pressed(KEY_Q) and not Input.is_key_pressed(KEY_E):
 			_throw_bottle()
+		elif event.button_index == MOUSE_BUTTON_LEFT and item == "pistola" and held == null:
+			_fire()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_V: _toggle_view()
@@ -741,6 +820,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_grab_bottle()
 			KEY_B: _open_wheel()
+			KEY_1: _equip("")
+			KEY_2: _equip("pistola")
+			KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				pause_panel.visible = true
@@ -765,7 +847,7 @@ func _physics_process(delta: float) -> void:
 			toon.walk_speed = 0.0
 			_net_tick(delta)
 			_move_remotes(delta)
-			hint.text = "[C] ou andar: levantar"
+			hint.text = ""
 			return
 	var basis := Basis(Vector3.UP, yaw)
 	var dir := basis * Vector3(input.x, 0, input.y)
@@ -784,14 +866,16 @@ func _physics_process(delta: float) -> void:
 	var q := Input.is_key_pressed(KEY_Q)
 	var e := Input.is_key_pressed(KEY_E)
 	toon.arm_pose[0] = (2 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 1) if q else 0
-	toon.arm_pose[1] = (2 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) else 1) if e else 0
+	toon.arm_pose[1] = (2 if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) else 1) if e else (4 if item == "pistola" else 0)
+	_gun_cd -= delta
+	_anim_gun(delta)
 	# dica perto das mesas
 	var near := _near_table()
 	hint.text = ("[F] Jogar %s" % near.name) if not near.is_empty() else ""
 	if _near_bar() and held == null:
 		hint.text = "[F] Pegar uma garrafa"
 	if not _free_seat().is_empty():
-		hint.text += ("   ·   " if hint.text != "" else "") + "[C] Sentar"
+		hint.text += ("   " if hint.text != "" else "") + "[C] Sentar"
 	elif held != null and hint.text == "":
 		hint.text = "Clique para arremessar a garrafa"
 
@@ -853,6 +937,7 @@ func _bottle_mesh(hue := -1.0) -> MeshInstance3D:
 func _grab_bottle() -> void:
 	if held != null or not _near_bar():
 		return
+	_equip("")
 	held = _bottle_mesh()
 	# 1ª pessoa: aparece na mão, no canto da tela; 3ª pessoa: na mão do boneco
 	camera.add_child(held)
@@ -980,7 +1065,7 @@ func _send_roster() -> void:
 
 func _my_state() -> Array:
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
-		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting]
+		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting, item]
 
 
 func _net_tick(delta: float) -> void:
@@ -1088,6 +1173,12 @@ func _on_states(states: Dictionary) -> void:
 		r.walk = float(st[4])
 		r.toon.arm_pose = [int(st[5]), int(st[6])]
 		r.toon.sitting = st.size() > 8 and bool(st[8])
+		var it := str(st[9]) if st.size() > 9 else ""
+		if it != str(r.get("item", "")):
+			r["item"] = it
+			if r.get("gun") != null and is_instance_valid(r.gun):
+				r.gun.queue_free()
+			r["gun"] = _gun_on_toon(r.toon) if it == "pistola" else null
 		var em := str(st[7])
 		if em != r.emote:
 			r.emote = em
@@ -1224,6 +1315,19 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 				var r: Dictionary = remotes[_from]
 				r["down"] = true
 				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]), func(): r["down"] = false)
+		"gun":   # alguém atirou (os dados vêm de quem atirou)
+			if data.size() == 8:
+				var from_pos := Vector3(data[0], data[1], data[2])
+				var r: Dictionary = remotes.get(_from, {})
+				if r.get("gun") != null and is_instance_valid(r.gun):
+					from_pos = (r.gun as Node3D).get_node("Boca").global_position
+				var hit := Vector3(data[3], data[4], data[5])
+				_gun_fx(from_pos, hit, true)
+				if r.has("toon"):
+					r.toon.arm_kick = 1.1
+					if r.get("gun") != null and is_instance_valid(r.gun):
+						_squash_bell(r.gun)
+				_gun_hit(int(data[6]), int(data[7]), (hit - from_pos).normalized())
 		"ready":
 			if Net.is_host():
 				_send_roster()
@@ -1245,8 +1349,11 @@ func _back_to_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
-func _play_at(stream: AudioStream, at: Vector3) -> void:
+func _play_at(stream: AudioStream, at: Vector3, max_secs := 0.0, vol_db := 0.0) -> void:
+	if stream == null:
+		return
 	var p := AudioStreamPlayer3D.new()
+	p.volume_db = vol_db
 	p.stream = stream
 	p.bus = "SFX"
 	p.unit_size = 6.0
@@ -1254,6 +1361,11 @@ func _play_at(stream: AudioStream, at: Vector3) -> void:
 	p.global_position = at
 	p.play()
 	p.finished.connect(p.queue_free)
+	if max_secs > 0.0 and stream.get_length() > max_secs:   # corta sons compridos com fade
+		var tw := p.create_tween()
+		tw.tween_interval(maxf(0.0, max_secs - 0.25))
+		tw.tween_property(p, "volume_db", -50.0, 0.25)
+		tw.tween_callback(p.queue_free)
 
 
 # ---------------------------------------------------------------- roda de emotes (segurar B)
@@ -1276,14 +1388,15 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel.add_child(bg)
 	wheel_tabs_label = Label.new()
-	wheel_tabs_label.add_theme_font_size_override("font_size", 17)
+	wheel_tabs_label.add_theme_font_size_override("font_size", 14)
 	wheel_tabs_label.add_theme_constant_override("outline_size", 6)
 	wheel_tabs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	wheel_tabs_label.size = Vector2(420, 30)
 	wheel_tabs_label.position = Vector2(-210, -232)
 	wheel.add_child(wheel_tabs_label)
 	var tip := Label.new()
-	tip.text = "rodinha do mouse / Tab / 1 2 3: trocar aba"
+	tip.visible = false
+	tip.text = ""
 	tip.add_theme_font_size_override("font_size", 13)
 	tip.modulate = Color(1, 1, 1, 0.55)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1292,7 +1405,7 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	wheel.add_child(tip)
 	_fill_wheel()
 	var c := Label.new()
-	c.text = "solte o B"
+	c.text = ""
 	c.modulate = Color(1, 1, 1, 0.6)
 	c.size = Vector2(100, 24)
 	c.position = Vector2(-50, -12)
@@ -1308,19 +1421,30 @@ func _fill_wheel() -> void:
 	var list: Array = EMOTE_TABS[wheel_tab][1]
 	for i in list.size():
 		var a := -PI / 2 + TAU * i / list.size()
-		var l := Label.new()
-		l.text = list[i][1]
-		l.add_theme_font_size_override("font_size", 18)
-		l.add_theme_constant_override("outline_size", 6)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.size = Vector2(130, 30)
+		var l: Control
+		var tex := _icon("emote_" + str(list[i][0]))
+		if tex != null:   # silhueta do boneco fazendo a pose
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			l = tr
+		else:
+			var lb := Label.new()
+			lb.text = str(list[i][1]).split(" ")[0]
+			lb.add_theme_font_size_override("font_size", 30)
+			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l = lb
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.size = Vector2(62, 62)
 		l.pivot_offset = l.size / 2
 		l.position = Vector2(cos(a), sin(a)) * 132.0 - l.size / 2
 		wheel.add_child(l)
 		wheel_labels.append(l)
 	var parts: Array = []
 	for k in EMOTE_TABS.size():
-		parts.append(("[ %s ]" if k == wheel_tab else "%s") % EMOTE_TABS[k][0])
+		parts.append(("● %s" if k == wheel_tab else "%s") % EMOTE_TABS[k][0])
 	wheel_tabs_label.text = "   ".join(parts)
 	_update_wheel()
 
@@ -1375,6 +1499,431 @@ func _shatter(at: Vector3, m: Material) -> void:
 		tw.tween_interval(2.0)
 		tw.tween_property(mi, "scale", Vector3.ZERO, 0.5)
 		tw.tween_callback(shard.queue_free)
+
+
+# ---------------------------------------------------------------- ícones (gerados pelo próprio jogo: --icons)
+
+func _icon(name: String) -> Texture2D:
+	var p := "res://assets/icons/%s.png" % name
+	return load(p) if ResourceLoader.exists(p) else null
+
+
+## Gera os ícones: silhueta do boneco em cada pose de emote e foto do modelo da pistola.
+## Roda uma vez no desenvolvimento ("-- --icons") e os PNGs ficam em assets/icons/.
+func _make_icons() -> void:
+	var dir := ProjectSettings.globalize_path("res://assets/icons")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(160, 160)
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 40
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-35, 40, 0)
+	vp.add_child(sun)
+	var t := Toon.new()
+	t.standing = true
+	t.setup(Chars.by_id("human"), 1)
+	vp.add_child(t)
+	cam.position = Vector3(0.35, 0.85, 2.7)
+	cam.look_at(Vector3(0, 0.75, 0))
+	var moments := {"mortal": 0.36, "desmaiar": 1.6, "acenar": 0.55, "robo": 0.4, "helice": 0.3, "agachadinho": 0.4,
+		"polichinelo": 0.3, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.2}
+	var ids: Array = ["acenar"]
+	for tab in EMOTE_TABS:
+		for e in tab[1]:
+			ids.append(e[0])
+	for k in ids.size():
+		var id: String = ids[k]
+		t.emote = ""
+		t.body.rotation = Vector3.ZERO
+		t.body.scale = Vector3.ONE
+		await get_tree().create_timer(0.5).timeout
+		t.play_emote(id)
+		await get_tree().create_timer(float(moments.get(id, 0.7))).timeout
+		await RenderingServer.frame_post_draw
+		var img := vp.get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				img.set_pixel(x, y, Color(1, 1, 1, 1) if img.get_pixel(x, y).a > 0.35 else Color(0, 0, 0, 0))
+		var used := img.get_used_rect().grow(6)   # recorta só o boneco e deixa quadrado
+		var side := maxi(used.size.x, used.size.y)
+		var sq := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		sq.blit_rect(img, used, Vector2i((side - used.size.x) / 2, (side - used.size.y) / 2))
+		sq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+		sq.save_png(dir.path_join(("item_maos" if k == 0 else "emote_" + id) + ".png"))
+	t.queue_free()
+	# pistola: foto de lado, colorida
+	var g := Pistola.make()
+	vp.add_child(g)
+	g.rotation_degrees = Vector3(0, 0, -8)
+	cam.fov = 30
+	cam.position = Vector3(0.75, 0.05, -0.07)
+	cam.look_at(Vector3(0, 0.0, -0.07))
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	var gi := vp.get_texture().get_image()
+	gi.convert(Image.FORMAT_RGBA8)
+	var gu := gi.get_used_rect().grow(4)
+	var gs := maxi(gu.size.x, gu.size.y)
+	var gq := Image.create(gs, gs, false, Image.FORMAT_RGBA8)
+	gq.blit_rect(gi, gu, Vector2i((gs - gu.size.x) / 2, (gs - gu.size.y) / 2))
+	gq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	gq.save_png(dir.path_join("item_pistola.png"))
+	vp.queue_free()
+	print("ICONES PRONTOS: ", ids.size() + 1)
+
+
+# ---------------------------------------------------------------- inventário e pistola de pólvora
+
+func _build_inventory(layer: CanvasLayer) -> void:
+	hotbar = HBoxContainer.new()
+	hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	hotbar.position.y = -64
+	hotbar.add_theme_constant_override("separation", 6)
+	hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hotbar)
+	for i in ITEMS.size():
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(64, 52)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := _icon("item_" + (str(ITEMS[i][0]) if ITEMS[i][0] != "" else "maos"))
+		if icon != null:
+			var tr := TextureRect.new()
+			tr.texture = icon
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(48, 44)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_child(tr)
+		var l := Label.new()
+		l.text = str(i + 1) if icon != null else "%s %d" % [ITEMS[i][1], i + 1]
+		l.add_theme_font_size_override("font_size", 11)
+		l.modulate = Color(1, 1, 1, 0.6)
+		l.size_flags_vertical = Control.SIZE_SHRINK_END
+		l.size_flags_horizontal = Control.SIZE_SHRINK_END
+		p.add_child(l)
+		hotbar.add_child(p)
+	inv_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.05, 0.04, 0.92)
+	sb.border_color = Color(0.95, 0.75, 0.35)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(16)
+	inv_panel.add_theme_stylebox_override("panel", sb)
+	inv_panel.set_anchors_preset(Control.PRESET_CENTER)
+	inv_panel.custom_minimum_size = Vector2(460, 0)
+	inv_panel.visible = false
+	layer.add_child(inv_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	inv_panel.add_child(box)
+	var title := Label.new()
+	title.text = "🎒"
+	title.add_theme_font_size_override("font_size", 22)
+	title.modulate = Color(1, 0.85, 0.45)
+	box.add_child(title)
+	for i in ITEMS.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var d := Label.new()
+		var ic := _icon("item_" + (str(ITEMS[i][0]) if ITEMS[i][0] != "" else "maos"))
+		if ic != null:
+			var tr := TextureRect.new()
+			tr.texture = ic
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(56, 56)
+			row.add_child(tr)
+		d.text = "%d · %s" % [i + 1, ITEMS[i][3]]
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(320, 0)
+		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(d)
+		var b := Button.new()
+		b.text = "Segurar"
+		var id: String = ITEMS[i][0]
+		b.pressed.connect(func():
+			_equip(id)
+			_toggle_inventory())
+		row.add_child(b)
+		box.add_child(row)
+	_update_hotbar()
+
+
+func _toggle_inventory() -> void:
+	inv_panel.visible = not inv_panel.visible
+	inv_panel.reset_size()
+	inv_panel.position = -inv_panel.size / 2
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if inv_panel.visible else Input.MOUSE_MODE_CAPTURED
+
+
+func _update_hotbar() -> void:
+	for i in hotbar.get_child_count():
+		var on: bool = ITEMS[i][0] == item
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.35, 0.22, 0.08, 0.85) if on else Color(0, 0, 0, 0.45)
+		sb.border_color = Color(1, 0.8, 0.35) if on else Color(1, 1, 1, 0.25)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		(hotbar.get_child(i) as PanelContainer).add_theme_stylebox_override("panel", sb)
+
+
+func _equip(id: String) -> void:
+	if id == item:
+		return
+	if id != "" and held != null:   # larga a garrafa (ela some)
+		held.queue_free()
+		held = null
+	item = id
+	if gun_view != null:   # guarda: a arma desce e some
+		var old := gun_view
+		gun_view = null
+		var tw := old.create_tween().set_parallel()
+		tw.tween_property(old, "position", GUN_BASE + Vector3(0.05, -0.35, 0.1), 0.18).set_ease(Tween.EASE_IN)
+		tw.tween_property(old, "rotation:x", -0.9, 0.18)
+		tw.chain().tween_callback(old.queue_free)
+		_play_at(Sfx.cartoon("guardar"), player.global_position + Vector3(0, 1, 0), 0.6, -6.0)
+	if gun_toon != null:
+		gun_toon.queue_free()
+		gun_toon = null
+	if id == "pistola":
+		gun_view = Node3D.new()   # suporte que balança/coiça; a arma vai dentro (canto direito da tela)
+		gun_view.position = GUN_BASE
+		var g := Pistola.make()
+		g.rotation_degrees = Vector3(2, 6, 0)
+		g.scale = Vector3.ONE * 0.85
+		gun_view.add_child(g)
+		camera.add_child(gun_view)
+		gun_view.visible = not third
+		_gun_t = 0.0
+		gun_toon = _gun_on_toon(toon)
+		_set_layer(gun_toon, 2)
+		_play_at(Sfx.cartoon("sacar"), player.global_position + Vector3(0, 1, 0), 0.7, -4.0)
+	_update_hotbar()
+
+
+## Animação da pistola na tela: ao sacar sobe girando (giro de pistoleiro), balança ao andar,
+## atrasa atrás do mouse, coiça para trás e para cima no tiro e volta com molinha.
+func _anim_gun(delta: float) -> void:
+	if gun_view == null:
+		return
+	_gun_t += delta
+	_gun_recoil = move_toward(_gun_recoil, 0.0, delta * 3.2)
+	_gun_sway = _gun_sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+	var spd := Vector2(player.velocity.x, player.velocity.z).length()
+	_gun_bob += delta * (4.0 + spd * 2.4)
+	var walk := clampf(spd / RUN, 0.0, 1.0)
+	var e := clampf(_gun_t / 0.5, 0.0, 1.0)
+	var draw := 1.0 - pow(1.0 - e, 3.0)          # ease-out
+	var r := _gun_recoil
+	var kick := sin(r * PI) * 0.4 + r * r        # sobe rápido e volta com um balancinho
+	var pos := GUN_BASE
+	pos += Vector3(cos(_gun_bob * 0.5) * 0.012, -absf(sin(_gun_bob * 0.5)) * 0.016, 0) * walk
+	pos.y += sin(_gun_t * 1.7) * 0.003                    # respiração
+	pos += Vector3(-_gun_sway.x * 0.25, _gun_sway.y * 0.25, 0)
+	pos.z += r * 0.09
+	pos.y += (1.0 - draw) * -0.3
+	gun_view.position = pos
+	gun_view.rotation = Vector3(kick * 0.7 + (1.0 - draw) * TAU, -_gun_sway.x * 0.8, _gun_sway.x * 0.6 - r * 0.15)
+
+
+## Põe a pistola na mão direita de um boneco em pé (no pivô do cotovelo).
+func _gun_on_toon(t: Node3D) -> Node3D:
+	if t.elbow_pivots.size() < 2:
+		return null
+	var g := Pistola.make()
+	g.position = Vector3(0.01, -0.15, -0.03)
+	g.rotation.x = -PI / 2
+	t.elbow_pivots[1].add_child(g)
+	return g
+
+
+## Atira: raio do centro da tela; acerta bicho (host decide a queda) ou amigo (ele mesmo cai).
+func _fire() -> void:
+	if _gun_cd > 0.0 or stunned or not my_seat.is_empty():
+		return
+	_gun_cd = 0.9
+	var gnode: Node3D = (gun_view if (gun_view != null and gun_view.visible) else gun_toon)
+	var from: Vector3 = (gnode.find_child("Boca", true, false) as Node3D).global_position
+	var o := camera.global_position
+	var dir := -camera.global_transform.basis.z
+	var q := PhysicsRayQueryParameters3D.create(o, o + dir * 30.0, 1 | 8, [player.get_rid()])
+	var res := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit: Vector3 = res.position if not res.is_empty() else o + dir * 30.0
+	var kind := 0
+	var idx := -1
+	if not res.is_empty():
+		var c: Object = res.collider
+		if npcs.has(c):
+			kind = 1
+			idx = npcs.find(c)
+		else:
+			for id in remotes:
+				if remotes[id].node == c:
+					kind = 2
+					idx = id
+	_gun_fx(from, hit, false)
+	if kind == 0 and not res.is_empty():
+		_play_at(Sfx.cartoon(["ricochete", "ricochete2"].pick_random()), hit, 1.0, -4.0)
+	_gun_recoil = 1.0
+	toon.arm_kick = 1.1
+	for g in [gun_view, gun_toon]:
+		if g != null:
+			_squash_bell(g)
+	_gun_hit(kind, idx, (hit - from).normalized())
+	if Net.is_host() or Net.is_client():
+		Net.lobby_event_send("gun", [from.x, from.y, from.z, hit.x, hit.y, hit.z, kind, idx])
+
+
+## Efeito do tiro: clarão, BANG!, fumaça na boca do cano e um POF onde acertou.
+func _squash_bell(g: Node3D) -> void:
+	var bell := g.find_child("Sino", true, false) as Node3D
+	if bell == null:
+		return
+	var tw := bell.create_tween()
+	tw.tween_property(bell, "scale", Vector3(1.6, 0.6, 1.6), 0.05)   # boca do sino abre (eixo do cano = Y do cilindro)
+	tw.tween_property(bell, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+func _gun_fx(from: Vector3, hit: Vector3, remote: bool) -> void:
+	var cork := Sfx.cartoon("tiro")
+	_play_at(Sfx.bang(), from, 0.0, -8.0 if cork != null else 0.0)
+	if cork != null:
+		_play_at(cork, from, 0.8, 2.0)
+	# estrela amarela do clarão (cresce e some)
+	var star := MeshInstance3D.new()
+	var star_mesh := SphereMesh.new()
+	star_mesh.radius = 0.07
+	star_mesh.height = 0.14
+	star_mesh.radial_segments = 6
+	star_mesh.rings = 2
+	star.mesh = star_mesh
+	var stm := StandardMaterial3D.new()
+	stm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stm.albedo_color = Color(1, 0.9, 0.3)
+	star.material_override = stm
+	add_child(star)
+	star.global_position = from
+	star.scale = Vector3.ONE * 0.2
+	var stw := star.create_tween()
+	stw.tween_property(star, "scale", Vector3(1.8, 1.8, 0.6), 0.05)
+	stw.tween_property(star, "scale", Vector3.ZERO, 0.1)
+	stw.tween_callback(star.queue_free)
+	for k in 6:   # fiozinho de fumaça saindo do cano depois do tiro
+		Net.after(self, 0.12 + k * 0.12, func():
+			var g: Node3D = gun_view if (not remote and gun_view != null and gun_view.visible) else (gun_toon if not remote else null)
+			var p: Vector3 = (g.find_child("Boca", true, false) as Node3D).global_position if g != null else from
+			_smoke(p, 0.025, Color(0.9, 0.9, 0.88, 0.6), Vector3(randf_range(-0.03, 0.03), 0.25, 0)))
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1, 0.75, 0.3)
+	flash.light_energy = 4.0
+	flash.omni_range = 3.0
+	add_child(flash)
+	flash.global_position = from
+	Net.after(flash, 0.08, flash.queue_free)
+	for spot in [from, hit]:
+		for k in 5:
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			var small: bool = spot == from and not remote
+			sm.radius = 0.018 if small else 0.05
+			sm.height = sm.radius * 2
+			mi.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.85, 0.85, 0.8, 0.85) if spot == from else Color(0.15, 0.15, 0.15, 0.85)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mi.material_override = m
+			add_child(mi)
+			mi.global_position = spot
+			var tw := mi.create_tween().set_parallel()
+			tw.tween_property(mi, "global_position", spot + Vector3(randf_range(-0.3, 0.3), randf_range(0.1, 0.5), randf_range(-0.3, 0.3)), 0.7)
+			tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.7)
+			tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
+			tw.chain().tween_callback(mi.queue_free)
+	var word := Label3D.new()
+	word.text = "BANG!"
+	word.font_size = 64
+	word.pixel_size = 0.0016 if not remote else 0.004
+	word.outline_size = 14
+	word.modulate = Color(1, 0.85, 0.2)
+	word.outline_modulate = Color(0.6, 0.1, 0.05)
+	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	word.no_depth_test = not remote
+	add_child(word)
+	word.global_position = from + (Vector3(0, 0.25, 0) if remote else Vector3(0, 0.1, 0) - camera.global_transform.basis.x * 0.05)
+	word.scale = Vector3.ONE * 0.3
+	var tw2 := word.create_tween()
+	tw2.tween_property(word, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw2.tween_interval(0.35)
+	tw2.tween_property(word, "modulate:a", 0.0, 0.3)
+	tw2.tween_callback(word.queue_free)
+
+
+func _smoke(at: Vector3, r: float, c: Color, drift: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	add_child(mi)
+	mi.global_position = at
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_property(mi, "global_position", at + drift, 0.8)
+	tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.8)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.8)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## Acertou: fica preto de pólvora e cai estabanado. Bicho: o host derruba e avisa. Amigo: só ele se derruba.
+func _gun_hit(kind: int, idx: int, dir: Vector3) -> void:
+	var push := Vector3(dir.x, 0.15, dir.z).normalized() * 5.0
+	var target: Node3D = null
+	if kind == 1 and idx >= 0 and idx < npcs.size() and not npcs[idx].down:
+		target = npcs[idx]
+	elif kind == 2:
+		if Net.mode != Net.Mode.SOLO and idx == multiplayer.get_unique_id():
+			target = player
+		elif remotes.has(idx):
+			target = remotes[idx].node
+	if target != null:   # BONK, grito, escorregão e, depois, levanta
+		var at := target.global_position + Vector3(0, 1.0, 0)
+		_play_at(Sfx.cartoon("bonk"), at, 0.6)
+		if randf() < 0.5:
+			_play_at(Sfx.cartoon("grito"), at, 1.6, -3.0)
+		Net.after(self, 0.3, func(): _play_at(Sfx.cartoon(["queda", "queda2"].pick_random()), at, 1.4, -2.0))
+		Net.after(self, 3.3, func():
+			if is_instance_valid(target):
+				_play_at(Sfx.cartoon("levanta"), target.global_position + Vector3(0, 0.5, 0), 0.9, -6.0))
+	if kind == 1 and idx >= 0 and idx < npcs.size():
+		var n: Node3D = npcs[idx]
+		if n.down:
+			return
+		n.toon.scorch(3.6)
+		Net.after(n, 0.5, func(): n.say(Chars.line(n.look, "tiro"), 1.8))
+		if not Net.is_client():
+			n.knock(push)
+			if Net.is_host():
+				Net.lobby_event_send("knock", [idx, push.x, push.y, push.z])
+	elif kind == 2:
+		if Net.mode != Net.Mode.SOLO and idx == multiplayer.get_unique_id():
+			print("LEVEI TIRO DE POLVORA")
+			toon.scorch(3.6)
+			_knock_me(push)
+		elif remotes.has(idx):
+			remotes[idx].toon.scorch(3.6)
 
 
 ## Assento livre mais perto (até 1,1 m).
@@ -1469,6 +2018,7 @@ func _hud() -> void:
 	mic_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(mic_label)
 	_build_wheel(layer)
+	_build_inventory(layer)
 	# Esc: pausa com os controles, Opções e Voltar ao menu (nada fica escrito na tela durante o jogo)
 	pause_panel = PanelContainer.new()
 	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -1487,7 +2037,7 @@ func _hud() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var keys := Label.new()
-	keys.text = "WASD — andar     Shift — correr\nMouse — olhar     V — 1ª / 3ª pessoa\nF — entrar na mesa / pegar garrafa\nClique — arremessar a garrafa\nQ / E — levantar braço esquerdo / direito\nQ + clique esq. / E + clique dir. — abrir o braço\nB (segurar) — roda de emotes (rodinha do mouse troca a aba)\nC — sentar / levantar (cadeiras, sofá, banquetas)\nJ — próxima música da jukebox"
+	keys.text = "WASD — andar     Shift — correr\nMouse — olhar     V — 1ª / 3ª pessoa\nF — entrar na mesa / pegar garrafa\nClique — arremessar a garrafa\nQ / E — levantar braço esquerdo / direito\nQ + clique esq. / E + clique dir. — abrir o braço\nB (segurar) — roda de emotes (rodinha do mouse troca a aba)\nI — mochila   ·   1 mãos   ·   2 pistola de pólvora (clique atira)\nC — sentar / levantar (cadeiras, sofá, banquetas)\nJ — próxima música da jukebox"
 	keys.add_theme_font_size_override("font_size", 16)
 	box.add_child(keys)
 	for spec in [["Continuar", _close_pause], ["Opções", func():

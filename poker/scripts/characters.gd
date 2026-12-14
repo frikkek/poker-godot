@@ -190,6 +190,20 @@ const LIST := [
 const HUMAN := {"id": "human", "species": "human", "skin": Color(0.98, 0.9, 0.78), "shirt": Color(0.9, 0.75, 0.2), "pitch": 1.0}
 
 
+## Falas de boca-suja (Opções → "Bichos boca-suja"), misturadas com as falas de cada bicho.
+const SWEAR := {
+	"lose": ["Porra, de novo?!", "Que merda de carta é essa?!", "Caralho, eu tinha certeza!", "Puta que pariu, que azar do cacete!", "Ah, vai à merda, mão podre!"],
+	"bust": ["Puta merda, quebrei!", "Caralho, perdi até as calças!", "Porra, acabou tudo! Que bosta!"],
+	"shock": ["Puta que pariu!", "Caralho, que isso?!", "Ah, vai se ferrar!", "Porra, sério?!"],
+	"taunt": ["Vem, seu bosta!", "Chora não, porra!", "Tá com medo, caralho?"],
+	"win": ["Toma, porra!", "Chupa essa, caralho!"],
+	"tiro": ["AI, CARALHO!", "Porra, quem atirou?!", "Puta que pariu, tô todo preto!", "Merda! Isso arde!", "Ei, seu desgraçado!", "Filho da mãe! Minha roupa nova!"],
+}
+## Versão sem palavrão (quando a opção está desligada).
+const CLEAN := {
+	"tiro": ["AI! Quem foi?!", "Minha nossa, tô todo preto!", "Isso arde!", "Ei! Minha roupa nova!", "Socorro, pólvora!"],
+}
+
 const HATS := {"": "Sem chapéu", "cartola": "Cartola", "bone": "Boné", "chapeu": "Chapéu", "touca": "Touca", "coroa": "Coroa", "festa": "Chapéu de festa"}
 
 
@@ -217,6 +231,10 @@ static func sanitize(key: String) -> String:
 
 
 static func line(id: String, event: String) -> String:
+	var st: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Settings")   # (nos testes não existe)
+	var pool: Array = (SWEAR if (st == null or st.palavroes) else CLEAN).get(event, [])
+	if not pool.is_empty() and (event == "tiro" or randf() < 0.45):   # boca-suja de vez em quando
+		return pool.pick_random()
 	var c := by_id(id)
 	if not c.has("lines") or not c.lines.has(event):
 		return ""

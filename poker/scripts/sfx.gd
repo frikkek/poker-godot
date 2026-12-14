@@ -123,3 +123,41 @@ static func glass() -> AudioStreamWAV:
 			var tt := float(j) / RATE
 			s[start + j] += sin(TAU * f * tt) * amp * exp(-tt * 40.0)
 	return _wav(s)
+
+## Tiro da pistola de pólvora: estouro grave com chiado que some (BUM cartoon) + "piu" no fim.
+static func bang() -> AudioStreamWAV:
+	var n := int(RATE * 0.55)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / n
+		var noise := randf_range(-1.0, 1.0)
+		low = lerp(low, noise, 0.08 + 0.3 * (1.0 - t))
+		ph += (90.0 - 50.0 * t) / RATE
+		var boom := sin(ph * TAU) * pow(1.0 - t, 3.0)
+		s[i] = (low * 1.6 * pow(1.0 - t, 4.0) + boom * 0.9) * min(1.0, t * 200.0)
+	return _wav(s)
+
+static var _cartoon := {}
+
+## Sons de desenho opcionais: arquivos em sons/cartoon/<nome>.mp3 (ou .ogg/.wav) ao lado do jogo.
+## Não vão para o GitHub (são de terceiros); sem eles o jogo usa só os sons gerados aqui.
+static func cartoon(name: String) -> AudioStream:
+	if _cartoon.has(name):
+		return _cartoon[name]
+	var s: AudioStream = null
+	var dirs := [OS.get_executable_path().get_base_dir().path_join("sons"),
+		ProjectSettings.globalize_path("res://").path_join("../sons").simplify_path(),
+		ProjectSettings.globalize_path("user://sons")]
+	for d in dirs:
+		for ext in ["mp3", "ogg", "wav"]:
+			var p: String = d.path_join("cartoon/%s.%s" % [name, ext])
+			if s == null and FileAccess.file_exists(p):
+				match ext:
+					"mp3": s = AudioStreamMP3.load_from_file(p)
+					"ogg": s = AudioStreamOggVorbis.load_from_file(p)
+					"wav": s = AudioStreamWAV.load_from_file(p)
+	_cartoon[name] = s
+	return s
