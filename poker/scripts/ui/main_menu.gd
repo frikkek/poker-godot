@@ -54,6 +54,9 @@ func _ready() -> void:
 		Settings.save_settings())
 	main_box.add_child(name_edit)
 
+	_button("Entrar no lobby (andar pelo salão)", func():
+		Net.stop_discovery()
+		get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	_button("Poker contra os bichos", func():
 		Net.stop_discovery()
 		Net.leave()
