@@ -129,3 +129,10 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 4. Mais de 10 pessoas: duas mesas ou espectadores (decisão pendente).
 5. Testar mundo + voz pelo Radmin com um amigo de verdade (só testado no mesmo PC). Voz do dominó já existia no código; teste automático não conclusivo.
 6. Detalhes do mundo: rosto desenhado (boneco "Você") não aparece para os amigos no salão; garrafada no amigo só dá susto (sem ragdoll de jogador); bonecos sentados não estão chibi.
+
+## v0.6.0 (2026-12-14) — Blackjack
+- scripts/blackjack/blackjack_game.gd (regras: 4 baralhos, banca para em 17, BJ 3:2, dobrar, sem split; empréstimo de 500 se quebrar) + tests/run_blackjack_tests.gd (22 testes).
+- scenes/blackjack.tscn + blackjack_main.gd: mesa oval, 5 lugares em arco, banca = King Ziriguidum em pé; apostas +10/+25/+50/+100; H/S/D; host/cliente/solo igual ao dominó. Print: "res://scenes/blackjack.tscn -- --shot f.png --deal [--third]".
+- Salão: mesa de blackjack em (-4.5, 4.6) com a banca em pé; Net.SCENES tem "blackjack".
+- Olhos: pupilas (nó "pupil" dentro de cada olho) seguem a câmera de quem está jogando; olhadinhas aleatórias quando a câmera está atrás. No salão os bichos viram a cabeça para você quando chega perto.
+- Próximos jogos: roleta (lugar reservado em (4.5, 4.6)), cartas tipo UNO, sinuca.
