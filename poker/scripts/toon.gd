@@ -18,6 +18,7 @@ var hand_points: Array[Vector3] = []
 ## Braços estilo Big Walk: 0 = solto, 1 = para cima, 2 = aberto para o lado. [esquerdo, direito]
 var arm_pose := [0, 0]
 var walk_speed := 0.0               # 0 parado; >0 andando (o lobby informa)
+var arm_kick := 0.0                 # coice da pistola no braço direito (some sozinho)
 var sitting := false                # em pé, mas sentado numa cadeira/sofá do salão (coxa para a frente, canela para baixo)
 var _walk_phase := 0.0
 var emote := ""                     # emote em andamento (roda do B)
@@ -612,6 +613,7 @@ func _process(delta: float) -> void:
 func _animate_standing(delta: float) -> void:
 	if arm_pivots.size() < 2 or leg_pivots.size() < 2:
 		return
+	arm_kick = move_toward(arm_kick, 0.0, delta * 3.0)
 	var moving := walk_speed > 0.1
 	_walk_phase += delta * (5.0 + walk_speed * 2.6) if moving else 0.0
 	var amp := clampf(walk_speed / 3.0, 0.0, 1.0)
@@ -625,7 +627,7 @@ func _animate_standing(delta: float) -> void:
 			leg.rotation.z = lerpf(leg.rotation.z, side * -0.08, k)
 			if knee_pivots.size() == 2:
 				knee_pivots[i].rotation.x = lerpf(knee_pivots[i].rotation.x, -PI / 2 + sin(_t * 1.3 + i * 2.0) * 0.08, k)
-		elif emote in DANCES or emote in ["bravo", "desmaiar"]:
+		elif emote in DANCES or emote in ["bravo", "desmaiar", "mortal"]:
 			var lg := _emote_leg(i, side)
 			leg.rotation.x = lerpf(leg.rotation.x, lg.x, k)
 			leg.rotation.z = lerpf(leg.rotation.z, lg.z, k)
@@ -657,9 +659,12 @@ func _animate_standing(delta: float) -> void:
 			1: target = Vector3(-2.9, 0, side * -0.15)      # para cima
 			2: target = Vector3(-0.2, 0, side * 1.45)        # aberto para o lado
 			3: target = Vector3(-1.25, 0, side * -0.3)       # para a frente (segurando o taco)
+			4: target = Vector3(-1.5, 0, side * -0.12)       # mirando a pistola
 		if emote != "":
 			target = _emote_arm(i, side, target)
-		arm.rotation = arm.rotation.lerp(target, k)
+		if i == 1 and arm_kick > 0.0:
+			target.x -= arm_kick
+		arm.rotation = arm.rotation.lerp(target, k if arm_kick < 0.05 else minf(1.0, k * 2.5))
 	# ginga do corpo e da cabeça
 	if not _busy:
 		var bob := absf(sw) * 0.06 * amp
@@ -737,6 +742,12 @@ func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
 			return Vector3(0.2 + sin(t * 30.0) * 0.08, 0, side * 0.3)
 		"desmaiar":
 			return Vector3(-0.3, 0, side * 1.2)
+		"mortal":   # agacha com braços para trás, abraça os joelhos no ar, pousa com ta-dá
+			if t < 0.25:
+				return Vector3(0.9, 0, side * 0.2)
+			if t < 1.05:
+				return Vector3(-1.3, 0, side * -0.2)
+			return Vector3(-2.8, 0, side * -0.55)
 	return cur
 
 
@@ -764,6 +775,12 @@ func _emote_leg(i: int, side: float) -> Vector3:
 			return Vector3(0.6 if i == 1 and fmod(t, 0.5) < 0.25 else 0.0, 0, 0)
 		"desmaiar":
 			return Vector3(0.3, -0.2, side * -0.2)
+		"mortal":
+			if t < 0.25 or (t > 1.05 and t < 1.25):   # agachado (impulso / pouso)
+				return Vector3(0.9, -1.6, side * -0.12)
+			if t < 1.05:   # encolhido no ar
+				return Vector3(1.4, -2.0, side * -0.1)
+			return Vector3(0, 0, side * -0.18)
 	return Vector3.ZERO
 
 
@@ -805,6 +822,22 @@ func _emote_body() -> void:
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 30.0) * 0.06
 			body.scale = Vector3(1.05, 0.95, 1.05)
+		"mortal":   # mortal para trás: agacha, pula, gira 360° no ar e pousa amassando
+			if t < 0.25:
+				body.position.y = body_y - t / 0.25 * 0.12
+				body.scale = Vector3(1.1, 0.9, 1.1)
+			elif t < 1.05:
+				var u := (t - 0.25) / 0.8
+				body.position.y = body_y + sin(PI * u) * 0.75
+				body.rotation.x = TAU * (u * u * (3.0 - 2.0 * u))
+				body.scale = Vector3(0.95, 1.08, 0.95)
+			elif t < 1.25:
+				body.rotation.x = 0.0
+				body.position.y = body_y - 0.1
+				body.scale = Vector3(1.2, 0.82, 1.2)
+			else:
+				body.position.y = lerpf(body.position.y, body_y, 0.3)
+				body.scale = body.scale.lerp(Vector3.ONE, 0.25)
 		"desmaiar":   # cai de costas devagar e volta num pulo
 			body.rotation.x = -minf(t * 1.4, 1.3) if t < 1.9 else lerpf(-1.3, 0.0, minf((t - 1.9) * 4.0, 1.0))
 		"facepalm", "pensar":
@@ -1257,3 +1290,58 @@ func _fx_mesh(mesh: Mesh, c: Color, pos: Vector3) -> MeshInstance3D:
 	mi.layers = layer
 	head_fx.add_child(mi)
 	return mi
+
+
+# ---------------------------------------------------------------- pólvora (levou tiro da pistola)
+
+var _scorched := {}   # material → cor original
+
+## Fica todo preto de pólvora, só o branco dos olhos aparece; solta fumacinha. Volta ao normal depois de secs.
+## (cada boneco tem os próprios materiais: só escurece a cor deles e depois devolve)
+func scorch(secs := 3.6) -> void:
+	if not _scorched.is_empty():
+		return
+	var keep := {}
+	for p in pupils:   # pupila e brilhinho continuam
+		for m in (p as Node).find_children("*", "MeshInstance3D", true, false):
+			keep[m] = true
+	for e in eyes:   # branco do olho continua branco
+		for c in (e as Node).get_children():
+			if c is MeshInstance3D:
+				keep[c] = true
+				break
+	for m in find_children("*", "MeshInstance3D", true, false):
+		var mat := (m as MeshInstance3D).material_override as BaseMaterial3D
+		if keep.has(m) or mat == null or mat == _outline:
+			continue
+		_scorched[mat] = mat.albedo_color
+		mat.albedo_color = Color(0.05, 0.04, 0.035, mat.albedo_color.a)
+		mat.rim = 0.1
+	for k in 6:   # fumaça saindo da cabeça
+		Net.after(self, k * 0.35, _soot_puff)
+	Net.after(self, secs, func():
+		for mat in _scorched:
+			(mat as BaseMaterial3D).albedo_color = _scorched[mat]
+			(mat as BaseMaterial3D).rim = 0.35
+		_scorched.clear())
+
+func _soot_puff() -> void:
+	if head == null or not is_inside_tree():
+		return
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	mi.mesh = sm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.25, 0.25, 0.25, 0.8)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.layers = layer
+	get_tree().current_scene.add_child(mi)
+	mi.global_position = head.global_position + Vector3(randf_range(-0.1, 0.1), 0.25, randf_range(-0.1, 0.1))
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_property(mi, "global_position", mi.global_position + Vector3(randf_range(-0.2, 0.2), 0.7, 0), 1.2)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.5, 1.2)
+	tw.tween_property(m, "albedo_color:a", 0.0, 1.2)
+	tw.chain().tween_callback(mi.queue_free)

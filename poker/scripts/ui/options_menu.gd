@@ -143,6 +143,7 @@ func _ready() -> void:
 			Settings.felt_color = i)
 	_choice(box, "Conversa dos bichos", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)
 	_choice(box, "Voz dos bichos", Settings.VOICE_MODES, Settings.bot_voice, func(i): Settings.bot_voice = i)
+	_choice(box, "Bichos boca-suja", ["Não", "Sim (palavrão)"], 1 if Settings.palavroes else 0, func(i): Settings.palavroes = i == 1)
 
 	visibility_changed.connect(_center)
 	_center.call_deferred()

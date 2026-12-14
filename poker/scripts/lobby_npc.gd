@@ -118,7 +118,7 @@ func say(text: String, secs: float) -> void:
 	Net.after(self, maxf(secs, 2.5), func():
 		if _say.text == my:
 			_say.visible = false)
-	Fala.speak(self, text, float(Chars.by_id(look).get("pitch", 1.0)), secs)
+	Fala.speak(self, text, float(Chars.by_id(look).get("pitch", 1.0)), secs, look, self)
 
 
 func busy() -> bool:
