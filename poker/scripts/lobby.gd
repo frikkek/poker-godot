@@ -1785,12 +1785,7 @@ func _fire() -> void:
 
 ## Efeito do tiro: clarão, BANG!, fumaça na boca do cano e um POF onde acertou.
 func _squash_bell(g: Node3D) -> void:
-	var bell := g.find_child("Sino", true, false) as Node3D
-	if bell == null:
-		return
-	var tw := bell.create_tween()
-	tw.tween_property(bell, "scale", Vector3(1.6, 0.6, 1.6), 0.05)   # boca do sino abre (eixo do cano = Y do cilindro)
-	tw.tween_property(bell, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	Pistola.fire_anim(g)   # tambor gira, cão bate
 
 
 func _gun_fx(from: Vector3, hit: Vector3, remote: bool) -> void:

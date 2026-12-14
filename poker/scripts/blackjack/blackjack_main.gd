@@ -3,6 +3,8 @@
 ## O host roda as regras (blackjack_game.gd) e manda a visão para todos (a carta virada da banca vai como "").
 extends Control
 
+const Moveis := preload("res://scripts/moveis.gd")
+const BichoFala := preload("res://scripts/bicho_fala.gd")
 const BJ := preload("res://scripts/blackjack/blackjack_game.gd")
 const CardArt := preload("res://scripts/poker/card_art.gd")
 const Cards := preload("res://scripts/poker/cards.gd")
@@ -17,8 +19,8 @@ const TABLE_Y := 0.76
 const RX := 1.5            # mesa oval: raio em x e em z
 const RZ := 1.05
 const CARD := Vector2(0.12, 0.168)
-const BOT_MIN := 0.7
-const BOT_MAX := 1.3
+const BOT_MIN := 1.6     # bicho "pensa" um pouco antes de jogar (nem rápido demais, nem lento)
+const BOT_MAX := 2.6
 const NEXT_ROUND := 5.0
 const OWN_LAYER := 2
 const SEAT_PREF := [1, 3, 0, 4]
@@ -217,6 +219,7 @@ func _remove_bot() -> void:
 
 
 func _start_match() -> void:
+	Net.after(self, 1.5, _greet)   # um bicho cumprimenta a mesa
 	order = []
 	var ns: Array = []
 	for s in SEATS:
@@ -317,9 +320,20 @@ func _do(gi: int, action: String, amount := 0) -> String:
 	return ""
 
 
+## Um bicho da mesa cumprimenta no começo da partida (com o sotaque dele).
+func _greet() -> void:
+	var bots: Array = []
+	for s in kinds.size():
+		if kinds[s] == "bot":
+			bots.append(s)
+	if not bots.is_empty():
+		_toon(bots.pick_random(), "greet")
+
+
 func _toon(seat: int, kind: String) -> void:
-	_toon_event(seat, kind, "")
-	Net.broadcast_toon(seat, kind, "")
+	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
+	_toon_event(seat, kind, text)
+	Net.broadcast_toon(seat, kind, text)
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -669,12 +683,14 @@ func _show_banner(text: String, won: bool) -> void:
 
 # ---------------------------------------------------------------- bichos e voz
 
-func _toon_event(seat: int, kind: String, _text: String) -> void:
+func _toon_event(seat: int, kind: String, text: String) -> void:
 	if seat < 0 or seat >= SEATS:
 		return
 	var t: Node3D = toons[seat]
 	if t != null and kind != "":
 		t.react(kind)
+	if t != null and text != "":
+		BichoFala.show(self, t, str(looks[seat]), text)
 
 
 func _on_my_voice(data: PackedByteArray) -> void:
@@ -840,7 +856,7 @@ func _build_table() -> void:
 	top.radial_segments = 64
 	var felt := MeshInstance3D.new()
 	felt.mesh = top
-	felt.material_override = _mat(Settings.FELT_COLORS[Settings.felt_color], 0.95)
+	felt.material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
 	felt.scale = Vector3(RX, 1, RZ)
 	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
 	world.add_child(felt)
@@ -854,15 +870,8 @@ func _build_table() -> void:
 	rm.scale = Vector3(RX, 1.4, RZ)
 	rm.position = Vector3(0, TABLE_Y, 0)
 	world.add_child(rm)
-	var base := CylinderMesh.new()
-	base.top_radius = 0.25
-	base.bottom_radius = 0.4
-	base.height = TABLE_Y - 0.04
-	var bm := MeshInstance3D.new()
-	bm.mesh = base
-	bm.material_override = _mat(Color(0.15, 0.07, 0.04))
-	bm.position = Vector3(0, (TABLE_Y - 0.04) / 2, 0)
-	world.add_child(bm)
+	Moveis.leather(rm)
+	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
 	var sign := Label3D.new()
 	sign.text = "BLACKJACK PAYS 3 TO 2\nDEALER STANDS ON 17"
 	sign.font = font
@@ -886,6 +895,8 @@ func _build_table() -> void:
 
 
 func _build_chair(seat: Node3D) -> void:
+	if Moveis.chair(seat):   # cadeira estofada do Blender
+		return
 	var c := Color(0.35, 0.05, 0.06)
 	_box(Vector3(0.45, 0.08, 0.45), c, Vector3(0, 0.45, 0), seat)
 	_box(Vector3(0.45, 0.55, 0.07), c, Vector3(0, 0.76, 0.22), seat)

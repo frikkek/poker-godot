@@ -9,44 +9,40 @@ signal track_changed(title: String)
 const EXTS := ["mp3", "ogg", "wav"]
 const TUBE_COLORS := [Color(1, 0.25, 0.2), Color(1, 0.75, 0.15), Color(0.2, 0.9, 0.5), Color(0.25, 0.6, 1), Color(0.85, 0.3, 1)]
 
-var tracks: Array[String] = []
-var index := -1
-var title := ""
-var player: AudioStreamPlayer3D
+## A música toca num tocador que fica na raiz do jogo e NÃO morre ao trocar de cena (salão ↔ mesas):
+## a música só continua. Cada jukebox 3D só mostra o disco, as luzes e o nome.
+static var _music: AudioStreamPlayer
+static var tracks: Array[String] = []
+static var index := -1
+static var title := ""
+var player: AudioStreamPlayer
 var record: Node3D
 var tubes: Array[StandardMaterial3D] = []
 var glow: OmniLight3D
 var label: Label3D
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
-static var _resume_index := -1     # a música continua de onde parou ao trocar de cena (salão ↔ mesa)
-static var _resume_pos := 0.0
 static var _cache := {}             # músicas já carregadas (não lê o arquivo de novo)
 var _beat := 0.0
 var _loading := -1                   # tarefa que está lendo a música em segundo plano
 var _loaded: AudioStream
-var _seek_to := 0.0
 var _t := 0.0
 
 
 func _ready() -> void:
 	_build()
-	player = AudioStreamPlayer3D.new()
-	player.bus = "Music"
-	player.unit_size = 25.0   # ouve bem em qualquer lugar da sala
-	player.max_db = 3.0
-	player.position = Vector3(0, 0.6, 0.2)
-	add_child(player)
-	player.finished.connect(next_track)
 	_setup_spectrum()
-	tracks = find_tracks()
-	if not tracks.is_empty():
-		if _resume_index >= 0 and _resume_index < tracks.size():
-			index = _resume_index - 1
-			_seek_to = _resume_pos
-			next_track()
-		else:
-			next_track()
-
+	if _music == null or not is_instance_valid(_music):
+		_music = AudioStreamPlayer.new()
+		_music.name = "MusicaJukebox"
+		_music.bus = "Music"
+		get_tree().root.add_child.call_deferred(_music)
+		tracks = find_tracks()
+	player = _music
+	player.finished.connect(next_track)
+	if title != "":
+		_set_title(title)
+	if not player.playing and not tracks.is_empty() and player.stream == null:
+		next_track.call_deferred()
 
 static func music_dirs() -> Array[String]:
 	var out: Array[String] = []
@@ -106,8 +102,7 @@ func _start(s: AudioStream) -> void:
 	_cache.clear()   # guarda só a atual (mp3 grande ocupa memória)
 	_cache[tracks[index]] = s
 	player.stream = s
-	player.play(_seek_to)
-	_seek_to = 0.0
+	player.play()
 
 
 static func _pretty(n: String) -> String:
@@ -379,11 +374,10 @@ func _build() -> void:
 	add_child(label)
 
 func _exit_tree() -> void:
-	if _loading != -1:   # não deixa a thread solta com a cena apagada
+	if player != null and player.finished.is_connected(next_track):
+		player.finished.disconnect(next_track)
+	if _loading != -1:   # não deixa a thread solta com a cena apagada; a música que carregou toca mesmo assim
 		WorkerThreadPool.wait_for_task_completion(_loading)
 		_loading = -1
-		_resume_index = index
-		_resume_pos = 0.0
-	if player != null and player.playing:
-		_resume_index = index
-		_resume_pos = player.get_playback_position()
+		if _loaded != null and player != null:
+			_start(_loaded)

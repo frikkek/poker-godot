@@ -4,6 +4,8 @@
 ## Você vê de trás da sua cabeça; as suas peças ficam na bandeja de baixo (clique para jogar).
 extends Control
 
+const Moveis := preload("res://scripts/moveis.gd")
+const BichoFala := preload("res://scripts/bicho_fala.gd")
 const Domino := preload("res://scripts/domino/domino_game.gd")
 const Art := preload("res://scripts/domino/domino_art.gd")
 const Toon := preload("res://scripts/toon.gd")
@@ -19,8 +21,8 @@ const TILE_L := 0.13        # peça deitada: comprimento, largura e altura
 const TILE_W := 0.065
 const TILE_H := 0.024
 const LIMIT := 0.56         # até onde a fila de peças vai antes de virar (zigue-zague)
-const BOT_MIN := 1.0
-const BOT_MAX := 1.8
+const BOT_MIN := 1.6     # bicho "pensa" um pouco antes de jogar
+const BOT_MAX := 2.8
 const NEXT_ROUND := 6.0
 const TARGET := 50
 const OWN_LAYER := 2
@@ -207,6 +209,7 @@ func _remove_bot() -> void:
 
 
 func _start_match() -> void:
+	Net.after(self, 1.5, _greet)   # um bicho cumprimenta a mesa
 	order = []
 	var ns: Array = []
 	for s in SEATS:
@@ -298,9 +301,20 @@ func _do(gi: int, action: String, k := 0, side := "R") -> String:
 	return ""
 
 
+## Um bicho da mesa cumprimenta no começo da partida (com o sotaque dele).
+func _greet() -> void:
+	var bots: Array = []
+	for s in kinds.size():
+		if kinds[s] == "bot":
+			bots.append(s)
+	if not bots.is_empty():
+		_toon(bots.pick_random(), "greet")
+
+
 func _toon(seat: int, kind: String) -> void:
-	_toon_event(seat, kind, "")
-	Net.broadcast_toon(seat, kind, "")
+	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
+	_toon_event(seat, kind, text)
+	Net.broadcast_toon(seat, kind, text)
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -764,10 +778,12 @@ func _show_end(won: bool, ps: Array, w: int) -> void:
 
 # ---------------------------------------------------------------- bichos
 
-func _toon_event(seat: int, kind: String, _text: String) -> void:
+func _toon_event(seat: int, kind: String, text: String) -> void:
 	var t: Node3D = toons[_v(seat)]
 	if t != null and kind != "":
 		t.react(kind)
+	if t != null and text != "":
+		BichoFala.show(self, t, str(looks[seat]), text)
 
 
 ## Sua voz: cliente manda para o host; o host manda para todos.
@@ -936,10 +952,13 @@ func _build_table() -> void:
 		_box(Vector3(0.08, 0.04, HALF * 2 + 0.16), wood.darkened(0.2), Vector3(sx * (HALF + 0.04), TABLE_Y + 0.01, 0))
 		_box(Vector3(HALF * 2 + 0.16, 0.04, 0.08), wood.darkened(0.2), Vector3(0, TABLE_Y + 0.01, sx * (HALF + 0.04)))
 		for sz in [-1.0, 1.0]:
-			_box(Vector3(0.08, TABLE_Y - 0.07, 0.08), wood.darkened(0.35), Vector3(sx * (HALF - 0.05), (TABLE_Y - 0.07) / 2, sz * (HALF - 0.05)))
+			if not Moveis.leg(world, TABLE_Y - 0.07, 0.16, Vector3(sx * (HALF - 0.06), 0, sz * (HALF - 0.06))):
+				_box(Vector3(0.08, TABLE_Y - 0.07, 0.08), wood.darkened(0.35), Vector3(sx * (HALF - 0.05), (TABLE_Y - 0.07) / 2, sz * (HALF - 0.05)))
 
 
 func _build_chair(seat: Node3D) -> void:
+	if Moveis.chair(seat):   # cadeira estofada do Blender
+		return
 	var c := Color(0.08, 0.06, 0.06)
 	_box(Vector3(0.45, 0.06, 0.45), c, Vector3(0, 0.45, 0), seat)
 	_box(Vector3(0.45, 0.6, 0.06), c, Vector3(0, 0.78, 0.22), seat)

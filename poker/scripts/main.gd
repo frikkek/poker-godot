@@ -5,6 +5,7 @@
 ## Controles: botões embaixo | botão direito + mouse = virar a cabeça | Esc = opções.
 extends Control
 
+const Moveis := preload("res://scripts/moveis.gd")
 const Cards := preload("res://scripts/poker/cards.gd")
 const HE := preload("res://scripts/poker/hand_evaluator.gd")
 const Table := preload("res://scripts/poker/table.gd")
@@ -1197,12 +1198,14 @@ func _build_table() -> void:
 	rail.radial_segments = 32
 	var r := _mesh(rail, Color(0.12, 0.07, 0.04), Vector3(0, TABLE_Y - 0.06, 0))
 	r.scale = Vector3(TABLE_A + 0.18, 1, TABLE_B + 0.18)
+	r.material_override = Moveis.Mat.wood(Color(0.3, 0.12, 0.05))
 	var felt := CylinderMesh.new()
 	felt.top_radius = 1.0
 	felt.bottom_radius = 1.0
 	felt.height = 0.02
 	felt.radial_segments = 32
 	var f := _mesh(felt, Settings.FELT_COLORS[Settings.felt_color], Vector3(0, TABLE_Y - 0.01, 0))
+	f.material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
 	felt_mesh = f
 	f.scale = Vector3(TABLE_A, 1, TABLE_B)
 	var pad := TorusMesh.new()
@@ -1212,18 +1215,19 @@ func _build_table() -> void:
 	pad.ring_segments = 8
 	var p := _mesh(pad, Color(0.05, 0.05, 0.05), Vector3(0, TABLE_Y, 0))
 	p.scale = Vector3(TABLE_A + 0.1, 0.35, TABLE_B + 0.1)
+	Moveis.leather(p, Color(0.08, 0.05, 0.04))
 	var line := TorusMesh.new()
 	line.inner_radius = 0.985
 	line.outer_radius = 1.0
 	line.rings = 48
 	var l := _mesh(line, Color(0.95, 0.85, 0.2), Vector3(0, TABLE_Y + 0.001, 0))
 	l.scale = Vector3(TABLE_A * 0.62, 0.05, TABLE_B * 0.55)
-	var leg := CylinderMesh.new()
-	leg.top_radius = 0.15
-	leg.bottom_radius = 0.35
-	leg.height = TABLE_Y - 0.06
-	leg.radial_segments = 8
-	_mesh(leg, Color(0.1, 0.06, 0.04), Vector3(0, (TABLE_Y - 0.06) / 2, 0))
+	if not Moveis.pedestal(world, TABLE_Y - 0.06, 1.0):   # pé torneado do Blender
+		var leg := CylinderMesh.new()
+		leg.top_radius = 0.15
+		leg.bottom_radius = 0.35
+		leg.height = TABLE_Y - 0.06
+		_mesh(leg, Color(0.1, 0.06, 0.04), Vector3(0, (TABLE_Y - 0.06) / 2, 0))
 
 
 func _build_deck_pile() -> void:
@@ -1234,6 +1238,8 @@ func _build_deck_pile() -> void:
 
 
 func _build_chair(seat: Node3D) -> void:
+	if Moveis.chair(seat):   # cadeira estofada do Blender
+		return
 	var black := Color(0.06, 0.06, 0.06)
 	_box(Vector3(0.45, 0.06, 0.45), black, Vector3(0, 0.45, 0), seat)
 	_box(Vector3(0.45, 0.6, 0.06), black, Vector3(0, 0.78, 0.22), seat)

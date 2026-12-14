@@ -181,6 +181,16 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.14.0 (2026-12-14) — vozes femininas, revólver, falas em todos os jogos, móveis do Blender
+- Falas: acentos consertados (o pipe do PowerShell 5 mandava "?" ao Piper; agora vai por arquivo via cmd) + lista de palavras reescritas (all-in, check, DJ...). Vó Cida e Madame Felina com voz feminina (Kokoro pf_dora, Apache 2.0; vozes/kokoro com venv). Falas agora em OGG (10 MB): gravar_falas.ps1 grava WAV em vozes/cache e converte (ferramentas/wav_para_ogg.py).
+- Tons: todos mais rápidos/agudos; leão e hipopótamo graves (Fala.VOICE_PITCH).
+- Revólver cartoon no Blender (tools/blender_revolver.py → revolver.glb): tambor gira e cão bate no tiro (Pistola.fire_anim).
+- Falas dos bichos em dominó, blackjack, roleta, Cartada e sinuca (scripts/bicho_fala.gd): host escolhe pelo tipo de reação, manda junto com Net.broadcast_toon; balão 3D na cena (filho do boneco não aparecia) + voz 3D. Um bicho cumprimenta no começo da partida.
+- Bichos mais lentos (1,5–3 s por jogada; sinuca estuda antes de mirar).
+- Móveis do Blender dentro dos jogos (scripts/moveis.gd; tools/blender_jogos.py → pe_mesa, perna, taco): cadeira estofada do salão, pé torneado, borda de couro e feltro com textura; sinuca com pernas torneadas e taco novo.
+- Jukebox: a música toca num AudioStreamPlayer na raiz (static), não reinicia ao trocar de cena.
+- Câmera 3ª pessoa: gira arrastando com botão direito ou do meio (pega antes da interface), Q/E ou setas.
+- Rede testada: mundo + amigo + mesa de poker + voz de teste (--fake-voice) nos dois sentidos. Corrigidos erros de clear_buffer da voz e RPC depois de desconectar.
 ## v0.13.0 (2026-12-14) — falas gravadas com vozes neurais livres
 - 689 falas gravadas (9 bichos × falas próprias + palavrões/papo gerais) com o Piper e as vozes pt-BR faber/cadu/jeff (CC0) e edresson (CC BY 4.0). Créditos em CREDITOS_VOZES.md.
 - ferramentas/gravar_falas.ps1 lê characters.gd e lobby_npc.gd e grava em poker/assets/vozes/<bicho>/<md5 12>.wav (só o que falta; apaga o que não existe mais). Rodar de novo ao mudar falas. vozes/ e poker/assets/vozes/ ficam fora do git (85 MB); o .exe leva tudo comprimido (QOA, importer_defaults wav compress/mode=2) → exe ~127 MB.
