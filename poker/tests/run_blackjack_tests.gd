@@ -78,7 +78,7 @@ func _init() -> void:
 	g4.players[0].chips = 900
 	g4.dealer = ["Tc", "8h"]
 	g4._finish()
-	check(g4.players[0].chips == 1000 and g4.players[0].result == "empate", "empate devolve a aposta")
+	check(g4.players[0].chips == 1000 and g4.players[0].result == "PUSH", "empate devolve a aposta")
 	var g5 := BJ.new(["P"], 1)
 	g5.place_bet(0, 100)
 	g5.phase = "play"

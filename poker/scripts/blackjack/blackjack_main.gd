@@ -304,9 +304,9 @@ func _do(gi: int, action: String, amount := 0) -> String:
 			var r: String = game.players[gj].result
 			if r == "BLACKJACK!":
 				_toon(order[gj], "win")
-			elif r == "ganhou":
+			elif r == "WIN":
 				_toon(order[gj], "raise")
-			elif r == "perdeu" and BJ.is_blackjack(game.dealer):
+			elif r == "LOSE" and BJ.is_blackjack(game.dealer):
 				_toon(order[gj], "shock")
 	return ""
 
@@ -521,7 +521,7 @@ func _update_hud() -> void:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 	if lobby:
 		info_title.text = "Blackjack  •  esperando jogadores"
-		log_label.text = "Chegue o mais perto de 21 sem passar.\nBanca compra até 17. Blackjack paga 3:2."
+		log_label.text = "Chegue o mais perto de 21 sem passar (Bust).\nDealer compra até 17. Blackjack paga 3:2."
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
 		hand_label.text = ""
 		bet_row.visible = false
@@ -531,7 +531,7 @@ func _update_hud() -> void:
 	var ps: Array = state.players
 	var my_gi := order.find(my_seat)
 	var phase: String = state.phase
-	info_title.text = "Rodada %d  •  Banca: %s" % [int(state.round_number), str(state.dealer_value) if not state.dealer.is_empty() else "—"]
+	info_title.text = "Rodada %d  •  Dealer: %s" % [int(state.round_number), str(state.dealer_value) if not state.dealer.is_empty() else "—"]
 	log_label.text = "\n".join(state.history)
 	for gi in ps.size():
 		var seat: int = order[gi]
@@ -548,18 +548,18 @@ func _update_hud() -> void:
 	if my_gi == -1:
 		return
 	var me: Dictionary = ps[my_gi]
-	hand_label.text = "Fichas: %d%s%s" % [int(me.chips), ("   •   Aposta: %d" % int(me.bet)) if int(me.bet) > 0 else "",
+	hand_label.text = "Fichas: %d%s%s" % [int(me.chips), ("   •   Bet: %d" % int(me.bet)) if int(me.bet) > 0 else "",
 		("   •   Sua mão: %d" % int(me.value)) if not me.hand.is_empty() else ""]
 	bet_row.visible = phase == "bet" and me.state == "bet"
 	var my_turn: bool = phase == "play" and int(state.to_act) == my_gi
 	act_row.visible = my_turn
 	btn_double.visible = my_turn and me.hand.size() == 2 and int(me.chips) >= int(me.bet)
 	bet_amount = clampi(bet_amount, BJ.MIN_BET, maxi(BJ.MIN_BET, int(me.chips)))
-	bet_btn.text = "Apostar %d ▶" % bet_amount
+	bet_btn.text = "Bet %d ▶" % bet_amount
 	status_label.add_theme_color_override("font_color", UITheme.INK)
 	match phase:
 		"bet":
-			status_label.text = "Escolha a aposta" if me.state == "bet" else "Esperando os outros apostarem..."
+			status_label.text = "Escolha a Bet" if me.state == "bet" else "Esperando os outros apostarem..."
 		"play":
 			if my_turn:
 				status_label.add_theme_color_override("font_color", UITheme.GOLD)
@@ -786,7 +786,7 @@ func _build_table() -> void:
 	bm.position = Vector3(0, (TABLE_Y - 0.04) / 2, 0)
 	world.add_child(bm)
 	var sign := Label3D.new()
-	sign.text = "BLACKJACK PAGA 3 PARA 2\nBanca para no 17"
+	sign.text = "BLACKJACK PAYS 3 TO 2\nDEALER STANDS ON 17"
 	sign.font = font
 	sign.font_size = 48
 	sign.pixel_size = 0.0018
@@ -934,20 +934,20 @@ func _build_hud() -> void:
 		bet_amount = BJ.MIN_BET
 		_update_hud())
 	bet_row.add_child(clear)
-	bet_btn = _button("Apostar ▶", UITheme.GREEN)
+	bet_btn = _button("Bet ▶", UITheme.GREEN)
 	bet_btn.custom_minimum_size = Vector2(170, 44)
 	bet_btn.pressed.connect(func(): _mine("bet", bet_amount))
 	bet_row.add_child(bet_btn)
 	act_row = HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 10)
 	rows.add_child(act_row)
-	var hit := _button("Pedir carta (H)", UITheme.GREEN)
+	var hit := _button("Hit (H)", UITheme.GREEN)
 	hit.custom_minimum_size = Vector2(170, 46)
 	hit.pressed.connect(func(): _mine("hit"))
-	var stand := _button("Parar (S)", UITheme.RED)
+	var stand := _button("Stand (S)", UITheme.RED)
 	stand.custom_minimum_size = Vector2(150, 46)
 	stand.pressed.connect(func(): _mine("stand"))
-	btn_double = _button("Dobrar (D)", UITheme.BLUE)
+	btn_double = _button("Double (D)", UITheme.BLUE)
 	btn_double.custom_minimum_size = Vector2(150, 46)
 	btn_double.pressed.connect(func(): _mine("double"))
 	for b in [hit, stand, btn_double]:

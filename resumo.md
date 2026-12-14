@@ -180,3 +180,7 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - main.gd: _observe() antes de cada jogada (bichos, amigos e você); bot.hand_finished() no fim da mão.
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
+
+## v0.10.1 (2026-12-14)
+- Sinuca estava injogável: a raiz Control (tela cheia) engolia o mouse (mouse_filter STOP) e cursor batia na borda. Agora mouse_filter IGNORE; mouse preso na câmera atrás da branca durante a sua vez; vista de cima (V) = taco aponta para o cursor; força enche em 1,3 s e para no máximo; botão direito/Esc cancela; A/D giram a mira. Teste com eventos reais: sinuca.tscn -- --shot f.png --play [--top].
+- Blackjack com os termos em inglês (Hit, Stand, Double, Bet, Bust, Push, Win, Lose, Dealer; placa BLACKJACK PAYS 3 TO 2 / DEALER STANDS ON 17), resto em português como no poker.
