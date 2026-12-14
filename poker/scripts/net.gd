@@ -15,6 +15,7 @@ signal action_requested(peer_id: int, action: String, amount: int)          # ho
 signal head_moved(peer_id: int, yaw: float, pitch: float, mouth: float)                  # host
 signal voice_from_peer(peer_id: int, data: PackedByteArray)               # host
 signal voice_received(seat: int, data: PackedByteArray)                     # todos
+signal toon_event(seat: int, kind: String, text: String)                   # cliente: bicho reagiu/falou
 signal rooms_changed(rooms: Array)               # menu: salas achadas na rede [{ip, name, players, port}]
 
 const DEFAULT_PORT := 7777
@@ -286,6 +287,17 @@ func _heads(heads: Dictionary) -> void:
 
 
 ## host → todos: rostos desenhados
+## Host: um bicho do clube reagiu (pulo, susto...) e/ou falou algo.
+func broadcast_toon(seat: int, kind: String, text: String) -> void:
+	if is_host():
+		_toon.rpc(seat, kind, text)
+
+
+@rpc("authority", "reliable")
+func _toon(seat: int, kind: String, text: String) -> void:
+	toon_event.emit(seat, kind, text)
+
+
 func broadcast_faces(faces: Dictionary) -> void:
 	_faces.rpc(faces)
 

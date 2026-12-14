@@ -125,6 +125,13 @@ func _ready() -> void:
 	_section(box, "Cartas")
 	_choice(box, "Skin", Settings.CARD_SKINS, Settings.card_skin, func(i): Settings.card_skin = i)
 	_choice(box, "Cor do verso", Settings.BACK_COLORS, Settings.back_color, func(i): Settings.back_color = i)
+	var felts: Array = []
+	for i in Settings.FELT_NAMES.size():
+		felts.append(Settings.FELT_NAMES[i] if Settings.felt_unlocked(i) else "🔒 vença %d torneio%s" % [i, "s" if i > 1 else ""])
+	_choice(box, "Cor da mesa", felts, Settings.felt_color, func(i):
+		if Settings.felt_unlocked(i):
+			Settings.felt_color = i)
+	_choice(box, "Conversa dos bichos", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)
 
 	visibility_changed.connect(_center)
 	_center.call_deferred()

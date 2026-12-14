@@ -15,6 +15,8 @@ const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const RetroShader := preload("res://shaders/retro.gdshader")
 const Sfx := preload("res://scripts/sfx.gd")
 const VoiceCodec := preload("res://scripts/voice_codec.gd")
+const Toon := preload("res://scripts/toon.gd")
+const Chars := preload("res://scripts/characters.gd")
 const TURN_TIME := 30.0   # segundos para jogar (só com amigos); depois passa ou desiste sozinho
 
 const SEATS := 8
@@ -28,6 +30,9 @@ const AUTO_NEXT := 9.0  # segundos até a próxima mão começar sozinha
 const BOARD_SCALE := 1.7   # cartas da mesa maiores que as da mão
 const CARD_UI := Vector2(84, 118)   # cartas na bandeja de baixo da tela
 const TRAY_H := 184.0
+# torneio contra o clube (modo solo): blinds sobem a cada HANDS_PER_LEVEL mãos
+const BLIND_LEVELS := [[5, 10], [10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200], [150, 300], [250, 500]]
+const HANDS_PER_LEVEL := 5
 
 const TABLE_A := 1.4    # meio-comprimento da mesa (eixo X)
 const TABLE_B := 0.8    # meia-largura da mesa (eixo Z)
@@ -58,6 +63,11 @@ var raise_row: HBoxContainer
 var raise_value: Label
 var _next_deadline := 0.0
 var _bot_street := -1
+var tournament := false
+var tournament_over := false
+var t_level := 0
+var felt_mesh: MeshInstance3D
+var end_panel: PanelContainer
 var log_label: Label
 var lobby_label: Label
 var dynamic_layer: Node3D     # fichas e botão do dealer (redesenhados a cada ação)
@@ -68,7 +78,8 @@ var body_nodes: Array = []
 var head_pivots: Array = []
 var name_tags: Array = []
 var face_quads: Array = []
-var mouths: Array = []
+var toons: Array = []        # por posição visual: boneco cartoon
+var looks: Array = []        # por cadeira: id do personagem (bots) ou "human"
 var voices: Array = []        # por posição visual: alto-falante 3D na cabeça (voz dos amigos)
 var players_panel: PanelContainer        # por posição visual: boca que abre com o microfone
 var _layer := 1
@@ -121,6 +132,10 @@ func _ready() -> void:
 	font = UITheme.body_font()
 	name_tags.resize(SEATS)
 	face_quads.resize(SEATS)
+	toons.resize(SEATS)
+	head_pivots.resize(SEATS)
+	looks.resize(SEATS)
+	looks.fill("human")
 	kinds.resize(SEATS)
 	kinds.fill("empty")
 	if Net.is_client():
@@ -158,6 +173,7 @@ func _ready() -> void:
 	match Net.mode:
 		Net.Mode.CLIENT:
 			Net.state_received.connect(_on_state)
+			Net.toon_event.connect(_toon_event)
 			Net.voice_received.connect(_play_voice)
 			Net.heads_received.connect(func(h): heads = h)
 			Net.faces_received.connect(_on_faces)
@@ -187,10 +203,12 @@ func _setup_host_table() -> void:
 		_connect_host_signals()
 		_after_change()
 	else:
-		for i in range(1, 5):
-			_add_bot()
+		tournament = true
+		for seat in [2, 3, 4, 5, 6]:   # os 5 bichos sentam de frente para você
+			_add_bot(seat)
 		lobby_label.text = ""
 		new_hand()
+		_toon_greet()
 
 
 func _connect_host_signals() -> void:
@@ -221,33 +239,61 @@ func _open_room() -> void:
 	if err != "":
 		lobby_label.text = "Não deu para abrir a sala: " + err
 		return
+	tournament = false   # com amigos vira jogo livre (quem quebra ganha fichas de novo)
 	_connect_host_signals()
 	_after_change()
 
 
-func _add_bot() -> void:
-	var seat: int = table.first_empty_seat()
+## Cadeira livre, preferindo as de frente para quem hospeda (aparecem melhor na tela).
+func _free_seat() -> int:
+	for s in [4, 3, 5, 2, 6, 1, 7]:
+		if kinds[s] == "empty":
+			return s
+	return -1
+
+
+## Senta um bicho do clube (o próximo que ainda não está na mesa).
+func _add_bot(seat := -1) -> void:
 	if seat == -1:
+		seat = _free_seat()
+	if seat == -1 or kinds[seat] != "empty":
 		return
-	var n := 1
-	for k in kinds:
-		if k == "bot":
-			n += 1
-	table.set_seat(seat, "Bot %d" % n, START_STACK)
+	var pick: Dictionary = Chars.LIST[0]
+	for c in Chars.LIST:
+		if not looks.has(c.id):
+			pick = c
+			break
+	table.set_seat(seat, pick.name, START_STACK)
 	kinds[seat] = "bot"
+	looks[seat] = pick.id
 
 
 func new_hand() -> void:
-	if table == null or not table.hand_over:
+	if table == null or not table.hand_over or tournament_over:
 		return
 	# quem saiu libera a cadeira; quem quebrou ganha fichas de novo (é só diversão)
+	# no torneio: bicho que quebrou sai da mesa
 	for i in SEATS:
 		if kinds[i] == "gone":
 			table.set_seat(i, "", 0)
 			kinds[i] = "empty"
+			looks[i] = "human"
 			faces.erase(i)
 		elif kinds[i] != "empty" and table.players[i].stack == 0:
-			table.players[i].stack = START_STACK
+			if tournament and kinds[i] == "bot":
+				table.set_seat(i, "", 0)
+				kinds[i] = "empty"
+			else:
+				table.players[i].stack = START_STACK
+	if tournament:
+		var lvl: int = mini(table.hand_number / HANDS_PER_LEVEL, BLIND_LEVELS.size() - 1)
+		if lvl != t_level:
+			t_level = lvl
+			table.history.append("Blinds subiram para %d/%d!" % BLIND_LEVELS[lvl])
+			lobby_label.text = "Blinds subiram: %d / %d" % BLIND_LEVELS[lvl]
+			get_tree().create_timer(3.0).timeout.connect(func(): lobby_label.text = "")
+		table.small_blind = BLIND_LEVELS[lvl][0]
+		table.big_blind = BLIND_LEVELS[lvl][1]
 	if not table.can_start_hand():
 		lobby_label.text = "Precisa de pelo menos 2 jogadores (amigos ou bots)."
 		return
@@ -263,15 +309,19 @@ func _after_change() -> void:
 	for id in peer_seat:
 		var snap: Dictionary = table.snapshot_for(peer_seat[id])
 		snap["kinds"] = kinds
+		snap["looks"] = looks
 		Net.send_state(id, snap)
 	state = table.snapshot_for(my_seat)
 	state["kinds"] = kinds
+	state["looks"] = looks
 	var seated := 0
 	for k in kinds:
 		if k != "empty" and k != "gone":
 			seated += 1
 	Net.room_players = seated
 	refresh()
+	if table.hand_over and table.hand_number > 0:
+		_toon_hand_end()
 	_run_bots()
 	if table.hand_over and table.hand_number > 0 and _auto_hand != table.hand_number:
 		_auto_hand = table.hand_number
@@ -294,13 +344,17 @@ func _run_bots() -> void:
 			if _bot_street != -1:
 				wait += STREET_PAUSE
 			_bot_street = table.street
+		if kinds[table.to_act] == "bot" and randf() < 0.35:
+			_toon(table.to_act, "think", "")
 		await get_tree().create_timer(wait).timeout
 		if table.hand_over:
 			break
 		var i: int = table.to_act
-		var d: Array = ["fold", 0] if kinds[i] == "gone" else bot.decide(table, i)
+		var d: Array = ["fold", 0] if kinds[i] == "gone" else bot.decide(table, i, Chars.by_id(str(looks[i])).get("style", {}))
 		if table.act(i, d[0], d[1]) != "":
 			table.act(i, "fold")
+			d[0] = "fold"
+		_after_action(i, d[0])
 		bots_running = false
 		_after_change()
 		bots_running = true
@@ -308,12 +362,13 @@ func _run_bots() -> void:
 
 
 func _on_peer_joined(id: int, name: String, face_png: PackedByteArray) -> void:
-	var seat: int = table.first_empty_seat()
+	var seat: int = _free_seat()
 	if seat == -1:
 		Net.send_reject(id, "a mesa está cheia")
 		return
 	table.set_seat(seat, name if name != "" else "Amigo", START_STACK)
 	kinds[seat] = "peer"
+	looks[seat] = "human"
 	peer_seat[id] = seat
 	faces[seat] = face_png
 	Net.send_welcome(id, seat)
@@ -333,6 +388,7 @@ func _on_peer_left(id: int) -> void:
 	if table.hand_over:
 		table.set_seat(seat, "", 0)
 		kinds[seat] = "empty"
+		looks[seat] = "human"
 		faces.erase(seat)
 	else:
 		kinds[seat] = "gone"   # desiste sozinho quando for a vez dele
@@ -343,6 +399,7 @@ func _on_action_requested(id: int, action: String, amount: int) -> void:
 	if not peer_seat.has(id) or peer_seat[id] != table.to_act:
 		return
 	if table.act(peer_seat[id], action, amount) == "":
+		_after_action(peer_seat[id], action)
 		_after_change()
 
 
@@ -352,6 +409,7 @@ func _on_state(snap: Dictionary) -> void:
 	var old_hand: int = state.get("hand_number", -1)
 	state = snap
 	kinds = snap.get("kinds", kinds)
+	looks = snap.get("looks", looks)
 	if snap.hand_number != old_hand:
 		_clear_cards()
 	if snap.hand_number > 0:
@@ -385,6 +443,7 @@ func _human(action: String, amount := 0) -> void:
 	if err != "":
 		log_label.text = "⚠ " + err
 		return
+	_after_action(my_seat, action)
 	_after_change()
 
 
@@ -404,6 +463,8 @@ func _process(delta: float) -> void:
 	head_pivots[0].rotation = Vector3(head_pitch, head_yaw, 0)
 	_tick_turn_timer()
 	_update_mouths(delta)
+	_update_bubbles()
+	_toon_idle()
 	if btn_next.visible:
 		var left := _next_deadline - Time.get_ticks_msec() / 1000.0
 		var base: String = "Começar mão ▶" if state.get("hand_number", 0) == 0 else "Próxima mão ▶"
@@ -435,7 +496,7 @@ func _process(delta: float) -> void:
 			var target := Vector3(0, TABLE_Y, 0)
 			if to_act >= 0 and to_act != seat:
 				target = seat_nodes[_v(to_act)].global_position + Vector3(0, 1.2, 0)
-			var local: Vector3 = seat_nodes[v].to_local(target) - pivot.position
+			var local: Vector3 = seat_nodes[v].to_local(target) - seat_nodes[v].to_local(pivot.global_position)
 			yaw = clamp(atan2(-local.x, -local.z), -1.3, 1.3)
 			pitch = clamp(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4)
 		pivot.rotation.y = lerp_angle(pivot.rotation.y, yaw, delta * 6.0)
@@ -477,6 +538,7 @@ func _on_settings_changed() -> void:
 	_clear_cards()
 	_apply_faces()
 	_apply_retro()
+	(felt_mesh.material_override as StandardMaterial3D).albedo_color = Settings.FELT_COLORS[Settings.felt_color]
 	refresh(false)
 
 
@@ -510,6 +572,10 @@ func refresh(animate := true) -> void:
 		var v := _v(seat)
 		var empty: bool = kinds[seat] == "empty"
 		body_nodes[v].visible = not empty
+		if v != 0 and _set_look(v, looks[seat] if kinds[seat] == "bot" else "human"):
+			_apply_faces()
+		if not state.hand_over and toons[v] != null and not toons[v].body.visible:
+			toons[v].revive()   # quebrou e ganhou fichas de novo
 		var angle := _seat_angle(v)
 		var tangent := Vector3(-sin(angle), 0, cos(angle)).normalized()
 		_place_chips(p.stack, _ellipse_point(angle, -0.12) + tangent * 0.22 + Vector3(0, TABLE_Y, 0), false)
@@ -627,6 +693,8 @@ func _update_hud() -> void:
 			pot += int(r.amount)
 	if state.hand_number > 0:
 		info_title.text = "Mão %d  •  %s" % [state.hand_number, Table.STREET_NAMES[state.street]]
+		if tournament:
+			info_title.text += "  •  Blinds %d/%d" % BLIND_LEVELS[t_level]
 	else:
 		info_title.text = "Esperando a primeira mão"
 	info_pot.text = "Pote  %d" % pot
@@ -839,6 +907,25 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		state = table.snapshot_for(my_seat)
 		state["kinds"] = kinds
 		refresh(false)
+	if args.has("--say"):   # teste: três bichos falam ao mesmo tempo
+		for _f in 10:
+			await get_tree().process_frame
+		for s in [2, 4, 6]:
+			if kinds[s] == "bot":
+				_toon_event(s, "", Chars.line(str(looks[s]), ["greet", "taunt", "idle"][s % 3]))
+	var ei := args.find("--end")   # teste: tela de fim de torneio
+	if ei != -1 and ei + 1 < args.size():
+		Settings.wins -= 1 if args[ei + 1] == "win" else 0
+		_end_tournament(args[ei + 1] == "win")
+		await get_tree().create_timer(0.6).timeout
+	var pi := args.find("--pose")   # teste: todos os bichos fazem uma reação
+	if pi != -1 and pi + 1 < args.size():
+		for _f in 20:
+			await get_tree().process_frame
+		for v in range(1, SEATS):
+			if toons[v] != null and toons[v].species() != "human":
+				toons[v].react(args[pi + 1])
+		await get_tree().create_timer(float(args[pi + 2]) if pi + 2 < args.size() else 0.3).timeout
 	for _f in 30:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
@@ -1037,7 +1124,8 @@ func _build_table() -> void:
 	felt.bottom_radius = 1.0
 	felt.height = 0.02
 	felt.radial_segments = 32
-	var f := _mesh(felt, Color(0.08, 0.38, 0.16), Vector3(0, TABLE_Y - 0.01, 0))
+	var f := _mesh(felt, Settings.FELT_COLORS[Settings.felt_color], Vector3(0, TABLE_Y - 0.01, 0))
+	felt_mesh = f
 	f.scale = Vector3(TABLE_A, 1, TABLE_B)
 	var pad := TorusMesh.new()
 	pad.inner_radius = 0.93
@@ -1074,53 +1162,14 @@ func _build_chair(seat: Node3D) -> void:
 	_limb(seat, Vector3(0, 0, 0), Vector3(0, 0.42, 0), 0.03, black)
 
 
-## Boneco palito sentado, olhando para a mesa (frente = -Z local). A cabeça gira no "pescoço".
+## Boneco cartoon sentado, olhando para a mesa (frente = -Z local).
 func _build_stickman(v: int, s: Node3D) -> void:
-	var hips := Vector3(0, 0.52, 0)
-	var neck := Vector3(0, 1.08, 0)
-	_limb(s, hips, neck)
-	for side in [-1, 1]:
-		var shoulder := Vector3(0.16 * side, 1.0, 0)
-		var elbow := Vector3(0.2 * side, 0.82, -0.2)
-		var hand := Vector3(0.07 * side, 0.9, -0.33)
-		_limb(s, neck, shoulder)
-		_limb(s, shoulder, elbow)
-		_limb(s, elbow, hand)
-		_limb(s, hips, Vector3(0.1 * side, 0.5, 0))
-		_limb(s, Vector3(0.1 * side, 0.5, 0), Vector3(0.1 * side, 0.5, -0.4))
-		_limb(s, Vector3(0.1 * side, 0.5, -0.4), Vector3(0.1 * side, 0.02, -0.42))
-	var pivot := Node3D.new()
-	pivot.position = Vector3(0, 1.1, 0)
-	s.add_child(pivot)
-	head_pivots.append(pivot)
-	var head := _sphere(0.12)
-	head.radial_segments = 10
-	head.rings = 6
-	_mesh(head, Color(0.95, 0.93, 0.85), Vector3(0, 0.12, 0), pivot)
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.2, 0.2)
-	var face := MeshInstance3D.new()
-	face.mesh = quad
-	face.position = Vector3(0, 0.12, -0.115)
-	face.rotation_degrees = Vector3(0, 180, 0)
-	face.layers = _layer
-	pivot.add_child(face)
-	face_quads[v] = face
-	# boca: oval escura na frente do rosto; altura = volume do microfone (0 = fechada, some)
-	var mq := SphereMesh.new()
-	mq.radius = 0.035
-	mq.height = 0.07
-	mq.radial_segments = 8
-	mq.rings = 4
-	var mouth := MeshInstance3D.new()
-	mouth.mesh = mq
-	mouth.material_override = _mat(Color(0.12, 0.02, 0.03))
-	mouth.position = Vector3(0, 0.075, -0.105)
-	mouth.scale = Vector3(1, 0.01, 0.35)
-	mouth.visible = false
-	mouth.layers = _layer
-	pivot.add_child(mouth)
-	mouths.append(mouth)
+	_set_look(v, "human")
+	if v == 0:   # a sua câmera fica num pivô fixo (não balança com a respiração do boneco)
+		var pivot := Node3D.new()
+		pivot.position = Vector3(0, 1.07, 0)
+		seat_nodes[v].add_child(pivot)
+		head_pivots[0] = pivot
 	var vp := AudioStreamPlayer3D.new()
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = VoiceCodec.RATE
@@ -1128,22 +1177,39 @@ func _build_stickman(v: int, s: Node3D) -> void:
 	vp.stream = gen
 	vp.bus = "Voice"
 	vp.unit_size = 2.5
-	vp.position = Vector3(0, 0.08, -0.1)
-	pivot.add_child(vp)
+	vp.position = Vector3(0, 1.3, -0.1)
+	seat_nodes[v].add_child(vp)
 	voices.append(vp)
 	if v != 0:
 		var tag := Label3D.new()
 		tag.font = font
 		tag.font_size = 64
-		tag.pixel_size = 0.0014
+		tag.pixel_size = 0.0012
 		tag.outline_size = 16
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		tag.no_depth_test = true
 		tag.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		tag.position = Vector3(0, 1.58, 0)
-		s.add_child(tag)
+		# nas pontas da mesa o nome fica na frente do boneco (senão sai da tela)
+		tag.position = Vector3(0, 1.82, 0) if v in [3, 4, 5] else Vector3(0, 1.05, -0.6)
+		seat_nodes[v].add_child(tag)
 		name_tags[v] = tag
 
+
+## Troca o boneco da posição visual "v" (bicho do clube ou humano). Devolve true se trocou.
+func _set_look(v: int, id: String) -> bool:
+	var old: Node3D = toons[v]
+	if old != null and str(old.look.get("id", "")) == id:
+		return false
+	if old != null:
+		old.queue_free()
+	var t := Toon.new()
+	t.setup(Chars.by_id(id), OWN_BODY_LAYER if v == 0 else 1)
+	body_nodes[v].add_child(t)
+	toons[v] = t
+	if v != 0:
+		head_pivots[v] = t.head
+	face_quads[v] = t.face_quad
+	return true
 
 ## Rosto de cada cadeira: o seu desenho, o dos amigos (recebido pela rede) ou o padrão dos bots.
 func _apply_faces() -> void:
@@ -1157,6 +1223,8 @@ func _apply_faces() -> void:
 				img = Settings.default_face()
 		else:
 			img = Settings.default_face()
+		if face_quads[_v(seat)] == null:   # bicho do clube: não tem rosto desenhado
+			continue
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = ImageTexture.create_from_image(img)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -1176,7 +1244,7 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.fov = 70
 	camera.near = 0.02
-	camera.position = Vector3(0, 0.13, -0.06)
+	camera.position = Vector3(0, 0.38, 0.6)   # um pouco atrás da cabeça: enxerga a mesa toda
 	camera.cull_mask = 0xFFFFF & ~OWN_BODY_LAYER
 	head_pivots[0].add_child(camera)
 	camera.current = true
@@ -1374,6 +1442,7 @@ func _build_hud() -> void:
 	add_child(sfx_player)
 	sounds = {"card": Sfx.card(), "chip": Sfx.chip(), "turn": Sfx.turn(), "win": Sfx.win(), "tick": Sfx.tick()}
 
+	_build_bubbles(layer)
 	options = OptionsMenu.new()
 	options.visible = false
 	layer.add_child(options)
@@ -1581,6 +1650,7 @@ func _tick_turn_timer() -> void:
 		var i: int = table.to_act
 		var la: Dictionary = table.legal_actions(i)
 		table.act(i, "check" if la.check else "fold")
+		_after_action(i, "check" if la.check else "fold")
 		table.history.append("%s demorou demais" % table.players[i].name)
 		_after_change()
 
@@ -1592,10 +1662,9 @@ func _update_mouths(delta: float) -> void:
 			level = Settings.mic_level
 		elif heads.has(seat) and heads[seat].size() > 2:
 			level = float(heads[seat][2])
-		var m: MeshInstance3D = mouths[_v(seat)]
-		var target: float = 0.01 + level * 0.9
-		m.scale.y = lerp(m.scale.y, target, clamp(delta * 18.0, 0.0, 1.0))
-		m.visible = m.scale.y > 0.06
+		var t: Node3D = toons[_v(seat)]
+		if t != null:
+			t.mic_level = level
 
 # ---------------------------------------------------------------- chat de voz
 
@@ -1691,3 +1760,292 @@ func _toggle_players_panel() -> void:
 	close.text = "Fechar (Tab)"
 	close.pressed.connect(_toggle_players_panel)
 	box.add_child(close)
+
+# ---------------------------------------------------------------- bichos do clube: falas e reações
+
+const SAY_CHANCE := {"allin": 0.9, "raise": 0.5, "fold": 0.3, "call": 0.2, "check": 0.12}
+
+var bubbles: Array = []       # por posição visual: balão de fala (2D)
+var _bubble_until: Array = []
+var _blip_player: AudioStreamPlayer
+var _toon_hand := -1
+var _idle_said := ""
+
+
+func _talk_mult() -> float:
+	return [0.0, 0.55, 1.0][clampi(Settings.talk_level, 0, 2)]
+
+
+func _build_bubbles(layer: CanvasLayer) -> void:
+	_blip_player = AudioStreamPlayer.new()
+	_blip_player.bus = "SFX"
+	_blip_player.max_polyphony = 4
+	add_child(_blip_player)
+	for v in SEATS:
+		var p := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 0.98, 0.92)
+		sb.border_color = Color(0.08, 0.06, 0.06)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 8
+		p.add_theme_stylebox_override("panel", sb)
+		var l := Label.new()
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_color_override("font_color", Color(0.1, 0.07, 0.07))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		p.add_child(l)
+		p.visible = false
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(p)
+		bubbles.append(p)
+		_bubble_until.append(0.0)
+
+
+## Posiciona os balões em cima da cabeça de quem fala.
+func _update_bubbles() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	for v in bubbles.size():
+		var p: PanelContainer = bubbles[v]
+		if not p.visible:
+			continue
+		if now > _bubble_until[v] or toons[v] == null:
+			p.visible = false
+			continue
+		var head_pos: Vector3 = toons[v].head.global_position + Vector3(0, 0.42, 0)
+		if camera.is_position_behind(head_pos):
+			p.modulate.a = 0.0
+			continue
+		p.modulate.a = 1.0
+		var sp: Vector2 = camera.unproject_position(head_pos) * view3d.scale.x
+		var vr := get_viewport_rect().size
+		p.position = Vector2(clampf(sp.x - p.size.x / 2, 8, vr.x - p.size.x - 8), clampf(sp.y - p.size.y, 8, vr.y - TRAY_H - p.size.y))
+
+
+## Mostra uma reação/fala (todo mundo chama isto; o host também manda para os amigos).
+func _toon_event(seat: int, kind: String, text: String) -> void:
+	if seat < 0 or seat >= SEATS:
+		return
+	var v := _v(seat)
+	var t: Node3D = toons[v]
+	if t == null:
+		return
+	if kind != "":
+		t.react(kind)
+	if text == "" or v >= bubbles.size():
+		return
+	var p: PanelContainer = bubbles[v]
+	var l: Label = p.get_child(0)
+	l.text = _wrap(text, 26)
+	p.size = Vector2.ZERO
+	p.reset_size()
+	p.visible = true
+	var secs := clampf(1.6 + text.length() * 0.055, 2.0, 4.5)
+	_bubble_until[v] = Time.get_ticks_msec() / 1000.0 + secs
+	p.pivot_offset = Vector2(p.size.x / 2, p.size.y)
+	p.scale = Vector2(0.3, 0.3)
+	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(p, "scale", Vector2.ONE, 0.22)
+	var syll := clampi(text.length() / 4, 2, 10)
+	t.talk(syll * 0.11)
+	var pitch: float = Chars.by_id(str(looks[seat])).get("pitch", 1.0)
+	for k in syll:
+		get_tree().create_timer(k * 0.11).timeout.connect(func():
+			_blip_player.stream = Sfx.blip(pitch)
+			_blip_player.play())
+
+
+## Host/solo: decide a fala (pela "conversa dos bichos") e manda para todos.
+func _toon(seat: int, kind: String, event: String, chance := 1.0) -> void:
+	if table == null or kinds[seat] != "bot":
+		return
+	var text := ""
+	if event != "" and randf() < chance * _talk_mult():
+		text = Chars.line(str(looks[seat]), event)
+	if kind == "" and text == "":
+		return
+	_toon_event(seat, kind, text)
+	Net.broadcast_toon(seat, kind, text)
+
+
+func _random_bot(except_seat := -1) -> int:
+	var opts: Array = []
+	for i in SEATS:
+		if kinds[i] == "bot" and i != except_seat and table.players[i].stack > 0:
+			opts.append(i)
+	return -1 if opts.is_empty() else int(opts[randi() % opts.size()])
+
+
+## Depois de qualquer jogada (bot, você, amigo): reações dos bichos.
+func _after_action(seat: int, action: String) -> void:
+	if table == null:
+		return
+	var p: Dictionary = table.players[seat]
+	var kind := action
+	if action != "fold" and p.stack == 0:
+		kind = "allin"
+	if kinds[seat] == "bot":
+		_toon(seat, kind, kind, SAY_CHANCE.get(kind, 0.2))
+	elif kind == "raise" or kind == "allin":
+		var b := _random_bot()
+		if b != -1:
+			_toon(b, "", "taunt", 0.5)
+	if kind == "allin":   # todo mundo leva um susto
+		var talker := _random_bot(seat)
+		for i in SEATS:
+			if kinds[i] == "bot" and i != seat and not table.players[i].folded:
+				_toon(i, "shock", "shock" if i == talker else "", 0.6)
+
+
+## Fim da mão: quem ganhou comemora, quem perdeu muito solta fumaça, quem quebrou vê estrelas.
+func _toon_hand_end() -> void:
+	if table == null or _toon_hand == table.hand_number:
+		return
+	_toon_hand = table.hand_number
+	var winners := {}
+	for r in table.results:
+		for w in r.winners:
+			winners[int(w)] = true
+	for i in SEATS:
+		if kinds[i] != "bot":
+			continue
+		var p: Dictionary = table.players[i]
+		if winners.has(i):
+			_toon(i, "win", "win", 0.8)
+		elif p.stack == 0:
+			_toon(i, "bust", "bust", 1.0)
+			if tournament and winners.has(my_seat):
+				_win_item(i)
+		elif not p.folded and int(p.total) >= 60:
+			_toon(i, "lose", "lose", 0.6)
+	if tournament and not tournament_over:
+		var alive := 0
+		for i in SEATS:
+			if kinds[i] == "bot" and table.players[i].stack > 0:
+				alive += 1
+		if table.players[my_seat].stack == 0:
+			tournament_over = true
+			get_tree().create_timer(3.0).timeout.connect(func(): _end_tournament(false))
+		elif alive == 0:
+			tournament_over = true
+			get_tree().create_timer(3.5).timeout.connect(func(): _end_tournament(true))
+
+
+## Cumprimentos no começo e conversa fiada enquanto você pensa.
+func _toon_greet() -> void:
+	var said := 0
+	for i in SEATS:
+		if kinds[i] == "bot" and said < 2 and randf() < 0.6:
+			said += 1
+			var seat := i
+			get_tree().create_timer(0.8 + said * 1.6).timeout.connect(func(): _toon(seat, "", "greet", 1.0))
+
+
+func _toon_idle() -> void:
+	if table == null or state.is_empty() or state.hand_over or state.to_act != my_seat:
+		return
+	var key := "%d/%d" % [state.hand_number, state.history.size()]
+	if key == _idle_said or Time.get_ticks_msec() / 1000.0 - _turn_started < 9.0:
+		return
+	_idle_said = key
+	var b := _random_bot()
+	if b != -1:
+		_toon(b, "think", "idle", 0.7)
+
+## Quebra o texto em linhas de até "n" letras (sem cortar palavras).
+func _wrap(text: String, n: int) -> String:
+	var lines: Array[String] = []
+	var cur := ""
+	for w in text.split(" "):
+		if cur != "" and cur.length() + 1 + w.length() > n:
+			lines.append(cur)
+			cur = w
+		else:
+			cur = w if cur == "" else cur + " " + w
+	if cur != "":
+		lines.append(cur)
+	return "\n".join(lines)
+
+# ---------------------------------------------------------------- torneio
+
+## Você quebrou um bicho: ele tinha apostado o item pessoal, que vai para a sua estante de troféus.
+func _win_item(seat: int) -> void:
+	var c := Chars.by_id(str(looks[seat]))
+	var item := "%s (%s)" % [c.get("item", "um troco"), c.get("name", "?")]
+	if not Settings.trophies.has(item):
+		Settings.trophies.append(item)
+		Settings.save_settings()
+	table.history.append("Você ganhou %s!" % item)
+	get_tree().create_timer(2.6).timeout.connect(func():
+		lobby_label.text = "🏆 Troféu novo: %s" % item
+		_play("win"))
+	get_tree().create_timer(6.0).timeout.connect(func():
+		if lobby_label.text.begins_with("🏆"):
+			lobby_label.text = "")
+
+
+func _end_tournament(won: bool) -> void:
+	btn_next.visible = false
+	var lines: Array[String] = []
+	if won:
+		Settings.wins += 1
+		Settings.save_settings()
+		lines.append("Você limpou a mesa do clube em %d mãos!" % table.hand_number)
+		if Settings.wins < Settings.FELT_NAMES.size():
+			lines.append("Mesa nova liberada nas Opções: %s" % Settings.FELT_NAMES[Settings.wins])
+		_play("win")
+	else:
+		lines.append("Os bichos levaram todas as suas fichas.")
+		var leader := -1
+		for i in SEATS:
+			if kinds[i] == "bot" and (leader == -1 or table.players[i].stack > table.players[leader].stack):
+				leader = i
+		if leader != -1:
+			_toon(leader, "win", "win", 1.0)
+	lines.append("Torneios vencidos: %d   •   Troféus: %d" % [Settings.wins, Settings.trophies.size()])
+	end_panel = PanelContainer.new()
+	end_panel.set_anchors_preset(Control.PRESET_CENTER)
+	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	end_panel.position.y -= 60
+	var esb := _hud_box(Color(0.07, 0.05, 0.06, 0.97))
+	esb.border_color = UITheme.GOLD
+	esb.set_border_width_all(3)
+	esb.content_margin_left = 40
+	esb.content_margin_right = 40
+	esb.content_margin_top = 24
+	esb.content_margin_bottom = 24
+	end_panel.add_theme_stylebox_override("panel", esb)
+	options.get_parent().add_child(end_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	end_panel.add_child(box)
+	var title := Label.new()
+	title.text = "CAMPEÃO DO CLUBE!" if won else "Você quebrou!"
+	title.add_theme_font_override("font", UITheme.title_font())
+	title.add_theme_font_size_override("font_size", 48)
+	title.add_theme_color_override("font_color", UITheme.GOLD if won else UITheme.RED)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var body := Label.new()
+	body.text = "\n".join(lines)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(body)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var again := _action_button("Novo torneio", func(): get_tree().reload_current_scene())
+	again.custom_minimum_size = Vector2(200, 50)
+	_color_button(again, UITheme.GREEN)
+	row.add_child(again)
+	var menu := _action_button("Menu", _leave_to_menu)
+	menu.custom_minimum_size = Vector2(140, 50)
+	row.add_child(menu)
+	end_panel.pivot_offset = end_panel.size / 2
+	end_panel.scale = Vector2(0.4, 0.4)
+	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(end_panel, "scale", Vector2.ONE, 0.35)

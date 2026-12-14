@@ -31,6 +31,18 @@ var output_device := "Default"   # fone/caixa de som
 var input_device := "Default"    # microfone
 var mic_gain := 1.0              # 1 = normal; até 3 = 300%
 var mic_mouth := true      # a boca do seu boneco mexe com o microfone
+const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
+var talk_level := 1        # quanto os bichos do clube falam
+# torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
+const FELT_NAMES := ["Verde clássico", "Vermelho cassino", "Azul noturno", "Roxo do clube"]
+const FELT_COLORS := [Color(0.08, 0.38, 0.16), Color(0.5, 0.08, 0.1), Color(0.08, 0.2, 0.45), Color(0.3, 0.1, 0.42)]
+var felt_color := 0
+var wins := 0
+var trophies: Array = []   # textos: "a dentadura de ouro (Vó Cida)"
+
+
+func felt_unlocked(i: int) -> bool:
+	return i <= wins
 signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
 var voice_chat := true     # mandar a sua voz para a mesa
 var player_volumes := {}   # nome do jogador → volume dele para VOCÊ (0..2); é só no seu PC
@@ -106,6 +118,10 @@ func load_settings() -> void:
 	mouse_sensitivity = cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
+	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	felt_color = cfg.get_value("game", "felt_color", felt_color)
+	wins = cfg.get_value("club", "wins", wins)
+	trophies = cfg.get_value("club", "trophies", trophies)
 	output_device = cfg.get_value("audio", "output_device", output_device)
 	input_device = cfg.get_value("audio", "input_device", input_device)
 	mic_gain = cfg.get_value("audio", "mic_gain", mic_gain)
@@ -131,6 +147,10 @@ func save_settings() -> void:
 	cfg.set_value("controls", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
+	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("game", "felt_color", felt_color)
+	cfg.set_value("club", "wins", wins)
+	cfg.set_value("club", "trophies", trophies)
 	cfg.set_value("audio", "output_device", output_device)
 	cfg.set_value("audio", "input_device", input_device)
 	cfg.set_value("audio", "mic_gain", mic_gain)

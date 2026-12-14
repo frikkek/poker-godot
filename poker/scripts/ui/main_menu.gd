@@ -95,7 +95,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	main_box.add_child(row)
-	for pair in [["Opções", func():
+	for pair in [["Troféus", _show_trophies], ["Opções", func():
 			main_box.visible = false
 			options.visible = true], ["Sair", func(): get_tree().quit()]]:
 		var b := Button.new()
@@ -225,3 +225,28 @@ func _button(text: String, on_press: Callable) -> Button:
 	UITheme.add_juice(b)
 	main_box.add_child(b)
 	return b
+
+
+## Estante de troféus: itens que você ganhou quebrando os bichos do clube.
+func _show_trophies() -> void:
+	var d := AcceptDialog.new()
+	d.title = "Troféus do clube"
+	d.ok_button_text = "Fechar"
+	var lines: Array[String] = ["Torneios vencidos: %d" % Settings.wins, ""]
+	if Settings.trophies.is_empty():
+		lines.append("Nenhum troféu ainda.")
+		lines.append("Quebre um bicho no torneio para ganhar o item que ele apostou!")
+	else:
+		for tr in Settings.trophies:
+			lines.append("🏆  " + str(tr))
+	lines.append("")
+	var unlocked: Array[String] = []
+	for i in Settings.FELT_NAMES.size():
+		if Settings.felt_unlocked(i):
+			unlocked.append(Settings.FELT_NAMES[i])
+	lines.append("Mesas liberadas: " + ", ".join(unlocked))
+	d.dialog_text = "\n".join(lines)
+	add_child(d)
+	d.popup_centered(Vector2i(520, 0))
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
