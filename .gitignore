@@ -23,3 +23,5 @@ __pycache__/
 # referências de terceiros que não podem ir para o repositório público
 /referencias/privado/
 /sons/
+
+/vozes/
