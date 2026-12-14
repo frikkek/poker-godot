@@ -2,6 +2,8 @@
 ## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda cartada_game.gd e manda a cada um só a própria mão.
 extends Control
 
+const Moveis := preload("res://scripts/moveis.gd")
+const BichoFala := preload("res://scripts/bicho_fala.gd")
 const CG := preload("res://scripts/cartada/cartada_game.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -208,6 +210,7 @@ func _remove_bot() -> void:
 
 
 func _start_match() -> void:
+	Net.after(self, 1.5, _greet)   # um bicho cumprimenta a mesa
 	order = []
 	var ns: Array = []
 	for s in SEATS:   # ordem da mesa (sentido horário)
@@ -259,7 +262,7 @@ func _run_bots() -> void:
 		return
 	_bots_running = true
 	while game != null and game.phase == "play" and kinds[order[game.turn]] == "bot":
-		await get_tree().create_timer(randf_range(0.8, 1.4)).timeout
+		await get_tree().create_timer(randf_range(1.4, 2.5)).timeout   # bicho olha as cartas antes de jogar
 		if game == null or game.phase != "play" or kinds[order[game.turn]] != "bot":
 			break
 		var gi: int = game.turn
@@ -296,9 +299,20 @@ func _do(gi: int, action: String, code := "", pick := "") -> String:
 	return ""
 
 
+## Um bicho da mesa cumprimenta no começo da partida (com o sotaque dele).
+func _greet() -> void:
+	var bots: Array = []
+	for s in kinds.size():
+		if kinds[s] == "bot":
+			bots.append(s)
+	if not bots.is_empty():
+		_toon(bots.pick_random(), "greet")
+
+
 func _toon(seat: int, kind: String) -> void:
-	_toon_event(seat, kind, "")
-	Net.broadcast_toon(seat, kind, "")
+	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
+	_toon_event(seat, kind, text)
+	Net.broadcast_toon(seat, kind, text)
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -636,12 +650,14 @@ func _show_banner(text: String, won: bool) -> void:
 
 # ---------------------------------------------------------------- bichos e voz
 
-func _toon_event(seat: int, kind: String, _text: String) -> void:
+func _toon_event(seat: int, kind: String, text: String) -> void:
 	if seat < 0 or seat >= SEATS:
 		return
 	var t: Node3D = toons[seat]
 	if t != null and kind != "":
 		t.react(kind)
+	if t != null and text != "":
+		BichoFala.show(self, t, str(looks[seat]), text)
 
 
 func _on_my_voice(data: PackedByteArray) -> void:
@@ -826,15 +842,8 @@ func _build_table() -> void:
 	rm.scale = Vector3(1, 1.4, 1)
 	rm.position = Vector3(0, TABLE_Y, 0)
 	world.add_child(rm)
-	var base := CylinderMesh.new()
-	base.top_radius = 0.25
-	base.bottom_radius = 0.45
-	base.height = TABLE_Y - 0.04
-	var bm := MeshInstance3D.new()
-	bm.mesh = base
-	bm.material_override = _mat(Color(0.15, 0.07, 0.04))
-	bm.position = Vector3(0, (TABLE_Y - 0.04) / 2, 0)
-	world.add_child(bm)
+	Moveis.leather(rm)
+	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
 	# anel em volta do monte: mostra a cor que vale e gira no sentido do jogo
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.4
@@ -861,6 +870,8 @@ func _build_table() -> void:
 
 
 func _build_chair(seat: Node3D) -> void:
+	if Moveis.chair(seat):   # cadeira estofada do Blender
+		return
 	var c := Color(0.3, 0.1, 0.35)
 	_box(Vector3(0.45, 0.08, 0.45), c, Vector3(0, 0.45, 0), seat)
 	_box(Vector3(0.45, 0.55, 0.07), c, Vector3(0, 0.76, 0.22), seat)
@@ -1102,6 +1113,11 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		_after_change()
 	if args.has("--third"):
 		_toggle_view()
+	if args.has("--falar"):   # teste: um bicho fala (balão + voz)
+		for s in kinds.size():
+			if kinds[s] == "bot" and str(looks[s]) == "tartaruga":
+				_toon_event(s, "win", Chars.line(str(looks[s]), "win"))
+				break
 	for _f in (150 if Net.is_client() else 40):
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)

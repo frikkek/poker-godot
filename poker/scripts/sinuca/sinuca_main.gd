@@ -4,6 +4,8 @@
 ## o host valida a tacada, todo mundo anima igual e o host manda as posições finais.
 extends Control
 
+const Moveis := preload("res://scripts/moveis.gd")
+const BichoFala := preload("res://scripts/bicho_fala.gd")
 const SG := preload("res://scripts/sinuca/sinuca_game.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -200,6 +202,7 @@ func _remove_bot() -> void:
 
 
 func _start_match() -> void:
+	Net.after(self, 1.5, _greet)   # um bicho cumprimenta a mesa
 	order = []
 	var ns: Array = []
 	for s in SEATS:
@@ -253,11 +256,16 @@ func _run_bot() -> void:
 	_bot_busy = true
 	var gi: int = game.turn
 	var shot: Array = game.bot_shot(gi)
+	await get_tree().create_timer(randf_range(0.9, 1.7)).timeout   # bicho estuda a mesa antes de mirar
+	if game == null or game.phase != "aim" or game.turn != gi:
+		_bot_busy = false
+		return
 	var tw := create_tween()
 	var from := aim
 	var to: float = from + wrapf(float(shot[0]) - from, -PI, PI)
-	tw.tween_method(func(a: float): aim = a, from, to, 1.2).set_trans(Tween.TRANS_SINE)
-	tw.tween_method(func(p: float): power = p, 0.0, float(shot[1]), 0.6)
+	tw.tween_method(func(a: float): aim = a, from, to, 1.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(0.35)
+	tw.tween_method(func(p: float): power = p, 0.0, float(shot[1]), 0.9)
 	await tw.finished
 	_bot_busy = false
 	if game == null or game.phase != "aim" or game.turn != gi:
@@ -273,9 +281,20 @@ func _do(gi: int, angle: float, pw: float) -> String:
 	return err
 
 
+## Um bicho da mesa cumprimenta no começo da partida (com o sotaque dele).
+func _greet() -> void:
+	var bots: Array = []
+	for s in kinds.size():
+		if kinds[s] == "bot":
+			bots.append(s)
+	if not bots.is_empty():
+		_toon(bots.pick_random(), "greet")
+
+
 func _toon(seat: int, kind: String) -> void:
-	_toon_event(seat, kind, "")
-	Net.broadcast_toon(seat, kind, "")
+	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
+	_toon_event(seat, kind, text)
+	Net.broadcast_toon(seat, kind, text)
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -666,12 +685,14 @@ func _first_contact(from: Vector2, d: Vector2) -> Vector2:
 
 # ---------------------------------------------------------------- bichos e voz
 
-func _toon_event(seat: int, kind: String, _text: String) -> void:
+func _toon_event(seat: int, kind: String, text: String) -> void:
 	if seat < 0 or seat >= SEATS:
 		return
 	var t: Node3D = toons[seat]
 	if t != null and kind != "":
 		t.react(kind)
+	if t != null and text != "":
+		BichoFala.show(self, t, str(looks[seat]), text)
 
 
 func _on_my_voice(data: PackedByteArray) -> void:
@@ -831,6 +852,12 @@ func _build_room() -> void:
 	_box(Vector3(0.1, 3.2, 8), wall, Vector3(4.2, 1.6, 0))
 	# suporte de tacos na parede
 	for k in 6:
+		var rack := Moveis.model("taco")   # tacos do Blender em pé na parede
+		if rack != null:
+			rack.rotation = Vector3(-PI / 2, 0, 0.04)
+			rack.position = Vector3(-1.0 + k * 0.12, 0.13, -3.9)
+			world.add_child(rack)
+			continue
 		var stick := _box(Vector3(0.025, 1.4, 0.025), Color(0.6, 0.42, 0.22), Vector3(-1.0 + k * 0.12, 0.85, -3.9))
 		stick.rotation.z = 0.04
 	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
@@ -860,7 +887,8 @@ func _build_table() -> void:
 	_box(Vector3(w + 0.2, 0.22, h + 0.2), wood.darkened(0.2), Vector3(0, TABLE_Y - 0.14, 0), 0.5)
 	for x in [-w / 2 + 0.1, w / 2 - 0.1]:
 		for z in [-h / 2 + 0.08, h / 2 - 0.08]:
-			_box(Vector3(0.14, TABLE_Y - 0.25, 0.14), wood.darkened(0.3), Vector3(x, (TABLE_Y - 0.25) / 2, z), 0.5)
+			if not Moveis.leg(world, TABLE_Y - 0.25, 0.26, Vector3(x, 0, z)):
+				_box(Vector3(0.14, TABLE_Y - 0.25, 0.14), wood.darkened(0.3), Vector3(x, (TABLE_Y - 0.25) / 2, z), 0.5)
 	# caçapas: buracos pretos
 	for pk in SG.pockets():
 		var c := CylinderMesh.new()
@@ -886,6 +914,9 @@ func _build_table() -> void:
 	# taco, linha-guia e bola fantasma
 	cue = Node3D.new()
 	world.add_child(cue)
+	var cue_model := Moveis.model("taco")   # taco do Blender: ponta na origem, cabo para +Z
+	if cue_model != null:
+		cue.add_child(cue_model)
 	var stick := CylinderMesh.new()
 	stick.top_radius = 0.006
 	stick.bottom_radius = 0.014
@@ -896,7 +927,8 @@ func _build_table() -> void:
 	sm.material_override = cm
 	sm.rotation.x = -PI / 2
 	sm.position = Vector3(0, 0, 0.725)  # a ponta fica na origem (olhando para -Z)
-	cue.add_child(sm)
+	if cue_model == null:
+		cue.add_child(sm)
 	var tip := CylinderMesh.new()
 	tip.top_radius = 0.0062
 	tip.bottom_radius = 0.0062
@@ -906,7 +938,8 @@ func _build_table() -> void:
 	tm.material_override = _mat(Color(0.2, 0.4, 0.8), 0.6)
 	tm.rotation.x = -PI / 2
 	tm.position = Vector3(0, 0, 0.004)
-	cue.add_child(tm)
+	if cue_model == null:
+		cue.add_child(tm)
 	var gl := BoxMesh.new()
 	gl.size = Vector3(0.004, 0.001, 1.0)
 	guide = MeshInstance3D.new()

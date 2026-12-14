@@ -1,5 +1,5 @@
 ## Câmera em terceira pessoa: gira em volta da mesa.
-## Botão direito + arrastar = girar; roda do mouse = aproximar/afastar; setas ← → também giram.
+## Botão direito (ou do meio) + arrastar = girar; roda do mouse = aproximar/afastar; setas ← → ou Q/E também giram.
 extends Node3D
 
 var camera: Camera3D
@@ -19,14 +19,20 @@ func _ready() -> void:
 	_apply()
 
 
-func handle(event: InputEvent) -> bool:
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+## Girar: arrastar com o botão direito ou do meio (pega antes da interface, então funciona em cima do HUD).
+func _input(event: InputEvent) -> void:
+	if camera == null or not camera.current or not (event is InputEventMouseMotion):
+		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		var k := 0.002 + Settings.mouse_sensitivity * 0.008
 		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
 		yaw -= event.relative.x * k
 		pitch = clampf(pitch - dy * k, -1.45, -0.15)
 		auto_spin = false
-		return true
+		get_viewport().set_input_as_handled()
+
+
+func handle(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			dist = maxf(min_dist, dist - 0.25)
@@ -40,9 +46,9 @@ func handle(event: InputEvent) -> bool:
 func _process(delta: float) -> void:
 	if not camera.current:
 		return
-	if Input.is_key_pressed(KEY_LEFT):
+	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q):
 		yaw += delta * 1.5
-	if Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E):
 		yaw -= delta * 1.5
 	if auto_spin:
 		yaw += delta * 0.15

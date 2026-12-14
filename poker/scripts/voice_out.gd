@@ -37,7 +37,7 @@ func push(data: PackedByteArray, volume: float) -> void:
 	level = maxf(level, clampf(peak * 3.0, 0.0, 1.0))
 	last_heard = Time.get_ticks_msec() / 1000.0
 	if pb.get_frames_available() < samples.size():
-		pb.clear_buffer()   # atrasou demais: joga fora o atraso em vez de acumular
+		return   # atrasou demais: descarta este pedaço em vez de acumular (clear_buffer dá erro tocando)
 	for s in samples:
 		pb.push_frame(Vector2(s, s))
 

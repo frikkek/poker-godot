@@ -74,9 +74,9 @@ static func tts_ok() -> bool:
 
 # ---------------------------------------------------------------- falas gravadas
 ## Falas gravadas com o Piper (vozes livres pt-BR) por ferramentas/gravar_falas.ps1:
-## res://assets/vozes/<bicho>/<md5 da frase>.wav. Aqui só o tom de cada bicho (o ritmo já vem gravado).
+## res://assets/vozes/<bicho>/<md5 da frase>.ogg. Aqui só o tom de cada bicho (o ritmo já vem gravado).
 const VOICE_PITCH := {
-	"buldogue": 1.2, "tartaruga": 1.35, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.45,
+	"buldogue": 1.2, "tartaruga": 1.1, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.25,
 	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6,
 }
 
@@ -85,7 +85,7 @@ static func recorded(who: String, text: String) -> AudioStream:
 	var id := who.split("#")[0]
 	if not VOICE_PITCH.has(id):
 		return null
-	var path := "res://assets/vozes/%s/%s.wav" % [id, text.md5_text().substr(0, 12)]
+	var path := "res://assets/vozes/%s/%s.ogg" % [id, text.md5_text().substr(0, 12)]
 	return load(path) if ResourceLoader.exists(path) else null
 
 

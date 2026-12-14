@@ -1,41 +1,39 @@
-## Pistola de pólvora (desenho próprio, estilo cartoon): cano curto com boca de sino,
-## cabo vermelho de madeira, anéis de latão. O cano aponta para -Z; o nó "Boca" fica na saída do tiro.
+## Pistola de pólvora: revólver cartoon próprio (modelo do Blender). O cano aponta para -Z;
+## o nó "Boca" fica na saída do tiro.
 extends RefCounted
 
 
 static func make() -> Node3D:
 	var g := Node3D.new()
 	g.name = "Pistola"
-	var steel := _m(Color(0.16, 0.18, 0.24), 0.35, 0.8)
-	var brass := _m(Color(0.95, 0.7, 0.25), 0.3, 1.0)
-	var grip := _m(Color(0.75, 0.15, 0.1), 0.5)
-	# cano
-	_cyl(g, 0.019, 0.019, 0.2, Vector3(0, 0.025, -0.09), steel)
-	# boca de sino (bem exagerada)
-	_cyl(g, 0.048, 0.02, 0.07, Vector3(0, 0.025, -0.22), brass).name = "Sino"
-	# anéis de latão
-	for z in [-0.02, -0.1, -0.16]:
-		_cyl(g, 0.024, 0.024, 0.012, Vector3(0, 0.025, z), brass)
-	# corpo, cão (martelo) e gatilho
-	_box(g, Vector3(0.04, 0.05, 0.07), Vector3(0, 0.02, 0.03), steel)
-	_box(g, Vector3(0.012, 0.035, 0.02), Vector3(0, 0.055, 0.06), brass, Vector3(-0.5, 0, 0))
-	_box(g, Vector3(0.008, 0.03, 0.008), Vector3(0, -0.015, 0.02), brass)
-	# cabo curvado
-	_box(g, Vector3(0.036, 0.1, 0.05), Vector3(0, -0.045, 0.075), grip, Vector3(0.45, 0, 0))
-	var knob := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.028
-	sm.height = 0.05
-	knob.mesh = sm
-	knob.material_override = brass
-	knob.position = Vector3(0, -0.095, 0.1)
-	g.add_child(knob)
+	# revólver cartoon modelado no Blender (tools/blender_revolver.py): peças "Tambor" e "Cao" animam no tiro
+	var model := (load("res://assets/models/revolver.glb") as PackedScene).instantiate() as Node3D
+	model.name = "Revolver"
+	g.add_child(model)
 	var mouth := Node3D.new()
 	mouth.name = "Boca"
-	mouth.position = Vector3(0, 0.025, -0.26)
+	mouth.position = Vector3(0, 0.03, -0.23)
 	g.add_child(mouth)
 	return g
 
+
+## Animação do tiro: o tambor gira uma câmara (1/6 de volta) e o cão bate.
+static func fire_anim(g: Node3D) -> void:
+	var drum := g.find_child("Tambor", true, false) as Node3D
+	if drum != null:
+		var tw := drum.create_tween()
+		tw.tween_property(drum, "rotation:z", drum.rotation.z + TAU / 6.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var hammer := g.find_child("Cao", true, false) as Node3D
+	if hammer != null:
+		var base := hammer.rotation.x
+		var t2 := hammer.create_tween()
+		t2.tween_property(hammer, "rotation:x", base - 0.6, 0.04)
+		t2.tween_property(hammer, "rotation:x", base, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var body := g.get_node_or_null("Revolver") as Node3D
+	if body != null:   # o revólver todo dá uma esticadinha de desenho
+		var t3 := body.create_tween()
+		t3.tween_property(body, "scale", Vector3(0.9, 1.1, 1.18), 0.05)
+		t3.tween_property(body, "scale", Vector3.ONE, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 static func _m(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

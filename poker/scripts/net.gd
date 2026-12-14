@@ -363,7 +363,15 @@ func _action(action: String, amount: int) -> void:
 
 ## cliente → host: para onde a minha cabeça está virada (várias vezes por segundo)
 func send_head(yaw: float, pitch: float, mouth: float) -> void:
+	if not _online():
+		return
 	_head.rpc_id(1, yaw, pitch, mouth)
+
+
+## Conectado de verdade (evita erro de RPC depois que o host fechou).
+func _online() -> bool:
+	var p := multiplayer.multiplayer_peer
+	return p != null and not (p is OfflineMultiplayerPeer) and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -408,6 +416,8 @@ func _faces(faces: Dictionary) -> void:
 
 ## cliente → host: pedaço da minha voz
 func send_voice(data: PackedByteArray) -> void:
+	if not _online():
+		return
 	_voice_up.rpc_id(1, data)
 
 
