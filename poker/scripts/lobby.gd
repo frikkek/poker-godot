@@ -60,6 +60,7 @@ func _ready() -> void:
 	_table_spot(Vector3(3.5, 0, -1.5), "domino", "Dominó")
 	_table_spot(Vector3(-4.5, 0, 4.6), "blackjack", "Blackjack (21)")
 	_table_spot(Vector3(4.5, 0, 4.6), "roulette", "Roleta")
+	_table_spot(Vector3(0, 0, -5.0), "cartada", "Cartada Maluca (até 8)")
 	_decor()
 	_shrink_scenery()
 	_player()
@@ -365,7 +366,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 			wh.position = pos + Vector3(0, 0.82, 0)
 			add_child(wh)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
-	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else 6)
+	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else 6))
 	if game == "blackjack" or game == "roulette":   # banca/crupiê em pé do outro lado
 		var dealer := Toon.new()
 		dealer.standing = true
@@ -1021,7 +1022,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada"]:
 				_start_table(str(data[0]))
 
 

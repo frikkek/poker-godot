@@ -155,3 +155,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Rede: Net.last_state/last_faces guardam o último estado; as mesas leem ao carregar (o 1º estado chegava antes da cena e o amigo ficava preso em "esperando").
 - Teste de rede: host "-- --host-game roulette|blackjack|domino" e cliente "-- --join-auto 127.0.0.1 --shot f.png".
 - Próximos: jogo de cartas estilo UNO (original, até 8) e sinuca 3D.
+
+## v0.8.0 (2026-12-14) — Cartada Maluca
+- Jogo de descartar cartas original (estilo "mesma cor ou mesmo número"), 2 a 8 jogadores. Cores próprias: laranja, roxo, turquesa, rosa. Especiais: Pula, Volta, +2, Curinga, Curinga +4. Rodada: quem zera a mão soma os pontos das cartas dos outros (número = valor, especial 20, curinga 50); partida até 300.
+- scripts/cartada/cartada_game.gd (códigos "o7", "pS", "tV", "r+", "wC", "w4"; CG.is_number trata o +4 como especial) + tests/run_cartada_tests.gd (28 testes, inclui 60 rodadas de 2-8 bichos).
+- scenes/cartada.tscn + cartada_main.gd: mesa redonda de 8 (cada um se vê embaixo: ângulo pela cadeira relativa), mão na tela como cartas clicáveis, painel de cor do curinga, anel colorido mostrando a cor e o sentido, C = comprar, P = passar. Rede: cliente manda "play:código:cor".
+- Salão: mesa em (0, -5) com 8 cadeiras.
+- Testes no total: poker 23, mesa 37, dominó 16, blackjack 22, roleta 24, cartada 28.
+- Próximo: sinuca 3D (8-ball, 1x1/2x2, taco na mão do boneco).

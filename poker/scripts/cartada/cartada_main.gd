@@ -1,0 +1,1108 @@
+## Mesa da Cartada Maluca: mesa redonda para até 8, cada um vê a própria mão embaixo da tela.
+## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda cartada_game.gd e manda a cada um só a própria mão.
+extends Control
+
+const CG := preload("res://scripts/cartada/cartada_game.gd")
+const Toon := preload("res://scripts/toon.gd")
+const Chars := preload("res://scripts/characters.gd")
+const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+
+const SEATS := 8
+const TABLE_Y := 0.76
+const TABLE_R := 1.65
+const OWN_LAYER := 2
+const SEAT_PREF := [4, 2, 6, 1, 3, 5, 7]
+const NEXT_ROUND := 6.0
+const CARD_COLORS := {"o": Color(0.98, 0.52, 0.1), "p": Color(0.55, 0.25, 0.85), "t": Color(0.08, 0.72, 0.72),
+	"r": Color(0.95, 0.32, 0.6), "w": Color(0.12, 0.11, 0.14)}
+
+var kinds: Array = ["you", "empty", "empty", "empty", "empty", "empty", "empty", "empty"]
+var names: Array = ["", "", "", "", "", "", "", ""]
+var looks: Array = ["human", "human", "human", "human", "human", "human", "human", "human"]
+var faces := {}
+var peer_seat := {}
+var game: RefCounted
+var order: Array = []
+var my_seat := 0
+var state := {}
+var _bots_running := false
+var _round_scheduled := -1
+var _last_turn := -1
+var _last_round := -1
+
+# --- cena
+var font: Font
+var world: Node3D
+var camera: Camera3D
+var head_pivot: Node3D
+var head_yaw := 0.0
+var head_pitch := -0.62
+var orbit: Node3D
+var third_person := false
+var btn_cam: Button
+var seat_nodes: Array = []
+var body_nodes: Array = []
+var toons: Array = []
+var tags: Array = []
+var voices: Array = []
+var center: Node3D         # monte de descarte, baralho e cartas dos outros
+var color_ring: MeshInstance3D
+
+# --- interface
+var info_title: Label
+var log_label: Label
+var status_label: Label
+var score_label: Label
+var hand_box: HBoxContainer
+var btn_draw: Button
+var btn_pass: Button
+var pick_panel: PanelContainer
+var _pending_wild := ""
+var lobby_panel: PanelContainer
+var lobby_list: Label
+var lobby_buttons: HBoxContainer
+var banner: Label
+var options: PanelContainer
+var sfx: AudioStreamPlayer
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	font = UITheme.body_font()
+	if Net.is_client():
+		my_seat = Net.my_seat
+	world = Node3D.new()
+	add_child(world)
+	_build_environment()
+	_build_room()
+	_build_table()
+	for s in SEATS:
+		var a := _seat_angle(s)
+		var n := Node3D.new()
+		n.position = Vector3(cos(a) * (TABLE_R + 0.35), 0, sin(a) * (TABLE_R + 0.35))
+		n.rotation.y = atan2(n.position.x, n.position.z)
+		world.add_child(n)
+		seat_nodes.append(n)
+		_build_chair(n)
+		var body := Node3D.new()
+		n.add_child(body)
+		body_nodes.append(body)
+		toons.append(null)
+		var tag := Label3D.new()
+		tag.font = font
+		tag.font_size = 56
+		tag.pixel_size = 0.0012
+		tag.outline_size = 14
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.no_depth_test = true
+		tag.position = Vector3(0, 1.45, 0)
+		n.add_child(tag)
+		tags.append(tag)
+		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
+		vo.position = Vector3(0, 1.3, -0.1)
+		n.add_child(vo)
+		voices.append(vo)
+	head_pivot = Node3D.new()
+	head_pivot.position = Vector3(0, 1.07, 0)
+	seat_nodes[my_seat].add_child(head_pivot)
+	camera = Camera3D.new()
+	camera.fov = 72
+	camera.position = Vector3(0, 0.42, 0.3)
+	camera.cull_mask = 0xFFFFF & ~OWN_LAYER
+	head_pivot.add_child(camera)
+	camera.current = true
+	orbit = preload("res://scripts/orbit_cam.gd").new()
+	orbit.position = Vector3(0, TABLE_Y, 0)
+	orbit.dist = 3.2
+	world.add_child(orbit)
+	center = Node3D.new()
+	world.add_child(center)
+	_build_hud()
+	Net.hook(self, Settings.changed, refresh)
+	Settings.voice_chunk.connect(_on_my_voice)
+
+	if Net.is_client():
+		Net.state_received.connect(_set_state)
+		Net.faces_received.connect(_on_faces)
+		Net.toon_event.connect(_toon_event)
+		Net.voice_received.connect(_play_voice)
+		Net.disconnected.connect(_on_disconnected)
+		refresh()
+		if not Net.last_faces.is_empty():
+			_on_faces(Net.last_faces)
+		if not Net.last_state.is_empty():
+			_set_state.call_deferred(Net.last_state)
+		status_label.text = "Conectado! Esperando o host começar..."
+	else:
+		names[my_seat] = Settings.player_name
+		looks[my_seat] = Settings.look_key()
+		faces[my_seat] = Settings.load_face().save_png_to_buffer()
+		if Net.is_host():
+			Net.peer_joined.connect(_on_peer_joined)
+			Net.peer_left.connect(_on_peer_left)
+			Net.action_requested.connect(_on_action_requested)
+			Net.voice_from_peer.connect(_on_peer_voice)
+		else:
+			for k in 3:
+				_add_bot()
+		_after_change()
+
+	var args := OS.get_cmdline_user_args()
+	var idx := args.find("--shot")
+	if idx != -1 and idx + 1 < args.size():
+		await _screenshot_mode(args[idx + 1], args)
+
+
+func _on_faces(f: Dictionary) -> void:
+	faces = f
+	_apply_faces()
+
+
+func _on_disconnected(reason: String) -> void:
+	status_label.text = "Desconectado: %s" % reason
+	await get_tree().create_timer(2.5).timeout
+	if is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _on_peer_voice(id: int, data: PackedByteArray) -> void:
+	if peer_seat.has(id):
+		_play_voice(peer_seat[id], data)
+		Net.broadcast_voice(peer_seat[id], data, id)
+
+
+# ---------------------------------------------------------------- host / solo
+
+func _free_seat() -> int:
+	for s in SEAT_PREF:
+		if kinds[s] == "empty":
+			return s
+	return -1
+
+
+func _add_bot() -> void:
+	var s := _free_seat()
+	if s == -1 or game != null:
+		return
+	for c in Chars.LIST:
+		if not looks.has(c.id):
+			kinds[s] = "bot"
+			names[s] = c.name
+			looks[s] = c.id
+			return
+
+
+func _remove_bot() -> void:
+	if game != null:
+		return
+	for k in range(SEAT_PREF.size() - 1, -1, -1):
+		var s: int = SEAT_PREF[k]
+		if kinds[s] == "bot":
+			kinds[s] = "empty"
+			names[s] = ""
+			looks[s] = "human"
+			return
+
+
+func _start_match() -> void:
+	order = []
+	var ns: Array = []
+	for s in SEATS:   # ordem da mesa (sentido horário)
+		if kinds[s] != "empty":
+			order.append(s)
+			ns.append(names[s])
+	if order.size() < 2:
+		status_label.text = "Precisa de pelo menos 2 na mesa"
+		return
+	game = CG.new(ns)
+	_after_change()
+
+
+func _gi(seat: int) -> int:
+	return order.find(seat)
+
+
+func _after_change() -> void:
+	var seated := 0
+	for k in kinds:
+		if k != "empty":
+			seated += 1
+	Net.room_players = seated
+	for id in peer_seat:
+		Net.send_state(id, _snap_for(peer_seat[id]))
+	_set_state(_snap_for(my_seat))
+	if game == null:
+		return
+	if game.phase != "play" and _round_scheduled != game.round_number:
+		_round_scheduled = game.round_number
+		var rn: int = game.round_number
+		var was_match: bool = game.phase == "match_over"
+		Net.after(self, NEXT_ROUND * (1.6 if was_match else 1.0), func():
+			if game != null and game.round_number == rn and game.phase != "play":
+				game.next_round()
+				_after_change())
+	_run_bots()
+
+
+func _snap_for(seat: int) -> Dictionary:
+	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null}
+	if game != null:
+		s.merge(game.snapshot(_gi(seat)))
+	return s
+
+
+func _run_bots() -> void:
+	if _bots_running or game == null:
+		return
+	_bots_running = true
+	while game != null and game.phase == "play" and kinds[order[game.turn]] == "bot":
+		await get_tree().create_timer(randf_range(0.8, 1.4)).timeout
+		if game == null or game.phase != "play" or kinds[order[game.turn]] != "bot":
+			break
+		var gi: int = game.turn
+		var mv: Array = game.bot_move(gi)
+		_do(gi, mv[0], mv[1], mv[2])
+		_after_change()
+	_bots_running = false
+
+
+func _do(gi: int, action: String, code := "", pick := "") -> String:
+	var seat: int = order[gi]
+	var victim: int = order[game._next(gi)]
+	var err := ""
+	match action:
+		"play": err = game.play(gi, code, pick)
+		"draw": err = game.draw(gi)
+		"pass": err = game.pass_turn(gi)
+		_: err = "ação desconhecida"
+	if err != "":
+		return err
+	if action == "play":
+		var v := CG.card_value(code)
+		if v == "+" or (v == "4" and CG.card_color(code) == "w"):
+			_toon(victim, "shock")
+			_toon(seat, "raise")
+		elif v == "S":
+			_toon(victim, "lose")
+		else:
+			_toon(seat, "check")
+		if game.phase != "play":
+			_toon(seat, "win")
+	elif action == "draw":
+		_toon(seat, "think")
+	return ""
+
+
+func _toon(seat: int, kind: String) -> void:
+	_toon_event(seat, kind, "")
+	Net.broadcast_toon(seat, kind, "")
+
+
+func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
+	var s := _free_seat()
+	if s == -1 and game == null:
+		for k in range(SEAT_PREF.size() - 1, -1, -1):
+			if kinds[SEAT_PREF[k]] == "bot":
+				s = SEAT_PREF[k]
+				break
+	if s == -1 or game != null:
+		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
+		return
+	kinds[s] = "peer"
+	names[s] = pname if pname != "" else "Amigo"
+	looks[s] = look
+	faces[s] = face_png
+	peer_seat[id] = s
+	Net.send_welcome(id, s)
+	Net.broadcast_faces(faces)
+	_after_change()
+
+
+func _on_peer_left(id: int) -> void:
+	if not peer_seat.has(id):
+		return
+	var s: int = peer_seat[id]
+	peer_seat.erase(id)
+	faces.erase(s)
+	if game == null:
+		kinds[s] = "empty"
+		names[s] = ""
+	else:
+		kinds[s] = "bot"
+		for c in Chars.LIST:
+			if not looks.has(c.id):
+				looks[s] = c.id
+				break
+	_after_change()
+
+
+## Cliente manda "play:código:cor", "draw" ou "pass".
+func _on_action_requested(id: int, action: String, _amount: int) -> void:
+	if game == null or not peer_seat.has(id):
+		return
+	var parts := action.split(":")
+	if _do(_gi(peer_seat[id]), parts[0], parts[1] if parts.size() > 1 else "", parts[2] if parts.size() > 2 else "") == "":
+		_after_change()
+
+
+func _mine(action: String, code := "", pick := "") -> void:
+	if state.is_empty() or state.get("lobby", true):
+		return
+	if Net.is_client():
+		Net.request_action("%s:%s:%s" % [action, code, pick], 0)
+		return
+	var err := _do(_gi(my_seat), action, code, pick)
+	if err != "":
+		status_label.text = "⚠ " + err
+		return
+	_after_change()
+
+
+func _leave() -> void:
+	if Net.world and Net.is_host():
+		Net.start_group("lobby")
+		return
+	Net.world = false
+	Net.leave()
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _set_state(snap: Dictionary) -> void:
+	state = snap
+	kinds = snap.kinds
+	names = snap.names
+	looks = snap.looks
+	order = snap.order
+	refresh()
+
+
+# ---------------------------------------------------------------- desenho
+
+## Cadeira "s" fica num círculo; quem olha sempre está embaixo (v = 0 fica de frente para a câmera).
+func _seat_angle(s: int) -> float:
+	var v := (s - my_seat + SEATS) % SEATS
+	return PI / 2 + v * TAU / SEATS
+
+
+func refresh() -> void:
+	for s in SEATS:
+		body_nodes[s].visible = kinds[s] != "empty"
+		seat_nodes[s].visible = kinds[s] != "empty" or state.get("lobby", true)
+		_set_look(s, "human" if kinds[s] == "empty" else str(looks[s]))
+	_apply_faces()
+	_draw_center()
+	_update_hud()
+
+
+func _set_look(s: int, id: String) -> void:
+	var old: Node3D = toons[s]
+	if old != null and str(old.get_meta("key", "")) == id:
+		return
+	if old != null:
+		old.queue_free()
+	var t := Toon.new()
+	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
+	t.set_meta("key", id)
+	body_nodes[s].add_child(t)
+	toons[s] = t
+
+
+func _apply_faces() -> void:
+	for s in SEATS:
+		var t: Node3D = toons[s]
+		if t == null or t.face_quad == null:
+			continue
+		var img: Image = Settings.default_face()
+		if s == my_seat:
+			img = Settings.load_face()
+		elif faces.has(s):
+			var im := Image.new()
+			if im.load_png_from_buffer(faces[s]) == OK:
+				img = im
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.roughness = 1.0
+		t.face_quad.material_override = m
+
+
+## Carta 3D deitada: retângulo colorido com o valor escrito (ou o verso).
+func _card3d(code: String, parent: Node3D, pos: Vector3, yaw: float, big := false) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	n.position = pos
+	n.rotation.y = yaw
+	var sz := Vector2(0.11, 0.16) * (1.6 if big else 1.0)
+	var q := QuadMesh.new()
+	q.size = sz
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.rotation.x = -PI / 2
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.13, 0.1, 0.2) if code == "" else CARD_COLORS[CG.card_color(code)]
+	m.roughness = 0.5
+	mi.material_override = m
+	n.add_child(mi)
+	var inner := QuadMesh.new()   # borda branca
+	inner.size = sz - Vector2(0.012, 0.012)
+	var border := MeshInstance3D.new()
+	border.mesh = q
+	border.scale = Vector3(1.06, 1.04, 1)
+	border.rotation.x = -PI / 2
+	border.position.y = -0.0005
+	border.material_override = _mat(Color(0.97, 0.95, 0.9), 0.6)
+	n.add_child(border)
+	if code == "" and not big:   # versinho pequeno na frente dos outros: sem desenho
+		return n
+	var num := code != "" and CG.card_value(code).is_valid_int() and CG.card_color(code) != "w"
+	var l := Label3D.new()
+	l.font = UITheme.title_font()
+	l.text = "★" if code == "" else (CG.card_value(code) if num else CG.label(code))
+	l.font_size = 64 if code == "" or num else 30
+	l.pixel_size = 0.0016 * (1.6 if big else 1.0)
+	l.outline_size = 10
+	l.modulate = Color(1, 0.85, 0.35) if code == "" else Color.WHITE
+	l.rotation.x = -PI / 2
+	l.position.y = 0.002
+	n.add_child(l)
+	return n
+
+
+func _draw_center() -> void:
+	for c in center.get_children():
+		c.queue_free()
+	if state.get("lobby", true):
+		color_ring.visible = false
+		return
+	# monte de descarte e baralho
+	_card3d(str(state.top), center, Vector3(0.15, TABLE_Y + 0.006, 0), 0.15, true)
+	for k in clampi(int(state.deck) / 10, 1, 8):
+		_card3d("", center, Vector3(-0.2, TABLE_Y + 0.003 + k * 0.004, 0.02), -0.1, true)
+	color_ring.visible = true
+	var cm: StandardMaterial3D = color_ring.material_override
+	cm.albedo_color = CARD_COLORS.get(str(state.color), Color.WHITE)
+	cm.emission = cm.albedo_color
+	# cartas dos outros: um leque de versos na frente de cada um
+	var ps: Array = state.players
+	for gi in ps.size():
+		var seat: int = order[gi]
+		if seat == my_seat:
+			continue
+		var n: int = mini(int(ps[gi].count), 12)
+		var base: Transform3D = seat_nodes[seat].global_transform
+		for k in n:
+			var lp := Vector3((k - (n - 1) / 2.0) * 0.035, TABLE_Y + 0.003 + k * 0.0008, -0.5)
+			_card3d("", center, base * lp, seat_nodes[seat].rotation.y)
+
+
+func _update_hud() -> void:
+	var lobby: bool = state.get("lobby", true)
+	lobby_panel.visible = lobby
+	var hosting := not Net.is_client()
+	lobby_buttons.visible = hosting
+	var lines: Array[String] = []
+	for s in SEATS:
+		var who: String = "— vazio —"
+		match kinds[s]:
+			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
+			"peer": who = names[s]
+			"bot": who = names[s] + "  (bicho)"
+		if s == my_seat and kinds[s] != "empty":
+			who += "  ← você"
+		lines.append("Lugar %d:  %s" % [s + 1, who])
+	lobby_list.text = "\n".join(lines)
+	for s in SEATS:
+		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
+		tags[s].modulate = Color.WHITE
+	for c in hand_box.get_children():
+		c.queue_free()
+	pick_panel.visible = false
+	if lobby:
+		info_title.text = "Cartada Maluca  •  esperando jogadores"
+		log_label.text = "Jogue uma carta da mesma cor ou do mesmo número.\nPula, Volta, +2, Curinga e Curinga +4. Fique sem cartas primeiro!"
+		score_label.text = ""
+		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
+		btn_draw.visible = false
+		btn_pass.visible = false
+		return
+
+	var ps: Array = state.players
+	var my_gi := order.find(my_seat)
+	var phase: String = state.phase
+	var turn: int = int(state.turn)
+	info_title.text = "Rodada %d  •  vale: %s  •  sentido %s" % [int(state.round_number), CG.COLOR_NAMES.get(str(state.color), "?"), "⟳" if int(state.direction) == 1 else "⟲"]
+	log_label.text = "\n".join(state.log.slice(0, 6))
+	var sc: Array[String] = []
+	for gi in ps.size():
+		sc.append("%s %d" % [ps[gi].name, int(ps[gi].score)])
+	score_label.text = "Pontos (até %d):  " % int(state.target) + "   ".join(sc)
+	for gi in ps.size():
+		var seat: int = order[gi]
+		if seat == my_seat:
+			continue
+		var n := int(ps[gi].count)
+		tags[seat].text = "%s  •  %d carta%s%s" % [ps[gi].name, n, "" if n == 1 else "s", "\nÚLTIMA!" if n == 1 and phase == "play" else ""]
+		tags[seat].modulate = UITheme.GOLD if gi == turn and phase == "play" else Color.WHITE
+	if my_gi == -1:
+		return
+	var me: Dictionary = ps[my_gi]
+	var my_turn: bool = phase == "play" and turn == my_gi
+	var drew: bool = state.drew
+	var hand: Array = me.hand.duplicate()
+	for k in hand.size():
+		var code: String = hand[k]
+		var ok: bool = my_turn and _can_play(code) and (not drew or k == hand.size() - 1)
+		hand_box.add_child(_card_button(code, ok))
+	btn_draw.visible = my_turn and not drew
+	btn_pass.visible = my_turn and drew
+	status_label.add_theme_color_override("font_color", UITheme.INK)
+	if phase != "play":
+		var w := int(state.winner)
+		var who: String = "Você" if w == my_gi else str(ps[w].name)
+		status_label.text = "%s ganhou a %s! (+%d)" % [who, "PARTIDA" if phase == "match_over" else "rodada", int(state.last_points)]
+		if _last_round != int(state.round_number):
+			_last_round = int(state.round_number)
+			_show_banner(("VOCÊ GANHOU!" if w == my_gi else "%s ganhou" % ps[w].name), w == my_gi)
+	elif my_turn:
+		status_label.add_theme_color_override("font_color", UITheme.GOLD)
+		status_label.text = "▶ SUA VEZ — " + ("jogue a carta comprada ou passe" if drew else "jogue uma carta ou compre")
+		if _last_turn != turn:
+			sfx.stream = Sfx.turn()
+			sfx.play()
+	else:
+		status_label.text = "Vez de %s..." % ps[turn].name
+	_last_turn = turn if my_turn else -1
+
+
+func _can_play(code: String) -> bool:
+	var c := CG.card_color(code)
+	if c == "w":
+		return true
+	var top := str(state.top)
+	return c == str(state.color) or (CG.card_color(top) != "w" and CG.card_value(code) == CG.card_value(top))
+
+
+func _card_button(code: String, enabled: bool) -> Button:
+	var b := Button.new()
+	var v := CG.card_value(code)
+	var num := v.is_valid_int() and CG.card_color(code) != "w"
+	b.text = v if num else CG.label(code)
+	b.custom_minimum_size = Vector2(70, 104)
+	b.add_theme_font_override("font", UITheme.title_font())
+	b.add_theme_font_size_override("font_size", 34 if num else (24 if CG.label(code).length() <= 2 else 17))
+	var c: Color = CARD_COLORS[CG.card_color(code)]
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = c.lightened(0.12) if st == "hover" else (c.darkened(0.35) if st == "disabled" else c)
+		sb.border_color = Color(0.98, 0.96, 0.9) if st != "disabled" else Color(0.6, 0.58, 0.55)
+		sb.set_border_width_all(5)
+		sb.set_corner_radius_all(10)
+		sb.shadow_size = 4 if st != "disabled" else 0
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_offset = Vector2(0, 3)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
+	b.add_theme_color_override("font_outline_color", Color.BLACK)
+	b.add_theme_constant_override("outline_size", 8)
+	b.disabled = not enabled
+	if enabled:
+		UITheme.add_juice(b)
+		b.position.y -= 8
+	b.pressed.connect(func():
+		if CG.card_color(code) == "w":
+			_pending_wild = code
+			pick_panel.visible = true
+		else:
+			_mine("play", code))
+	return b
+
+
+func _show_banner(text: String, won: bool) -> void:
+	banner.text = text
+	banner.visible = true
+	banner.pivot_offset = banner.size / 2
+	banner.scale = Vector2(0.3, 0.3)
+	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
+	tw.tween_interval(2.5)
+	tw.tween_callback(func(): banner.visible = false)
+	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.play()
+
+
+# ---------------------------------------------------------------- bichos e voz
+
+func _toon_event(seat: int, kind: String, _text: String) -> void:
+	if seat < 0 or seat >= SEATS:
+		return
+	var t: Node3D = toons[seat]
+	if t != null and kind != "":
+		t.react(kind)
+
+
+func _on_my_voice(data: PackedByteArray) -> void:
+	if Net.is_client():
+		Net.send_voice(data)
+	elif Net.is_host():
+		Net.broadcast_voice(my_seat, data, 0)
+
+
+func _play_voice(seat: int, data: PackedByteArray) -> void:
+	if seat == my_seat or seat < 0 or seat >= SEATS:
+		return
+	voices[seat].push(data, Settings.player_volume(str(names[seat])))
+
+
+func _process(delta: float) -> void:
+	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
+	if color_ring.visible:
+		color_ring.rotation.y += delta * 0.6 * (1.0 if int(state.get("direction", 1)) == 1 else -1.0)
+	# todo mundo olha para quem está jogando (ou para o monte)
+	var actor := -1
+	if not state.is_empty() and not state.get("lobby", true) and state.phase == "play":
+		actor = order[int(state.turn)]
+	for s in SEATS:
+		var t: Node3D = toons[s]
+		if t == null:
+			continue
+		if s != my_seat:
+			var target := Vector3(0, TABLE_Y, 0)
+			if actor >= 0 and actor != s:
+				target = seat_nodes[actor].global_position + Vector3(0, 1.2, 0)
+			var local: Vector3 = seat_nodes[s].to_local(target) - seat_nodes[s].to_local(t.head.global_position)
+			t.head.rotation.y = lerp_angle(t.head.rotation.y, clampf(atan2(-local.x, -local.z), -1.3, 1.3), delta * 5.0)
+			t.head.rotation.x = lerp_angle(t.head.rotation.x, clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4), delta * 5.0)
+		t.mic_level = Settings.mic_level if s == my_seat else voices[s].level
+		if tags[s] != null and s != my_seat and voices[s].talking():
+			tags[s].modulate = Color(0.55, 1, 0.6)
+
+
+func _toggle_view() -> void:
+	third_person = not third_person
+	if third_person:
+		orbit.camera.current = true
+	else:
+		camera.current = true
+	if btn_cam != null:
+		btn_cam.text = "🎥 3ª pessoa (V)" if third_person else "👁 1ª pessoa (V)"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				if pick_panel.visible:
+					pick_panel.visible = false
+				else:
+					options.visible = not options.visible
+			KEY_V: _toggle_view()
+			KEY_C: if btn_draw.visible: _mine("draw")
+			KEY_P: if btn_pass.visible: _mine("pass")
+		return
+	if third_person and orbit.handle(event):
+		return
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		var k := 0.002 + Settings.mouse_sensitivity * 0.008
+		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
+		head_yaw = clampf(head_yaw - event.relative.x * k, -1.7, 1.7)
+		head_pitch = clampf(head_pitch - dy * k, -1.1, 0.5)
+
+
+# ---------------------------------------------------------------- construção
+
+func _mat(c: Color, rough := 0.8) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	return m
+
+
+func _box(size: Vector3, c: Color, pos: Vector3, parent: Node3D = null) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = b
+	mi.material_override = _mat(c)
+	mi.position = pos
+	(parent if parent != null else world).add_child(mi)
+	return mi
+
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.3, 0.26, 0.32)
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled = true
+	env.glow_enabled = true
+	env.glow_intensity = 0.4
+	env.glow_hdr_threshold = 1.6
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world.add_child(we)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0, 2.6, 0)
+	spot.rotation_degrees = Vector3(-90, 0, 0)
+	spot.light_color = Color(1.0, 0.9, 0.75)
+	spot.light_energy = 3.2
+	spot.spot_range = 5.0
+	spot.spot_angle = 66.0
+	spot.spot_angle_attenuation = 1.5
+	spot.light_size = 0.3
+	spot.shadow_enabled = true
+	spot.shadow_opacity = 0.6
+	world.add_child(spot)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(0, 1.8, 0)
+	fill.light_color = Color(1.0, 0.85, 0.75)
+	fill.light_energy = 0.7
+	fill.omni_range = 4.0
+	world.add_child(fill)
+	var shade := CylinderMesh.new()
+	shade.top_radius = 0.1
+	shade.bottom_radius = 0.45
+	shade.height = 0.22
+	var sh := MeshInstance3D.new()
+	sh.mesh = shade
+	sh.material_override = _mat(Color(0.45, 0.15, 0.4), 0.4)
+	sh.position = Vector3(0, 2.7, 0)
+	world.add_child(sh)
+
+
+func _build_room() -> void:
+	var wall := Color(0.16, 0.08, 0.2)   # sala da Cartada: paredes roxas
+	_box(Vector3(10, 0.1, 10), Color(0.1, 0.07, 0.05), Vector3(0, -0.05, 0))
+	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, -5))
+	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, 5))
+	_box(Vector3(0.1, 3.2, 10), wall, Vector3(-5, 1.6, 0))
+	_box(Vector3(0.1, 3.2, 10), wall, Vector3(5, 1.6, 0))
+	var k := 0
+	for p in [Vector3(-2.5, 1.9, -4.9), Vector3(2.5, 1.9, -4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0), Vector3(0, 1.9, 4.9)]:
+		var c: Color = CARD_COLORS[CG.COLORS[k % 4]]
+		k += 1
+		var lamp := _box(Vector3(0.22, 0.32, 0.22), c, p)
+		var lm: StandardMaterial3D = lamp.material_override
+		lm.emission_enabled = true
+		lm.emission = c
+		lm.emission_energy_multiplier = 2.0
+		var ol := OmniLight3D.new()
+		ol.position = p * 0.94
+		ol.light_color = c
+		ol.light_energy = 0.8
+		ol.omni_range = 3.0
+		world.add_child(ol)
+	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
+	juke.position = Vector3(2.4, 0, -4.55)
+	juke.scale = Vector3.ONE * 1.5
+	juke.rotation.y = -0.12
+	world.add_child(juke)
+
+
+func _build_table() -> void:
+	var top := CylinderMesh.new()
+	top.top_radius = TABLE_R
+	top.bottom_radius = TABLE_R
+	top.height = 0.04
+	top.radial_segments = 64
+	var felt := MeshInstance3D.new()
+	felt.mesh = top
+	felt.material_override = _mat(Color(0.12, 0.16, 0.3), 0.95)   # feltro azul-escuro
+	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
+	world.add_child(felt)
+	var rail := TorusMesh.new()
+	rail.inner_radius = TABLE_R - 0.04
+	rail.outer_radius = TABLE_R + 0.08
+	rail.rings = 64
+	var rm := MeshInstance3D.new()
+	rm.mesh = rail
+	rm.material_override = _mat(Color(0.2, 0.09, 0.05), 0.4)
+	rm.scale = Vector3(1, 1.4, 1)
+	rm.position = Vector3(0, TABLE_Y, 0)
+	world.add_child(rm)
+	var base := CylinderMesh.new()
+	base.top_radius = 0.25
+	base.bottom_radius = 0.45
+	base.height = TABLE_Y - 0.04
+	var bm := MeshInstance3D.new()
+	bm.mesh = base
+	bm.material_override = _mat(Color(0.15, 0.07, 0.04))
+	bm.position = Vector3(0, (TABLE_Y - 0.04) / 2, 0)
+	world.add_child(bm)
+	# anel em volta do monte: mostra a cor que vale e gira no sentido do jogo
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.4
+	ring.outer_radius = 0.44
+	ring.rings = 48
+	color_ring = MeshInstance3D.new()
+	color_ring.mesh = ring
+	var m := _mat(Color.WHITE, 0.3)
+	m.emission_enabled = true
+	m.emission_energy_multiplier = 0.8
+	color_ring.material_override = m
+	color_ring.position = Vector3(0, TABLE_Y + 0.003, 0)
+	color_ring.scale = Vector3(1, 0.3, 1)
+	world.add_child(color_ring)
+	var title := Label3D.new()
+	title.text = "CARTADA MALUCA"
+	title.font = UITheme.title_font()
+	title.font_size = 64
+	title.pixel_size = 0.0016
+	title.modulate = Color(1, 0.85, 0.4, 0.7)
+	title.rotation = Vector3(-PI / 2, 0, 0)
+	title.position = Vector3(0, TABLE_Y + 0.002, 0.7)
+	world.add_child(title)
+
+
+func _build_chair(seat: Node3D) -> void:
+	var c := Color(0.3, 0.1, 0.35)
+	_box(Vector3(0.45, 0.08, 0.45), c, Vector3(0, 0.45, 0), seat)
+	_box(Vector3(0.45, 0.55, 0.07), c, Vector3(0, 0.76, 0.22), seat)
+	_box(Vector3(0.06, 0.42, 0.06), Color(0.8, 0.65, 0.3), Vector3(0, 0.21, 0), seat)
+
+
+# ---------------------------------------------------------------- interface
+
+func _label(text: String, size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+
+func _button(text: String, c: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(110, 44)
+	b.add_theme_stylebox_override("normal", UITheme._box(c, c.darkened(0.55), 10, 8, 5))
+	b.add_theme_stylebox_override("hover", UITheme._box(c.lightened(0.15), c.darkened(0.55), 10, 8, 5))
+	b.add_theme_stylebox_override("pressed", UITheme._box(c.darkened(0.15), c.darkened(0.55), 10, 8, 1))
+	b.add_theme_color_override("font_color", Color.WHITE)
+	UITheme.add_juice(b)
+	return b
+
+
+func _panel_box(alpha := 0.9) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.05, 0.04, 0.06, alpha)
+	s.border_color = Color(1, 1, 1, 0.08)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 14
+	s.content_margin_right = 14
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	return s
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	sfx = AudioStreamPlayer.new()
+	sfx.bus = "SFX"
+	sfx.volume_db = -7.0
+	add_child(sfx)
+
+	var info := PanelContainer.new()
+	info.add_theme_stylebox_override("panel", _panel_box(0.9))
+	info.position = Vector2(12, 12)
+	layer.add_child(info)
+	var ib := VBoxContainer.new()
+	info.add_child(ib)
+	info_title = _label("", 17)
+	info_title.add_theme_color_override("font_color", UITheme.GOLD)
+	ib.add_child(info_title)
+	log_label = _label("", 14)
+	ib.add_child(log_label)
+
+	var right := HBoxContainer.new()
+	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.position = Vector2(-12, 12)
+	right.add_theme_constant_override("separation", 6)
+	layer.add_child(right)
+	btn_cam = _button("👁 1ª pessoa (V)", Color(0.22, 0.2, 0.24))
+	btn_cam.custom_minimum_size = Vector2(0, 32)
+	btn_cam.pressed.connect(_toggle_view)
+	right.add_child(btn_cam)
+	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
+	opt.custom_minimum_size = Vector2(0, 32)
+	opt.pressed.connect(func(): options.visible = not options.visible)
+	right.add_child(opt)
+	var back := _button("Sair", Color(0.22, 0.2, 0.24))
+	back.custom_minimum_size = Vector2(0, 32)
+	back.pressed.connect(_leave)
+	right.add_child(back)
+
+	var tray := PanelContainer.new()
+	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.04, 0.08, 0.95)
+	sb.border_color = UITheme.GOLD.darkened(0.35)
+	sb.border_width_top = 3
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 10
+	tray.add_theme_stylebox_override("panel", sb)
+	layer.add_child(tray)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	tray.add_child(col)
+	var top_row := HBoxContainer.new()
+	col.add_child(top_row)
+	score_label = _label("", 15)
+	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	score_label.add_theme_color_override("font_color", UITheme.MUTED)
+	top_row.add_child(score_label)
+	status_label = _label("", 20)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_row.add_child(status_label)
+	var hand_row := HBoxContainer.new()
+	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hand_row.add_theme_constant_override("separation", 14)
+	col.add_child(hand_row)
+	hand_box = HBoxContainer.new()
+	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	hand_box.add_theme_constant_override("separation", -10)   # cartas encavaladas
+	hand_box.custom_minimum_size = Vector2(0, 110)
+	hand_row.add_child(hand_box)
+	var acts := VBoxContainer.new()
+	acts.alignment = BoxContainer.ALIGNMENT_CENTER
+	acts.add_theme_constant_override("separation", 6)
+	hand_row.add_child(acts)
+	btn_draw = _button("Comprar (C)", UITheme.BLUE)
+	btn_draw.custom_minimum_size = Vector2(150, 46)
+	btn_draw.pressed.connect(func(): _mine("draw"))
+	acts.add_child(btn_draw)
+	btn_pass = _button("Passar (P)", Color(0.4, 0.38, 0.42))
+	btn_pass.custom_minimum_size = Vector2(150, 46)
+	btn_pass.pressed.connect(func(): _mine("pass"))
+	acts.add_child(btn_pass)
+
+	# escolher a cor do curinga
+	pick_panel = PanelContainer.new()
+	var psb := _panel_box(0.96)
+	psb.border_color = UITheme.GOLD.darkened(0.3)
+	psb.set_border_width_all(2)
+	psb.content_margin_left = 24
+	psb.content_margin_right = 24
+	psb.content_margin_top = 14
+	psb.content_margin_bottom = 16
+	pick_panel.add_theme_stylebox_override("panel", psb)
+	pick_panel.set_anchors_preset(Control.PRESET_CENTER)
+	pick_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pick_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pick_panel.position.y -= 60
+	pick_panel.visible = false
+	layer.add_child(pick_panel)
+	var pb := VBoxContainer.new()
+	pb.add_theme_constant_override("separation", 10)
+	pick_panel.add_child(pb)
+	var pt := _label("Escolha a cor", 24)
+	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pb.add_child(pt)
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 10)
+	pb.add_child(prow)
+	for c in CG.COLORS:
+		var cb := _button(CG.COLOR_NAMES[c].capitalize(), CARD_COLORS[c])
+		cb.custom_minimum_size = Vector2(120, 60)
+		var cc: String = c
+		cb.pressed.connect(func():
+			pick_panel.visible = false
+			if _pending_wild != "":
+				_mine("play", _pending_wild, cc)
+				_pending_wild = "")
+		prow.add_child(cb)
+
+	lobby_panel = PanelContainer.new()
+	var lsb := _panel_box(0.95)
+	lsb.border_color = UITheme.GOLD.darkened(0.3)
+	lsb.set_border_width_all(2)
+	lsb.content_margin_left = 30
+	lsb.content_margin_right = 30
+	lsb.content_margin_top = 18
+	lsb.content_margin_bottom = 18
+	lobby_panel.add_theme_stylebox_override("panel", lsb)
+	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
+	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	lobby_panel.position.y -= 60
+	layer.add_child(lobby_panel)
+	var lb := VBoxContainer.new()
+	lb.add_theme_constant_override("separation", 12)
+	lobby_panel.add_child(lb)
+	var lt := _label("Cartada Maluca (2 a 8)", 30)
+	lt.add_theme_font_override("font", UITheme.title_font())
+	lt.add_theme_color_override("font_color", UITheme.GOLD)
+	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_child(lt)
+	lobby_list = _label("", 17)
+	lb.add_child(lobby_list)
+	lobby_buttons = HBoxContainer.new()
+	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	lobby_buttons.add_theme_constant_override("separation", 8)
+	lb.add_child(lobby_buttons)
+	var add := _button("+ Bicho", UITheme.BLUE)
+	add.pressed.connect(func():
+		_add_bot()
+		_after_change())
+	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
+	rem.pressed.connect(func():
+		_remove_bot()
+		_after_change())
+	var start := _button("Começar ▶", UITheme.GREEN)
+	start.custom_minimum_size = Vector2(170, 48)
+	start.pressed.connect(_start_match)
+	for b in [add, rem, start]:
+		lobby_buttons.add_child(b)
+
+	banner = _label("", 44)
+	banner.add_theme_font_override("font", UITheme.title_font())
+	banner.add_theme_color_override("font_color", UITheme.GOLD)
+	banner.add_theme_constant_override("outline_size", 14)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.set_anchors_preset(Control.PRESET_CENTER)
+	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	banner.grow_vertical = Control.GROW_DIRECTION_BOTH
+	banner.position.y -= 170
+	banner.visible = false
+	layer.add_child(banner)
+
+	options = OptionsMenu.new()
+	options.visible = false
+	layer.add_child(options)
+
+
+# ---------------------------------------------------------------- teste (prints)
+
+## "-- --shot arquivo.png [--deal] [--third]": começa com 6 na mesa e joga até a sua vez.
+func _screenshot_mode(path: String, args: PackedStringArray) -> void:
+	if args.has("--deal") and not Net.is_client():
+		for k in 2:
+			_add_bot()
+		_start_match()
+		_bots_running = true
+		var guard := 0
+		while game.phase == "play" and order[game.turn] != my_seat and guard < 40:
+			guard += 1
+			var mv: Array = game.bot_move(game.turn)
+			_do(game.turn, mv[0], mv[1], mv[2])
+		_after_change()
+	if args.has("--third"):
+		_toggle_view()
+	for _f in (150 if Net.is_client() else 40):
+		await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(path)
+	get_tree().quit()

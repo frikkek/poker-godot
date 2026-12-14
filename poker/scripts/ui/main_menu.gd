@@ -235,7 +235,7 @@ func _show_rooms(rooms: Array) -> void:
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
 		var b := Button.new()
-		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta"}.get(str(r.get("game", "poker")), "Mundo")
+		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada"}.get(str(r.get("game", "poker")), "Mundo")
 		b.text = "%s de %s   •   %d/%d   •   %s" % [kind, r.name, r.players, r.get("max", 12), r.ip]
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_size_override("font_size", 16)
