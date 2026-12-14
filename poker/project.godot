@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="POR-CARIA"
-config/version="0.12.3"
+config/version="0.13.0"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8")
 
@@ -31,3 +31,9 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[importer_defaults]
+
+wav={
+"compress/mode": 2
+}
