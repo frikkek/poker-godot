@@ -13,7 +13,8 @@ const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 4
 const TABLE_Y := 0.8
-const STEPS_PER_FRAME := 4         # 240 passos de física por segundo a 60 fps
+const STEPS_PER_FRAME := 4
+const CHARGE_TIME := 1.3         # segundos segurando para chegar a 100%         # 240 passos de física por segundo a 60 fps
 const BALL_COLORS := [Color(0.97, 0.96, 0.9), Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1),
 	Color(0.45, 0.15, 0.6), Color(0.98, 0.5, 0.1), Color(0.1, 0.55, 0.25), Color(0.5, 0.1, 0.12), Color(0.05, 0.05, 0.06)]
 const SPOTS := [Vector3(-1.9, 0, 1.2), Vector3(1.9, 0, -1.2), Vector3(-1.9, 0, -1.2), Vector3(1.9, 0, 1.2)]   # onde cada um espera em pé
@@ -73,6 +74,7 @@ var drop: AudioStreamPlayer
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # senão a tela inteira engole o mouse e a tacada nunca recebe nada
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	font = UITheme.body_font()
 	if Net.is_client():
@@ -440,7 +442,7 @@ func _update_hud() -> void:
 		tags[s].modulate = Color.WHITE
 	if lobby or game == null:
 		info_title.text = "Sinuca  •  esperando jogadores"
-		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMira com o mouse, segure o clique para dar força e solte."
+		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMira: mouse ou A/D (Shift = fino). Força: segure o clique ou Espaço e solte.\nBotão direito cancela. V: câmera de cima (o taco segue o cursor). Esc: menu."
 		groups_label.text = ""
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
 		power_bar.visible = false
@@ -478,7 +480,7 @@ func _update_hud() -> void:
 		status_label.text = "Bolas rolando..."
 	elif _my_turn():
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-		status_label.text = "▶ SUA VEZ — mire com o mouse, segure o clique e solte" + ("  (branca na cabeceira)" if st.ball_in_hand else "")
+		status_label.text = "▶ SUA VEZ — " + ("o taco aponta para o mouse" if use_top else "mouse ou A/D: mira") + " • segure o clique: força • solte: taca • botão direito: cancela" + ("  (branca na cabeceira)" if st.ball_in_hand else "")
 	else:
 		status_label.text = "Vez de %s..." % st.names[turn]
 
@@ -528,7 +530,16 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if charging:
 		_charge_t += delta
-		power = 0.5 - 0.5 * cos(_charge_t * 2.4)   # sobe e desce até soltar
+		power = clampf(_charge_t / CHARGE_TIME, 0.0, 1.0)   # enche até o máximo e fica lá
+	if _my_turn() and not charging:   # A/D (ou setas) giram a mira; Shift = devagar
+		var turn_dir := Input.get_axis("ui_left", "ui_right")
+		if Input.is_physical_key_pressed(KEY_A):
+			turn_dir -= 1.0
+		if Input.is_physical_key_pressed(KEY_D):
+			turn_dir += 1.0
+		if turn_dir != 0.0:
+			aim = wrapf(aim + turn_dir * delta * (0.15 if Input.is_key_pressed(KEY_SHIFT) else 0.9), -PI, PI)
+	_update_mouse_mode()
 	power_bar.value = power * 100.0
 	# bolas
 	if game != null and not state.get("lobby", true):
@@ -680,7 +691,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
 		if event.pressed:
 			match event.keycode:
-				KEY_ESCAPE: options.visible = not options.visible
+				KEY_ESCAPE:
+					if charging:
+						charging = false
+						power = 0.0
+					else:
+						options.visible = not options.visible
 				KEY_V: use_top = not use_top
 				KEY_SPACE:
 					if _my_turn() and not charging:
@@ -694,16 +710,52 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _my_turn():
 		return
 	if event is InputEventMouseMotion and not charging:
-		var k := 0.0006 if Input.is_key_pressed(KEY_SHIFT) else 0.004
-		aim = wrapf(aim + event.relative.x * k * (0.4 + Settings.mouse_sensitivity), -PI, PI)
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:   # câmera atrás da branca: gira a mira
+			var k := 0.0006 if Input.is_key_pressed(KEY_SHIFT) else 0.0035
+			aim = wrapf(aim + event.relative.x * k * (0.4 + Settings.mouse_sensitivity), -PI, PI)
+		elif use_top:   # vista de cima: a mira aponta para o cursor
+			_aim_at_cursor(event.position)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and charging:
+		charging = false   # botão direito cancela
+		power = 0.0
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and not charging:
+			if use_top:
+				_aim_at_cursor(event.position)
 			charging = true
 			_charge_t = 0.0
 		elif not event.pressed and charging:
 			charging = false
 			_shoot_mine()
 
+
+## Mouse preso só quando dá para mirar com ele (sua vez, câmera atrás da branca, sem menu aberto).
+func _update_mouse_mode() -> void:
+	var want := _my_turn() and not use_top and not options.visible and not lobby_panel.visible
+	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
+
+
+func _aim_at_cursor(screen: Vector2) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 0.0001:
+		return
+	var k := (TABLE_Y + SG.R - o.y) / d.y
+	if k <= 0.0:
+		return
+	var hit := o + d * k
+	var cb := _cue_ball_world()
+	if Vector2(hit.x - cb.x, hit.z - cb.z).length() > 0.02:
+		aim = atan2(hit.z - cb.z, hit.x - cb.x)
+
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # ---------------------------------------------------------------- construção
 
@@ -1109,6 +1161,35 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			_shoot_mine()
 			for _f in 25:
 				await get_tree().physics_frame
+	if args.has("--play") and not Net.is_client():   # teste: mouse de verdade (eventos) mira e taca
+		_start_match()
+		game.turn = order.find(my_seat)
+		if args.has("--top"):
+			use_top = true
+		for _f in 10:
+			await get_tree().process_frame
+		var a0 := aim
+		var mm := InputEventMouseMotion.new()
+		mm.relative = Vector2(60, 0)
+		mm.position = get_viewport().get_visible_rect().size * Vector2(0.7, 0.3)
+		Input.parse_input_event(mm)
+		for _f in 5:
+			await get_tree().process_frame
+		print("MIRA mudou: ", absf(aim - a0) > 0.01, " (", a0, " -> ", aim, ")  mouse preso: ", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = mm.position
+		Input.parse_input_event(press)
+		for _f in 50:
+			await get_tree().process_frame
+		print("FORÇA segurando: ", power)
+		var rel := press.duplicate()
+		rel.pressed = false
+		Input.parse_input_event(rel)
+		for _f in 3:
+			await get_tree().process_frame
+		print("TACOU: ", game.shot_id > 0, "  fase: ", game.phase)
 	if args.has("--top"):
 		use_top = true
 	for _f in (150 if Net.is_client() else 40):

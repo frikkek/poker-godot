@@ -96,13 +96,13 @@ func place_bet(i: int, amount: int) -> String:
 	if p.state != "bet":
 		return "você já apostou"
 	if amount < MIN_BET:
-		return "aposta mínima: %d" % MIN_BET
+		return "Bet mínima: %d" % MIN_BET
 	if amount > p.chips:
 		return "fichas insuficientes"
 	p.bet = amount
 	p.chips -= amount
 	p.state = "ready"
-	_log("%s apostou %d" % [p.name, amount])
+	_log("%s: Bet %d" % [p.name, amount])
 	if all_bets_in():
 		_deal()
 	return ""
@@ -124,7 +124,7 @@ func _deal() -> void:
 	for p in players:
 		p.state = "blackjack" if is_blackjack(p.hand) else "playing"
 	if is_blackjack(dealer):   # banca com 21 natural: acaba na hora
-		_log("A banca tem BLACKJACK!")
+		_log("Dealer tem BLACKJACK!")
 		_finish()
 		return
 	_next_player(-1)
@@ -153,27 +153,27 @@ func act(i: int, action: String) -> String:
 		"hit":
 			p.hand.append(_draw_card())
 			var v: int = value(p.hand)[0]
-			_log("%s pediu: %s (%d)" % [p.name, Cards.short_label(p.hand.back()), v])
+			_log("%s: Hit %s (%d)" % [p.name, Cards.short_label(p.hand.back()), v])
 			if v > 21:
 				p.state = "bust"
-				_log("%s estourou!" % p.name)
+				_log("%s: Bust!" % p.name)
 				_next_player(i)
 			elif v == 21:
 				p.state = "stood"
 				_next_player(i)
 		"stand":
 			p.state = "stood"
-			_log("%s parou com %d" % [p.name, value(p.hand)[0]])
+			_log("%s: Stand com %d" % [p.name, value(p.hand)[0]])
 			_next_player(i)
 		"double":
 			if not can_double(i):
-				return "só dá para dobrar com 2 cartas e fichas suficientes"
+				return "Double só com 2 cartas e fichas suficientes"
 			p.chips -= p.bet
 			p.bet *= 2
 			p.hand.append(_draw_card())
 			var v2: int = value(p.hand)[0]
 			p.state = "bust" if v2 > 21 else "stood"
-			_log("%s dobrou: %s (%d)" % [p.name, Cards.short_label(p.hand.back()), v2])
+			_log("%s: Double %s (%d)" % [p.name, Cards.short_label(p.hand.back()), v2])
 			_next_player(i)
 		_:
 			return "jogada desconhecida"
@@ -192,25 +192,25 @@ func _finish() -> void:
 		dealer.append(_draw_card())
 	var dv: int = value(dealer)[0]
 	var dbj := is_blackjack(dealer)
-	_log("Banca: %d%s" % [dv, " (estourou)" if dv > 21 else ""])
+	_log("Dealer: %d%s" % [dv, " (Bust)" if dv > 21 else ""])
 	for p in players:
 		var pv: int = value(p.hand)[0]
 		var pay := 0
 		if p.state == "bust":
-			p.result = "estourou"
+			p.result = "BUST"
 		elif p.state == "blackjack" and not dbj:
 			pay = p.bet + p.bet * 3 / 2
 			p.result = "BLACKJACK!"
 		elif dbj and p.state != "blackjack":
-			p.result = "perdeu"
+			p.result = "LOSE"
 		elif dv > 21 or pv > dv:
 			pay = p.bet * 2
-			p.result = "ganhou"
+			p.result = "WIN"
 		elif pv == dv:
 			pay = p.bet
-			p.result = "empate"
+			p.result = "PUSH"
 		else:
-			p.result = "perdeu"
+			p.result = "LOSE"
 		p.chips += pay
 		p.delta = pay - p.bet
 		_log("%s: %s (%+d)" % [p.name, p.result, p.delta])
