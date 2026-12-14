@@ -8,7 +8,7 @@ signal changed
 
 const PATH := "user://settings.cfg"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
-const WINDOW_MODES := ["Janela", "Tela cheia", "Tela cheia exclusiva"]
+const WINDOW_MODES := ["Janela", "Tela cheia (janela sem borda)", "Tela cheia exclusiva"]
 const CARD_SKINS := ["Clássico", "4 cores", "Preto neon"]
 const RETRO_SCALES := [1, 2, 3]   # 1 = desligado (padrão); 2 = leve; 3 = forte
 const BACK_COLORS := ["Vermelho", "Azul"]
@@ -17,7 +17,7 @@ var master_volume := 0.8   # 0 a 1
 var music_volume := 0.7
 var sfx_volume := 0.8
 var voice_volume := 0.8    # para o chat de voz (futuro)
-var window_mode := 0
+var window_mode := 1   # abre em tela cheia sem borda; F11 alterna
 var resolution := 0
 var card_skin := 0
 var back_color := 0
@@ -123,7 +123,7 @@ func load_settings() -> void:
 	music_volume = cfg.get_value("audio", "music", music_volume)
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	voice_volume = cfg.get_value("audio", "voice", voice_volume)
-	window_mode = cfg.get_value("video", "window_mode", window_mode)
+	window_mode = cfg.get_value("video", "window_mode2", window_mode)
 	resolution = cfg.get_value("video", "resolution", resolution)
 	card_skin = clampi(int(cfg.get_value("game", "card_skin2", card_skin)), 0, CARD_SKINS.size() - 1)
 	back_color = cfg.get_value("game", "back_color", back_color)
@@ -154,7 +154,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_volume)
-	cfg.set_value("video", "window_mode", window_mode)
+	cfg.set_value("video", "window_mode2", window_mode)
 	cfg.set_value("video", "resolution", resolution)
 	cfg.set_value("game", "card_skin2", card_skin)
 	cfg.set_value("game", "back_color", back_color)
@@ -188,7 +188,10 @@ func apply() -> void:
 	_set_volume("Voice", voice_volume)
 	apply_devices()
 	if DisplayServer.get_name() != "headless":
-		match window_mode:
+		var wm := window_mode
+		if "--shot" in OS.get_cmdline_user_args():
+			wm = 0   # prints de teste sempre em janela
+		match wm:
 			0:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 				DisplayServer.window_set_size(RESOLUTIONS[resolution])
@@ -330,3 +333,11 @@ func apply_devices() -> void:
 	AudioServer.output_device = output_device if outs.has(output_device) else "Default"
 	var ins := AudioServer.get_input_device_list()
 	AudioServer.input_device = input_device if ins.has(input_device) else "Default"
+
+## F11 (ou Alt+Enter) em qualquer tela: alterna janela ↔ tela cheia.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):
+			window_mode = 0 if window_mode != 0 else 1
+			apply()
+			get_viewport().set_input_as_handled()

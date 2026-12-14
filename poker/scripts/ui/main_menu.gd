@@ -1,4 +1,4 @@
-## Menu inicial: jogar contra bots, hospedar mesa, salas achadas na rede, entrar por IP, opções e sair.
+## Menu inicial: criar mundo (lobby que os amigos entram), mundos achados na rede, entrar por IP, opções e sair.
 extends Control
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
@@ -54,39 +54,15 @@ func _ready() -> void:
 		Settings.save_settings())
 	main_box.add_child(name_edit)
 
-	_button("Entrar no lobby (andar pelo salão)", func():
+	_button("Criar mundo (os amigos entram)", func():
 		Net.stop_discovery()
-		get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
-	_button("Poker contra os bichos", func():
-		Net.stop_discovery()
-		Net.leave()
-		Net.game = "poker"
-		get_tree().change_scene_to_file(GAME_SCENE))
-	var host_row := HBoxContainer.new()
-	host_row.add_theme_constant_override("separation", 8)
-	main_box.add_child(host_row)
-	var dom_row := HBoxContainer.new()
-	dom_row.add_theme_constant_override("separation", 8)
-	for spec in [[host_row, "Hospedar poker", func(): _host("poker")],
-			[dom_row, "Dominó contra bichos", func():
-				Net.stop_discovery()
-				Net.leave()
-				Net.game = "domino"
-				get_tree().change_scene_to_file(DOMINO_SCENE)],
-			[dom_row, "Hospedar dominó", func(): _host("domino")]]:
-		var b := Button.new()
-		b.text = spec[1]
-		b.custom_minimum_size = Vector2(0, 50)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 19)
-		b.pressed.connect(spec[2])
-		UITheme.add_juice(b)
-		spec[0].add_child(b)
-	main_box.add_child(dom_row)
-
+		var err: String = await Net.start_group("lobby")
+		if err != "":
+			status.text = "Não deu para abrir o mundo: " + err + "\n(o jogo já está aberto em outra janela?)"
+			Net.start_discovery())
 	# --- salas abertas na rede (mesma rede de casa ou mesma rede do Radmin)
 	var rooms_title := Label.new()
-	rooms_title.text = "Mesas abertas na rede"
+	rooms_title.text = "Mundos abertos na rede"
 	rooms_title.add_theme_color_override("font_color", UITheme.GOLD)
 	var rooms_head := HBoxContainer.new()
 	main_box.add_child(rooms_head)
@@ -110,7 +86,7 @@ func _ready() -> void:
 	rooms_box.add_theme_constant_override("separation", 6)
 	rooms_panel.add_child(rooms_box)
 	rooms_empty = Label.new()
-	rooms_empty.text = "Procurando mesas...\n(o amigo precisa clicar em Hospedar poker ou Hospedar dominó)"
+	rooms_empty.text = "Procurando mundos...\n(o amigo precisa clicar em Criar mundo)"
 	rooms_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rooms_empty.add_theme_color_override("font_color", UITheme.MUTED)
 	rooms_empty.add_theme_font_size_override("font_size", 15)
@@ -206,6 +182,9 @@ func _ready() -> void:
 	if args.has("--host-auto"):
 		_host.call_deferred("poker")
 		return
+	if args.has("--world-auto"):
+		Net.start_group.call_deferred("lobby")
+		return
 	var j := args.find("--join-auto")
 	if j != -1 and j + 1 < args.size():
 		_join.call_deferred(args[j + 1])
@@ -251,7 +230,8 @@ func _show_rooms(rooms: Array) -> void:
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
 		var b := Button.new()
-		b.text = "%s de %s   •   %d/%d jogadores   •   %s" % ["Dominó" if r.get("game", "poker") == "domino" else "Poker", r.name, r.players, r.get("max", 8), r.ip]
+		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker"}.get(str(r.get("game", "poker")), "Mundo")
+		b.text = "%s de %s   •   %d/%d   •   %s" % [kind, r.name, r.players, r.get("max", 12), r.ip]
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_size_override("font_size", 16)
 		var ip: String = r.ip
@@ -306,7 +286,7 @@ func _on_joined(seat: int) -> void:
 	_joining = false
 	Net.my_seat = seat
 	Net.stop_discovery()
-	get_tree().change_scene_to_file(DOMINO_SCENE if Net.game == "domino" else GAME_SCENE)
+	get_tree().change_scene_to_file(Net.SCENES.get(Net.game, GAME_SCENE))
 
 
 func _button(text: String, on_press: Callable) -> Button:

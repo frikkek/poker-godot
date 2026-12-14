@@ -17,7 +17,7 @@ const DOMINO_SCENE := "res://scenes/domino.tscn"
 const ROOM := Vector2(22.0, 16.0)
 const WALK := 2.6
 const RUN := 5.0
-const EYE := 1.45
+const EYE := 1.2
 
 var player: CharacterBody3D
 var toon: Node3D
@@ -39,6 +39,14 @@ var wheel_pick := -1
 var wheel_vec := Vector2.ZERO
 var wheel_labels: Array[Label] = []
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
+# mundo em rede
+var roster := {}          # host: {peer_id: [nome, visual]}
+var npc_ids: Array = []
+var remotes := {}         # peer_id → {node, toon, target, yaw, emote}
+var up_states := {}       # host: último estado de cada amigo
+var _send_t := 0.0
+var mic_label: Label
+var _mic_silent := 0.0
 
 
 func _ready() -> void:
@@ -51,8 +59,12 @@ func _ready() -> void:
 	_decor()
 	_player()
 	_hud()
-	_spawn_npcs()
+	_net_setup()
 	var args := OS.get_cmdline_user_args()
+	if args.has("--ask-table") and Net.is_client():   # teste: pede a mesa de poker
+		await get_tree().create_timer(3.0).timeout
+		Net.lobby_event_send("table", ["poker"])
+		return
 	var idx := args.find("--shot")
 	if idx != -1 and idx + 1 < args.size():
 		if args.has("--third"):
@@ -64,7 +76,7 @@ func _ready() -> void:
 			yaw = deg_to_rad(float(v[2]))
 			pitch = -0.1
 			cam_pivot.rotation = Vector3(pitch, yaw, 0)
-		for _f in 30:
+		for _f in (150 if Net.is_client() else 30):
 			await get_tree().process_frame
 		if args.has("--pause"):
 			pause_panel.visible = true
@@ -79,7 +91,7 @@ func _ready() -> void:
 			set_physics_process(false)
 			for _f in 30:
 				await get_tree().process_frame
-		if args.has("--throw"):   # teste: joga uma garrafa no bicho mais perto e fotografa a queda
+		if args.has("--throw") and not npcs.is_empty():   # teste: joga uma garrafa no bicho mais perto e fotografa a queda
 			var n: Node3D = npcs[0]
 			n.global_position = player.global_position + Vector3(0, 0, -3)
 			player.global_position = Vector3(BAR_AT.x + 2.0, 0.05, BAR_AT.z)
@@ -543,6 +555,8 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.1:   # corpo vira para onde anda (com balancinho)
 		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 10.0)
 	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
+	_net_tick(delta)
+	_move_remotes(delta)
 	# braços estilo Big Walk: Q esquerdo, E direito; com o clique do mesmo lado abre para o lado
 	var q := Input.is_key_pressed(KEY_Q)
 	var e := Input.is_key_pressed(KEY_E)
@@ -559,15 +573,14 @@ func _physics_process(delta: float) -> void:
 
 # ---------------------------------------------------------------- bichos, garrafas e ragdoll
 
-func _spawn_npcs() -> void:
-	var ids: Array = []
-	for c in Chars.LIST:
-		ids.append(c.id)
-	ids.shuffle()
-	for i in 5:
+func _spawn_npcs(ids: Array, puppet := false) -> void:
+	npc_ids = ids
+	for i in ids.size():
 		var n := Npc.new()
 		n.position = Vector3(randf_range(-7, 7), 0.05, randf_range(-1, 1))   # longe de onde você nasce
 		add_child(n)
+		n.puppet = puppet
+		n.net_pos = n.position
 		n.setup(ids[i], Vector2(ROOM.x / 2 - 3.5, ROOM.y / 2 - 2.5))
 		npcs.append(n)
 
@@ -576,8 +589,9 @@ func _near_bar() -> bool:
 	return player.position.x < BAR_AT.x + 2.6 and absf(player.position.z - BAR_AT.z) < 3.2
 
 
-func _bottle_mesh() -> MeshInstance3D:
-	var hue := randf()
+func _bottle_mesh(hue := -1.0) -> MeshInstance3D:
+	if hue < 0.0:
+		hue = randf()
 	var glass := _mat(Color.from_hsv(hue, 0.65, 0.55), 0.05)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.albedo_color.a = 0.85
@@ -591,6 +605,7 @@ func _bottle_mesh() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = body
 	mi.material_override = glass
+	mi.set_meta("hue", hue)
 	var neck := CylinderMesh.new()
 	neck.top_radius = 0.015
 	neck.bottom_radius = 0.035
@@ -616,6 +631,18 @@ func _grab_bottle() -> void:
 func _throw_bottle() -> void:
 	var mesh := held
 	held = null
+	var fwd := -camera.global_transform.basis.z
+	var origin: Vector3 = mesh.global_position if not third else player.global_position + Vector3(0, 1.5, 0) + fwd * 0.5
+	var vel := fwd * 15.0 + Vector3(0, 2.0, 0)
+	var hue: float = mesh.get_meta("hue", 0.0)
+	mesh.queue_free()
+	_spawn_bottle(origin, vel, hue, true)
+	Net.lobby_event_send("throw", [origin.x, origin.y, origin.z, vel.x, vel.y, vel.z, hue])
+
+
+## Garrafa voando (a minha ou a de um amigo: cada PC simula a sua cópia).
+func _spawn_bottle(origin: Vector3, vel: Vector3, hue: float, mine: bool) -> void:
+	var mesh := _bottle_mesh(hue)
 	var rb := RigidBody3D.new()
 	rb.mass = 0.6
 	rb.contact_monitor = true
@@ -627,28 +654,267 @@ func _throw_bottle() -> void:
 	cap.height = 0.3
 	cs.shape = cap
 	rb.add_child(cs)
+	rb.add_child(mesh)
+	rb.collision_mask = 1 | 8
 	add_child(rb)
-	var fwd := -camera.global_transform.basis.z
-	rb.global_position = mesh.global_position if not third else player.global_position + Vector3(0, 1.5, 0) + fwd * 0.5
-	mesh.reparent(rb, false)
-	mesh.position = Vector3.ZERO
-	rb.add_collision_exception_with(player)
-	rb.linear_velocity = fwd * 15.0 + Vector3(0, 2.0, 0)
+	rb.global_position = origin
+	if mine:
+		rb.add_collision_exception_with(player)
+	rb.linear_velocity = vel
 	rb.angular_velocity = Vector3(randf_range(-12, 12), 0, randf_range(-12, 12))
+	var dir := vel.normalized()
 	rb.set_meta("live", true)   # só o primeiro impacto quebra/derruba (a velocidade já caiu quando o sinal chega)
 	rb.body_entered.connect(func(other: Node):
 		if not is_instance_valid(rb) or not rb.get_meta("live", false):
 			return
 		rb.set_meta("live", false)
 		if other.has_method("knock"):
-			other.knock(fwd * 9.0)
+			if not Net.is_client():   # quem manda nos bichos é o host
+				other.knock.call_deferred(dir * 9.0)
+				var i := npcs.find(other)
+				if Net.is_host() and i != -1:
+					Net.lobby_event_send("knock", [i, dir.x * 9.0, dir.y * 9.0, dir.z * 9.0])
+		elif other == player:
+			toon.react("shock")
+		else:
+			for r in remotes.values():
+				if r.node == other:
+					r.toon.react("shock")
 		_play_at(Sfx.glass(), rb.global_position)
-		_shatter(rb.global_position, mesh.material_override)
+		_shatter.call_deferred(rb.global_position, mesh.material_override)
 		rb.queue_free())
 	get_tree().create_timer(8.0).timeout.connect(func():
 		if is_instance_valid(rb):
 			rb.queue_free())
 
+
+# ---------------------------------------------------------------- mundo em rede
+
+func _net_setup() -> void:
+	Settings.voice_chunk.connect(_on_my_voice)
+	Net.voice_received.connect(_play_voice)
+	if Net.is_client():
+		Net.lobby_states.connect(_on_states)
+		Net.lobby_roster.connect(_on_roster)
+		Net.lobby_event.connect(_on_event)
+		Net.disconnected.connect(func(reason):
+			status.text = "Desconectado: %s" % reason
+			await get_tree().create_timer(2.0).timeout
+			_back_to_menu())
+		Net.lobby_event_send("ready", [])   # pede a lista de quem está no mundo
+		return
+	var ids: Array = []
+	for c in Chars.LIST:
+		ids.append(c.id)
+	ids.shuffle()
+	_spawn_npcs(ids.slice(0, 5))
+	if Net.is_host():
+		roster[1] = [Settings.player_name, Settings.look_key()]
+		Net.peer_joined.connect(func(id: int, pname: String, _face: PackedByteArray, look: String):
+			Net.send_welcome(id, 0)
+			roster[id] = [pname, look]
+			_send_roster())
+		Net.peer_left.connect(func(id: int):
+			roster.erase(id)
+			up_states.erase(id)
+			_send_roster())
+		Net.lobby_up.connect(func(id: int, st: Array): up_states[id] = st)
+		Net.lobby_event.connect(_on_event)
+		Net.voice_from_peer.connect(func(id: int, data: PackedByteArray):
+			_play_voice(id, data)
+			Net.broadcast_voice(id, data, id))
+		Net.look_from_peer.connect(func(id: int, _face: PackedByteArray, look: String):
+			if roster.has(id):
+				roster[id][1] = look
+				_send_roster())
+
+
+func _send_roster() -> void:
+	Net.room_players = roster.size()
+	var payload := {"players": roster, "npcs": npc_ids}
+	Net.lobby_send_roster(payload)
+	_on_roster(payload)
+
+
+func _my_state() -> Array:
+	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
+		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote]
+
+
+func _net_tick(delta: float) -> void:
+	if Net.mode == Net.Mode.SOLO:
+		return
+	_send_t -= delta
+	if _send_t > 0.0:
+		return
+	_send_t = 1.0 / 15.0
+	if Net.is_client():
+		Net.lobby_send(_my_state())
+		return
+	var p := {1: _my_state()}
+	for id in up_states:
+		p[id] = up_states[id]
+	var n: Array = []
+	for npc in npcs:
+		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed])
+	Net.lobby_broadcast({"p": p, "n": n})
+	_on_states({"p": p})
+
+
+func _on_roster(payload: Dictionary) -> void:
+	var players: Dictionary = payload.get("players", {})
+	var me := multiplayer.get_unique_id()
+	for id in remotes.keys():
+		if not players.has(id):
+			remotes[id].node.queue_free()
+			remotes.erase(id)
+	for id in players:
+		if id == me:
+			continue
+		var look := str(players[id][1])
+		if remotes.has(id) and remotes[id].look == look:
+			continue
+		var pos := Vector3(0, 0.05, 2.8)
+		if remotes.has(id):   # trocou de visual: refaz o boneco
+			pos = remotes[id].node.global_position
+			remotes[id].node.queue_free()
+		remotes[id] = _make_remote(str(players[id][0]), look, pos)
+	if npcs.is_empty() and Net.is_client():
+		_spawn_npcs(payload.get("npcs", []), true)
+
+
+func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
+	var body := CharacterBody3D.new()   # tem colisão: garrafa acerta o amigo (camada 4: jogadores não se empurram)
+	body.collision_layer = 8
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.5
+	cs.shape = cap
+	cs.position = Vector3(0, 0.75, 0)
+	body.add_child(cs)
+	add_child(body)
+	body.global_position = pos
+	var t := Toon.new()
+	t.standing = true
+	t.setup(Chars.by_id(look), 1)
+	t.scale = Vector3.ONE * 1.25
+	body.add_child(t)
+	var tag := Label3D.new()
+	tag.text = pname
+	tag.font_size = 40
+	tag.pixel_size = 0.004
+	tag.outline_size = 8
+	tag.modulate = Color(0.6, 1.0, 0.7)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.position = Vector3(0, 1.75, 0)
+	body.add_child(tag)
+	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
+	vo.position = Vector3(0, 1.7, 0)
+	body.add_child(vo)
+	return {"node": body, "toon": t, "voice": vo, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
+
+
+func _on_states(states: Dictionary) -> void:
+	var me := multiplayer.get_unique_id()
+	var p: Dictionary = states.get("p", {})
+	for id in p:
+		if id == me or not remotes.has(id):
+			continue
+		var st: Array = p[id]
+		var r: Dictionary = remotes[id]
+		r.target = Vector3(st[0], st[1], st[2])
+		r.yaw = float(st[3])
+		r.walk = float(st[4])
+		r.toon.arm_pose = [int(st[5]), int(st[6])]
+		var em := str(st[7])
+		if em != r.emote:
+			r.emote = em
+			if em != "":
+				r.toon.play_emote(em)
+	var n: Array = states.get("n", [])
+	if Net.is_client():
+		for i in mini(n.size(), npcs.size()):
+			npcs[i].net_pos = Vector3(n[i][0], 0.05, n[i][1])
+			npcs[i].net_yaw = float(n[i][2])
+			npcs[i].net_walk = float(n[i][3])
+
+
+## Voz no mundo: cliente manda para o host; o host repassa para todos (o "assento" aqui é o id do amigo).
+func _on_my_voice(data: PackedByteArray) -> void:
+	if Net.is_client():
+		Net.send_voice(data)
+	elif Net.is_host():
+		Net.broadcast_voice(1, data, 0)
+
+
+func _play_voice(id: int, data: PackedByteArray) -> void:
+	if remotes.has(id):
+		remotes[id].voice.push(data, Settings.voice_volume * 1.5)
+
+
+## Indicador do microfone (canto de baixo): mostra se está captando e se está mandando a voz.
+func _mic_tick(delta: float) -> void:
+	if mic_label == null:
+		return
+	if not Settings.voice_chat:
+		mic_label.text = "🎤 voz desligada (Opções)"
+		mic_label.modulate = Color(1, 1, 1, 0.5)
+		return
+	_mic_silent = 0.0 if Settings.mic_peak > 0.002 else _mic_silent + delta
+	if _mic_silent > 6.0:
+		mic_label.text = "🎤 ✕ o microfone não está captando nada (confira o microfone do Windows)"
+		mic_label.modulate = Color(1, 0.5, 0.4)
+	elif Settings.talking:
+		mic_label.text = "🎤 falando..." + ("" if Net.mode != Net.Mode.SOLO else " (ninguém conectado)")
+		mic_label.modulate = Color(0.5, 1, 0.6)
+	else:
+		mic_label.text = "🎤"
+		mic_label.modulate = Color(1, 1, 1, 0.6)
+	for r in remotes.values():   # boca do amigo mexe com a voz dele
+		r.toon.mic_level = r.voice.level
+
+
+func _move_remotes(delta: float) -> void:
+	_mic_tick(delta)
+	var k := clampf(delta * 12.0, 0.0, 1.0)
+	for r in remotes.values():
+		var node: Node3D = r.node
+		node.global_position = node.global_position.lerp(r.target, k)
+		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
+		r.toon.walk_speed = r.walk
+
+
+func _on_event(kind: String, data: Array, _from: int) -> void:
+	match kind:
+		"throw":
+			if data.size() == 7:
+				_spawn_bottle(Vector3(data[0], data[1], data[2]), Vector3(data[3], data[4], data[5]), float(data[6]), false)
+		"knock":
+			var i := int(data[0])
+			if Net.is_client() and i >= 0 and i < npcs.size():
+				npcs[i].knock(Vector3(data[1], data[2], data[3]))
+		"ready":
+			if Net.is_host():
+				_send_roster()
+		"table":
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino"]:
+				_start_table(str(data[0]))
+
+
+func _start_table(game: String) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var err: String = await Net.start_group(game)
+	if err != "":
+		status.text = "Não deu para abrir a mesa: " + err
+
+
+func _back_to_menu() -> void:
+	Net.leave()
+	Net.world = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 func _play_at(stream: AudioStream, at: Vector3) -> void:
 	var p := AudioStreamPlayer3D.new()
@@ -764,15 +1030,11 @@ func _enter_table() -> void:
 	var t := _near_table()
 	if t.is_empty():
 		return
-	Net.game = t.game
-	Net.room_max = 4 if t.game == "domino" else 8
-	var err := Net.host()
-	if err != "":
-		status.text = "Não deu para abrir a mesa: " + err
+	if Net.is_client():   # quem abre a mesa é o host; todo mundo do mundo vai junto
+		Net.lobby_event_send("table", [t.game])
+		status.text = "Chamando todo mundo para a mesa..."
 		return
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file(DOMINO_SCENE if t.game == "domino" else GAME_SCENE)
-
+	_start_table(t.game)
 
 # ---------------------------------------------------------------- HUD
 
@@ -797,6 +1059,13 @@ func _hud() -> void:
 	cross.set_anchors_preset(Control.PRESET_CENTER)
 	cross.add_theme_font_size_override("font_size", 28)
 	layer.add_child(cross)
+	mic_label = Label.new()
+	mic_label.position = Vector2(16, 680)
+	mic_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	mic_label.position = Vector2(16, -40)
+	mic_label.add_theme_font_size_override("font_size", 18)
+	mic_label.add_theme_constant_override("outline_size", 6)
+	layer.add_child(mic_label)
 	_build_wheel(layer)
 	# Esc: pausa com os controles, Opções e Voltar ao menu (nada fica escrito na tela durante o jogo)
 	pause_panel = PanelContainer.new()
@@ -822,8 +1091,7 @@ func _hud() -> void:
 	for spec in [["Continuar", _close_pause], ["Opções", func():
 			pause_panel.visible = false
 			options.visible = true], ["Voltar ao menu", func():
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			get_tree().change_scene_to_file("res://scenes/menu.tscn")]]:
+			_back_to_menu()]]:
 		var b := Button.new()
 		b.text = spec[0]
 		b.custom_minimum_size = Vector2(0, 42)

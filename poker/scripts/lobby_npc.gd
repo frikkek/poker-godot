@@ -13,6 +13,10 @@ var bounds := Vector2(8, 6)
 var _rag: RigidBody3D
 var _tag: Label3D
 var _shape: CollisionShape3D
+var puppet := false              # cliente: só segue a posição que o host manda
+var net_pos := Vector3.ZERO
+var net_yaw := 0.0
+var net_walk := 0.0
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -36,7 +40,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.pixel_size = 0.004
 	_tag.outline_size = 8
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag.position = Vector3(0, 2.05, 0)
+	_tag.position = Vector3(0, 1.75, 0)
 	add_child(_tag)
 	_pick_target()
 
@@ -49,6 +53,11 @@ func _pick_target() -> void:
 func _physics_process(delta: float) -> void:
 	if down:
 		toon.walk_speed = 0.0
+		return
+	if puppet:
+		global_position = global_position.lerp(net_pos, clampf(delta * 10.0, 0.0, 1.0))
+		toon.rotation.y = lerp_angle(toon.rotation.y, net_yaw, delta * 10.0)
+		toon.walk_speed = net_walk
 		return
 	var to := target - global_position
 	to.y = 0
@@ -123,6 +132,7 @@ func _get_up() -> void:
 		toon.rotation = Vector3(0, flat_yaw, 0)
 		_rag.queue_free()
 		_rag = null
+		net_pos = spot
 		_shape.disabled = false
 		_tag.visible = true
 		down = false
