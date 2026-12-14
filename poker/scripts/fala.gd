@@ -1,6 +1,6 @@
 ## Vozes dos bichos. Quatro jeitos (Opções → "Voz dos bichos"):
 ##  0 Resmungo: pedaços de som / bipes (o antigo);
-##  1 Falada: o computador lê a frase (TTS do sistema), com tom e velocidade de cada bicho;
+##  1 Falada: frases gravadas com vozes livres (Piper) e tom de cada bicho; sem gravação, a voz do Windows;
 ##  2 Bichês: nossa "língua de bicho" — cada letra vira uma sílaba curtinha sintetizada aqui
 ##    (vogais com formantes, consoantes com chiado/estalo), rápida e aguda ou grave conforme o bicho;
 ##  3 Falada esquisita: TTS bem exagerado (agudo e rápido / grave e lento), e cada bicho com uma voz
@@ -72,6 +72,45 @@ static func tts_ok() -> bool:
 	return voice_id() != ""
 
 
+# ---------------------------------------------------------------- falas gravadas
+## Falas gravadas com o Piper (vozes livres pt-BR) por ferramentas/gravar_falas.ps1:
+## res://assets/vozes/<bicho>/<md5 da frase>.wav. Aqui só o tom de cada bicho (o ritmo já vem gravado).
+const VOICE_PITCH := {
+	"buldogue": 1.2, "tartaruga": 1.35, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.45,
+	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6,
+}
+
+
+static func recorded(who: String, text: String) -> AudioStream:
+	var id := who.split("#")[0]
+	if not VOICE_PITCH.has(id):
+		return null
+	var path := "res://assets/vozes/%s/%s.wav" % [id, text.md5_text().substr(0, 12)]
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: float) -> void:
+	if at != null:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.unit_size = 4.0
+		p3.max_distance = 18.0
+		p3.stream = stream
+		p3.pitch_scale = pitch_scale
+		p3.bus = "SFX"
+		at.add_child(p3)
+		p3.position = Vector3(0, 1.4, 0)
+		p3.finished.connect(p3.queue_free)
+		p3.play()
+	else:
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		p.pitch_scale = pitch_scale
+		p.bus = "SFX"
+		host.add_child(p)
+		p.finished.connect(p.queue_free)
+		p.play()
+
+
 # ---------------------------------------------------------------- falar
 
 ## Fala a frase com o modo escolhido. pitch = tom do bicho (1 = normal). who = id do bicho.
@@ -84,6 +123,15 @@ static func speak(host: Node, text: String, pitch: float, secs: float, who := ""
 	if clean == "" or mode == 0:
 		BotVoice.speak(host, pitch, secs)
 		return
+	if mode == 1 or mode == 3:   # fala gravada (Piper) do bicho, se existir
+		var rec := recorded(who, clean)
+		if rec != null:
+			var id := who.split("#")[0]
+			var ps: float = VOICE_PITCH.get(id, 1.0)
+			if mode == 3:
+				ps = clampf(pow(ps, 3.0) * (1.25 if ps >= 1.0 else 0.85), 0.45, 2.2)
+			_play(host, rec, at, ps)
+			return
 	if mode == 2 or not tts_ok():
 		babble(host, clean, pitch, who, at)
 		return

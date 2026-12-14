@@ -181,6 +181,13 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - tests/run_bot_tests.gd (21): avaliador rápido = oficial em 1500 duelos, outs, AA~85%/72~35%, decisões, 240 mãos sem ação ilegal, fichas conservadas, humor.
 - lobby_npc.gd: intenções (passear, assistir mesa, bar, conversar em dupla revezando a fala, acenar quando você chega perto); emote e fala vão pela rede. Teste: lobby -- --shot f.png --wait 60 (imprime as intenções).
 
+## v0.13.0 (2026-12-14) — falas gravadas com vozes neurais livres
+- 689 falas gravadas (9 bichos × falas próprias + palavrões/papo gerais) com o Piper e as vozes pt-BR faber/cadu/jeff (CC0) e edresson (CC BY 4.0). Créditos em CREDITOS_VOZES.md.
+- ferramentas/gravar_falas.ps1 lê characters.gd e lobby_npc.gd e grava em poker/assets/vozes/<bicho>/<md5 12>.wav (só o que falta; apaga o que não existe mais). Rodar de novo ao mudar falas. vozes/ e poker/assets/vozes/ ficam fora do git (85 MB); o .exe leva tudo comprimido (QOA, importer_defaults wav compress/mode=2) → exe ~127 MB.
+- Fala.speak: nos modos Falada e Esquisita toca a gravação com o tom do bicho (Fala.VOICE_PITCH); sem gravação cai na voz do Windows. Pedido do usuário: mais rápido e agudo; hipopótamo e leão normais e graves (0.85).
+- Piper 2023.11.14 não lê o mapa de fonemas novo das vozes faber/cadu/jeff (fonemas com 2 letras): tirei essas 5 entradas do .onnx.json (original guardado como .original).
+- Piper não tem voz feminina pt-BR. Opção: Kokoro (Apache 2.0) com a voz pf_dora — instalação foi bloqueada pela permissão automática; falta o usuário liberar.
+
 ## v0.12.3 (2026-12-14) — sotaques regionais
 - Cada bicho tem região: Bento Buldogue mineiro (uai, sô, trem, nó, nossinhora), Vó Cida nordestina (oxente, visse, abestado), Juca Guaxinim paulista (mano, meu, orra, da hora), Prof. Coruja curitibano (piá, daí, credo, vina), Madame Felina manezinha (ó-lhó-lhó, tás tolo, ixtepô), King Ziriguidum baiano (meu rei, oxe, barril, massa), Jonento gaúcho (bah, tchê, tri, barbaridade, chimarrão), Jubisco carioca (mermão, sinistro, parada), DJ Coaxo recifense (visse, boy, massa, brega funk).
 - Novos eventos por bicho: "tiro" (fala ao levar tiro) e "xingo" (palavrão com o sotaque, usado com a opção boca-suja). O papo do salão mistura falas do bicho com as gerais.
