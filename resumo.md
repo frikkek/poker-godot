@@ -1,6 +1,6 @@
 # Resumo do projeto — Poker (Godot)
 
-_Última atualização: 2026-12-13_
+_Última atualização: 2026-12-14_
 
 ## Estado atual
 Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
@@ -54,3 +54,14 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - Repositório privado: https://github.com/frikkek/poker-godot (branch main).
 - Gerar o .exe: `Godot_v4.8-stable_win64_console.exe --headless --path poker --export-release "Windows" G:/jogos/GODOT/build/PokerDosAmigos.exe` (template em build/templates, fora do git).
 - Publicar versão: `gh release create vX.Y build\PokerDosAmigos.exe` — amigos precisam ser convidados (repo privado).
+
+## 2026-12-14 — Mesa jogável de novo (interface nova)
+- **Bandeja embaixo da tela** com as cartas grandes em 2D: "Sua mão" (2 cartas + nome da jogada), "Mesa" (5 espaços) e a área de jogadas.
+- Botões só aparecem na sua vez, coloridos: Desistir (cinza), Pagar/Mesa (azul), Apostar/Aumentar (verde), All-in (vermelho); atalhos F/C/R/A no nome. Barra de valor dourada + botões **½ Pote** e **Pote**.
+- Fora da sua vez aparece "Vez de Fulano..."; com a mão acabada, "Próxima mão ▶ (contagem)".
+- Canto esquerdo: Mão/rodada, **Pote** grande, suas fichas. Canto direito: Abrir sala/Copiar IP/+Bot, Opções, Sair e o histórico.
+- **Bots mais lentos**: pensam 1,7–2,9 s (aleatório) e esperam +1,5 s quando abre flop/turn/river. Próxima mão sozinha em 9 s.
+- Cartas da mesa em 3D 1,7× maiores; cartas do showdown maiores; baralho afastado; pilhas de fichas sem número (o número fica na placa do jogador).
+- **Imagem nítida**: pixelado retrô desligado por padrão (opção continua nas Opções); o 3D agora é desenhado na resolução real do monitor (antes ficava esticado de 1280×720). Interface escala com a janela (stretch canvas_items).
+- Luz da lâmpada mais fraca (cartas não estouram), paredes com arandelas de luz quente.
+- Teste de print: `-- --shot arquivo.png --myturn --size 1920x1080`.

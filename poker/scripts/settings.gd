@@ -10,7 +10,7 @@ const PATH := "user://settings.cfg"
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const WINDOW_MODES := ["Janela", "Tela cheia", "Tela cheia exclusiva"]
 const CARD_SKINS := ["Clássica ilustrada", "Padrão", "Cartoon", "Preta (neon azul)"]
-const RETRO_SCALES := [1, 2, 3]   # 1 = desligado; 2 = leve (padrão); 3 = forte
+const RETRO_SCALES := [1, 2, 3]   # 1 = desligado (padrão); 2 = leve; 3 = forte
 const BACK_COLORS := ["Vermelho", "Azul"]
 
 var master_volume := 0.8   # 0 a 1
@@ -21,7 +21,7 @@ var window_mode := 0
 var resolution := 0
 var card_skin := 0
 var back_color := 0
-var retro_scale := 1      # índice em RETRO_SCALES (padrão: leve)
+var retro_scale := 0      # índice em RETRO_SCALES (padrão: desligado, imagem nítida)
 var retro_dither := false
 var player_name := "Jogador"
 var last_ip := ""
@@ -99,7 +99,7 @@ func load_settings() -> void:
 	resolution = cfg.get_value("video", "resolution", resolution)
 	card_skin = cfg.get_value("game", "card_skin", card_skin)
 	back_color = cfg.get_value("game", "back_color", back_color)
-	retro_scale = cfg.get_value("video", "retro_px", retro_scale)
+	retro_scale = cfg.get_value("video", "retro_px3", retro_scale)
 	retro_dither = cfg.get_value("video", "retro_dith2", retro_dither)
 	player_name = cfg.get_value("game", "player_name", player_name)
 	last_ip = cfg.get_value("game", "last_ip", last_ip)
@@ -124,7 +124,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "resolution", resolution)
 	cfg.set_value("game", "card_skin", card_skin)
 	cfg.set_value("game", "back_color", back_color)
-	cfg.set_value("video", "retro_px", retro_scale)
+	cfg.set_value("video", "retro_px3", retro_scale)
 	cfg.set_value("video", "retro_dith2", retro_dither)
 	cfg.set_value("game", "player_name", player_name)
 	cfg.set_value("game", "last_ip", last_ip)
