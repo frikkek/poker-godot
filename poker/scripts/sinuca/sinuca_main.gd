@@ -5,6 +5,7 @@
 extends Control
 
 const Moveis := preload("res://scripts/moveis.gd")
+const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
 const SG := preload("res://scripts/sinuca/sinuca_game.gd")
 const Toon := preload("res://scripts/toon.gd")
@@ -74,6 +75,15 @@ var clack: AudioStreamPlayer
 var drop: AudioStreamPlayer
 
 
+const IDLE_SECS := 60.0
+var placing := false        # branca na mão: escolhendo onde pôr
+var _placed_for := -1       # tacada para a qual já pus a branca
+var _idle := 0
+var _sink := {}             # bolas caindo na caçapa: {bola: segundos}
+var balls_row: HBoxContainer
+var _row_key := ""
+
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE   # senão a tela inteira engole o mouse e a tacada nunca recebe nada
@@ -83,7 +93,6 @@ func _ready() -> void:
 		my_seat = Net.my_seat
 	world = Node3D.new()
 	add_child(world)
-	_build_environment()
 	_build_room()
 	_build_table()
 	_build_balls()
@@ -239,6 +248,7 @@ func _after_change() -> void:
 			if game != null and game.shot_id == sid and game.phase == "over":
 				game.new_game()
 				_after_change())
+	_watch_idle()
 	_run_bot()
 
 
@@ -255,9 +265,16 @@ func _run_bot() -> void:
 		return
 	_bot_busy = true
 	var gi: int = game.turn
+	if game.ball_in_hand:   # branca na mão: põe no melhor lugar
+		await get_tree().create_timer(randf_range(0.8, 1.3)).timeout
+		if game == null or game.phase != "aim" or game.turn != gi or kinds[order[gi]] != "bot":
+			_bot_busy = false
+			return
+		game.place(gi, game.bot_place(gi))
+		_after_change()
 	var shot: Array = game.bot_shot(gi)
 	await get_tree().create_timer(randf_range(0.9, 1.7)).timeout   # bicho estuda a mesa antes de mirar
-	if game == null or game.phase != "aim" or game.turn != gi:
+	if game == null or game.phase != "aim" or game.turn != gi or kinds[order[gi]] != "bot":
 		_bot_busy = false
 		return
 	var tw := create_tween()
@@ -268,9 +285,24 @@ func _run_bot() -> void:
 	tw.tween_method(func(p: float): power = p, 0.0, float(shot[1]), 0.9)
 	await tw.finished
 	_bot_busy = false
-	if game == null or game.phase != "aim" or game.turn != gi:
+	if game == null or game.phase != "aim" or game.turn != gi or kinds[order[gi]] != "bot":
+		power = 0.0
 		return
 	_do(gi, float(shot[0]), float(shot[1]))
+	_after_change()
+
+
+## Online: quem some na vez tem a tacada feita sozinha (ninguém trava a mesa).
+func _watch_idle() -> void:
+	_idle += 1
+	if peer_seat.is_empty() or game == null or game.phase != "aim" or kinds[order[game.turn]] == "bot":
+		return
+	var mine := _idle
+	await get_tree().create_timer(IDLE_SECS).timeout
+	if mine != _idle or game == null or game.phase != "aim":
+		return
+	var shot: Array = game.bot_shot(game.turn)
+	_do(game.turn, float(shot[0]), float(shot[1]))
 	_after_change()
 
 
@@ -304,7 +336,10 @@ func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: St
 			if kinds[b] == "bot":
 				s = b
 				break
-	if s == -1 or game != null:
+	var back: Variant = Net.take_seat(id, pname)   # caiu no meio da partida e voltou: a cadeira era dele
+	if game != null and back != null and kinds[int(back)] == "bot":
+		s = int(back)
+	elif s == -1 or game != null:
 		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
 		return
 	kinds[s] = "peer"
@@ -321,6 +356,8 @@ func _on_peer_left(id: int) -> void:
 	if not peer_seat.has(id):
 		return
 	var s: int = peer_seat[id]
+	if game != null:
+		Net.keep_seat(id, str(names[s]), s)   # um bicho joga por ele até ele voltar
 	peer_seat.erase(id)
 	faces.erase(s)
 	if game == null:
@@ -343,6 +380,25 @@ func _on_action_requested(id: int, action: String, _amount: int) -> void:
 	if p.size() == 3 and p[0] == "shoot":
 		if _do(_gi(peer_seat[id]), float(p[1]), float(p[2])) == "":
 			_after_change()
+	elif p.size() == 3 and p[0] == "place":
+		game.place(_gi(peer_seat[id]), Vector2(float(p[1]), float(p[2])))
+		_after_change()   # (mesmo se recusou: devolve a posição certa)
+
+
+## Solta a branca onde está o cursor.
+func _place_mine() -> void:
+	if not game.spot_free(game.pos[0]):
+		return
+	placing = false
+	_placed_for = int(state.shot_id)
+	if Net.is_client():
+		Net.request_action("place:%f:%f" % [game.pos[0].x, game.pos[0].y], 0)
+	else:
+		game.place(_gi(my_seat), game.pos[0])
+		_after_change()
+	sfx.stream = Sfx.chip()
+	sfx.play()
+	_update_hud()
 
 
 func _shoot_mine() -> void:
@@ -370,6 +426,8 @@ func _leave() -> void:
 
 ## Estado novo. No cliente: tacada nova = anima; resultado final = espera a animação acabar.
 func _set_state(snap: Dictionary) -> void:
+	if not is_inside_tree():   # já estou saindo da mesa
+		return
 	if Net.is_client() and not snap.get("lobby", true):
 		if game == null:
 			game = SG.new(snap.names)
@@ -463,6 +521,7 @@ func _update_hud() -> void:
 		info_title.text = "Sinuca  •  esperando jogadores"
 		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMira: mouse ou A/D (Shift = fino). Força: segure o clique ou Espaço e solte.\nBotão direito cancela. V: câmera de cima (o taco segue o cursor). Esc: menu."
 		groups_label.text = ""
+		balls_row.get_parent().visible = false
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
 		power_bar.visible = false
 		return
@@ -486,6 +545,9 @@ func _update_hud() -> void:
 			tags[seat].text = "%s  (time %s)" % [names[seat], team_names[gi % 2]]
 			tags[seat].modulate = UITheme.GOLD if gi == turn else Color.WHITE
 	power_bar.visible = _my_turn()
+	balls_row.get_parent().visible = true
+	placing = _my_turn() and bool(st.ball_in_hand) and _placed_for != int(st.shot_id)
+	_fill_balls_row(st)
 	status_label.add_theme_color_override("font_color", UITheme.INK)
 	if st.phase == "over":
 		var wt := int(st.winner_team)
@@ -499,9 +561,44 @@ func _update_hud() -> void:
 		status_label.text = "Bolas rolando..."
 	elif _my_turn():
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-		status_label.text = "▶ SUA VEZ — " + ("o taco aponta para o mouse" if use_top else "mouse ou A/D: mira") + " • segure o clique: força • solte: taca • botão direito: cancela" + ("  (branca na cabeceira)" if st.ball_in_hand else "")
+		status_label.text = "▶ SUA VEZ — " + ("o taco aponta para o mouse" if use_top else "mouse ou A/D: mira") + " • segure o clique: força • solte: taca" + ("  •  B: mudar a branca de lugar" if st.ball_in_hand else " • botão direito: cancela")
+		if placing:
+			status_label.text = "▶ BRANCA NA MÃO — clique onde quer pôr a bola branca"
 	else:
 		status_label.text = "Vez de %s..." % st.names[turn]
+
+
+## Bolinhas no alto: o que cada time ainda precisa derrubar.
+func _fill_balls_row(st: Dictionary) -> void:
+	var g: Array = st.group
+	var key := "%s%s" % [g, st.potted]
+	if key == _row_key:
+		return
+	_row_key = key
+	for c in balls_row.get_children():
+		c.queue_free()
+	var sets: Array = [["A", range(1, 8) if g[0] != "listradas" else range(9, 16)], ["", [8]], ["B", range(9, 16) if g[0] != "listradas" else range(1, 8)]]
+	for s in sets:
+		if s[0] != "":
+			balls_row.add_child(_label(("Time " + s[0]) if g[0] != "" else "?", 15))
+		for b in s[1]:
+			var p := Panel.new()
+			p.custom_minimum_size = Vector2(24, 24)
+			var sb := StyleBoxFlat.new()
+			sb.set_corner_radius_all(12)
+			sb.bg_color = BALL_COLORS[b if b <= 8 else b - 8]
+			sb.border_color = Color(0.97, 0.95, 0.88)
+			if b > 8:
+				sb.border_width_top = 5
+				sb.border_width_bottom = 5
+			p.add_theme_stylebox_override("panel", sb)
+			p.modulate.a = 0.18 if st.potted[b] else 1.0
+			var l := _label(str(b), 11)
+			l.set_anchors_preset(Control.PRESET_FULL_RECT)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			p.add_child(l)
+			balls_row.add_child(p)
 
 
 func _show_banner(text: String, won: bool) -> void:
@@ -564,8 +661,20 @@ func _process(delta: float) -> void:
 	if game != null and not state.get("lobby", true):
 		for b in 16:
 			var mi: MeshInstance3D = balls[b]
-			mi.visible = not game.potted[b]
 			var p: Vector2 = game.pos[b]
+			if game.potted[b]:   # caindo na caçapa: escorrega para o buraco e some
+				if mi.visible and mi.position.y > 0.0:
+					_sink[b] = float(_sink.get(b, 0.0)) + delta
+					var f: float = _sink[b] / 0.3
+					var hole := mi.position
+					for pk in SG.pockets():
+						if Vector2(mi.position.x, mi.position.z).distance_to(pk) < 0.16:
+							hole = Vector3(pk.x * (1.0 + 0.012 / maxf(absf(pk.x), 0.012) if absf(pk.x) > 0.1 else 1.0), 0, pk.y + signf(pk.y) * 0.012)
+					mi.position = Vector3(lerpf(mi.position.x, hole.x, minf(delta * 14.0, 1.0)), TABLE_Y + SG.R - f * f * 0.12, lerpf(mi.position.z, hole.z, minf(delta * 14.0, 1.0)))
+					mi.visible = f < 1.0
+				continue
+			_sink.erase(b)
+			mi.visible = true
 			var np := Vector3(p.x, TABLE_Y + SG.R, p.y)
 			var v: Vector2 = game.vel[b]
 			if v.length() > 0.001:   # rola de verdade
@@ -632,10 +741,18 @@ func _cue_ball_world() -> Vector3:
 func _place_cue_and_cameras() -> void:
 	var cb := _cue_ball_world()
 	var dir := Vector3(cos(aim), 0, sin(aim))
-	var show_cue: bool = game != null and not state.get("lobby", true) and game.phase == "aim"
+	var show_cue: bool = game != null and not state.get("lobby", true) and game.phase == "aim" and not placing
 	cue.visible = show_cue
 	guide.visible = show_cue and _my_turn()
 	ghost.visible = guide.visible
+	if placing:   # aro na branca: claro = cabe, vermelho = não cabe
+		ghost.visible = true
+		ghost.position = cb
+		ghost.scale = Vector3.ONE * 1.5
+		(ghost.material_override as StandardMaterial3D).albedo_color = Color(0.5, 1, 0.6, 0.35) if game.spot_free(game.pos[0]) else Color(1, 0.2, 0.15, 0.6)
+	else:
+		ghost.scale = Vector3.ONE
+		(ghost.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.25)
 	if show_cue:
 		var pull := 0.03 + power * 0.28
 		cue.position = cb - dir * pull + Vector3(0, 0.035, 0)
@@ -650,7 +767,7 @@ func _place_cue_and_cameras() -> void:
 		guide.rotation = Vector3(0, -aim + PI / 2, 0)
 		ghost.position = Vector3(hit.x, TABLE_Y + SG.R, hit.y)
 	# câmera atrás da branca (quando é a minha vez) ou de cima
-	var want_aim: bool = _my_turn() and not use_top
+	var want_aim: bool = _my_turn() and not use_top and not placing
 	if want_aim:
 		var cam_pos := cb - dir * (0.85 + power * 0.15) + Vector3(0, 0.42, 0)
 		aim_cam.position = aim_cam.position.lerp(cam_pos, 0.25) if aim_cam.current else cam_pos
@@ -719,8 +836,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					else:
 						options.visible = not options.visible
 				KEY_V: use_top = not use_top
+				KEY_B:
+					if _my_turn() and game.ball_in_hand and not charging:
+						placing = true
+						_placed_for = -1
 				KEY_SPACE:
-					if _my_turn() and not charging:
+					if _my_turn() and not charging and not placing:
 						charging = true
 						_charge_t = 0.0
 		elif event.keycode == KEY_SPACE and charging:
@@ -729,6 +850,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_shoot_mine()
 		return
 	if not _my_turn():
+		return
+	if placing:
+		if event is InputEventMouse:
+			var spot: Variant = _cursor_on_table(event.position)
+			if spot != null:
+				game.pos[0] = SG.clamp_spot(spot)
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				_place_mine()
 		return
 	if event is InputEventMouseMotion and not charging:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:   # câmera atrás da branca: gira a mira
@@ -752,27 +881,33 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Mouse preso só quando dá para mirar com ele (sua vez, câmera atrás da branca, sem menu aberto).
 func _update_mouse_mode() -> void:
-	var want := _my_turn() and not use_top and not options.visible and not lobby_panel.visible
+	var want := _my_turn() and not use_top and not placing and not options.visible and not lobby_panel.visible
 	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
 
 
-func _aim_at_cursor(screen: Vector2) -> void:
+## Ponto do pano embaixo do cursor (ou null).
+func _cursor_on_table(screen: Vector2) -> Variant:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
-		return
+		return null
 	var o := cam.project_ray_origin(screen)
 	var d := cam.project_ray_normal(screen)
 	if absf(d.y) < 0.0001:
-		return
+		return null
 	var k := (TABLE_Y + SG.R - o.y) / d.y
 	if k <= 0.0:
-		return
+		return null
 	var hit := o + d * k
+	return Vector2(hit.x, hit.z)
+
+
+func _aim_at_cursor(screen: Vector2) -> void:
+	var hit: Variant = _cursor_on_table(screen)
 	var cb := _cue_ball_world()
-	if Vector2(hit.x - cb.x, hit.z - cb.z).length() > 0.02:
-		aim = atan2(hit.z - cb.z, hit.x - cb.x)
+	if hit != null and (hit - Vector2(cb.x, cb.z)).length() > 0.02:
+		aim = atan2(hit.y - cb.z, hit.x - cb.x)
 
 
 func _exit_tree() -> void:
@@ -798,108 +933,35 @@ func _box(size: Vector3, c: Color, pos: Vector3, rough := 0.8) -> MeshInstance3D
 	return mi
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.28, 0.27, 0.25)
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_hdr_threshold = 2.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	world.add_child(we)
-	for x in [-0.7, 0.7]:   # duas lâmpadas compridas em cima da mesa
-		var spot := SpotLight3D.new()
-		spot.position = Vector3(x, 2.3, 0)
-		spot.rotation_degrees = Vector3(-90, 0, 0)
-		spot.light_color = Color(1.0, 0.92, 0.75)
-		spot.light_energy = 2.6
-		spot.spot_range = 4.0
-		spot.spot_angle = 55.0
-		spot.spot_angle_attenuation = 1.4
-		spot.light_size = 0.25
-		spot.shadow_enabled = true
-		spot.shadow_opacity = 0.7
-		world.add_child(spot)
-		var shade := CylinderMesh.new()
-		shade.top_radius = 0.08
-		shade.bottom_radius = 0.3
-		shade.height = 0.18
-		var sh := MeshInstance3D.new()
-		sh.mesh = shade
-		sh.material_override = _mat(Color(0.1, 0.3, 0.15), 0.4)
-		sh.position = Vector3(x, 2.4, 0)
-		world.add_child(sh)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 1.8, 2.0)
-	fill.light_color = Color(1.0, 0.85, 0.7)
-	fill.light_energy = 0.7
-	fill.omni_range = 5.0
-	world.add_child(fill)
-
-
+## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	var wall := Color(0.1, 0.16, 0.12)   # salão de sinuca: verde escuro
-	_box(Vector3(10, 0.1, 10), Color(0.12, 0.08, 0.06), Vector3(0, -0.05, 0))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, -4))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, 4))
-	_box(Vector3(0.1, 3.2, 8), wall, Vector3(-4.2, 1.6, 0))
-	_box(Vector3(0.1, 3.2, 8), wall, Vector3(4.2, 1.6, 0))
-	# suporte de tacos na parede
-	for k in 6:
-		var rack := Moveis.model("taco")   # tacos do Blender em pé na parede
-		if rack != null:
-			rack.rotation = Vector3(-PI / 2, 0, 0.04)
-			rack.position = Vector3(-1.0 + k * 0.12, 0.13, -3.9)
-			world.add_child(rack)
-			continue
-		var stick := _box(Vector3(0.025, 1.4, 0.025), Color(0.6, 0.42, 0.22), Vector3(-1.0 + k * 0.12, 0.85, -3.9))
-		stick.rotation.z = 0.04
-	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
-	juke.position = Vector3(2.6, 0, -3.55)
-	juke.scale = Vector3.ONE * 1.4
-	juke.rotation.y = -0.15
-	world.add_child(juke)
+	Sala.build(world, {"jogo": "sinuca", "parede": Color(0.13, 0.34, 0.2), "tapete": "reto", "tapete_tam": Vector2(5.2, 3.9), "mesa_y": TABLE_Y,
+		"lampadas": [-0.62, 0.62], "tamanho": Vector2(9, 8), "cartaz_x": 0.6})
+	for k in 6:   # tacos do Blender em pé na parede, num suporte de madeira
+		var rack := Moveis.model("taco")
+		rack.rotation = Vector3(-PI / 2, 0, 0.03)
+		rack.position = Vector3(-1.45 + k * 0.13, 0.2, -3.86)
+		world.add_child(rack)
+	for y in [0.55, 1.35]:
+		_box(Vector3(0.95, 0.07, 0.07), Color(0.24, 0.1, 0.05), Vector3(-1.12, y, -3.9))
 
 
+## Mesa do Blender (tools/blender_sinuca.py), feita nas medidas exatas da física.
 func _build_table() -> void:
-	var w := SG.W
-	var h := SG.H
-	var wood := Color(0.32, 0.15, 0.07)
+	var table := Moveis.model("sinuca_mesa")
+	table.position.y = TABLE_Y
+	world.add_child(table)
 	var felt: Color = Settings.FELT_COLORS[Settings.felt_color]
-	_box(Vector3(w, 0.04, h), felt, Vector3(0, TABLE_Y - 0.02, 0), 0.95)
-	# tabelas (borda verde) e moldura de madeira
-	var rail := 0.05
-	_box(Vector3(w, 0.045, rail), felt.darkened(0.15), Vector3(0, TABLE_Y + 0.02, -h / 2 - rail / 2), 0.9)
-	_box(Vector3(w, 0.045, rail), felt.darkened(0.15), Vector3(0, TABLE_Y + 0.02, h / 2 + rail / 2), 0.9)
-	_box(Vector3(rail, 0.045, h), felt.darkened(0.15), Vector3(-w / 2 - rail / 2, TABLE_Y + 0.02, 0), 0.9)
-	_box(Vector3(rail, 0.045, h), felt.darkened(0.15), Vector3(w / 2 + rail / 2, TABLE_Y + 0.02, 0), 0.9)
-	var fw := 0.14
-	_box(Vector3(w + 2 * (rail + fw), 0.07, fw), wood, Vector3(0, TABLE_Y + 0.01, -h / 2 - rail - fw / 2), 0.35)
-	_box(Vector3(w + 2 * (rail + fw), 0.07, fw), wood, Vector3(0, TABLE_Y + 0.01, h / 2 + rail + fw / 2), 0.35)
-	_box(Vector3(fw, 0.07, h + 2 * rail), wood, Vector3(-w / 2 - rail - fw / 2, TABLE_Y + 0.01, 0), 0.35)
-	_box(Vector3(fw, 0.07, h + 2 * rail), wood, Vector3(w / 2 + rail + fw / 2, TABLE_Y + 0.01, 0), 0.35)
-	_box(Vector3(w + 0.2, 0.22, h + 0.2), wood.darkened(0.2), Vector3(0, TABLE_Y - 0.14, 0), 0.5)
-	for x in [-w / 2 + 0.1, w / 2 - 0.1]:
-		for z in [-h / 2 + 0.08, h / 2 - 0.08]:
-			if not Moveis.leg(world, TABLE_Y - 0.25, 0.26, Vector3(x, 0, z)):
-				_box(Vector3(0.14, TABLE_Y - 0.25, 0.14), wood.darkened(0.3), Vector3(x, (TABLE_Y - 0.25) / 2, z), 0.5)
-	# caçapas: buracos pretos
-	for pk in SG.pockets():
-		var c := CylinderMesh.new()
-		c.top_radius = SG.POCKET_R
-		c.bottom_radius = SG.POCKET_R * 0.8
-		c.height = 0.06
-		var mi := MeshInstance3D.new()
-		mi.mesh = c
-		mi.material_override = _mat(Color(0.02, 0.02, 0.02), 1.0)
-		mi.position = Vector3(pk.x, TABLE_Y + 0.0, pk.y)
-		world.add_child(mi)
+	for mi in table.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var nm: String = mi.mesh.surface_get_material(s).resource_name
+			if nm.begins_with("feltro"):
+				mi.set_surface_override_material(s, Moveis.Mat.felt(felt))
+			elif nm.begins_with("tabela"):
+				mi.set_surface_override_material(s, Moveis.Mat.felt(felt.darkened(0.12)))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Moveis.leg(world, TABLE_Y - 0.215, 0.24, Vector3(sx * (SG.W / 2 + 0.04), 0, sz * (SG.H / 2 + 0.04)))
 	# pontinhos da cabeceira e do pé
 	for p in [SG.HEAD, SG.FOOT]:
 		var d := CylinderMesh.new()
@@ -961,39 +1023,27 @@ func _build_table() -> void:
 	world.add_child(ghost)
 
 
-## Bolas: lisas de uma cor; listradas brancas com uma faixa colorida; a 8 preta.
+## Bolas numeradas (tools/gerar_bolas.py), com brilho de resina.
 func _build_balls() -> void:
 	for b in 16:
 		var s := SphereMesh.new()
 		s.radius = SG.R
 		s.height = SG.R * 2
+		s.radial_segments = 32
+		s.rings = 16
 		var mi := MeshInstance3D.new()
 		mi.mesh = s
-		var col: Color = BALL_COLORS[b] if b <= 8 else Color(0.97, 0.96, 0.9)
-		var m := _mat(col, 0.15)
-		m.metallic_specular = 0.8
+		var m := _mat(Color(0.97, 0.95, 0.88) if b == 0 else Color.WHITE, 0.12)
+		if b != 0:
+			m.albedo_texture = load("res://assets/bolas/%d.png" % b)
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.clearcoat_enabled = true
+		m.clearcoat = 1.0
+		m.clearcoat_roughness = 0.05
 		mi.material_override = m
-		if b >= 9:
-			var band := CylinderMesh.new()
-			band.top_radius = SG.R * 1.005
-			band.bottom_radius = SG.R * 1.005
-			band.height = SG.R * 1.0
-			var bm := MeshInstance3D.new()
-			bm.mesh = band
-			bm.material_override = _mat(BALL_COLORS[b - 8], 0.15)
-			bm.rotation.z = PI / 2
-			mi.add_child(bm)
-		if b != 0:   # bolinha branca com o número (ponto claro)
-			var dot := SphereMesh.new()
-			dot.radius = SG.R * 0.42
-			dot.height = SG.R * 0.3
-			var dm := MeshInstance3D.new()
-			dm.mesh = dot
-			dm.material_override = _mat(Color(0.97, 0.96, 0.9), 0.2)
-			dm.position = Vector3(0, SG.R * 0.88, 0)
-			mi.add_child(dm)
 		world.add_child(mi)
 		mi.position = Vector3(0, -1, 0)
+		mi.basis = Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU))
 		balls.append(mi)
 
 
@@ -1102,6 +1152,15 @@ func _build_hud() -> void:
 	tray.add_child(col)
 	var row := HBoxContainer.new()
 	col.add_child(row)
+	var bp := PanelContainer.new()   # placar de bolinhas no alto
+	bp.add_theme_stylebox_override("panel", _panel_box(0.8))
+	bp.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	bp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bp.position.y = 12
+	layer.add_child(bp)
+	balls_row = HBoxContainer.new()
+	balls_row.add_theme_constant_override("separation", 4)
+	bp.add_child(balls_row)
 	groups_label = _label("", 17)
 	groups_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(groups_label)
@@ -1190,6 +1249,12 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		game.turn = order.find(my_seat)
 		aim = 0.02
 		power = 0.6
+		if args.has("--mao"):   # teste: branca na mão
+			game.ball_in_hand = true
+			game.group = ["lisas", "listradas"]
+			for b in [3, 11, 12]:
+				game.potted[b] = true
+			_after_change()
 		if args.has("--break"):
 			_shoot_mine()
 			for _f in 25:

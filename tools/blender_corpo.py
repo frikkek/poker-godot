@@ -124,41 +124,65 @@ def export(name):
 # ---------------------------------------------------------------- peças
 
 def tronco():
-    """Tronco simples e liso (estilo boneco de avatar): parte de cima camisa, de baixo calça."""
+    """Tronco simples e liso (estilo boneco de avatar): barriguinha, ombros caídos e a barra da camisa por cima da calça."""
     clear()
-    prof = [(0.0, 0.0), (0.1, 0.005), (0.14, 0.03), (0.15, 0.08), (0.148, 0.2),
-            (0.15, 0.32), (0.14, 0.42), (0.11, 0.49), (0.06, 0.53), (0.0, 0.545)]
-    lathe("tronco", prof, depth=0.8, steps=40, mats_by_z=[(0.11, "calca"), (1.0, "camisa")])
+    calca = [(0.0, -0.005), (0.09, 0.0), (0.135, 0.025), (0.147, 0.07), (0.146, 0.13)]
+    lathe("calca", calca, depth=0.84, steps=40, mats_by_z=[(1.0, "calca")])
+    camisa = [(0.14, 0.108), (0.153, 0.1), (0.157, 0.112), (0.158, 0.17), (0.153, 0.26), (0.143, 0.35),
+              (0.128, 0.425), (0.1, 0.485), (0.06, 0.525), (0.0, 0.545)]
+    lathe("camisa", camisa, depth=0.84, steps=40, mats_by_z=[(1.0, "camisa")])
     export("tronco")
+
+
+def cap(r_top, r_bot, length):
+    """Perfil de um membro com as duas pontas em meia esfera."""
+    top = [(r_top * math.sin(a), r_top * math.cos(a)) for a in [math.pi / 2 * k / 5 for k in range(6)]]
+    bot = [(r_bot * math.cos(a), -length - r_bot * math.sin(a)) for a in [math.pi / 2 * k / 5 for k in range(6)]]
+    top[0] = (0.0, r_top)
+    bot[-1] = (0.0, -length - r_bot)
+    return top + bot
 
 
 def tubo(name, r_top, r_bot, length, m):
     """Membro simples: tubo com pontas redondas, origem na articulação de cima."""
     clear()
-    prof = [(0.0, r_top), (r_top * 0.7, r_top * 0.7), (r_top, 0.0),
-            (r_bot, -length), (r_bot * 0.7, -length - r_bot * 0.7), (0.0, -length - r_bot)]
-    lathe(name, prof, steps=20, mats_by_z=[(1.0, m)])
+    lathe(name, cap(r_top, r_bot, length), steps=20, mats_by_z=[(1.0, m)])
     export(name)
 
 
-def mao():
+def braco_sup():
+    """Braço com a manga curta da camisa: a manga faz o ombro redondo e cobre a emenda com o tronco."""
     clear()
-    ball(0.05, (0, 0, -0.045), "pele", scale=(0.9, 0.8, 1.0))
+    lathe("braco", cap(0.036, 0.038, 0.22), steps=20, mats_by_z=[(1.0, "pele")])
+    r = 0.056
+    top = [(r * math.sin(a), r * math.cos(a)) for a in [math.pi / 2 * k / 5 for k in range(6)]]
+    top[0] = (0.0, r)
+    lathe("manga", top + [(0.056, -0.05), (0.057, -0.1), (0.055, -0.108), (0.04, -0.104)], steps=24, mats_by_z=[(1.0, "manga")])
+    export("braco_sup")
+
+
+def mao():
+    """Mãozinha de mitene: palma, dedos juntos e polegar para a frente."""
+    clear()
+    ball(0.05, (0, 0, -0.04), "pele", scale=(0.78, 0.95, 0.95))
+    ball(0.04, (0, 0.008, -0.078), "pele", scale=(0.8, 1.0, 0.95))
+    ball(0.02, (0, 0.05, -0.045), "pele", scale=(0.9, 1.0, 1.45))
     export("luva")
 
 
 def sapato():
-    """Pé redondinho."""
+    """Sapato redondinho com sola."""
     clear()
-    ball(0.065, (0, 0.035, -0.03), "sapato", scale=(0.95, 1.4, 0.6))
+    ball(0.065, (0, 0.035, -0.024), "sapato", scale=(0.98, 1.42, 0.72))
+    ball(0.067, (0, 0.036, -0.052), "sola", scale=(1.02, 1.44, 0.26))
     export("sapato")
 
 
 tronco()
-tubo("braco_sup", 0.042, 0.04, 0.22, "pele")
-tubo("braco_inf", 0.04, 0.038, 0.2, "pele")
+braco_sup()
+tubo("braco_inf", 0.038, 0.036, 0.2, "pele")
 mao()
-tubo("coxa", 0.058, 0.055, 0.26, "calca")
-tubo("canela", 0.055, 0.052, 0.26, "calca")
+tubo("coxa", 0.064, 0.056, 0.26, "calca")
+tubo("canela", 0.056, 0.054, 0.26, "calca")
 sapato()
 print("pronto")

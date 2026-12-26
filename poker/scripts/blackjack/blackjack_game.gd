@@ -44,7 +44,7 @@ func _fill_shoe() -> void:
 
 
 func _draw_card() -> String:
-	if shoe.size() < 15:
+	if shoe.is_empty():   # (só por segurança: o sapato é trocado entre as rodadas)
 		_fill_shoe()
 	return shoe.pop_back()
 
@@ -52,6 +52,9 @@ func _draw_card() -> String:
 ## Começa a fase de apostas. Quem quebrou ganha um empréstimo do clube (fichas de mentira).
 func new_round() -> void:
 	round_number += 1
+	if shoe.size() < 60:   # carta de corte: reembaralha só entre rodadas, nunca no meio da mão
+		_fill_shoe()
+		_log("Sapato reembaralhado")
 	phase = "bet"
 	to_act = -1
 	dealer = []
@@ -186,7 +189,7 @@ func _finish() -> void:
 	to_act = -1
 	var anyone_alive := false
 	for p in players:
-		if p.state != "bust":
+		if p.state == "stood":   # só estouros e blackjacks naturais: a banca não precisa comprar
 			anyone_alive = true
 	while anyone_alive and value(dealer)[0] < 17:
 		dealer.append(_draw_card())

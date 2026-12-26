@@ -5,6 +5,7 @@
 extends Control
 
 const Moveis := preload("res://scripts/moveis.gd")
+const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
 const Domino := preload("res://scripts/domino/domino_game.gd")
 const Art := preload("res://scripts/domino/domino_art.gd")
@@ -80,6 +81,10 @@ var sfx: AudioStreamPlayer
 var _picked := -1             # peça escolhida que encaixa nas duas pontas
 
 
+const IDLE_SECS := 45.0
+var _idle := 0              # conta as mudanças: se nada mudar em IDLE_SECS, joga por quem sumiu
+
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -88,7 +93,6 @@ func _ready() -> void:
 		my_seat = Net.my_seat
 	world = Node3D.new()
 	add_child(world)
-	_build_environment()
 	_build_room()
 	_build_table()
 	for v in SEATS:
@@ -251,6 +255,7 @@ func _after_change() -> void:
 			if game != null and game.round_over and game.round_number == rn and not game.match_over:
 				game.start_round()
 				_after_change())
+	_watch_idle()
 	_run_bots()
 
 
@@ -261,20 +266,34 @@ func _snap_for(seat: int) -> Dictionary:
 	return s
 
 
+## Online: ninguém trava a mesa. Quem fica parado tem a jogada feita sozinha.
+func _watch_idle() -> void:
+	_idle += 1
+	if peer_seat.is_empty() or game == null:
+		return
+	var mine := _idle
+	await get_tree().create_timer(IDLE_SECS).timeout
+	if mine != _idle or game == null:
+		return
+	if game.round_over or kinds[order[game.to_act]] == "bot":
+		return
+	var gi: int = game.to_act
+	var m: Array = game.bot_move(gi)
+	_do(gi, m[0], m[1] if m.size() > 1 else 0, m[2] if m.size() > 2 else "R")
+	_after_change()
+
 func _run_bots() -> void:
 	if _bots_running or game == null:
 		return
 	_bots_running = true
 	while game != null and not game.round_over and kinds[order[game.to_act]] == "bot":
 		await get_tree().create_timer(randf_range(BOT_MIN, BOT_MAX)).timeout
-		if game == null or game.round_over:
+		if game == null or game.round_over or kinds[order[game.to_act]] != "bot":   # a vez mudou enquanto ele pensava
 			break
 		var gi: int = game.to_act
 		var m: Array = game.bot_move(gi)
 		_do(gi, m[0], m[1] if m.size() > 1 else 0, m[2] if m.size() > 2 else "R")
-		_bots_running = false
-		_after_change()
-		_bots_running = true
+		_after_change()   # (a trava continua ligada: senão nascia um segundo laço e os bichos jogavam em dobro)
 	_bots_running = false
 
 
@@ -324,7 +343,10 @@ func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: St
 			if kinds[b] == "bot":
 				s = b
 				break
-	if s == -1 or game != null:
+	var back: Variant = Net.take_seat(id, pname)   # caiu no meio da partida e voltou: a cadeira era dele
+	if game != null and back != null and kinds[int(back)] == "bot":
+		s = int(back)
+	elif s == -1 or game != null:
 		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
 		return
 	kinds[s] = "peer"
@@ -341,6 +363,8 @@ func _on_peer_left(id: int) -> void:
 	if not peer_seat.has(id):
 		return
 	var s: int = peer_seat[id]
+	if game != null:
+		Net.keep_seat(id, str(names[s]), s)   # um bicho joga por ele até ele voltar
 	peer_seat.erase(id)
 	faces.erase(s)
 	if game == null:
@@ -393,6 +417,8 @@ func _leave() -> void:
 # ---------------------------------------------------------------- cliente
 
 func _on_state(snap: Dictionary) -> void:
+	if not is_inside_tree():   # já estou saindo da mesa
+		return
 	_set_state(snap)
 
 
@@ -571,7 +597,7 @@ func _draw_hands() -> void:
 			var root := Node3D.new()
 			hands_root.add_child(root)
 			var local := Vector3((k - (n - 1) / 2.0) * (TILE_W + 0.008), TABLE_Y + TILE_L / 2, -0.36)
-			root.global_transform = seat_nodes[v].global_transform * Transform3D(Basis.from_euler(Vector3(PI / 2 - 0.25, 0, PI / 2)), local)
+			root.transform = seat_nodes[v].transform * Transform3D(Basis.from_euler(Vector3(PI / 2 - 0.25, 0, PI / 2)), local)
 			if state.round_over and k < hand.size():
 				root.add_child(_tile_node(int(hand[k][0]), int(hand[k][1])))   # fim da rodada: mostra
 				root.rotation.x -= 0.9
@@ -872,85 +898,21 @@ func _box(size: Vector3, c: Color, pos: Vector3, parent: Node3D = null) -> MeshI
 	return mi
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.25, 0.25)
-	env.ambient_light_energy = 0.5
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.04, 0.04)
-	env.fog_density = 0.1
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 2.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	world.add_child(we)
-	var spot := SpotLight3D.new()
-	spot.position = Vector3(0, 2.35, 0)
-	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 2.6
-	spot.spot_range = 4.0
-	spot.spot_angle = 60.0
-	spot.shadow_enabled = true
-	world.add_child(spot)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 1.8, 0)
-	fill.light_color = Color(1.0, 0.8, 0.6)
-	fill.light_energy = 0.7
-	fill.omni_range = 3.5
-	world.add_child(fill)
-	var shade := CylinderMesh.new()   # luminária quadrada, combinando com a mesa
-	shade.top_radius = 0.12
-	shade.bottom_radius = 0.4
-	shade.height = 0.25
-	shade.radial_segments = 4
-	var sh := MeshInstance3D.new()
-	sh.mesh = shade
-	sh.material_override = _mat(Color(0.12, 0.12, 0.1))
-	sh.position = Vector3(0, 2.5, 0)
-	sh.rotation_degrees = Vector3(0, 45, 0)
-	world.add_child(sh)
-
-
+## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	var wall := Color(0.16, 0.13, 0.2)   # sala do dominó: paredes arroxeadas
-	_box(Vector3(10, 0.1, 10), Color(0.12, 0.09, 0.06), Vector3(0, -0.05, 0))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, -5))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, 5))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(-5, 1.6, 0))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(5, 1.6, 0))
-	for p in [Vector3(-2.2, 1.9, -4.9), Vector3(2.2, 1.9, -4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0), Vector3(-2.2, 1.9, 4.9), Vector3(2.2, 1.9, 4.9)]:
-		var lamp := _box(Vector3(0.22, 0.32, 0.22), Color(1, 0.7, 0.4), p)
-		var lm: StandardMaterial3D = lamp.material_override
-		lm.emission_enabled = true
-		lm.emission = Color(1, 0.6, 0.3)
-		lm.emission_energy_multiplier = 2.5
-		var ol := OmniLight3D.new()
-		ol.position = p * 0.94
-		ol.light_color = Color(1, 0.6, 0.35)
-		ol.light_energy = 1.2
-		ol.omni_range = 3.0
-		world.add_child(ol)
-	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
-	juke.position = Vector3(-1.45, 0, -4.55)
-	juke.scale = Vector3.ONE * 1.5
-	juke.rotation.y = 0.12
-	world.add_child(juke)
+	Sala.build(world, {"jogo": "domino", "parede": Color(0.32, 0.18, 0.42), "tapete": "reto", "tapete_tam": Vector2(4.6, 4.0), "mesa_y": TABLE_Y,
+		"juke": Vector3(-2.3, 0, -4.5), "juke_giro": 0.15, "cartaz_x": 0.7})
 
 
 ## Mesa quadrada: tampo de feltro, borda de madeira, quatro pés.
 func _build_table() -> void:
-	var wood := Color(0.3, 0.17, 0.08)
-	_box(Vector3(HALF * 2 + 0.16, 0.06, HALF * 2 + 0.16), wood, Vector3(0, TABLE_Y - 0.04, 0))
-	_box(Vector3(HALF * 2, 0.02, HALF * 2), Settings.FELT_COLORS[Settings.felt_color], Vector3(0, TABLE_Y - 0.01, 0))
+	var wood := Color(0.36, 0.17, 0.07)
+	_box(Vector3(HALF * 2 + 0.16, 0.06, HALF * 2 + 0.16), wood, Vector3(0, TABLE_Y - 0.04, 0)).material_override = Moveis.Mat.wood(wood)
+	_box(Vector3(HALF * 2, 0.02, HALF * 2), wood, Vector3(0, TABLE_Y - 0.01, 0)).material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
+	var rim := Moveis.Mat.wood(wood.darkened(0.2))
 	for sx in [-1.0, 1.0]:   # borda levantada
-		_box(Vector3(0.08, 0.04, HALF * 2 + 0.16), wood.darkened(0.2), Vector3(sx * (HALF + 0.04), TABLE_Y + 0.01, 0))
-		_box(Vector3(HALF * 2 + 0.16, 0.04, 0.08), wood.darkened(0.2), Vector3(0, TABLE_Y + 0.01, sx * (HALF + 0.04)))
+		_box(Vector3(0.08, 0.04, HALF * 2 + 0.16), wood, Vector3(sx * (HALF + 0.04), TABLE_Y + 0.01, 0)).material_override = rim
+		_box(Vector3(HALF * 2, 0.04, 0.08), wood, Vector3(0, TABLE_Y + 0.01, sx * (HALF + 0.04))).material_override = rim
 		for sz in [-1.0, 1.0]:
 			if not Moveis.leg(world, TABLE_Y - 0.07, 0.16, Vector3(sx * (HALF - 0.06), 0, sz * (HALF - 0.06))):
 				_box(Vector3(0.08, TABLE_Y - 0.07, 0.08), wood.darkened(0.35), Vector3(sx * (HALF - 0.05), (TABLE_Y - 0.07) / 2, sz * (HALF - 0.05)))

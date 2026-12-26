@@ -16,10 +16,17 @@ static func encode(samples: PackedFloat32Array) -> PackedByteArray:
 	return out
 
 
+static var _table := PackedFloat32Array()   # os 256 valores possíveis, calculados uma vez só
+
+
 static func decode(data: PackedByteArray) -> PackedFloat32Array:
+	if _table.is_empty():
+		_table.resize(256)
+		for b in 256:
+			var y: float = b / 127.5 - 1.0
+			_table[b] = sign(y) * (pow(1.0 + MU, abs(y)) - 1.0) / MU
 	var out := PackedFloat32Array()
 	out.resize(data.size())
 	for i in data.size():
-		var y: float = data[i] / 127.5 - 1.0
-		out[i] = sign(y) * (pow(1.0 + MU, abs(y)) - 1.0) / MU
+		out[i] = _table[data[i]]
 	return out

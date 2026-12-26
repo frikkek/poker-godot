@@ -1,6 +1,9 @@
 ## Sinuca (bola 8): física das bolas em 2D (x, z da mesa) e as regras. Sem cena.
 ## O host recebe a tacada (ângulo e força), todos simulam igual e o host manda o resultado final.
 ## Times: jogadores 0 e 2 = time A, 1 e 3 = time B (1x1 usa só 0 e 1).
+## Regras (bola 8, estilo mundial): na abertura ninguém ganha grupo, e a 8 que cair volta para a mesa;
+## depois, a primeira bola encaçapada sem falta define os grupos. Falta = o outro time joga com a branca
+## na mão (põe onde quiser). A 8 só no fim: antes da hora, ou junto com falta, perde.
 ## Bolas: 0 = branca, 1-7 lisas, 8 = preta, 9-15 listradas.
 extends RefCounted
 
@@ -14,6 +17,8 @@ const CUSHION := 0.78    # quanto a tabela devolve
 const BALL_E := 0.94     # quanto a batida entre bolas devolve
 const MAX_SPEED := 4.2
 const POCKET_R := 0.062
+const JAW_C := 0.085      # a tabela acaba a esta distância do canto (boca da caçapa)
+const JAW_S := 0.068      # e a esta distância do meio, nas caçapas do meio
 const HEAD := Vector2(-W / 4, 0)     # onde a branca volta
 const FOOT := Vector2(W / 4, 0)      # ponta do triângulo
 
@@ -24,12 +29,13 @@ var names: Array = []
 var teams: Array = []      # 0 ou 1 para cada jogador
 var group := ["", ""]      # grupo de cada time: "lisas" / "listradas"
 var turn := 0              # jogador da vez
-var next_of := [0, 1]      # próximo atirador de cada time (2x2)
+var next_of := [0, 0]      # próximo atirador de cada time (2x2)
 var phase := "aim"         # "aim" → "moving" → "aim" ... → "over"
 var winner_team := -1
 var shot_id := 0
 var log_lines: Array = []
-var ball_in_hand := false  # depois de falta: a branca volta para a cabeceira
+var ball_in_hand := false  # depois de falta: quem joga põe a branca onde quiser (place)
+var breaking := true       # a próxima tacada é a abertura
 var clacks := 0            # contadores para a cena tocar sons
 var drops := 0
 var last_angle := 0.0
@@ -38,6 +44,7 @@ var last_power := 0.0
 var _first_hit := -1
 var _potted_now: Array = []
 var _rail_after_hit := false
+var _legal: Array = []     # bolas que o time podia acertar primeiro, ANTES da tacada
 
 
 func _init(player_names: Array) -> void:
@@ -48,8 +55,22 @@ func _init(player_names: Array) -> void:
 
 
 static func pockets() -> Array:
-	return [Vector2(-W / 2, -H / 2), Vector2(0, -H / 2 - 0.02), Vector2(W / 2, -H / 2),
-		Vector2(-W / 2, H / 2), Vector2(0, H / 2 + 0.02), Vector2(W / 2, H / 2)]
+	return [Vector2(-W / 2, -H / 2), Vector2(0, -H / 2 - 0.04), Vector2(W / 2, -H / 2),
+		Vector2(-W / 2, H / 2), Vector2(0, H / 2 + 0.04), Vector2(W / 2, H / 2)]
+
+
+## Bordas das bocas: pontas das tabelas, abrindo para dentro da caçapa. Lista de [a, b].
+static var _jaws: Array = []
+
+
+static func jaws() -> Array:
+	if _jaws.is_empty():
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				_jaws.append([Vector2(sx * (W / 2 - JAW_C), sy * H / 2), Vector2(sx * (W / 2 - JAW_C + 0.035), sy * (H / 2 + 0.06))])
+				_jaws.append([Vector2(sx * W / 2, sy * (H / 2 - JAW_C)), Vector2(sx * (W / 2 + 0.06), sy * (H / 2 - JAW_C + 0.035))])
+				_jaws.append([Vector2(sx * JAW_S, sy * H / 2), Vector2(sx * (JAW_S - 0.012), sy * (H / 2 + 0.06))])
+	return _jaws
 
 
 static func group_of(ball: int) -> String:
@@ -81,9 +102,12 @@ func rack() -> void:
 			pos[order[k]] = p
 			k += 1
 	group = ["", ""]
+	next_of = [0, 0]
+	next_of[team_of(turn)] = turn / 2 + 1   # quem abre já tacou: depois é a vez do parceiro
 	phase = "aim"
 	winner_team = -1
 	ball_in_hand = false
+	breaking = true
 	_log("Bolas arrumadas. %s abre." % names[turn])
 
 
@@ -119,9 +143,38 @@ func shoot(i: int, angle: float, power: float) -> String:
 		return "espere as bolas pararem"
 	if i != turn:
 		return "não é sua vez"
+	if not is_finite(angle) or not is_finite(power):
+		return "tacada inválida"
 	replay_shot(angle, power)
 	shot_id += 1
 	return ""
+
+
+## Branca na mão: escolhe onde ela fica (dentro da mesa e sem encostar em outra bola).
+func place(i: int, p: Vector2) -> String:
+	if phase != "aim" or i != turn or not ball_in_hand:
+		return "a branca não está na sua mão"
+	if not p.is_finite():
+		return "lugar inválido"
+	p = clamp_spot(p)
+	if not spot_free(p):
+		return "não cabe aí"
+	pos[0] = p
+	return ""
+
+
+static func clamp_spot(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, -W / 2 + R * 1.05, W / 2 - R * 1.05), clampf(p.y, -H / 2 + R * 1.05, H / 2 - R * 1.05))
+
+
+func spot_free(p: Vector2) -> bool:
+	for b in range(1, 16):
+		if not potted[b] and pos[b].distance_to(p) < 2.04 * R:
+			return false
+	for pk in pockets():
+		if p.distance_to(pk) < POCKET_R * 1.3:
+			return false
+	return true
 
 
 ## Põe a branca em movimento (cliente usa para animar a tacada que o host mandou).
@@ -129,6 +182,7 @@ func replay_shot(angle: float, power: float) -> void:
 	last_angle = angle
 	last_power = power
 	vel[0] = Vector2(cos(angle), sin(angle)) * clampf(power, 0.03, 1.0) * MAX_SPEED
+	_legal = targets(team_of(turn))
 	_first_hit = -1
 	_potted_now = []
 	_rail_after_hit = false
@@ -194,29 +248,44 @@ func step() -> bool:
 			_potted_now.append(b)
 			drops += 1
 			continue
-		var near_pocket := false
-		for pk in pockets():
-			if p.distance_to(pk) < POCKET_R * 1.9:
-				near_pocket = true
-		if near_pocket:   # na boca da caçapa não tem tabela
-			continue
 		var v: Vector2 = vel[b]
-		if p.x > W / 2 - R and v.x > 0:
+		if absf(p.x) > W / 2 + 0.12 or absf(p.y) > H / 2 + 0.12:   # passou da boca: caiu
+			potted[b] = true
+			vel[b] = Vector2.ZERO
+			_potted_now.append(b)
+			drops += 1
+			continue
+		var on_side: bool = absf(p.y) <= H / 2 - JAW_C                                # tem tabela à esquerda/direita aqui?
+		var on_long: bool = absf(p.x) <= W / 2 - JAW_C and absf(p.x) >= JAW_S         # e em cima/embaixo?
+		if on_side and p.x > W / 2 - R and v.x > 0:
 			p.x = W / 2 - R
 			v.x = -v.x * CUSHION
 			_rail(b)
-		elif p.x < -W / 2 + R and v.x < 0:
+		elif on_side and p.x < -W / 2 + R and v.x < 0:
 			p.x = -W / 2 + R
 			v.x = -v.x * CUSHION
 			_rail(b)
-		if p.y > H / 2 - R and v.y > 0:
+		if on_long and p.y > H / 2 - R and v.y > 0:
 			p.y = H / 2 - R
 			v.y = -v.y * CUSHION
 			_rail(b)
-		elif p.y < -H / 2 + R and v.y < 0:
+		elif on_long and p.y < -H / 2 + R and v.y < 0:
 			p.y = -H / 2 + R
 			v.y = -v.y * CUSHION
 			_rail(b)
+		if not (on_side and on_long):   # perto de uma boca: pode bater no bico da tabela e cuspir a bola
+			for j in jaws():
+				var ab: Vector2 = j[1] - j[0]
+				var q: Vector2 = j[0] + ab * clampf((p - j[0]).dot(ab) / ab.length_squared(), 0.0, 1.0)
+				var out := p - q
+				var dist := out.length()
+				if dist < R and dist > 0.00001:
+					var n := out / dist
+					p = q + n * R
+					var into := v.dot(n)
+					if into < 0.0:
+						v -= n * into * (1.0 + CUSHION * 0.8)
+						_rail(b)
 		pos[b] = p
 		vel[b] = v
 	return moving
@@ -245,18 +314,17 @@ func resolve() -> void:
 		vel[b] = Vector2.ZERO
 	var team := team_of(turn)
 	var other := 1 - team
-	var mine_before: Array = targets(team)
+	var was_break := breaking
+	breaking = false
 	var foul := ""
 	if potted[0]:
 		foul = "a branca caiu"
 	elif _first_hit == -1:
 		foul = "não acertou nenhuma bola"
-	elif group[team] != "" and not mine_before.has(_first_hit):
-		foul = "bateu primeiro na bola do outro time"
-	elif group[team] == "" and _first_hit == 8:
-		foul = "bateu primeiro na bola 8"
+	elif not was_break and not _legal.has(_first_hit):
+		foul = "bateu primeiro na bola 8" if _first_hit == 8 else "bateu primeiro na bola do outro time"
 	elif _potted_now.is_empty() and not _rail_after_hit:
-		foul = "nenhuma bola foi na tabela"
+		foul = "nenhuma bola tocou na tabela"
 	var p_names: Array[String] = []
 	for b in _potted_now:
 		p_names.append("branca" if b == 0 else str(b))
@@ -264,14 +332,19 @@ func resolve() -> void:
 		_log("%s encaçapou: %s" % [names[turn], ", ".join(p_names)])
 	# bola 8
 	if _potted_now.has(8):
-		var cleared: bool = group[team] != "" and mine_before == [8]
-		if cleared and foul == "":
+		if was_break:   # na abertura não vale: ela volta para a mesa
+			potted[8] = false
+			pos[8] = _free_spot(FOOT)
+			_potted_now.erase(8)
+			_log("A 8 caiu na abertura: volta para a mesa")
+		elif _legal == [8] and foul == "":
 			_end(team, "%s encaçapou a 8 e venceu!" % names[turn])
+			return
 		else:
-			_end(other, "%s derrubou a 8 antes da hora — perdeu!" % names[turn])
-		return
-	# primeira bola define os grupos (mesa aberta)
-	if group[team] == "" and foul == "":
+			_end(other, ("%s derrubou a 8 com falta — perdeu!" if _legal == [8] else "%s derrubou a 8 antes da hora — perdeu!") % names[turn])
+			return
+	# grupos: a primeira bola encaçapada depois da abertura
+	if group[team] == "" and foul == "" and not was_break:
 		for b in _potted_now:
 			if b != 0:
 				group[team] = group_of(b)
@@ -286,9 +359,9 @@ func resolve() -> void:
 	if potted[0]:
 		potted[0] = false
 		pos[0] = _free_spot(HEAD)
-		ball_in_hand = true
 	if foul != "":
-		_log("Falta: " + foul)
+		ball_in_hand = true
+		_log("FALTA: %s. Branca na mão!" % foul)
 	if keep:
 		_log("%s joga de novo" % names[turn])
 	else:
@@ -301,11 +374,11 @@ func _free_spot(want: Vector2) -> Vector2:
 	for tries in 40:
 		var ok := true
 		for b in range(1, 16):
-			if not potted[b] and pos[b].distance_to(p) < 2.2 * R:
+			if not potted[b] and pos[b] != p and pos[b].distance_to(p) < 2.2 * R:
 				ok = false
 		if ok:
 			return p
-		p = want + Vector2(randf_range(-0.2, 0.0), randf_range(-0.3, 0.3))
+		p = want + Vector2(randf_range(-0.2, 0.05), randf_range(-0.3, 0.3))
 	return p
 
 
@@ -331,7 +404,6 @@ func _end(team: int, msg: String) -> void:
 
 func new_game() -> void:
 	turn = (shot_id + 1) % names.size()   # quem abre muda a cada partida
-	next_of = [0, 1]
 	rack()
 
 
@@ -342,7 +414,7 @@ func bot_shot(i: int) -> Array:
 	var team := team_of(i)
 	var best := [randf() * TAU, 0.9]
 	var best_score := -INF
-	if group[team] == "" and potted.count(true) == 0:   # abertura: forte no triângulo
+	if breaking:   # abertura: forte no triângulo
 		var to: Vector2 = FOOT - pos[0]
 		return [to.angle() + randf_range(-0.02, 0.02), 1.0]
 	for b in targets(team):
@@ -365,6 +437,32 @@ func bot_shot(i: int) -> Array:
 				best_score = score
 				var pw := clampf(0.25 + (aim.length() + to_pocket.length()) * 0.28 + cut * 0.2, 0.2, 0.95)
 				best = [aim.angle() + randf_range(-0.012, 0.012), pw]
+	if best_score == -INF:   # nenhum corte possível: pelo menos acerta uma bola dele
+		for b in targets(team):
+			best = [(pos[b] - pos[0]).angle(), 0.5]
+	_bot_score = best_score
+	return best
+
+
+var _bot_score := 0.0
+
+
+## Bicho com a branca na mão: experimenta lugares e fica com o que dá a tacada mais fácil.
+func bot_place(i: int) -> Vector2:
+	var best: Vector2 = pos[0]
+	bot_shot(i)
+	var best_s := _bot_score
+	var old: Vector2 = pos[0]
+	for k in 40:
+		var p := clamp_spot(Vector2(randf_range(-W / 2, W / 2), randf_range(-H / 2, H / 2)))
+		if not spot_free(p):
+			continue
+		pos[0] = p
+		bot_shot(i)
+		if _bot_score > best_s:
+			best_s = _bot_score
+			best = p
+	pos[0] = old
 	return best
 
 
@@ -380,7 +478,7 @@ func snapshot() -> Dictionary:
 		ps.append([pos[b].x, pos[b].y])
 	return {"pos": ps, "potted": potted.duplicate(), "names": names.duplicate(), "teams": teams.duplicate(),
 		"group": group.duplicate(), "turn": turn, "phase": phase, "winner_team": winner_team,
-		"shot_id": shot_id, "log": log_lines.duplicate(), "ball_in_hand": ball_in_hand,
+		"shot_id": shot_id, "log": log_lines.duplicate(), "ball_in_hand": ball_in_hand, "breaking": breaking,
 		"shot": [last_angle, last_power]}
 
 
@@ -397,3 +495,4 @@ func load_snapshot(s: Dictionary) -> void:
 	shot_id = int(s.shot_id)
 	log_lines = s.log.duplicate()
 	ball_in_hand = bool(s.ball_in_hand)
+	breaking = bool(s.breaking)

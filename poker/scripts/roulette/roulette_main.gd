@@ -4,6 +4,7 @@
 extends Control
 
 const Moveis := preload("res://scripts/moveis.gd")
+const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
 const RG := preload("res://scripts/roulette/roulette_game.gd")
 const Toon := preload("res://scripts/toon.gd")
@@ -81,6 +82,10 @@ var sfx: AudioStreamPlayer
 var tick: AudioStreamPlayer
 
 
+const IDLE_SECS := 45.0
+var _idle := 0              # conta as mudanças: se nada mudar em IDLE_SECS, joga por quem sumiu
+
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -89,7 +94,6 @@ func _ready() -> void:
 		my_seat = Net.my_seat
 	world = Node3D.new()
 	add_child(world)
-	_build_environment()
 	_build_room()
 	_build_table()
 	_build_wheel()
@@ -263,6 +267,7 @@ func _after_change() -> void:
 			if game != null and game.round_number == rn:
 				game.new_round()
 				_after_change())
+	_watch_idle()
 	_run_bots()
 
 
@@ -272,6 +277,22 @@ func _snap() -> Dictionary:
 		s.merge(game.snapshot())
 	return s
 
+
+## Online: ninguém trava a mesa. Quem fica parado tem a jogada feita sozinha.
+func _watch_idle() -> void:
+	_idle += 1
+	if peer_seat.is_empty() or game == null:
+		return
+	var mine := _idle
+	await get_tree().create_timer(IDLE_SECS).timeout
+	if mine != _idle or game == null:
+		return
+	if game.phase != "bet":
+		return
+	for gi in order.size():   # quem não clicou em Pronto fica com o que já apostou
+		if game.phase == "bet" and kinds[order[gi]] != "bot" and not game.players[gi].ready:
+			game.set_ready(gi)
+	_after_change()
 
 ## Os bichos pensam um pouco e apostam, um de cada vez.
 func _run_bots() -> void:
@@ -289,6 +310,8 @@ func _run_bots() -> void:
 		await get_tree().create_timer(randf_range(1.5, 3.0)).timeout   # cada bicho pensa na aposta
 		if game == null or game.phase != "bet":
 			break
+		if kinds[order[gi]] != "bot":   # o amigo voltou para o lugar dele
+			continue
 		game.bot_play(gi)
 		_toon(order[gi], "check")
 		_after_change()
@@ -331,7 +354,10 @@ func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: St
 			if kinds[b] == "bot":
 				s = b
 				break
-	if s == -1 or game != null:
+	var back: Variant = Net.take_seat(id, pname)   # caiu no meio da partida e voltou: a cadeira era dele
+	if game != null and back != null and kinds[int(back)] == "bot":
+		s = int(back)
+	elif s == -1 or game != null:
 		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
 		return
 	kinds[s] = "peer"
@@ -348,6 +374,8 @@ func _on_peer_left(id: int) -> void:
 	if not peer_seat.has(id):
 		return
 	var s: int = peer_seat[id]
+	if game != null:
+		Net.keep_seat(id, str(names[s]), s)   # um bicho joga por ele até ele voltar
 	peer_seat.erase(id)
 	faces.erase(s)
 	if game == null:
@@ -392,6 +420,8 @@ func _leave() -> void:
 
 
 func _set_state(snap: Dictionary) -> void:
+	if not is_inside_tree():   # já estou saindo da mesa
+		return
 	state = snap
 	kinds = snap.kinds
 	names = snap.names
@@ -719,74 +749,10 @@ func _box(size: Vector3, c: Color, pos: Vector3, parent: Node3D = null) -> MeshI
 	return mi
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.26, 0.26, 0.32)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 2.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	world.add_child(we)
-	var spot := SpotLight3D.new()
-	spot.position = Vector3(0, 2.5, 0)
-	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.light_color = Color(1.0, 0.9, 0.72)
-	spot.light_energy = 3.0
-	spot.spot_range = 5.0
-	spot.spot_angle = 62.0
-	spot.spot_angle_attenuation = 1.6
-	spot.light_size = 0.3
-	spot.shadow_enabled = true
-	spot.shadow_opacity = 0.6
-	world.add_child(spot)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 1.6, 1.0)
-	fill.light_color = Color(1.0, 0.85, 0.7)
-	fill.light_energy = 0.8
-	fill.omni_range = 4.0
-	world.add_child(fill)
-	var shade := CylinderMesh.new()
-	shade.top_radius = 0.1
-	shade.bottom_radius = 0.42
-	shade.height = 0.22
-	var sh := MeshInstance3D.new()
-	sh.mesh = shade
-	sh.material_override = _mat(Color(0.12, 0.14, 0.32), 0.4)
-	sh.position = Vector3(0, 2.6, 0)
-	world.add_child(sh)
-
-
+## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	var wall := Color(0.08, 0.1, 0.2)   # sala da roleta: paredes azul-noite
-	_box(Vector3(10, 0.1, 10), Color(0.1, 0.07, 0.05), Vector3(0, -0.05, 0))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, -5))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, 5))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(-5, 1.6, 0))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(5, 1.6, 0))
-	for p in [Vector3(-2.5, 1.9, -4.9), Vector3(2.5, 1.9, -4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0)]:
-		var lamp := _box(Vector3(0.22, 0.32, 0.22), Color(1, 0.8, 0.5), p)
-		var lm: StandardMaterial3D = lamp.material_override
-		lm.emission_enabled = true
-		lm.emission = Color(1, 0.7, 0.4)
-		lm.emission_energy_multiplier = 2.5
-		var ol := OmniLight3D.new()
-		ol.position = p * 0.94
-		ol.light_color = Color(1, 0.7, 0.45)
-		ol.light_energy = 1.0
-		ol.omni_range = 3.0
-		world.add_child(ol)
-	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
-	juke.position = Vector3(2.2, 0, -4.55)
-	juke.scale = Vector3.ONE * 1.5
-	juke.rotation.y = -0.12
-	world.add_child(juke)
+	Sala.build(world, {"jogo": "roleta", "parede": Color(0.13, 0.2, 0.46), "tapete_tam": Vector2(6.0, 5.4), "mesa_y": TABLE_Y, "cartaz_x": -0.9,
+		"destaque": Color(1, 0.72, 0.46)})
 
 
 func _build_table() -> void:

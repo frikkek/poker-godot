@@ -22,6 +22,7 @@ func _empty(g, keep: Dictionary) -> void:
 		g.vel[b] = Vector2.ZERO
 		if keep.has(b):
 			g.pos[b] = keep[b]
+	g.breaking = false
 
 
 func _init() -> void:
@@ -63,13 +64,73 @@ func _init() -> void:
 	check(g.group[0] == "lisas" and g.group[1] == "listradas", "time A fica com as lisas")
 	check(g.turn == 0, "encaçapou: joga de novo")
 
+	# encaçapar a própria bola com o grupo já definido NÃO é falta (era o erro mais grave)
+	g = S.new(["A", "B"])
+	g.group = ["lisas", "listradas"]
+	_empty(g, {0: Vector2(0.6, 0.2), 3: Vector2(0.9, 0.4), 5: Vector2(-0.3, 0.2), 11: Vector2(-0.6, -0.3), 8: Vector2(-0.8, 0.3)})
+	g.shoot(0, (ghost - g.pos[0]).angle(), 0.45)
+	g.simulate()
+	check(g.potted[3] and g.turn == 0 and not g.ball_in_hand, "derrubou a própria bola: sem falta, joga de novo")
+	_empty(g, {0: Vector2(0.6, 0.2), 3: Vector2(0.9, 0.4), 11: Vector2(-0.6, -0.3), 8: Vector2(-0.8, 0.3)})
+	g.phase = "aim"
+	g.shoot(0, (ghost - g.pos[0]).angle(), 0.45)
+	g.simulate()
+	check(g.phase == "aim" and g.turn == 0 and g.targets(0) == [8], "derrubou a última lisa: agora é a 8")
+
+	# abertura: mesa continua aberta e a 8 volta
+	g = S.new(["A", "B"])
+	g.phase = "moving"
+	g._legal = g.targets(0)
+	g._first_hit = 1
+	g._potted_now = [2, 8]
+	g.potted[2] = true
+	g.potted[8] = true
+	g.resolve()
+	check(g.phase == "aim" and not g.potted[8] and g.group[0] == "" and g.turn == 0, "abertura: a 8 volta, mesa aberta e joga de novo")
+
+	# branca na mão
+	_empty(g, {0: Vector2(0, 0), 11: Vector2(0.3, 0), 8: Vector2(-0.8, -0.3), 2: Vector2(-0.5, 0.3)})
+	g.turn = 0
+	check(g.place(0, Vector2(0.5, 0.1)) != "", "sem falta não dá para mexer na branca")
+	g.ball_in_hand = true
+	check(g.place(1, Vector2(0.5, 0.1)) != "" and g.place(0, Vector2(0.31, 0)) != "", "só quem joga, e não em cima de outra bola")
+	check(g.place(0, Vector2(9, 0.1)) == "" and absf(g.pos[0].x) < S.W / 2, "branca na mão fica sempre dentro da mesa")
+
+	# boca da caçapa: rente à tabela passa pelo meio; torta bate no bico; reta cai
+	_empty(g, {0: Vector2(0.5, S.H / 2 - S.R)})
+	g.phase = "aim"
+	g.ball_in_hand = false
+	g.shoot(0, PI, 0.6)
+	for k in 110:
+		g.step()
+	check(not g.potted[0] and g.pos[0].x < -0.05, "rente à tabela passa direto pela caçapa do meio")
+	_empty(g, {0: Vector2(0, 0.2)})
+	g.phase = "aim"
+	g.shoot(0, PI / 2, 0.5)
+	for k in 400:
+		g.step()
+	check(g.potted[0], "reta para a caçapa do meio: cai")
+	var inside := true
+	for k in 60:   # tacadas fortes em todas as direções nunca saem da mesa
+		_empty(g, {0: Vector2(0.1, 0.05)})
+		g.phase = "aim"
+		g.shoot(0, k * TAU / 60.0, 1.0)
+		var nn := 0
+		while g.step() and nn < 6000:
+			nn += 1
+		if not g.potted[0] and (absf(g.pos[0].x) > S.W / 2 + 0.01 or absf(g.pos[0].y) > S.H / 2 + 0.03):
+			inside = false
+	check(inside, "nenhuma bola escapa pelas bocas")
+
 	# falta: bater primeiro na bola do outro
+	g.group = ["lisas", "listradas"]
+	g.potted[3] = false
 	_empty(g, {0: Vector2(0, 0), 11: Vector2(0.3, 0), 3: Vector2(-0.5, 0.3), 8: Vector2(-0.8, -0.3)})
 	g.phase = "aim"
 	g.turn = 0
 	g.shoot(0, 0, 0.4)
 	g.simulate()
-	check(g.turn == 1, "bateu na listrada primeiro: falta, vez do B")
+	check(g.turn == 1 and g.ball_in_hand, "bateu na listrada primeiro: falta, B joga com a branca na mão")
 
 	# branca caiu: volta para a cabeceira
 	_empty(g, {0: Vector2(0.9, 0.4), 11: Vector2(-0.6, 0.0), 3: Vector2(-0.5, 0.3), 8: Vector2(-0.8, -0.3)})
@@ -112,10 +173,16 @@ func _init() -> void:
 
 	# partidas de bichos até o fim
 	var games_ok := 0
+	var fouls := 0
+	var total := 0
 	for m in 12:
 		var bg := S.new(["x", "y", "z", "w"].slice(0, 2 if m % 2 == 0 else 4))
 		var shots := 0
 		while bg.phase != "over" and shots < 400:
+			if bg.ball_in_hand:
+				fouls += 1
+				bg.place(bg.turn, bg.bot_place(bg.turn))
+			total += 1
 			var sh: Array = bg.bot_shot(bg.turn)
 			if bg.shoot(bg.turn, sh[0], sh[1]) != "":
 				break
@@ -123,6 +190,7 @@ func _init() -> void:
 			shots += 1
 		if bg.phase == "over":
 			games_ok += 1
+	print("  (%d tacadas, %d faltas)" % [total, fouls])
 	check(games_ok >= 10, "bichos terminam as partidas (%d de 12)" % games_ok)
 	print("\n%d passaram, %d falharam" % [ok, bad])
 	quit(1 if bad > 0 else 0)

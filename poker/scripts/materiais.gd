@@ -74,17 +74,13 @@ static func wood(color: Color) -> StandardMaterial3D:
 		return _cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color.lightened(0.15)
-	# veios: ruído esticado num eixo, em dois tons de marrom
-	m.albedo_texture = noise("veio", 0.02, false, Vector2(1, 1), _ramp(Color(0.55, 0.5, 0.48), Color(1.15, 1.05, 1.0)), 512)
-	m.normal_enabled = true
-	m.normal_texture = noise("veio", 0.03, true)
-	m.normal_scale = 0.25
+	m.albedo_texture = load("res://assets/sala/madeira.png")   # veio desenhado (tools/gerar_sala.py)
 	m.roughness = 0.38
 	m.clearcoat_enabled = true
-	m.clearcoat = 0.6
-	m.clearcoat_roughness = 0.2
+	m.clearcoat = 0.3
+	m.clearcoat_roughness = 0.3
 	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.6, 6.0, 0.6)   # veio comprido
+	m.uv1_scale = Vector3(0.9, 1.8, 0.9)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[key] = m
 	return m

@@ -137,6 +137,8 @@ func busy() -> bool:
 # ---------------------------------------------------------------- intenções (host)
 
 func _choose_intent() -> void:
+	if puppet:   # no PC do amigo quem decide é o host (antes ele "reservava" cadeiras para sempre)
+		return
 	_leave_seat()
 	_arrived = false
 	_stuck = 0.0
@@ -172,7 +174,7 @@ func _choose_intent() -> void:
 func _pick_seat() -> bool:
 	var free: Array = []
 	for s in pois.get("seats", []):
-		if s.who == null and (s.out as Vector3).distance_to(global_position) < 9.0:
+		if s.who == null and not pois.taken.call(s) and (s.out as Vector3).distance_to(global_position) < 9.0:
 			free.append(s)
 	if free.is_empty():
 		return false
@@ -277,6 +279,8 @@ func _physics_process(delta: float) -> void:
 		toon.walk_speed = net_walk
 		if net_emote != toon.emote and net_emote != "":
 			toon.play_emote(net_emote)
+		elif net_emote == "" and toon.emote in Toon.DANCES:
+			toon.stop_emote()
 		if net_talk and not talking:
 			if randf() < 0.5:
 				say(_chat_line(), 2.5)
@@ -356,7 +360,7 @@ func _do_intent(delta: float) -> void:
 			pass
 		_:
 			if randf() < 0.002:
-				toon.play_emote(["acenar", "dancar", "rir", "pensar", "palmas"].pick_random())
+				toon.play_emote(["acenar", Toon.DANCES.pick_random(), "rir", "pensar", "palmas"].pick_random())
 	if _stay <= 0.0:
 		_end_intent()
 

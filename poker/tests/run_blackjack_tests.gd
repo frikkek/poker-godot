@@ -95,5 +95,31 @@ func _init() -> void:
 		g6.players[0].hand = ["5s", "6d"]
 		check(g6.act(0, "double") == "" and g6.players[0].bet == 200 and g6.players[0].hand.size() == 3, "dobrar: aposta x2 e só 1 carta")
 
+	# o sapato só é trocado entre as rodadas
+	var g7 := BJ.new(["A", "B", "C", "D", "E"], 5)
+	var mid := 0
+	var swaps := 0
+	for r in 60:
+		for i in 5:
+			g7.place_bet(i, 10)
+		var left: int = g7.shoe.size()
+		while g7.phase == "play":
+			g7.act(g7.to_act, g7.bot_action(g7.to_act))
+			if g7.shoe.size() > left:
+				mid += 1
+			left = g7.shoe.size()
+		g7.new_round()
+		if g7.shoe.size() > left:
+			swaps += 1
+	check(mid == 0 and swaps >= 5, "baralho nunca é trocado no meio da mão (trocou %d vezes entre rodadas)" % swaps)
+	# só naturais na mesa: a banca não compra carta à toa
+	var g8 := BJ.new(["P"], 3)
+	g8.players[0].bet = 100
+	g8.players[0].hand = ["As", "Kd"]
+	g8.players[0].state = "blackjack"
+	g8.dealer = ["5c", "6h"]
+	g8._finish()
+	check(g8.dealer.size() == 2 and g8.players[0].result == "BLACKJACK!", "só blackjack na mesa: banca não compra")
+
 	print("\n%d passaram, %d falharam" % [ok, bad])
 	quit(1 if bad > 0 else 0)

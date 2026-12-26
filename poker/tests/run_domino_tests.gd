@@ -109,5 +109,27 @@ func _init() -> void:
 			stuck += 1
 	check(stuck == 0, "300 partidas com bots até o fim, sem erro e sem sumir peça")
 
+	# saída da 1ª rodada: só a maior carroça; depois, qualquer peça
+	var bad_open := 0
+	for s in range(1, 200):
+		var o := Domino.new(["A", "B", "C", "D"])
+		o.start_round(s)
+		var top := -1
+		for p in o.players:
+			for t in p.hand:
+				if t[0] == t[1]:
+					top = maxi(top, t[0])
+		var pl: Array = o.playable(o.to_act)
+		if top != 6 or pl.size() != 1 or o.players[o.to_act].hand[pl[0][0]] != [6, 6]:
+			bad_open += 1
+		var other: int = 1 if pl[0][0] == 0 else 0
+		if o.play(o.to_act, other, "R") == "" or o.play(o.to_act, pl[0][0], "R") != "":
+			bad_open += 1
+	check(bad_open == 0, "1ª rodada: a saída é sempre com a maior carroça")
+	var o2 := Domino.new(["A", "B"])
+	o2._next_starter = 1
+	o2.start_round(3)
+	check(o2.to_act == 1 and o2.playable(1).size() == 7, "da 2ª em diante quem ganhou abre com a peça que quiser")
+
 	print("%d passaram, %d falharam" % [ok, bad])
 	quit()

@@ -4,6 +4,8 @@
 extends Node
 
 const Chars := preload("res://scripts/characters.gd")
+const Salao := preload("res://scripts/rede_salao.gd")
+const PROTOCOL := 2   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -25,6 +27,8 @@ var _seq_min := -1
 var _seq_max := -1
 
 func _count_seq(data: PackedByteArray) -> void:
+	if data.size() < 4:
+		return
 	var s := data.decode_u32(0)
 	if _seq_min == -1 or s < _seq_min: _seq_min = s
 	_seq_max = maxi(_seq_max, s)
@@ -37,6 +41,15 @@ signal lobby_event(kind: String, data: Array, from: int)   # garrafa, queda de b
 signal lobby_up(peer_id: int, state: Array)      # host: estado de um amigo
 var world := false          # true = esta sessão começou num mundo (ao sair da mesa, o host volta ao lobby)
 var _regroup_game := ""     # cliente: trocando junto com o host para outra cena (mesa ↔ lobby)
+var members := {}           # host: {peer_id: true} quem já foi aceito NESTA cena (só eles recebem o jogo)
+var uids := {}              # host: {peer_id: uid} quem é cada conexão (para reconhecer quem voltou)
+var _away := {}             # host: quem caiu no meio do jogo → o lugar guardado dele
+var _uid := "%08x%08x" % [randi(), randi()]
+var _switching := false     # host: trocando de cena
+var _welcomed := false      # cliente: o host já me aceitou alguma vez nesta conexão
+var _attempt := 0           # cliente: número da tentativa (uma nova cancela a anterior)
+var _try_failed := false
+var _toast: Label
 const SCENES := {"lobby": "res://scenes/lobby.tscn", "poker": "res://scenes/main.tscn", "domino": "res://scenes/domino.tscn", "blackjack": "res://scenes/blackjack.tscn", "roulette": "res://scenes/roulette.tscn", "cartada": "res://scenes/cartada.tscn", "sinuca": "res://scenes/sinuca.tscn"}               # menu: salas achadas na rede [{ip, name, players, port}]
 
 const DEFAULT_PORT := 7777
@@ -91,6 +104,12 @@ func host(p := DEFAULT_PORT) -> String:
 ## Entra na mesa de alguém. O resultado chega pelos sinais joined/join_failed.
 func join(address: String, p := DEFAULT_PORT) -> String:
 	leave()
+	_welcomed = false
+	return _open_client(address, p)
+
+
+func _open_client(address: String, p: int) -> String:
+	_close()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, p)
 	if err != OK:
@@ -105,9 +124,25 @@ func join(address: String, p := DEFAULT_PORT) -> String:
 	return ""
 
 
+## Sai da rede de propósito (o host avisa os amigos, para eles não ficarem tentando reconectar).
 func leave() -> void:
+	if is_host() and _online():
+		_xau.rpc()
+		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.flush()
+		if not members.is_empty():   # dá tempo do tchau chegar antes do corte
+			OS.delay_msec(120)
+	_attempt += 1
+	_regroup_game = ""
+	_welcomed = false
+	_away.clear()
+	_close()
+
+
+func _close() -> void:
 	last_state = {}
 	last_faces = {}
+	members.clear()
+	uids.clear()
 	for pair in [
 		[multiplayer.peer_connected, _on_peer_connected], [multiplayer.peer_disconnected, _on_peer_disconnected],
 		[multiplayer.connected_to_server, _on_connected], [multiplayer.connection_failed, _on_failed],
@@ -121,6 +156,50 @@ func leave() -> void:
 	if _announce != null:
 		_announce.close()
 		_announce = null
+
+
+## Fechou a janela no X: avisa os amigos antes de sair.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and mode != Mode.SOLO:
+		leave()
+
+
+## Conexão ruim por alguns segundos não derruba ninguém; sumiu de vez, cai em até 20 s (o padrão era 30).
+func _tune(id: int) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e != null and e.get_peer(id) != null:
+		e.get_peer(id).set_timeout(32, 8000, 20000)
+
+
+## Ida e volta até o host, em milissegundos (-1 = não se aplica).
+func ping_ms() -> int:
+	if not is_client() or not _online():
+		return -1
+	var e := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
+	return int(e.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if e != null else -1
+
+
+## Aviso no alto da tela, em qualquer cena (conexão caiu, voltou, mesa cheia...).
+func toast(text: String, secs := 4.0) -> void:
+	if _toast == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 100
+		add_child(layer)
+		_toast = Label.new()
+		_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_toast.position.y = 90
+		_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_toast.add_theme_font_size_override("font_size", 22)
+		_toast.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
+		_toast.add_theme_constant_override("outline_size", 8)
+		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_toast)
+	_toast.text = text
+	_toast.visible = true
+	after(self, secs, func():
+		if _toast.text == text:
+			_toast.visible = false)
 
 
 # ---------------------------------------------------------------- achar salas na rede (LAN / Radmin)
@@ -265,27 +344,73 @@ func local_addresses() -> Array:
 
 # ---------------------------------------------------------------- eventos
 
-func _on_peer_connected(_id: int) -> void:
-	pass   # espera o "hello" com nome e rosto
+func _on_peer_connected(id: int) -> void:
+	_tune(id)   # o resto espera o "hello" com nome e rosto
 
 
 func _on_peer_disconnected(id: int) -> void:
-	peer_left.emit(id)
+	if uids.has(id):
+		peer_left.emit(id)
+	uids.erase(id)
+	members.erase(id)
 
 
 func _on_connected() -> void:
-	var face := Settings.load_face()
-	_hello.rpc_id(1, Settings.player_name, face.save_png_to_buffer(), Settings.look_key())
+	_tune(1)
+	_send_hello()
+
+
+func _send_hello() -> void:
+	_hello.rpc_id(1, Settings.player_name, Settings.load_face().save_png_to_buffer(), Settings.look_key(), PROTOCOL, _uid)
 
 
 func _on_failed() -> void:
+	if _regroup_game != "":   # tentando reconectar: o laço tenta de novo
+		_try_failed = true
+		return
 	leave()
 	join_failed.emit("não conectou. Confira: o IP está certo? o host clicou em Hospedar? o Radmin está ligado nos dois? o firewall do host deu Permitir?")
 
 
 func _on_server_gone() -> void:
-	if _regroup_game != "":
+	if _regroup_game != "" and not _welcomed:
+		_try_failed = true
 		return
+	if _welcomed:
+		_reconnect()
+		return
+	leave()
+	join_failed.emit("o host derrubou a conexão. Vocês dois estão na mesma versão do jogo?")
+
+
+## A conexão caiu sem o host ter fechado (internet piscou, VPN caiu): tenta voltar sozinho.
+## O host guarda o lugar de quem caiu, então a pessoa volta para a mesma cadeira.
+func _reconnect() -> void:
+	_attempt += 1
+	var mine := _attempt
+	_welcomed = false
+	for k in 6:
+		toast("A conexão caiu. Reconectando... (%d de 6)" % (k + 1), 6.0)
+		_try_failed = false
+		_regroup_game = game
+		_open_client(join_address, port)
+		for _t in 20:   # até 5 s por tentativa
+			await get_tree().create_timer(0.25).timeout
+			if mine != _attempt:
+				return   # a pessoa desistiu ou entrou em outra sala
+			if _welcomed:
+				toast("Voltou!", 2.5)
+				return
+			if _try_failed:
+				break
+	leave()
+	disconnected.emit("a conexão caiu e não deu para voltar")
+
+
+## host → clientes: "fechei a mesa". (O nome começa com X para ser a última mensagem em ordem
+## alfabética: o Godot numera as mensagens assim, e as versões antigas continuam entendendo a recusa.)
+@rpc("authority", "reliable")
+func _xau() -> void:
 	leave()
 	disconnected.emit("o host fechou a mesa")
 
@@ -294,15 +419,46 @@ func _on_server_gone() -> void:
 
 ## cliente → host: "oi, meu nome é ... e esse é o meu rosto"
 @rpc("any_peer", "reliable")
-func _hello(name: String, face_png: PackedByteArray, look: String) -> void:
-	if is_host():
-		peer_joined.emit(multiplayer.get_remote_sender_id(), name.substr(0, 16), face_png, Chars.sanitize(look))
+func _hello(name: String, face_png: PackedByteArray, look: String, protocol := 1, uid := "") -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or _switching or members.has(id):
+		return   # trocando de cena: daqui a pouco eu chamo todo mundo de novo
+	if protocol != PROTOCOL:
+		_reject.rpc_id(id, "as versões do jogo são diferentes (o host está na v%s). Atualizem os dois pelo menu." % ProjectSettings.get_setting("application/config/version", "?"))
+		return
+	for old in uids.keys():   # a mesma pessoa voltou antes de a conexão velha cair
+		if old != id and uids[old] == uid:
+			_on_peer_disconnected(old)
+			if multiplayer.get_peers().has(old):
+				multiplayer.multiplayer_peer.disconnect_peer(old)
+	uids[id] = uid
+	if face_png.size() > 300000:
+		face_png = PackedByteArray()
+	peer_joined.emit(id, name.substr(0, 16), face_png, Chars.sanitize(look))
+
+
+## Host: guarda o lugar de quem caiu no meio do jogo ("data" é o que a mesa quiser lembrar).
+func keep_seat(id: int, name: String, data: Variant) -> void:
+	_away["uid:" + str(uids.get(id, ""))] = data
+	_away["nome:" + name] = data   # fechou e abriu o jogo de novo: reconhece pelo nome
+
+
+## Host: quem está entrando tinha lugar guardado? Devolve os dados (e esquece) ou null.
+func take_seat(id: int, name: String) -> Variant:
+	for key in ["uid:" + str(uids.get(id, "")), "nome:" + name]:
+		if _away.has(key):
+			var data: Variant = _away[key]
+			for k in _away.keys():
+				if is_same(_away[k], data) or _away[k] == data:
+					_away.erase(k)
+			return data
+	return null
 
 
 ## host → cliente: "sua cadeira é X"
 ## Cliente: troquei boneco/rosto/chapéu no meio do jogo.
 func send_look() -> void:
-	if is_client():
+	if is_client() and _online():
 		_look_up.rpc_id(1, Settings.load_face().save_png_to_buffer(), Settings.look_key())
 
 
@@ -313,13 +469,15 @@ func _look_up(face_png: PackedByteArray, look: String) -> void:
 
 
 func send_welcome(peer_id: int, seat: int) -> void:
+	members[peer_id] = true
 	_welcome.rpc_id(peer_id, seat, game)
 
 
 @rpc("authority", "reliable")
 func _welcome(seat: int, g: String) -> void:
 	game = g
-	if _regroup_game != "":   # voltou a conectar depois que o host trocou de cena: vai junto
+	_welcomed = true
+	if _regroup_game != "":   # o host trocou de cena (ou eu reconectei): vou junto
 		_regroup_game = ""
 		my_seat = seat
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # o salão prende o mouse; a mesa precisa dele solto
@@ -335,13 +493,22 @@ func send_reject(peer_id: int, reason: String) -> void:
 
 @rpc("authority", "reliable")
 func _reject(reason: String) -> void:
+	if _regroup_game != "" and _welcomed:   # não coube nesta mesa: fico conectado e vou na próxima
+		_regroup_game = ""
+		toast("Você ficou de fora: %s.\nContinue no salão: quando o host voltar, você volta junto." % reason, 12.0)
+		return
+	if _regroup_game != "":   # reconectando, mas a mesa não me quer mais
+		leave()
+		disconnected.emit(reason)
+		return
 	join_failed.emit(reason)
 	leave()
 
 
 ## host → cliente: estado da mesa (já filtrado para aquela cadeira)
 func send_state(peer_id: int, snap: Dictionary) -> void:
-	_state.rpc_id(peer_id, snap)
+	if members.has(peer_id):
+		_state.rpc_id(peer_id, snap)
 
 
 @rpc("authority", "reliable")
@@ -352,7 +519,8 @@ func _state(snap: Dictionary) -> void:
 
 ## cliente → host: "quero fazer esta jogada"
 func request_action(action: String, amount: int) -> void:
-	_action.rpc_id(1, action, amount)
+	if _online():
+		_action.rpc_id(1, action, amount)
 
 
 @rpc("any_peer", "reliable")
@@ -382,7 +550,8 @@ func _head(yaw: float, pitch: float, mouth: float) -> void:
 
 ## host → todos: cabeças de todo mundo
 func broadcast_heads(heads: Dictionary) -> void:
-	_heads.rpc(heads)
+	for id in members:
+		_heads.rpc_id(id, heads)
 
 
 @rpc("authority", "unreliable_ordered")
@@ -393,8 +562,8 @@ func _heads(heads: Dictionary) -> void:
 ## host → todos: rostos desenhados
 ## Host: um bicho do clube reagiu (pulo, susto...) e/ou falou algo.
 func broadcast_toon(seat: int, kind: String, text: String) -> void:
-	if is_host():
-		_toon.rpc(seat, kind, text)
+	for id in members:
+		_toon.rpc_id(id, seat, kind, text)
 
 
 @rpc("authority", "reliable")
@@ -403,7 +572,8 @@ func _toon(seat: int, kind: String, text: String) -> void:
 
 
 func broadcast_faces(faces: Dictionary) -> void:
-	_faces.rpc(faces)
+	for id in members:
+		_faces.rpc_id(id, faces)
 
 
 @rpc("authority", "reliable")
@@ -431,7 +601,7 @@ func _voice_up(data: PackedByteArray) -> void:
 
 ## host → todos (menos quem falou): voz da cadeira X
 func broadcast_voice(seat: int, data: PackedByteArray, except_peer: int) -> void:
-	for id in multiplayer.get_peers():
+	for id in members:
 		if id != except_peer:
 			_voice_down.rpc_id(id, seat, data)
 
@@ -451,30 +621,37 @@ func _exit_tree() -> void:
 
 ## Cliente → host: minha posição, braços e emote (várias vezes por segundo).
 func lobby_send(state: Array) -> void:
-	if is_client():
-		_lb_up.rpc_id(1, state)
+	if is_client() and _online():
+		_lb_up.rpc_id(1, Salao.pack_player(state))
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _lb_up(state: Array) -> void:
-	if is_host() and state.size() == 8:
-		lobby_up.emit(multiplayer.get_remote_sender_id(), state)
+func _lb_up(data: PackedByteArray) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not is_host() or not members.has(id):
+		return
+	var state := Salao.unpack_player(data)
+	if not state.is_empty():
+		lobby_up.emit(id, state)
 
 
 ## Host → todos: onde está todo mundo.
 func lobby_broadcast(states: Dictionary) -> void:
-	if is_host():
-		_lb_down.rpc(states)
+	if members.is_empty():
+		return
+	var data := Salao.pack_world(states)
+	for id in members:
+		_lb_down.rpc_id(id, data)
 
 
 @rpc("authority", "unreliable_ordered")
-func _lb_down(states: Dictionary) -> void:
-	lobby_states.emit(states)
+func _lb_down(data: PackedByteArray) -> void:
+	lobby_states.emit(Salao.unpack_world(data))
 
 
 func lobby_send_roster(roster: Dictionary) -> void:
-	if is_host():
-		_lb_roster.rpc(roster)
+	for id in members:
+		_lb_roster.rpc_id(id, roster)
 
 
 @rpc("authority", "reliable")
@@ -485,9 +662,11 @@ func _lb_roster(roster: Dictionary) -> void:
 ## Evento (garrafa, pedido de mesa...). Cliente manda pro host, o host repassa pra todos.
 func lobby_event_send(kind: String, data: Array) -> void:
 	if is_client():
-		_lb_ev_up.rpc_id(1, kind, data)
-	elif is_host():
-		_lb_ev.rpc(kind, data, 1)
+		if _online():
+			_lb_ev_up.rpc_id(1, kind, data)
+		return
+	for id in members:
+		_lb_ev.rpc_id(id, kind, data, 1)
 
 
 @rpc("any_peer", "reliable")
@@ -495,8 +674,12 @@ func _lb_ev_up(kind: String, data: Array) -> void:
 	if not is_host() or data.size() > 12:
 		return
 	var from := multiplayer.get_remote_sender_id()
+	if not members.has(from):
+		return
 	lobby_event.emit(kind, data, from)
-	for id in multiplayer.get_peers():
+	if kind == "ready" or kind == "table":   # pedidos só para o host
+		return
+	for id in members:
 		if id != from:
 			_lb_ev.rpc_id(id, kind, data, from)
 
@@ -506,43 +689,44 @@ func _lb_ev(kind: String, data: Array, from: int) -> void:
 	lobby_event.emit(kind, data, from)
 
 
-## Host: leva todo mundo junto para outra cena ("poker", "domino" ou "lobby").
-## Os amigos desconectam e reconectam sozinhos no mesmo IP quando o host reabre.
+## Host: leva todo mundo junto para outra cena ("poker", "domino", "lobby"...).
+## Ninguém desconecta: o host troca de cena e, quando ela está pronta, chama os amigos;
+## cada um se apresenta de novo (_hello) e a cena nova dá um lugar para ele.
 func start_group(g: String) -> String:
+	if _switching:
+		return ""
 	world = true
-	if is_host():
-		_go.rpc(g)
-		await get_tree().create_timer(0.4).timeout   # dá tempo do aviso chegar
-	leave()
+	if not (is_host() and _online()):
+		var err := host()
+		if err != "":
+			return err
 	game = g
 	room_max = {"lobby": 12, "domino": 4, "blackjack": 5, "roulette": 5, "cartada": 8, "sinuca": 4}.get(g, 8)
-	var err := host()
-	if err != "":
-		return err
+	_switching = true
+	members.clear()
+	_away.clear()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_call_friends(g)
 	get_tree().change_scene_to_file(SCENES[g])
 	return ""
 
 
+func _call_friends(g: String) -> void:
+	await get_tree().scene_changed
+	await get_tree().process_frame
+	_switching = false
+	if is_host() and _online():
+		_go.rpc(g)
+
+
+## host → todos: "mudei de cena, venham".
 @rpc("authority", "reliable")
 func _go(g: String) -> void:
 	world = true
 	_regroup_game = g
-	var ip := join_address
-	leave()
-	for attempt in 10:   # o host leva um instante para reabrir
-		await get_tree().create_timer(1.0).timeout
-		if _regroup_game == "":
-			return
-		join(ip)
-		_regroup_game = g
-		await get_tree().create_timer(2.0).timeout
-		if _regroup_game == "":
-			return   # entrou (o _welcome trocou a cena)
-	_regroup_game = ""
-	leave()
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	last_state = {}
+	last_faces = {}
+	_send_hello()
 
 
 ## Liga um sinal de autoload (Net/Settings) a uma função que vive só enquanto "owner" existe.

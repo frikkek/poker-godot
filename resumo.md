@@ -1,6 +1,6 @@
 # Resumo do projeto — Poker (Godot)
 
-_Última atualização: 2026-12-14_
+_Última atualização: 2026-12-26_
 
 ## Estado atual
 Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
@@ -191,6 +191,20 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Jukebox: a música toca num AudioStreamPlayer na raiz (static), não reinicia ao trocar de cena.
 - Câmera 3ª pessoa: gira arrastando com botão direito ou do meio (pega antes da interface), Q/E ou setas.
 - Rede testada: mundo + amigo + mesa de poker + voz de teste (--fake-voice) nos dois sentidos. Corrigidos erros de clear_buffer da voz e RPC depois de desconectar.
+## v0.15.0 (2026-12-26) — revisão geral
+- **Corpo dos bonecos** (tools/blender_corpo.py): continua simples, tipo avatar; agora com manga curta fazendo o ombro, barra da camisa, mão com polegar, sapato com sola; cabeça encostada no tronco também sentado. Gravata da coruja no colarinho (estava em altura fixa e ia parar no bico quando em pé). Conferir: tests/corpo_shot.tscn.
+- **Braços**: a direção estava espelhada (toon.gd); andar, gestos e poses revistos (tests/pose_shot.tscn).
+- **Danças** novas (scripts/dancas.gd): samba, forró, frevo (com sombrinha), passinho, ginga, discoteca, robô, deslize, galinha, sapateado, onda, agachadinho. Cada uma diz por batida onde vão quadril, pés, mãos e cabeça; toon.gd dobra joelhos/cotovelos (_reach). Duram 16 s ou até andar. Conferir: tests/danca_shot.tscn.
+- **Cartada Maluca**: 54 cartas novas próprias (tools/gerar_cartada.py) e regras completas: efeito da 1ª carta, +4 com Duvidar, "ÚLTIMA!" (U) e Pegar no flagra (G), compra final antes de contar, partida até 500.
+- **Sinuca**: mesa do Blender nas medidas da física (tools/blender_sinuca.py), bocas com bico de tabela, bola numerada (tools/gerar_bolas.py) que cai no buraco, placar de bolinhas. Regras: derrubar a própria bola não é mais falta (bug), abertura com mesa aberta e 8 volta, toda falta = branca na mão (clique para pôr; B muda), 2x2 em rodízio.
+- **Dominó**: 1ª rodada abre com a maior carroça. **Blackjack**: baralho só é trocado entre rodadas; banca não compra se só há estouros/naturais.
+- **Salas** (scripts/sala.gd + tools/gerar_sala.py): uma sala só para os 6 jogos, cor por jogo: tábuas, lambri, papel de parede, tapete, cartazes, arandelas, feixe de luz, poeira.
+- **Rede** (PROTOCOL 2, todos precisam atualizar): trocar de mesa não desconecta ninguém; quem cai volta sozinho para a mesma cadeira (6 tentativas de 5 s) e um bicho joga enquanto isso; estados do salão em bytes; aviso quando o host fecha; jogador parado 45 s (sinuca 60 s) tem a jogada feita sozinha; volume por amigo.
+- Outros bugs: bichos jogando em dobro; balão de fala apagado dava erro no meio da jogada.
+- **Testes novos**: run_rede_tests; partida.tscn (cartada|blackjack|roulette|sinuca) e bichos_mesa.tscn (main|domino) jogam a cena de verdade; online.tscn (3 cópias: host, Ana, Beto).
+- **Não conferido**: internet de verdade entre casas (só 3 cópias no mesmo PC), microfone real, 12 pessoas.
+- **Ideias**: ver logs/2026-12-26.md.
+
 ## v0.13.0 (2026-12-14) — falas gravadas com vozes neurais livres
 - 689 falas gravadas (9 bichos × falas próprias + palavrões/papo gerais) com o Piper e as vozes pt-BR faber/cadu/jeff (CC0) e edresson (CC BY 4.0). Créditos em CREDITOS_VOZES.md.
 - ferramentas/gravar_falas.ps1 lê characters.gd e lobby_npc.gd e grava em poker/assets/vozes/<bicho>/<md5 12>.wav (só o que falta; apaga o que não existe mais). Rodar de novo ao mudar falas. vozes/ e poker/assets/vozes/ ficam fora do git (85 MB); o .exe leva tudo comprimido (QOA, importer_defaults wav compress/mode=2) → exe ~127 MB.

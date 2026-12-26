@@ -10,8 +10,11 @@ var leg_pivots: Array[Node3D] = []
 var elbow_pivots: Array[Node3D] = []
 var knee_pivots: Array[Node3D] = []
 static var _parts := {}
-## Danças da roda (passos nossos, feitos por código): duram mais que os gestos.
-const DANCES := ["dancar", "robo", "gingado", "galinha", "helice", "polichinelo", "sapateado", "agachadinho", "onda"]
+const Dancas := preload("res://scripts/dancas.gd")
+const DANCES := ["samba", "forro", "frevo", "passinho", "ginga", "disco", "robo", "deslize", "galinha", "sapateado", "onda", "agachadinho"]
+const DANCE_SECS := 16.0   # dança até cansar (ou até a pessoa andar)
+var _beat0 := 0.0
+var _prop: Node3D          # sombrinha do frevo
 const CHIBI := 0.7      # em pé: tronco e membros mais curtos (cabeça grande, estilo chibi)
 var body_y := 0.45   # malhas do corpo (Blender), carregadas uma vez
 var hand_points: Array[Vector3] = []
@@ -65,7 +68,7 @@ func setup(l: Dictionary, lyr: int) -> void:
 	add_child(body)
 	_build_body()
 	head = Node3D.new()
-	head.position = Vector3(0, 0.6 * CHIBI - 0.05 if standing else 0.6, 0)   # em pé: cabeça encostada no tronco, sem pescoço
+	head.position = Vector3(0, 0.6 * CHIBI - 0.05 if standing else 0.53, 0)   # cabeça encostada no tronco, sem pescoço
 	body.add_child(head)
 	head_fx = Node3D.new()
 	head.add_child(head_fx)
@@ -275,13 +278,13 @@ func _build_body() -> void:
 		_ball(trunk, 0.24, Color(0.4, 0.3, 0.15), Vector3(0, 0.32, 0.12), Vector3(1.0, 1.15, 0.65))
 		_ball(trunk, 0.19, Color(0.55, 0.42, 0.2), Vector3(0, 0.33, 0.17), Vector3(0.95, 1.1, 0.5))
 	for s in [-1.0, 1.0]:
-		var shoulder := Vector3(0.175 * s, 0.46, 0)
+		var shoulder := Vector3(0.148 * s, 0.43, 0)
 		var elbow := Vector3(0.26 * s, 0.28, -0.14)
 		var hand := Vector3(0.17 * s, 0.4, -0.36)
 		var ap: Node3D = body        # pai do braço
 		var o := Vector3.ZERO        # origem do pai
 		if standing:   # em pé: pivô no ombro (balança, levanta com Q/E) e no cotovelo (dobra)
-			shoulder = Vector3(0.17 * s, 0.46 * CHIBI, 0)
+			shoulder = Vector3(0.145 * s, 0.43 * CHIBI, 0)
 			elbow = Vector3(0.2 * s, 0.18, -0.01)
 			hand = Vector3(0.21 * s, 0.04, -0.04)
 			ap = Node3D.new()
@@ -446,9 +449,15 @@ func _build_head() -> void:
 			for s in [-1.0, 1.0]:
 				_cone(head_fx, 0.045, 0.12, skin.darkened(0.25), Vector3(0.14 * s, 0.38, 0), Vector3(0, 0, -30 * s))
 			_glasses(ex, ey, er)
-			# gravata borboleta
+			# gravata borboleta: no colarinho, logo abaixo do queixo (o tronco em pé é mais curto que o sentado)
+			var tie := Node3D.new()
+			tie.position = Vector3(0, 0.455 * (CHIBI if standing else 1.0), -0.118)
+			tie.rotation.x = 0.35   # acompanha a curva do peito
+			body.add_child(tie)
 			for s in [-1.0, 1.0]:
-				_cone(body, 0.05, 0.09, Color(0.85, 0.15, 0.2), Vector3(0.045 * s, 0.56, -0.15), Vector3(0, 0, 90 * s))
+				var wing := _cone(tie, 0.038, 0.066, Color(0.85, 0.15, 0.2), Vector3(0.034 * s, 0, 0), Vector3(0, 0, 90 * s))
+				wing.scale = Vector3(1, 1, 0.45)
+			_ball(tie, 0.015, Color(0.62, 0.08, 0.13), Vector3(0, 0, -0.006), Vector3(1, 1.15, 0.9))
 		"bulldog":
 			for s in [-1.0, 1.0]:
 				_ball(head_fx, 0.085, skin.lightened(0.15), Vector3(0.075 * s, 0.11, -0.14))   # bochechas
@@ -615,6 +624,13 @@ func _animate_standing(delta: float) -> void:
 		return
 	arm_kick = move_toward(arm_kick, 0.0, delta * 3.0)
 	var moving := walk_speed > 0.1
+	if emote in DANCES:
+		if moving or sitting:
+			stop_emote()
+		else:
+			_emote_t += delta
+			_dance(delta)
+			return
 	_walk_phase += delta * (5.0 + walk_speed * 2.6) if moving else 0.0
 	var amp := clampf(walk_speed / 3.0, 0.0, 1.0)
 	var sw := sin(_walk_phase)
@@ -622,41 +638,47 @@ func _animate_standing(delta: float) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var leg := leg_pivots[i]
+		leg.rotation.y = lerpf(leg.rotation.y, 0.0, k)
 		if sitting:   # sentado: coxa na horizontal, canela para baixo, pés balançando de leve
 			leg.rotation.x = lerpf(leg.rotation.x, PI / 2, k)
 			leg.rotation.z = lerpf(leg.rotation.z, side * -0.08, k)
 			if knee_pivots.size() == 2:
-				knee_pivots[i].rotation.x = lerpf(knee_pivots[i].rotation.x, -PI / 2 + sin(_t * 1.3 + i * 2.0) * 0.08, k)
-		elif emote in DANCES or emote in ["bravo", "desmaiar", "mortal"]:
+				knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(-PI / 2 + sin(_t * 1.3 + i * 2.0) * 0.08, 0, 0), k)
+		elif emote in ["bravo", "desmaiar", "mortal"]:
 			var lg := _emote_leg(i, side)
 			leg.rotation.x = lerpf(leg.rotation.x, lg.x, k)
 			leg.rotation.z = lerpf(leg.rotation.z, lg.z, k)
 			if knee_pivots.size() == 2:
-				knee_pivots[i].rotation.x = lerpf(knee_pivots[i].rotation.x, lg.y, k)
+				knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(lg.y, 0, 0), k)
 		else:
 			leg.rotation.x = lerpf(leg.rotation.x, sw * 0.7 * amp * side, k)
 			leg.rotation.z = lerpf(leg.rotation.z, 0.0, k)
 			if knee_pivots.size() == 2:   # joelho dobra quando a perna volta (passo de verdade)
-				knee_pivots[i].rotation.x = lerpf(knee_pivots[i].rotation.x, -maxf(0.0, cos(_walk_phase) * side) * 1.1 * amp, k)
+				knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(-maxf(0.0, cos(_walk_phase) * side) * 1.1 * amp, 0, 0), k)
 		var bend := 0.18 + 0.1 * sin(_t * 1.3 + i) if not moving else 0.35 + maxf(0.0, -sw * side) * 0.5
 		if sitting:
 			bend = 0.8
 		if int(arm_pose[i]) != 0 or emote != "":
 			bend = 0.05
-		if emote == "palmas" or emote == "pensar" or emote == "facepalm":
-			bend = 1.7
+		if emote == "palmas":
+			bend = 1.15
+		elif emote == "pensar" or emote == "facepalm":
+			bend = 1.75 if i == 1 else 1.2
+		elif emote == "chorar":
+			bend = 1.6
 		elif emote == "flexao":
 			bend = 1.9 if fmod(_emote_t, 0.6) < 0.3 else 1.3
 		if elbow_pivots.size() == 2:
-			elbow_pivots[i].rotation.x = lerpf(elbow_pivots[i].rotation.x, bend, k)
+			elbow_pivots[i].rotation = elbow_pivots[i].rotation.lerp(Vector3(bend, 0, 0), k)
 		var arm := arm_pivots[i]
-		var target := Vector3(-sw * 0.7 * amp * side, 0, 0)
+		# nas poses abaixo x negativo = braço para a FRENTE (-1,5 = reto, na altura do ombro)
+		var target := Vector3(sw * 0.7 * amp * side, 0, 0)   # andando: braço contrário à perna do mesmo lado
 		if not moving:   # parado: braços pendurados com um balanço leve
 			target = Vector3(sin(_t * 1.6 + i) * 0.05, 0, side * (0.06 + sin(_t * 1.1) * 0.03))
 		if sitting and int(arm_pose[i]) == 0:   # sentado: mãos no colo
-			target = Vector3(-0.55, 0, side * 0.12)
+			target = Vector3(-0.3, 0, side * 0.08)
 		match int(arm_pose[i]):
-			1: target = Vector3(-2.9, 0, side * -0.15)      # para cima
+			1: target = Vector3(-2.9, 0, side * 0.3)      # para cima
 			2: target = Vector3(-0.2, 0, side * 1.45)        # aberto para o lado
 			3: target = Vector3(-1.25, 0, side * -0.3)       # para a frente (segurando o taco)
 			4: target = Vector3(-1.5, 0, side * -0.12)       # mirando a pistola
@@ -664,11 +686,13 @@ func _animate_standing(delta: float) -> void:
 			target = _emote_arm(i, side, target)
 		if i == 1 and arm_kick > 0.0:
 			target.x -= arm_kick
+		target.x = -target.x   # no Godot, girar +x é que leva para a frente (sem isto todo gesto ia para as costas)
 		arm.rotation = arm.rotation.lerp(target, k if arm_kick < 0.05 else minf(1.0, k * 2.5))
 	# ginga do corpo e da cabeça
 	if not _busy:
 		var bob := absf(sw) * 0.06 * amp
-		body.position.y = lerpf(body.position.y, body_y + bob, k)
+		body.position = body.position.lerp(Vector3(0, body_y + bob, 0), k)
+		body.rotation.y = lerpf(body.rotation.y, 0.0, k)
 		body.rotation.z = lerpf(body.rotation.z, sw * 0.08 * amp, k)
 		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp, k)
 		if head_fx != null and emote == "":
@@ -679,17 +703,110 @@ func _animate_standing(delta: float) -> void:
 
 
 func play_emote(name: String) -> void:
+	stop_emote()
 	emote = name
 	_emote_t = 0.0
-	Net.after(self, 4.2 if name in DANCES else 2.4, func():
+	if name in DANCES:   # entra na batida: quem dança junto fica no mesmo tempo
+		_beat0 = fposmod(Time.get_ticks_msec() / 1000.0 * Dancas.BPM[name] / 60.0, 1.0)
+		if name == "frevo":
+			_umbrella()
+	Net.after(self, DANCE_SECS if name in DANCES else 2.4, func():
 		if emote == name and _emote_t > 2.0:
-			emote = ""
-			body.rotation = Vector3.ZERO
-			body.scale = Vector3.ONE
-			body.position.y = body_y
-			if head_fx != null:
-				head_fx.rotation = Vector3.ZERO
-				head_fx.position = Vector3.ZERO)
+			stop_emote())
+
+
+func stop_emote() -> void:
+	if emote == "":
+		return
+	var was_dance := emote in DANCES
+	emote = ""
+	if _prop != null:
+		_prop.queue_free()
+		_prop = null
+	body.scale = Vector3.ONE
+	if head_fx != null:
+		head_fx.position = Vector3.ZERO
+	if not was_dance:   # (a dança volta sozinha, suave)
+		body.rotation = Vector3.ZERO
+		body.position.y = body_y
+		if head_fx != null:
+			head_fx.rotation = Vector3.ZERO
+
+
+# ---------------------------------------------------------------- danças (coreografias em dancas.gd)
+
+func _dance(delta: float) -> void:
+	if _busy:
+		return
+	var p := Dancas.pose(emote, _beat0 + _emote_t * Dancas.BPM[emote] / 60.0)
+	var k := clampf(delta * lerpf(8.0, 26.0, clampf(_emote_t * 2.0, 0.0, 1.0)), 0.0, 1.0)   # começa macio, depois firme na batida
+	body.position = body.position.lerp(Vector3(0, body_y, 0) + p.hip, k)
+	body.quaternion = body.quaternion.slerp(Quaternion.from_euler(p.rot), k)
+	if head_fx != null:
+		head_fx.quaternion = head_fx.quaternion.slerp(Quaternion.from_euler(p.head), k)
+	var to_body := body.transform.affine_inverse()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		# perna: o pé fica no chão (espaço do boneco), o joelho dobra para a frente
+		var foot: Vector3 = to_body * (Vector3(0.09 * side, body_y - 0.264, 0) + p.feet[i])
+		_reach(leg_pivots[i], knee_pivots[i], Vector3(0.005 * side, -0.16, 0), Vector3(0, -0.16, 0), foot, Vector3(0.12 * side, 0, -1), k)
+		# braço: a mão vai ao ponto pedido, o cotovelo aponta para "pole"
+		var h: Vector3 = p.hands[i]
+		var po: Vector3 = p.pole
+		_reach(arm_pivots[i], elbow_pivots[i], elbow_pivots[i].position, hand_points[i] - elbow_pivots[i].position,
+			Vector3(h.x * side, h.y, h.z), Vector3(po.x * side, po.y, po.z), k)
+
+
+## Dobra um membro de duas partes (a, b = ossos em repouso) para a ponta chegar em "target" (no espaço do corpo).
+func _reach(root: Node3D, mid: Node3D, a: Vector3, b: Vector3, target: Vector3, pole: Vector3, k: float) -> void:
+	var la := a.length()
+	var lb := b.length()
+	var d := target - root.position
+	var dist := clampf(d.length(), absf(la - lb) + 0.02, (la + lb) * 0.998)
+	d = d.normalized() if d.length() > 0.001 else Vector3.DOWN
+	var perp := pole - d * pole.dot(d)
+	perp = perp.normalized() if perp.length() > 0.001 else d.cross(Vector3.RIGHT).normalized()
+	var x := (la * la - lb * lb + dist * dist) / (2.0 * dist)
+	var elbow := d * x + perp * sqrt(maxf(la * la - x * x, 0.0))
+	var q1 := _turn(a, elbow)
+	root.quaternion = root.quaternion.slerp(q1, k)
+	mid.quaternion = mid.quaternion.slerp(_turn(b, q1.inverse() * (d * dist - elbow)), k)
+
+
+static func _turn(from: Vector3, to: Vector3) -> Quaternion:
+	var f := from.normalized()
+	var t := to.normalized()
+	if f.dot(t) < -0.9999:
+		return Quaternion(Vector3.BACK, PI)
+	return Quaternion(f, t)
+
+
+## Sombrinha colorida do frevo na mão direita.
+func _umbrella() -> void:
+	_prop = Node3D.new()
+	elbow_pivots[1].add_child(_prop)
+	_prop.position = hand_points[1] - elbow_pivots[1].position
+	_prop.rotation.x = PI
+	_cyl(_prop, 0.006, 0.2, Color(0.9, 0.9, 0.9), Vector3(0, 0.1, 0))
+	var cols := [Color(0.9, 0.12, 0.15), Color(1, 0.8, 0.05), Color(0.1, 0.6, 0.25), Color(0.1, 0.35, 0.85)]
+	for c in 4:   # cúpula em gomos
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for g in [c, c + 4]:
+			var a0: float = g * TAU / 8.0
+			var a1: float = (g + 1) * TAU / 8.0
+			for v in [Vector3(0, 0.25, 0), Vector3(cos(a0) * 0.17, 0.17, sin(a0) * 0.17), Vector3(cos(a1) * 0.17, 0.17, sin(a1) * 0.17)]:
+				st.add_vertex(v)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := StandardMaterial3D.new()
+		m.albedo_color = cols[c]
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.6
+		mi.material_override = m
+		_prop.add_child(mi)
+	_apply_layer(_prop)
 
 
 func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
@@ -697,47 +814,24 @@ func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
 	match emote:
 		"acenar":   # tchau com a mão direita
 			if i == 1:
-				return Vector3(-2.6, 0, -0.5 + sin(t * 14.0) * 0.45)
-		"dancar":
-			return Vector3(-1.4 + sin(t * 8.0 + i * PI) * 0.9, 0, side * (0.6 + sin(t * 8.0) * 0.4))
+				return Vector3(-2.7, 0, 0.55 + sin(t * 14.0) * 0.4)
 		"comemorar":
-			return Vector3(-2.9 + sin(t * 12.0) * 0.2, 0, side * -0.3)
+			return Vector3(-2.9 + sin(t * 12.0) * 0.2, 0, side * 0.35)
 		"palmas":
-			return Vector3(-1.4, side * (0.5 + sin(t * 18.0) * 0.4), 0)
+			return Vector3(-0.7, side * (0.42 + sin(t * 18.0) * 0.28), 0)   # palma na frente do peito
 		"joinha":
 			if i == 1:
 				return Vector3(-1.3, 0, -0.2)
 		"facepalm":
 			if i == 1:
-				return Vector3(-2.3, 0.4, 0.5)
+				return Vector3(-1.35, 0.55, 0)   # mão na testa
 		"flexao":   # mostra os músculos
 			return Vector3(-1.2, 0, side * 1.5) if fmod(t, 0.6) < 0.3 else Vector3(-1.6, 0, side * 1.2)
 		"pensar":
 			if i == 1:
-				return Vector3(-2.0, 0.3, 0.6)
-		"robo":   # braços duros que mudam de posição aos trancos
-			var step := int(t * 3.0) % 4
-			var poses := [Vector3(-1.57, 0, 0), Vector3(-0.2, 0, side * 1.5), Vector3(-2.9 if i == 0 else 0.0, 0, 0), Vector3(-1.57, 0, side * 0.8)]
-			return poses[(step + i) % 4]
-		"gingado":   # braços para frente e para trás, soltinhos
-			return Vector3(sin(t * 6.0 + i * PI) * 0.9 - 0.3, 0, side * 0.35)
-		"galinha":   # cotovelos batendo como asas
-			return Vector3(-0.3, 0, side * (0.6 + absf(sin(t * 12.0)) * 0.9))
-		"helice":   # um braço girando sem parar, o outro na cintura
-			if i == 1:
-				return Vector3(-fmod(t * 9.0, TAU), 0, -0.2)
-			return Vector3(-0.3, 0, side * 0.9)
-		"polichinelo":
-			var up := absf(sin(t * 5.0))
-			return Vector3(-0.1, 0, side * lerpf(0.1, 2.9, up))
-		"sapateado":
-			return Vector3(-0.4 + sin(t * 10.0 + i * PI) * 0.3, 0, side * 0.5)
-		"agachadinho":
-			return Vector3(-1.5, 0, side * 0.2)
-		"onda":   # onda passando de um braço para o outro
-			return Vector3(-0.2, 0, side * (1.4 + sin(t * 7.0 + i * 1.6) * 0.5))
+				return Vector3(-0.85, 0.6, 0)   # mão no queixo
 		"chorar":   # mãos no rosto
-			return Vector3(-2.4, -side * 0.3, side * -0.4)
+			return Vector3(-1.35, side * 0.42, 0)
 		"bravo":   # braços duros para baixo, punhos tremendo
 			return Vector3(0.2 + sin(t * 30.0) * 0.08, 0, side * 0.3)
 		"desmaiar":
@@ -755,22 +849,6 @@ func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
 func _emote_leg(i: int, side: float) -> Vector3:
 	var t := _emote_t
 	match emote:
-		"dancar", "gingado":
-			return Vector3(sin(t * 8.0 + i * PI) * 0.25, -absf(sin(t * 8.0 + i * PI)) * 0.4, side * -0.1)
-		"robo":
-			return Vector3(0.5 if (int(t * 3.0) + i) % 2 == 0 else 0.0, -0.6 if (int(t * 3.0) + i) % 2 == 0 else 0.0, 0)
-		"galinha":
-			return Vector3(0.6 if int(t * 4.0) % 2 == i else 0.0, -0.8 if int(t * 4.0) % 2 == i else 0.0, 0)
-		"polichinelo":
-			return Vector3(0, 0, side * -lerpf(0.05, 0.5, absf(sin(t * 5.0))))
-		"sapateado":   # chutinhos alternados
-			var kick := maxf(0.0, sin(t * 10.0 + i * PI))
-			return Vector3(kick * 0.9, -kick * 0.3, 0)
-		"agachadinho":
-			var sq := absf(sin(t * 4.0))
-			return Vector3(sq * 1.1, -sq * 1.9, side * -0.25)
-		"onda", "helice":
-			return Vector3(0, 0, side * -0.15)
 		"bravo":   # bate o pé
 			return Vector3(0.6 if i == 1 and fmod(t, 0.5) < 0.25 else 0.0, 0, 0)
 		"desmaiar":
@@ -787,33 +865,8 @@ func _emote_leg(i: int, side: float) -> Vector3:
 func _emote_body() -> void:
 	var t := _emote_t
 	match emote:
-		"dancar":
-			body.rotation.y = sin(t * 4.0) * 0.6
-			body.position.y = body_y + absf(sin(t * 8.0)) * 0.1
 		"comemorar":
 			body.position.y = body_y + absf(sin(t * 7.0)) * 0.18
-		"robo":
-			body.rotation.y = [0.0, 0.5, 0.0, -0.5][int(t * 1.5) % 4]
-			if head_fx != null:
-				head_fx.rotation.y = [0.0, -0.6, 0.0, 0.6][int(t * 3.0) % 4]
-		"gingado":
-			body.rotation.z = sin(t * 6.0) * 0.18
-			body.position.y = body_y + absf(sin(t * 6.0)) * 0.05
-		"galinha":
-			body.rotation.x = 0.25
-			if head_fx != null:
-				head_fx.position.z = -0.04 + sin(t * 12.0) * 0.04
-		"helice":
-			body.rotation.y = sin(t * 2.0) * 0.3
-		"polichinelo":
-			body.position.y = body_y + absf(sin(t * 5.0)) * 0.12
-		"sapateado":
-			body.position.y = body_y + absf(sin(t * 10.0)) * 0.04
-			body.rotation.y = sin(t * 2.5) * 0.4
-		"agachadinho":
-			body.position.y = body_y - absf(sin(t * 4.0)) * 0.13
-		"onda":
-			body.rotation.z = sin(t * 3.5) * 0.12
 		"chorar":
 			if head_fx != null:
 				head_fx.rotation.x = 0.4 + sin(t * 14.0) * 0.06

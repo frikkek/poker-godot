@@ -168,6 +168,7 @@ func _ready() -> void:
 	add_child(options)
 
 	Net.leave()
+	Net.world = false
 	Net.joined.connect(_on_joined)
 	Net.join_failed.connect(_on_join_failed)
 	Net.rooms_changed.connect(_show_rooms)
@@ -257,6 +258,9 @@ func _host(g: String) -> void:
 	get_tree().change_scene_to_file(DOMINO_SCENE if g == "domino" else GAME_SCENE)
 
 
+var _join_n := 0
+
+
 func _join(address: String) -> void:
 	if _joining:
 		return
@@ -273,10 +277,12 @@ func _join(address: String) -> void:
 		status.text = err
 		return
 	_joining = true
+	_join_n += 1
+	var n := _join_n
 	status.text = "Conectando em %s..." % address
 	join_btn.disabled = true
 	await get_tree().create_timer(JOIN_TIMEOUT).timeout
-	if _joining and is_inside_tree():
+	if _joining and n == _join_n and is_inside_tree():
 		Net.leave()
 		_on_join_failed("o host não respondeu em %d segundos. Ele está com a mesa aberta? O firewall dele deu Permitir? Vocês estão na mesma rede do Radmin?" % int(JOIN_TIMEOUT))
 

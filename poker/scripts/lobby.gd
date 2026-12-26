@@ -7,6 +7,7 @@ extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const Jukebox := preload("res://scripts/jukebox.gd")
+const Moveis := preload("res://scripts/moveis.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Npc := preload("res://scripts/lobby_npc.gd")
 const Mat := preload("res://scripts/materiais.gd")
@@ -19,7 +20,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 ## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou 1/2/3 trocam a aba).
 const EMOTE_TABS := [
 	["Gestos", [["mortal", "🤸 Mortal"], ["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"]]],
-	["Danças", [["dancar", "💃 Requebra"], ["robo", "🤖 Robô"], ["gingado", "🕺 Gingado"], ["galinha", "🐔 Galinha"], ["helice", "🌀 Hélice"], ["polichinelo", "⭐ Polichinelo"], ["sapateado", "👞 Sapateado"], ["agachadinho", "🍑 Agachadinho"], ["onda", "🌊 Onda"]]],
+	["Danças", [["samba", "🪘 Samba"], ["forro", "🪗 Forró"], ["frevo", "☂ Frevo"], ["passinho", "👟 Passinho"], ["ginga", "🥋 Ginga"], ["disco", "🕺 Discoteca"], ["robo", "🤖 Robô"], ["deslize", "🌙 Deslize"], ["galinha", "🐔 Galinha"], ["sapateado", "👞 Sapateado"], ["onda", "🌊 Onda"], ["agachadinho", "🍑 Agachadinho"]]],
 	["Zoeira", [["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"]]],
 ]
 const GAME_SCENE := "res://scenes/main.tscn"
@@ -420,7 +421,10 @@ func _shrink_scenery() -> void:
 
 ## Mesa de sinuca do salão (só enfeite + lugar para apertar F): feltro, tabelas, madeira e bolinhas.
 func _pool_table(pos: Vector3) -> void:
-	_model("mesa_sinuca", pos)
+	_model("sinuca_mesa", pos + Vector3(0, 0.8, 0))   # a mesma mesa do jogo (tools/blender_sinuca.py)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Moveis.leg(self, 0.585, 0.24, pos + Vector3(sx * 1.16, 0, sz * 0.6))
 	_collider(Vector3(2.8, 0.9, 1.7), pos + Vector3(0, 0.45, 0))
 
 	var cols := [Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1), Color(0.05, 0.05, 0.06), Color(0.1, 0.55, 0.25), Color(0.98, 0.5, 0.1)]
@@ -898,7 +902,7 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 	for t in tables:
 		centers.append(Vector3(t.pos.x, 0, t.pos.z) * SET)
 	for n in npcs:
-		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET, "seats": seats}
+		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET, "seats": seats, "taken": _seat_taken}
 		n.others = npcs
 
 
@@ -1158,7 +1162,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
 	body.add_child(vo)
-	return {"node": body, "toon": t, "voice": vo, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
+	return {"node": body, "toon": t, "voice": vo, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
 
 
 func _on_states(states: Dictionary) -> void:
@@ -1185,6 +1189,8 @@ func _on_states(states: Dictionary) -> void:
 			r.emote = em
 			if em != "":
 				r.toon.play_emote(em)
+			else:
+				r.toon.stop_emote()   # parou de dançar (ou saiu andando)
 	var n: Array = states.get("n", [])
 	if Net.is_client():
 		for i in mini(n.size(), npcs.size()):
@@ -1209,7 +1215,7 @@ func _on_my_voice(data: PackedByteArray) -> void:
 
 func _play_voice(id: int, data: PackedByteArray) -> void:
 	if remotes.has(id):
-		remotes[id].voice.push(data, Settings.voice_volume * 1.5)
+		remotes[id].voice.push(data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5)   # (o volume geral já está no canal "Voice")
 
 
 ## Indicador do microfone (canto de baixo): mostra se está captando e se está mandando a voz.
@@ -1277,7 +1283,10 @@ func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, done: Callable) -> vo
 		tw.tween_property(t.head_fx, "rotation:z", 0.5 if k % 2 == 0 else -0.5, 0.09)
 	tw.tween_property(t.head_fx, "rotation:z", 0.0, 0.2)
 	Net.after(self, 2.6, func():
-		if not is_instance_valid(rag) or not is_instance_valid(t):
+		if not is_instance_valid(rag):
+			return
+		if not is_instance_valid(t) or not is_instance_valid(holder):   # o amigo saiu enquanto estava no chão
+			rag.queue_free()
 			return
 		rag.freeze = true
 		var up := t.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1303,12 +1312,15 @@ func _move_remotes(delta: float) -> void:
 
 
 func _on_event(kind: String, data: Array, _from: int) -> void:
+	for k in data.size():   # números estragados não entram na física
+		if data[k] is float and not is_finite(data[k]):
+			return
 	match kind:
 		"throw":
 			if data.size() == 7:
 				_spawn_bottle(Vector3(data[0], data[1], data[2]), Vector3(data[3], data[4], data[5]), float(data[6]), false)
 		"knock":
-			var i := int(data[0])
+			var i := int(data[0]) if data.size() == 4 else -1
 			if Net.is_client() and i >= 0 and i < npcs.size():
 				npcs[i].knock(Vector3(data[1], data[2], data[3]))
 		"pknock":   # um amigo levou garrafada: o boneco dele cai na minha tela também
@@ -1532,15 +1544,15 @@ func _make_icons() -> void:
 	vp.add_child(t)
 	cam.position = Vector3(0.35, 0.85, 2.7)
 	cam.look_at(Vector3(0, 0.75, 0))
-	var moments := {"mortal": 0.36, "desmaiar": 1.6, "acenar": 0.55, "robo": 0.4, "helice": 0.3, "agachadinho": 0.4,
-		"polichinelo": 0.3, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.2}
+	var moments := {"mortal": 0.36, "desmaiar": 1.6, "acenar": 0.55, "robo": 1.5, "agachadinho": 2.2, "samba": 0.8, "forro": 1.0,
+		"frevo": 0.85, "passinho": 0.7, "ginga": 1.0, "disco": 1.4, "deslize": 0.9, "galinha": 0.7, "onda": 0.9, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.8}
 	var ids: Array = ["acenar"]
 	for tab in EMOTE_TABS:
 		for e in tab[1]:
 			ids.append(e[0])
 	for k in ids.size():
 		var id: String = ids[k]
-		t.emote = ""
+		t.stop_emote()
 		t.body.rotation = Vector3.ZERO
 		t.body.scale = Vector3.ONE
 		await get_tree().create_timer(0.5).timeout
@@ -1747,7 +1759,7 @@ func _gun_on_toon(t: Node3D) -> Node3D:
 		return null
 	var g := Pistola.make()
 	g.position = Vector3(0.01, -0.15, -0.03)
-	g.rotation.x = PI / 2   # cano para a frente (ao longo do antebraço), cabo para baixo
+	g.rotation.x = -PI / 2   # cano saindo da mão, no rumo do antebraço; com o braço erguido o cabo fica para baixo
 	t.elbow_pivots[1].add_child(g)
 	return g
 
@@ -1952,12 +1964,23 @@ func _gun_hit(kind: int, idx: int, dir: Vector3) -> void:
 			remotes[idx].toon.scorch(3.6)
 
 
+## Um amigo (ou, no PC de um amigo, um bicho) já está sentado aqui?
+func _seat_taken(s: Dictionary) -> bool:
+	for r in remotes.values():
+		if r.toon.sitting and (r.target as Vector3).distance_to(s.pos) < 0.35:
+			return true
+	for n in npcs:
+		if n.puppet and n.toon.sitting and n.net_pos.distance_to(s.pos) < 0.35:
+			return true
+	return false
+
+
 ## Assento livre mais perto (até 1,1 m).
 func _free_seat() -> Dictionary:
 	var best := {}
 	var bd := 1.1
 	for s in seats:
-		if s.who != null:
+		if s.who != null or _seat_taken(s):
 			continue
 		var p: Vector3 = s.pos
 		var d := Vector2(player.position.x - p.x, player.position.z - p.z).length()

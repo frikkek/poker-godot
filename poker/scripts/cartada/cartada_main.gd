@@ -3,6 +3,7 @@
 extends Control
 
 const Moveis := preload("res://scripts/moveis.gd")
+const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
 const CG := preload("res://scripts/cartada/cartada_game.gd")
 const Toon := preload("res://scripts/toon.gd")
@@ -17,8 +18,19 @@ const TABLE_R := 1.65
 const OWN_LAYER := 2
 const SEAT_PREF := [4, 2, 6, 1, 3, 5, 7]
 const NEXT_ROUND := 6.0
-const CARD_COLORS := {"o": Color(0.98, 0.52, 0.1), "p": Color(0.55, 0.25, 0.85), "t": Color(0.08, 0.72, 0.72),
-	"r": Color(0.95, 0.32, 0.6), "w": Color(0.12, 0.11, 0.14)}
+const CARD_COLORS := {"r": Color(0.87, 0.15, 0.16), "y": Color(0.98, 0.75, 0.04), "g": Color(0.16, 0.63, 0.27),
+	"b": Color(0.09, 0.39, 0.8), "w": Color(0.9, 0.88, 0.84)}
+const CARD_ORDER := "rygbw"
+const IDLE_SECS := 45.0   # online: quem some por tanto tempo tem a vez jogada sozinha
+static var _tex := {}
+var _pile: Array = []      # últimas cartas do monte de descarte: [código, giro]
+var _pile_round := -1
+var _idle := 0
+var _catch_for := -1
+var btn_call: Button
+var btn_catch: Button
+var btn_accept: Button
+var btn_doubt: Button
 
 var kinds: Array = ["you", "empty", "empty", "empty", "empty", "empty", "empty", "empty"]
 var names: Array = ["", "", "", "", "", "", "", ""]
@@ -78,7 +90,6 @@ func _ready() -> void:
 		my_seat = Net.my_seat
 	world = Node3D.new()
 	add_child(world)
-	_build_environment()
 	_build_room()
 	_build_table()
 	for s in SEATS:
@@ -247,7 +258,43 @@ func _after_change() -> void:
 			if game != null and game.round_number == rn and game.phase != "play":
 				game.next_round()
 				_after_change())
+	_watch_idle()
+	_bot_catches()
 	_run_bots()
+
+
+## Online: ninguém trava a mesa. Quem fica parado na vez tem a jogada feita sozinha.
+func _watch_idle() -> void:
+	_idle += 1
+	if peer_seat.is_empty() or game == null or game.phase != "play" or kinds[order[game.turn]] == "bot":
+		return
+	var mine := _idle
+	await get_tree().create_timer(IDLE_SECS).timeout
+	if mine != _idle or game == null or game.phase != "play":
+		return
+	var gi: int = game.turn
+	var mv: Array = game.bot_move(gi)
+	_do(gi, mv[0], mv[1], mv[2])
+	_after_change()
+
+
+## Alguém ficou com 1 carta sem avisar: de vez em quando um bicho percebe.
+func _bot_catches() -> void:
+	var v: int = game.vulnerable
+	if v == -1:
+		_catch_for = -1
+		return
+	if _catch_for == v:
+		return
+	_catch_for = v
+	await get_tree().create_timer(randf_range(1.5, 2.4)).timeout
+	if game == null or game.vulnerable != v or randf() > 0.6:
+		return
+	for gi in order.size():
+		if gi != v and kinds[order[gi]] == "bot":
+			_do(gi, "catch")
+			_after_change()
+			return
 
 
 func _snap_for(seat: int) -> Dictionary:
@@ -262,10 +309,12 @@ func _run_bots() -> void:
 		return
 	_bots_running = true
 	while game != null and game.phase == "play" and kinds[order[game.turn]] == "bot":
-		await get_tree().create_timer(randf_range(1.4, 2.5)).timeout   # bicho olha as cartas antes de jogar
+		await get_tree().create_timer(randf_range(1.4, 2.5) + (1.2 if game.vulnerable != -1 else 0.0)).timeout   # bicho olha as cartas antes de jogar
 		if game == null or game.phase != "play" or kinds[order[game.turn]] != "bot":
 			break
 		var gi: int = game.turn
+		if game.can_call(gi) and randf() < 0.85:   # às vezes o bicho esquece de avisar: dá para pegar
+			game.call_last(gi)
 		var mv: Array = game.bot_move(gi)
 		_do(gi, mv[0], mv[1], mv[2])
 		_after_change()
@@ -280,6 +329,27 @@ func _do(gi: int, action: String, code := "", pick := "") -> String:
 		"play": err = game.play(gi, code, pick)
 		"draw": err = game.draw(gi)
 		"pass": err = game.pass_turn(gi)
+		"call": err = game.call_last(gi)
+		"catch":
+			var who: int = game.vulnerable
+			err = game.catch_last(gi)
+			if err == "":
+				_toon(order[who], "shock")
+				_toon(seat, "raise")
+			return err
+		"accept", "doubt":
+			var from: int = game.pending.get("from", -1)
+			var guilty: bool = game.pending.get("guilty", false)
+			err = game.answer(gi, action == "doubt")
+			if err == "":
+				if action == "doubt" and guilty:
+					_toon(order[from], "shock")
+					_toon(seat, "win")
+				else:
+					_toon(seat, "lose")
+				if game.phase != "play":
+					_toon(order[game.winner], "win")
+			return err
 		_: err = "ação desconhecida"
 	if err != "":
 		return err
@@ -322,7 +392,10 @@ func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: St
 			if kinds[SEAT_PREF[k]] == "bot":
 				s = SEAT_PREF[k]
 				break
-	if s == -1 or game != null:
+	var back: Variant = Net.take_seat(id, pname)   # caiu no meio da partida e voltou: a cadeira era dele
+	if game != null and back != null and kinds[int(back)] == "bot":
+		s = int(back)
+	elif s == -1 or game != null:
 		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
 		return
 	kinds[s] = "peer"
@@ -339,6 +412,8 @@ func _on_peer_left(id: int) -> void:
 	if not peer_seat.has(id):
 		return
 	var s: int = peer_seat[id]
+	if game != null:
+		Net.keep_seat(id, str(names[s]), s)   # um bicho joga por ele até ele voltar
 	peer_seat.erase(id)
 	faces.erase(s)
 	if game == null:
@@ -385,6 +460,8 @@ func _leave() -> void:
 
 
 func _set_state(snap: Dictionary) -> void:
+	if not is_inside_tree():   # já estou saindo da mesa
+		return
 	state = snap
 	kinds = snap.kinds
 	names = snap.names
@@ -443,46 +520,34 @@ func _apply_faces() -> void:
 		t.face_quad.material_override = m
 
 
-## Carta 3D deitada: retângulo colorido com o valor escrito (ou o verso).
-func _card3d(code: String, parent: Node3D, pos: Vector3, yaw: float, big := false) -> Node3D:
-	var n := Node3D.new()
-	parent.add_child(n)
-	n.position = pos
-	n.rotation.y = yaw
-	var sz := Vector2(0.11, 0.16) * (1.6 if big else 1.0)
+static func card_tex(code: String) -> Texture2D:
+	var name := "verso" if code == "" else code.replace("+", "P")
+	if not _tex.has(name):
+		_tex[name] = load("res://assets/cards/cartada/%s.png" % name)
+	return _tex[name]
+
+
+## Carta 3D (desenho de tools/gerar_cartada.py): deitada na mesa, ou em pé se "flat" for falso.
+func _card3d(code: String, parent: Node3D, sz := Vector2(0.23, 0.345), flat := true) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	q.size = sz
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
-	mi.rotation.x = -PI / 2
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.13, 0.1, 0.2) if code == "" else CARD_COLORS[CG.card_color(code)]
-	m.roughness = 0.5
-	mi.material_override = m
-	n.add_child(mi)
-	var inner := QuadMesh.new()   # borda branca
-	inner.size = sz - Vector2(0.012, 0.012)
-	var border := MeshInstance3D.new()
-	border.mesh = q
-	border.scale = Vector3(1.06, 1.04, 1)
-	border.rotation.x = -PI / 2
-	border.position.y = -0.0005
-	border.material_override = _mat(Color(0.97, 0.95, 0.9), 0.6)
-	n.add_child(border)
-	if code == "" and not big:   # versinho pequeno na frente dos outros: sem desenho
-		return n
-	var num := code != "" and CG.card_value(code).is_valid_int() and CG.card_color(code) != "w"
-	var l := Label3D.new()
-	l.font = UITheme.title_font()
-	l.text = "★" if code == "" else (CG.card_value(code) if num else CG.label(code))
-	l.font_size = 64 if code == "" or num else 30
-	l.pixel_size = 0.0016 * (1.6 if big else 1.0)
-	l.outline_size = 10
-	l.modulate = Color(1, 0.85, 0.35) if code == "" else Color.WHITE
-	l.rotation.x = -PI / 2
-	l.position.y = 0.002
-	n.add_child(l)
-	return n
+	if flat:
+		mi.rotation.x = -PI / 2
+	var key := "mat_" + code
+	if not _tex.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = card_tex(code)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.45
+		_tex[key] = m
+	mi.material_override = _tex[key]
+	parent.add_child(mi)
+	return mi
 
 
 func _draw_center() -> void:
@@ -490,26 +555,61 @@ func _draw_center() -> void:
 		c.queue_free()
 	if state.get("lobby", true):
 		color_ring.visible = false
+		_pile.clear()
 		return
-	# monte de descarte e baralho
-	_card3d(str(state.top), center, Vector3(0.15, TABLE_Y + 0.006, 0), 0.15, true)
-	for k in clampi(int(state.deck) / 10, 1, 8):
-		_card3d("", center, Vector3(-0.2, TABLE_Y + 0.003 + k * 0.004, 0.02), -0.1, true)
+	# monte de descarte: as últimas cartas aparecem meio bagunçadas por baixo
+	var top := str(state.top)
+	if _pile_round != int(state.round_number):
+		_pile_round = int(state.round_number)
+		_pile.clear()
+	var fresh: bool = _pile.is_empty() or str(_pile[-1][0]) != top or int(state.get("played", 0)) != int(_pile[-1][2])
+	if fresh:
+		_pile.append([top, randf_range(-0.35, 0.35), int(state.get("played", 0))])
+		if _pile.size() > 5:
+			_pile.pop_front()
+	for k in _pile.size():
+		var holder := Node3D.new()
+		center.add_child(holder)
+		var to := Vector3(0.17, TABLE_Y + 0.004 + k * 0.002, 0)
+		holder.position = to
+		holder.rotation.y = _pile[k][1]
+		_card3d(str(_pile[k][0]), holder)
+		if fresh and k == _pile.size() - 1 and _pile.size() > 1 and int(state.get("last_by", -1)) >= 0:   # voa da mão de quem jogou
+			var seat: int = order[int(state.last_by)]
+			holder.position = seat_nodes[seat].transform * Vector3(0, TABLE_Y + 0.25, -0.5)
+			holder.rotation.y += 2.5
+			var tw := holder.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_property(holder, "position", to + Vector3(0, 0.12, 0), 0.22)
+			tw.parallel().tween_property(holder, "rotation:y", float(_pile[k][1]), 0.28)
+			tw.tween_property(holder, "position", to, 0.09)
+			sfx.stream = Sfx.chip()
+			sfx.play()
+	var layers := clampi(int(state.deck) / 7, 1, 12)
+	for k in layers:   # baralho de compra
+		var dk := _card3d("", center)
+		dk.position = Vector3(-0.17, TABLE_Y + 0.003 + k * 0.0035, 0)
+		dk.rotation.y = sin(k * 2.3) * 0.02
 	color_ring.visible = true
 	var cm: StandardMaterial3D = color_ring.material_override
 	cm.albedo_color = CARD_COLORS.get(str(state.color), Color.WHITE)
 	cm.emission = cm.albedo_color
-	# cartas dos outros: um leque de versos na frente de cada um
+	# leque de cartas na mão dos outros (a gente só vê o verso)
 	var ps: Array = state.players
 	for gi in ps.size():
 		var seat: int = order[gi]
 		if seat == my_seat:
 			continue
-		var n: int = mini(int(ps[gi].count), 12)
-		var base: Transform3D = seat_nodes[seat].global_transform
+		var n: int = mini(int(ps[gi].count), 14)
+		var fan := Node3D.new()
+		center.add_child(fan)
+		fan.transform = seat_nodes[seat].transform * Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, TABLE_Y + 0.07, -0.44))
+		var spread := minf(0.16, 1.5 / maxf(n, 1))
+		var show: Array = ps[gi].hand   # fim da rodada: mostra as cartas viradas para a mesa
 		for k in n:
-			var lp := Vector3((k - (n - 1) / 2.0) * 0.035, TABLE_Y + 0.003 + k * 0.0008, -0.5)
-			_card3d("", center, base * lp, seat_nodes[seat].rotation.y)
+			var a := (k - (n - 1) / 2.0) * spread
+			var c := _card3d(str(show[k]) if k < show.size() else "", fan, Vector2(0.09, 0.135), false)
+			c.position = Vector3(sin(a) * 0.17, cos(a) * 0.17 - 0.09, -k * 0.0012)
+			c.rotation = Vector3(0, PI, a)
 
 
 func _update_hud() -> void:
@@ -536,11 +636,11 @@ func _update_hud() -> void:
 	pick_panel.visible = false
 	if lobby:
 		info_title.text = "Cartada Maluca  •  esperando jogadores"
-		log_label.text = "Jogue uma carta da mesma cor ou do mesmo número.\nPula, Volta, +2, Curinga e Curinga +4. Fique sem cartas primeiro!"
+		log_label.text = "Jogue uma carta da mesma cor, do mesmo número ou do mesmo símbolo.\nFicou com 1 carta? Avise ÚLTIMA! ou alguém te pega (+2).\n+4 só vale sem carta da cor da mesa: desconfiou, duvide!"
 		score_label.text = ""
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
-		btn_draw.visible = false
-		btn_pass.visible = false
+		for b in [btn_draw, btn_pass, btn_call, btn_catch, btn_accept, btn_doubt]:
+			b.visible = false
 		return
 
 	var ps: Array = state.players
@@ -558,20 +658,31 @@ func _update_hud() -> void:
 		if seat == my_seat:
 			continue
 		var n := int(ps[gi].count)
-		tags[seat].text = "%s  •  %d carta%s%s" % [ps[gi].name, n, "" if n == 1 else "s", "\nÚLTIMA!" if n == 1 and phase == "play" else ""]
+		tags[seat].text = "%s  •  %d carta%s%s" % [ps[gi].name, n, "" if n == 1 else "s", ("\nNÃO AVISOU!" if int(state.vulnerable) == gi else "\nÚLTIMA!") if n == 1 and phase == "play" else ""]
 		tags[seat].modulate = UITheme.GOLD if gi == turn and phase == "play" else Color.WHITE
 	if my_gi == -1:
 		return
 	var me: Dictionary = ps[my_gi]
 	var my_turn: bool = phase == "play" and turn == my_gi
 	var drew: bool = state.drew
-	var hand: Array = me.hand.duplicate()
-	for k in hand.size():
+	var hand: Array = me.hand
+	var pend: bool = int(state.pending) != -1
+	var idx: Array = range(hand.size())   # mostra arrumadas por cor e número
+	idx.sort_custom(func(a, b):
+		var ca := CARD_ORDER.find(CG.card_color(hand[a]))
+		var cb := CARD_ORDER.find(CG.card_color(hand[b]))
+		return ca < cb if ca != cb else (str(hand[a]) < str(hand[b]) if hand[a] != hand[b] else a < b))
+	hand_box.add_theme_constant_override("separation", clampi(int((980.0 - hand.size() * CARD_W) / maxf(hand.size() - 1, 1)), -62, 4))
+	for k in idx:
 		var code: String = hand[k]
-		var ok: bool = my_turn and _can_play(code) and (not drew or k == hand.size() - 1)
-		hand_box.add_child(_card_button(code, ok))
-	btn_draw.visible = my_turn and not drew
+		var ok: bool = my_turn and not pend and _can_play(code) and (not drew or k == hand.size() - 1)
+		hand_box.add_child(_card_button(code, ok, my_turn and not pend))
+	btn_draw.visible = my_turn and not drew and not pend
 	btn_pass.visible = my_turn and drew
+	btn_call.visible = bool(state.can_call)
+	btn_catch.visible = phase == "play" and int(state.vulnerable) != -1 and int(state.vulnerable) != my_gi
+	btn_accept.visible = my_turn and pend
+	btn_doubt.visible = my_turn and pend
 	status_label.add_theme_color_override("font_color", UITheme.INK)
 	if phase != "play":
 		var w := int(state.winner)
@@ -582,7 +693,7 @@ func _update_hud() -> void:
 			_show_banner(("VOCÊ GANHOU!" if w == my_gi else "%s ganhou" % ps[w].name), w == my_gi)
 	elif my_turn:
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-		status_label.text = "▶ SUA VEZ — " + ("jogue a carta comprada ou passe" if drew else "jogue uma carta ou compre")
+		status_label.text = "▶ SUA VEZ — " + ("%s jogou +4: compre ou duvide!" % ps[int(state.pending)].name if pend else ("jogue a carta comprada ou passe" if drew else "jogue uma carta ou compre"))
 		if _last_turn != turn:
 			sfx.stream = Sfx.turn()
 			sfx.play()
@@ -593,39 +704,37 @@ func _update_hud() -> void:
 
 func _can_play(code: String) -> bool:
 	var c := CG.card_color(code)
-	if c == "w":
+	if c == "w" or str(state.color) == "w":
 		return true
 	var top := str(state.top)
 	return c == str(state.color) or (CG.card_color(top) != "w" and CG.card_value(code) == CG.card_value(top))
 
 
-func _card_button(code: String, enabled: bool) -> Button:
+const CARD_W := 88.0
+
+
+## Carta da mão: o desenho inteiro; as que não servem agora ficam escuras e as que servem sobem um pouco.
+func _card_button(code: String, enabled: bool, dim: bool) -> Button:
 	var b := Button.new()
-	var v := CG.card_value(code)
-	var num := v.is_valid_int() and CG.card_color(code) != "w"
-	b.text = v if num else CG.label(code)
-	b.custom_minimum_size = Vector2(70, 104)
-	b.add_theme_font_override("font", UITheme.title_font())
-	b.add_theme_font_size_override("font_size", 34 if num else (24 if CG.label(code).length() <= 2 else 17))
-	var c: Color = CARD_COLORS[CG.card_color(code)]
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = c.lightened(0.12) if st == "hover" else (c.darkened(0.35) if st == "disabled" else c)
-		sb.border_color = Color(0.98, 0.96, 0.9) if st != "disabled" else Color(0.6, 0.58, 0.55)
-		sb.set_border_width_all(5)
-		sb.set_corner_radius_all(10)
-		sb.shadow_size = 4 if st != "disabled" else 0
-		sb.shadow_color = Color(0, 0, 0, 0.5)
-		sb.shadow_offset = Vector2(0, 3)
-		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.55))
-	b.add_theme_color_override("font_outline_color", Color.BLACK)
-	b.add_theme_constant_override("outline_size", 8)
+	b.custom_minimum_size = Vector2(CARD_W, CARD_W * 1.5 + 14)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	var tr := TextureRect.new()
+	tr.texture = card_tex(code)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size = Vector2(CARD_W, CARD_W * 1.5)
+	tr.position.y = 0.0 if enabled else 14.0
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if dim and not enabled:
+		tr.modulate = Color(0.45, 0.43, 0.48)
+	b.add_child(tr)
+	b.tooltip_text = CG.full_label(code)
 	b.disabled = not enabled
 	if enabled:
 		UITheme.add_juice(b)
-		b.position.y -= 8
+		b.mouse_entered.connect(func(): b.z_index = 1)
+		b.mouse_exited.connect(func(): b.z_index = 0)
 	b.pressed.connect(func():
 		if CG.card_color(code) == "w":
 			_pending_wild = code
@@ -676,7 +785,10 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 func _process(delta: float) -> void:
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	if color_ring.visible:
-		color_ring.rotation.y += delta * 0.6 * (1.0 if int(state.get("direction", 1)) == 1 else -1.0)
+		var dir := 1.0 if int(state.get("direction", 1)) == 1 else -1.0
+		color_ring.rotation.y -= delta * 0.6 * dir
+		for a in color_ring.get_children():   # setas apontam o sentido do jogo
+			a.rotation.y = float(a.get_meta("ang")) + (0.0 if dir > 0 else PI)
 	# todo mundo olha para quem está jogando (ou para o monte)
 	var actor := -1
 	if not state.is_empty() and not state.get("lobby", true) and state.phase == "play":
@@ -718,6 +830,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_V: _toggle_view()
 			KEY_C: if btn_draw.visible: _mine("draw")
 			KEY_P: if btn_pass.visible: _mine("pass")
+			KEY_U: if btn_call.visible: _mine("call")
+			KEY_G: if btn_catch.visible: _mine("catch")
 		return
 	if third_person and orbit.handle(event):
 		return
@@ -748,77 +862,10 @@ func _box(size: Vector3, c: Color, pos: Vector3, parent: Node3D = null) -> MeshI
 	return mi
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.26, 0.32)
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.ssao_enabled = true
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 1.6
-	var we := WorldEnvironment.new()
-	we.environment = env
-	world.add_child(we)
-	var spot := SpotLight3D.new()
-	spot.position = Vector3(0, 2.6, 0)
-	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.light_color = Color(1.0, 0.9, 0.75)
-	spot.light_energy = 3.2
-	spot.spot_range = 5.0
-	spot.spot_angle = 66.0
-	spot.spot_angle_attenuation = 1.5
-	spot.light_size = 0.3
-	spot.shadow_enabled = true
-	spot.shadow_opacity = 0.6
-	world.add_child(spot)
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0, 1.8, 0)
-	fill.light_color = Color(1.0, 0.85, 0.75)
-	fill.light_energy = 0.7
-	fill.omni_range = 4.0
-	world.add_child(fill)
-	var shade := CylinderMesh.new()
-	shade.top_radius = 0.1
-	shade.bottom_radius = 0.45
-	shade.height = 0.22
-	var sh := MeshInstance3D.new()
-	sh.mesh = shade
-	sh.material_override = _mat(Color(0.45, 0.15, 0.4), 0.4)
-	sh.position = Vector3(0, 2.7, 0)
-	world.add_child(sh)
-
-
+## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	var wall := Color(0.16, 0.08, 0.2)   # sala da Cartada: paredes roxas
-	_box(Vector3(10, 0.1, 10), Color(0.1, 0.07, 0.05), Vector3(0, -0.05, 0))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, -5))
-	_box(Vector3(10, 3.2, 0.1), wall, Vector3(0, 1.6, 5))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(-5, 1.6, 0))
-	_box(Vector3(0.1, 3.2, 10), wall, Vector3(5, 1.6, 0))
-	var k := 0
-	for p in [Vector3(-2.5, 1.9, -4.9), Vector3(2.5, 1.9, -4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0), Vector3(0, 1.9, 4.9)]:
-		var c: Color = CARD_COLORS[CG.COLORS[k % 4]]
-		k += 1
-		var lamp := _box(Vector3(0.22, 0.32, 0.22), c, p)
-		var lm: StandardMaterial3D = lamp.material_override
-		lm.emission_enabled = true
-		lm.emission = c
-		lm.emission_energy_multiplier = 2.0
-		var ol := OmniLight3D.new()
-		ol.position = p * 0.94
-		ol.light_color = c
-		ol.light_energy = 0.8
-		ol.omni_range = 3.0
-		world.add_child(ol)
-	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
-	juke.position = Vector3(2.4, 0, -4.55)
-	juke.scale = Vector3.ONE * 1.5
-	juke.rotation.y = -0.12
-	world.add_child(juke)
+	Sala.build(world, {"jogo": "cartada", "parede": Color(0.4, 0.14, 0.4), "tapete_tam": Vector2(5.6, 5.6), "mesa_y": TABLE_Y, "cartaz_x": -0.9,
+		"destaque": Color(1, 0.6, 0.5)})
 
 
 func _build_table() -> void:
@@ -829,7 +876,7 @@ func _build_table() -> void:
 	top.radial_segments = 64
 	var felt := MeshInstance3D.new()
 	felt.mesh = top
-	felt.material_override = _mat(Color(0.12, 0.16, 0.3), 0.95)   # feltro azul-escuro
+	felt.material_override = Moveis.Mat.felt(Color(0.1, 0.13, 0.26))   # feltro azul-escuro
 	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
 	world.add_child(felt)
 	var rail := TorusMesh.new()
@@ -858,6 +905,19 @@ func _build_table() -> void:
 	color_ring.position = Vector3(0, TABLE_Y + 0.003, 0)
 	color_ring.scale = Vector3(1, 0.3, 1)
 	world.add_child(color_ring)
+	for k in 6:   # setinhas em cima do anel
+		var cone := PrismMesh.new()
+		cone.size = Vector3(0.1, 0.11, 0.02)
+		var am := MeshInstance3D.new()
+		am.mesh = cone
+		am.material_override = m
+		var holder := Node3D.new()
+		var ang := k * TAU / 6.0
+		holder.position = Vector3(cos(ang) * 0.42, 0.012, sin(ang) * 0.42)
+		holder.set_meta("ang", -ang - PI)
+		am.rotation.x = -PI / 2
+		holder.add_child(am)
+		color_ring.add_child(holder)
 	var title := Label3D.new()
 	title.text = "CARTADA MALUCA"
 	title.font = UITheme.title_font()
@@ -985,8 +1045,7 @@ func _build_hud() -> void:
 	col.add_child(hand_row)
 	hand_box = HBoxContainer.new()
 	hand_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	hand_box.add_theme_constant_override("separation", -10)   # cartas encavaladas
-	hand_box.custom_minimum_size = Vector2(0, 110)
+	hand_box.custom_minimum_size = Vector2(0, CARD_W * 1.5 + 14)
 	hand_row.add_child(hand_box)
 	var acts := VBoxContainer.new()
 	acts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1000,6 +1059,21 @@ func _build_hud() -> void:
 	btn_pass.custom_minimum_size = Vector2(150, 46)
 	btn_pass.pressed.connect(func(): _mine("pass"))
 	acts.add_child(btn_pass)
+
+	btn_accept = _button("Comprar 4", UITheme.BLUE)
+	btn_accept.pressed.connect(func(): _mine("accept"))
+	btn_doubt = _button("Duvidar! 🤨", UITheme.RED)
+	btn_doubt.tooltip_text = "Se ele tinha carta da cor, compra 4 no seu lugar. Se não tinha, você compra 6."
+	btn_doubt.pressed.connect(func(): _mine("doubt"))
+	btn_call = _button("ÚLTIMA! (U)", Color(0.9, 0.55, 0.05))
+	btn_call.pressed.connect(func(): _mine("call"))
+	btn_catch = _button("PEGAR! (G)", UITheme.RED)
+	btn_catch.tooltip_text = "Ficou com 1 carta e não avisou: compra 2"
+	btn_catch.pressed.connect(func(): _mine("catch"))
+	for b in [btn_accept, btn_doubt, btn_call, btn_catch]:
+		b.custom_minimum_size = Vector2(150, 46)
+		b.visible = false
+		acts.add_child(b)
 
 	# escolher a cor do curinga
 	pick_panel = PanelContainer.new()
@@ -1110,6 +1184,10 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			guard += 1
 			var mv: Array = game.bot_move(game.turn)
 			_do(game.turn, mv[0], mv[1], mv[2])
+			_set_state(_snap_for(my_seat))
+		if args.has("--desafio"):   # teste: alguém jogou +4 em mim
+			game.pending = {"from": game._next(game.turn, -1), "guilty": true}
+			game.vulnerable = game._next(game.turn, 1)
 		_after_change()
 	if args.has("--third"):
 		_toggle_view()

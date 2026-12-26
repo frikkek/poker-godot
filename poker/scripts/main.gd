@@ -6,6 +6,7 @@
 extends Control
 
 const Moveis := preload("res://scripts/moveis.gd")
+const Sala := preload("res://scripts/sala.gd")
 const Cards := preload("res://scripts/poker/cards.gd")
 const HE := preload("res://scripts/poker/hand_evaluator.gd")
 const Table := preload("res://scripts/poker/table.gd")
@@ -157,7 +158,6 @@ func _ready() -> void:
 
 	_build_view()
 	get_viewport().size_changed.connect(_fit_view)
-	_build_environment()
 	_build_room()
 	_build_table()
 	for v in SEATS:
@@ -379,7 +379,7 @@ func _run_bots() -> void:
 		if kinds[table.to_act] == "bot" and randf() < 0.35:
 			_toon(table.to_act, "think", "")
 		await get_tree().create_timer(wait).timeout
-		if table.hand_over:
+		if table.hand_over or (kinds[table.to_act] != "bot" and kinds[table.to_act] != "gone"):   # a vez mudou enquanto ele pensava
 			break
 		var i: int = table.to_act
 		var d: Array = ["fold", 0] if kinds[i] == "gone" else bot.decide(table, i, Chars.by_id(str(looks[i])).get("style", {}))
@@ -393,9 +393,7 @@ func _run_bots() -> void:
 			table.act(i, "fold")
 			d[0] = "fold"
 		_after_action(i, d[0])
-		bots_running = false
-		_after_change()
-		bots_running = true
+		_after_change()   # (a trava continua ligada: senão nascia um segundo laço e os bichos jogavam em dobro)
 	bots_running = false
 
 
@@ -411,10 +409,16 @@ func _observe(seat: int, action: String, amount: int) -> void:
 
 func _on_peer_joined(id: int, name: String, face_png: PackedByteArray, look: String) -> void:
 	var seat: int = _free_seat()
+	var stack := START_STACK
+	var back: Variant = Net.take_seat(id, name)   # caiu e voltou: mesma cadeira e mesmas fichas
+	if back != null and kinds[int(back[0])] in ["gone", "empty"]:
+		seat = int(back[0])
+		stack = int(back[1])
 	if seat == -1:
 		Net.send_reject(id, "a mesa está cheia")
 		return
-	table.set_seat(seat, name if name != "" else "Amigo", START_STACK)
+	if kinds[seat] != "gone":   # "gone" = a mão dele ainda está rolando: continua de onde parou
+		table.set_seat(seat, name if name != "" else "Amigo", stack)
 	kinds[seat] = "peer"
 	looks[seat] = look
 	peer_seat[id] = seat
@@ -433,6 +437,7 @@ func _on_peer_left(id: int) -> void:
 	peer_seat.erase(id)
 	heads.erase(seat)
 	table.history.append("%s saiu da mesa" % table.players[seat].name)
+	Net.keep_seat(id, str(table.players[seat].name), [seat, int(table.players[seat].stack)])
 	if table.hand_over:
 		table.set_seat(seat, "", 0)
 		kinds[seat] = "empty"
@@ -455,6 +460,8 @@ func _on_action_requested(id: int, action: String, amount: int) -> void:
 # ---------------------------------------------------------------- cliente
 
 func _on_state(snap: Dictionary) -> void:
+	if not is_inside_tree():   # já estou saindo da mesa
+		return
 	var old_hand: int = state.get("hand_number", -1)
 	state = snap
 	kinds = snap.get("kinds", kinds)
@@ -1112,82 +1119,10 @@ func _limb(parent: Node3D, a: Vector3, b: Vector3, radius := 0.025, color := Col
 
 
 ## Clima de bar escuro: tudo preto em volta, uma lâmpada forte sobre a mesa, névoa.
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.0, 0.0, 0.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.25, 0.25)
-	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.05, 0.04, 0.04)
-	env.fog_density = 0.12
-	env.glow_enabled = true
-	env.glow_intensity = 0.4
-	env.glow_hdr_threshold = 2.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	world.add_child(we)
-	# lâmpada pendurada: cone de luz forte na mesa
-	var spot := SpotLight3D.new()
-	spot.position = Vector3(0, 2.35, 0)
-	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 2.6
-	spot.spot_range = 4.0
-	spot.spot_angle = 58.0
-	spot.spot_attenuation = 0.6
-	spot.shadow_enabled = true
-	world.add_child(spot)
-	var fill := OmniLight3D.new()   # luz fraca para os rostos não sumirem
-	fill.position = Vector3(0, 1.8, 0)
-	fill.light_color = Color(1.0, 0.8, 0.6)
-	fill.light_energy = 0.6
-	fill.omni_range = 3.5
-	world.add_child(fill)
-	var shade := CylinderMesh.new()
-	shade.top_radius = 0.1
-	shade.bottom_radius = 0.35
-	shade.height = 0.25
-	shade.radial_segments = 8
-	_mesh(shade, Color(0.12, 0.12, 0.1), Vector3(0, 2.5, 0))
-	var bulb := _mesh(_sphere(0.06), Color(1, 0.9, 0.7), Vector3(0, 2.38, 0))
-	var bm: StandardMaterial3D = bulb.material_override
-	bm.emission_enabled = true
-	bm.emission = Color(1, 0.85, 0.6)
-	bm.emission_energy_multiplier = 4.0
-	_limb(world, Vector3(0, 2.6, 0), Vector3(0, 3.2, 0), 0.01, Color(0.1, 0.1, 0.1))
-
-
+## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	var floor_color := Color(0.18, 0.05, 0.06)
-	var wall_color := Color(0.22, 0.12, 0.1)
-	_box(Vector3(10, 0.1, 10), floor_color, Vector3(0, -0.05, 0))
-	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, -5))
-	_box(Vector3(10, 3.2, 0.1), wall_color, Vector3(0, 1.6, 5))
-	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(-5, 1.6, 0))
-	_box(Vector3(0.1, 3.2, 10), wall_color, Vector3(5, 1.6, 0))
-	_box(Vector3(10, 0.1, 10), Color(0.05, 0.05, 0.05), Vector3(0, 3.2, 0))
-	# arandelas nas paredes: um pouco de luz quente para a sala ter fundo (não ficar um breu)
-	for p in [Vector3(-2.2, 1.9, -4.9), Vector3(2.2, 1.9, -4.9), Vector3(-2.2, 1.9, 4.9), Vector3(2.2, 1.9, 4.9), Vector3(-4.9, 1.9, 0), Vector3(4.9, 1.9, 0)]:
-		var lamp := _box(Vector3(0.22, 0.32, 0.22), Color(1, 0.7, 0.4), p)
-		var lm: StandardMaterial3D = lamp.material_override
-		lm.emission_enabled = true
-		lm.emission = Color(1, 0.6, 0.3)
-		lm.emission_energy_multiplier = 2.5
-		var ol := OmniLight3D.new()
-		ol.position = p * 0.94
-		ol.light_color = Color(1, 0.6, 0.35)
-		ol.light_energy = 1.2
-		ol.omni_range = 3.0
-		world.add_child(ol)
-	# jukebox de vinil no fundo da sala (toca as músicas da pasta "musicas")
-	var juke: Node3D = preload("res://scripts/jukebox.gd").new()
-	juke.position = Vector3(-1.45, 0, -4.55)
-	juke.scale = Vector3.ONE * 1.5
-	juke.rotation.y = 0.12
-	world.add_child(juke)
+	Sala.build(world, {"jogo": "poker", "parede": Color(0.42, 0.12, 0.1), "tapete": "reto", "tapete_tam": Vector2(6.4, 5.2), "mesa_y": TABLE_Y,
+		"juke": Vector3(-2.3, 0, -4.5), "juke_giro": 0.15, "cartaz_x": 0.6})
 
 
 func _build_table() -> void:

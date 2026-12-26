@@ -1,5 +1,7 @@
 ## Regras do dominó (sem desenho): 28 peças (0-0 a 6-6), 2 a 4 jogadores, 7 peças cada.
 ## Com 2 ou 3 jogadores sobra o "monte" para comprar; com 4 não sobra nada.
+## 1ª rodada: quem tem a maior carroça abre com ela (ninguém tem carroça: a peça mais pesada).
+## Depois abre quem ganhou a rodada anterior, com a peça que quiser.
 ## Na sua vez: jogue uma peça numa das pontas. Se não tiver peça que encaixa: compra do monte
 ## (uma por vez) ou, sem monte, passa a vez.
 ## Rodada acaba quando alguém bate (fica sem peças) ou a mesa tranca (ninguém consegue jogar).
@@ -21,6 +23,7 @@ var target := 50
 var history: Array[String] = []
 var _passes := 0             # passes seguidos (para saber se trancou)
 var _next_starter := -1
+var opening: Array = []      # 1ª rodada: a peça obrigatória da saída
 
 
 func _init(names: Array, target_points := 50) -> void:
@@ -74,6 +77,7 @@ func start_round(rng_seed := 0) -> void:
 	round_over = false
 	last_result = {}
 	_passes = 0
+	opening = []
 	# 1ª rodada: começa quem tem a maior carroça (dupla); depois começa quem ganhou a anterior
 	if _next_starter >= 0:
 		to_act = _next_starter
@@ -86,6 +90,7 @@ func start_round(rng_seed := 0) -> void:
 				if v > best:
 					best = v
 					to_act = i
+					opening = t.duplicate()
 	history.append("Rodada %d — começa %s" % [round_number, players[to_act].name])
 
 
@@ -96,7 +101,8 @@ func playable(i: int) -> Array:
 	for k in hand.size():
 		var t: Array = hand[k]
 		if line.is_empty():
-			out.append([k, "R"])
+			if opening.is_empty() or t == opening:
+				out.append([k, "R"])
 			continue
 		var l := left_end()
 		var r := right_end()
@@ -120,6 +126,8 @@ func play(i: int, k: int, side: String) -> String:
 		return "peça inválida"
 	var t: Array = hand[k]
 	if line.is_empty():
+		if not opening.is_empty() and t != opening:
+			return "a saída é com %d|%d" % [opening[0], opening[1]]
 		line.append([t[0], t[1]])
 	elif side == "L":
 		var l := left_end()

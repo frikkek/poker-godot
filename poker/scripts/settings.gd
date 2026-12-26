@@ -66,6 +66,9 @@ var player_volumes := {}   # nome do jogador → volume dele para VOCÊ (0..2); 
 var player_muted := {}     # nome → true se você silenciou
 var _voice_acc := PackedFloat32Array()
 var _dec_phase := 0.0
+var _dec_sum := 0.0
+var _dec_n := 0
+const PRE_ROLL := 1440     # 0,12 s a 12 kHz
 var _talk_hold := 0.0
 var mic_level := 0.0       # 0..1, volume atual do microfone (lido a cada quadro)
 var _mic_capture: AudioEffectCapture
@@ -334,16 +337,21 @@ func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 	else:
 		_talk_hold -= delta
 	talking = _talk_hold > 0.0
-	if not talking:
-		_voice_acc.clear()
-		return
 	# mistura os 2 lados (mono), aplica o ganho e reduz para 12 kHz
 	var step: float = AudioServer.get_mix_rate() / VoiceCodec.RATE
 	for v in buf:
 		_dec_phase += 1.0
-		if _dec_phase >= step:
+		_dec_sum += (v.x + v.y) * 0.5
+		_dec_n += 1
+		if _dec_phase >= step:   # média das amostras (pular amostras dava um chiado metálico)
 			_dec_phase -= step
-			_voice_acc.append(clamp((v.x + v.y) * 0.5 * mic_gain, -1.0, 1.0))
+			_voice_acc.append(clamp(_dec_sum / _dec_n * mic_gain, -1.0, 1.0))
+			_dec_sum = 0.0
+			_dec_n = 0
+	if not talking:   # calado: guarda só os últimos 0,12 s, para não cortar o começo da próxima palavra
+		if _voice_acc.size() > PRE_ROLL:
+			_voice_acc = _voice_acc.slice(-PRE_ROLL)
+		return
 	while _voice_acc.size() >= 480:
 		_send_chunk(VoiceCodec.encode(_voice_acc.slice(0, 480)))
 		_voice_acc = _voice_acc.slice(480)

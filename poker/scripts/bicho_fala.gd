@@ -34,8 +34,8 @@ static func pick(look: String, kind: String) -> String:
 static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	if toon == null or text == "":
 		return
-	var old: Node = toon.get_meta("balao") if toon.has_meta("balao") else null
-	if old != null and is_instance_valid(old):
+	var old: Variant = toon.get_meta("balao") if toon.has_meta("balao") else null   # (Variant: o balão antigo pode já ter sumido)
+	if is_instance_valid(old):
 		old.free()
 	var secs := clampf(1.6 + text.length() * 0.055, 2.0, 4.5)
 	var l := Label3D.new()
