@@ -16,12 +16,14 @@ const ASSET := "PorCaria.exe"
 const OLD_ASSET := "PokerDosAmigos.exe"   # nome antigo: as versões velhas ainda procuram por ele
 const SUMS := "SHA256SUMS.txt"
 const MAX_SIZE := 400 * 1024 * 1024
+const TEMPO_LISTA := 30.0    # s: respostas pequenas (versões, lista de verificação)
 
 var latest := ""             # versão nova achada ("" = nenhuma)
 var _assets := {}            # nome → URL
 var _page := ""
 var _http: HTTPRequest
 var _busy := false
+var limite_parado := 30.0    # s sem chegar NENHUM byte = conexão caiu (o download em si pode demorar)
 
 
 static func current_version() -> String:
@@ -78,12 +80,15 @@ static func remove_old() -> void:
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
-	_http.timeout = 30
+	# Pedaços grandes: com o padrão baixa só 64 KB por quadro (4 MB/s a 60 fps).
+	# Sem thread de propósito: com ela, cancelar uma conexão parada trava o jogo.
+	_http.download_chunk_size = 1024 * 1024
 	add_child(_http)
 
 
 func _fetch(url: String) -> Array:
 	_http.download_file = ""
+	_http.timeout = TEMPO_LISTA
 	var err := _http.request(url, ["User-Agent: PorCaria-updater", "Accept: application/vnd.github+json"])
 	if err != OK:
 		return [ERR_CANT_CONNECT, 0, PackedByteArray()]
@@ -154,22 +159,16 @@ func install() -> void:
 	var dir := exe.get_base_dir()
 	var tmp := dir.path_join("PorCaria.new.exe")
 	var target := dir.path_join(ASSET)   # sempre instala com o nome novo
-	_http.download_file = tmp
-	_http.body_size_limit = MAX_SIZE
-	status_changed.emit("Baixando a versão %s..." % latest)
-	var err := _http.request(_assets[asset_name], ["User-Agent: PorCaria-updater"])
-	if err != OK:
-		_fail("Não deu para começar o download.")
-		return
-	var watch := true
-	_progress.call_deferred(func(): return watch)
-	var res: Array = await _http.request_completed
-	watch = false
-	_http.download_file = ""
+	var res := await _baixar(_assets[asset_name], tmp)
 	if res[0] != HTTPRequest.RESULT_SUCCESS or res[1] != 200:
 		DirAccess.remove_absolute(tmp)
-		_fail("O download falhou (código %d)." % res[1])
+		if res[0] == HTTPRequest.RESULT_TIMEOUT:
+			_fail("A internet parou no meio do download. Clique em atualizar para tentar de novo.")
+		else:
+			_fail("O download falhou (erro %d, código %d). Clique em atualizar para tentar de novo." % [res[0], res[1]])
 		return
+	status_changed.emit("Conferindo o arquivo...")
+	await get_tree().process_frame
 	var got := FileAccess.get_sha256(tmp).to_lower()
 	if got != expected:
 		DirAccess.remove_absolute(tmp)
@@ -193,13 +192,40 @@ func install() -> void:
 	get_tree().quit()
 
 
-func _progress(still: Callable) -> void:
-	while still.call():
-		var total := _http.get_body_size()
-		var done := _http.get_downloaded_bytes()
-		if total > 0:
-			status_changed.emit("Baixando a versão %s... %d%%" % [latest, int(done * 100.0 / total)])
+## Baixa para um arquivo mostrando a porcentagem. Devolve [resultado, código HTTP].
+## Não há limite para o tempo total (a versão tem uns 200 MB): só desiste se a conexão parar.
+func _baixar(url: String, destino: String) -> Array:
+	_http.download_file = destino
+	_http.body_size_limit = MAX_SIZE
+	_http.timeout = 0.0
+	status_changed.emit("Baixando a versão %s..." % latest)
+	var fim: Array = []   # Array (e não bool): a função anônima guarda a referência, não uma cópia
+	var ao_fim := func(res: int, codigo: int, _cab: PackedStringArray, _corpo: PackedByteArray) -> void:
+		fim.append_array([res, codigo])
+	_http.request_completed.connect(ao_fim, CONNECT_ONE_SHOT)
+	if _http.request(url, ["User-Agent: PorCaria-updater"]) != OK:
+		fim.append_array([HTTPRequest.RESULT_CANT_CONNECT, 0])
+	var antes := -1
+	var mudou := Time.get_ticks_msec()
+	while fim.is_empty():
 		await get_tree().create_timer(0.3).timeout
+		if not fim.is_empty():
+			break
+		var feito := _http.get_downloaded_bytes()
+		var total := _http.get_body_size()
+		if feito != antes:
+			antes = feito
+			mudou = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - mudou > limite_parado * 1000.0:
+			_http.cancel_request()
+			fim.append_array([HTTPRequest.RESULT_TIMEOUT, 0])
+			break
+		if total > 0:
+			status_changed.emit("Baixando a versão %s... %d%% (%d de %d MB)" % [latest, int(feito * 100.0 / total), feito / 1000000, total / 1000000])
+	if _http.request_completed.is_connected(ao_fim):
+		_http.request_completed.disconnect(ao_fim)
+	_http.download_file = ""
+	return fim
 
 
 func _fail(msg: String) -> void:

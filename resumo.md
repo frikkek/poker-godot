@@ -261,3 +261,7 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - Blackjack: dividir par e seguro. Roleta: apostar em 2, 4 ou 6 números e repetir a aposta. Dominó: duplas 2x2. Poker: 2ª mesa ou espectadores quando passar de 8. Cartada: regras opcionais.
 - Testar com 12 pessoas pela internet de verdade.
 - Jogos novos: truco, buraco, dados (craps/general), bingo, caça-palpite de blefe com dados, dardos valendo fichas.
+
+## v0.16.1 (2026-12-26) — atualizador consertado
+- O download era cortado aos 30 s (parava em ~75%). Agora só desiste se a internet parar por 30 s, baixa ~3x mais rápido e mostra os MB. Quem tem a 0.16.0 ou anterior precisa baixar a 0.16.1 pelo navegador uma vez.
+- Publicada: https://github.com/frikkek/poker-godot/releases/tag/v0.16.1
