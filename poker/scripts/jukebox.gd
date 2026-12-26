@@ -1,7 +1,8 @@
-## Jukebox de vinil gigante (estilo anos 50, desenho próprio) que toca as músicas da pasta "musicas".
-## Pasta procurada: ao lado do .exe ("musicas"), na pasta do projeto (G:\jogos\GODOT\musicas) e user://musicas.
-## Aceita .mp3, .ogg e .wav. As luzes pulsam com a batida. Tecla J = próxima música.
-## A música não vai dentro do jogo (o repositório é público): cada um põe as suas na pasta.
+## Jukebox de vinil gigante (estilo anos 50, desenho próprio). As luzes pulsam com a batida.
+## As músicas vêm DENTRO do jogo (assets/musicas, todas livres, ver CREDITOS_SONS.md). A escolha segue o relógio,
+## como uma rádio: todos os jogadores ouvem a mesma música, no mesmo ponto, sem gastar internet.
+## Tecla J = próxima música (só para quem apertou). Quem quiser põe as suas (.mp3, .ogg, .wav) na pasta "musicas"
+## ao lado do jogo: entram no fim da fila do J e tocam só no PC da pessoa.
 extends Node3D
 
 signal track_changed(title: String)
@@ -14,6 +15,7 @@ const TUBE_COLORS := [Color(1, 0.25, 0.2), Color(1, 0.75, 0.15), Color(0.2, 0.9,
 static var _music: AudioStreamPlayer
 static var tracks: Array[String] = []
 static var index := -1
+static var radio := true               # seguindo o relógio (igual para todos)
 static var title := ""
 var player: AudioStreamPlayer
 var record: Node3D
@@ -38,11 +40,12 @@ func _ready() -> void:
 		get_tree().root.add_child.call_deferred(_music)
 		tracks = find_tracks()
 	player = _music
-	player.finished.connect(next_track)
+	player.finished.connect(_on_finished)
 	if title != "":
 		_set_title(title)
 	if not player.playing and not tracks.is_empty() and player.stream == null:
-		next_track.call_deferred()
+		tune_in.call_deferred()
+
 
 static func music_dirs() -> Array[String]:
 	var out: Array[String] = []
@@ -55,6 +58,10 @@ static func music_dirs() -> Array[String]:
 
 static func find_tracks() -> Array[String]:
 	var out: Array[String] = []
+	for f in ResourceLoader.list_directory("res://assets/musicas"):
+		if f.get_extension() == "ogg":
+			out.append("res://assets/musicas/" + f)
+	out.sort()
 	for d in music_dirs():
 		var dir := DirAccess.open(d)
 		if dir == null:
@@ -62,11 +69,12 @@ static func find_tracks() -> Array[String]:
 		for f in dir.get_files():
 			if f.get_extension().to_lower() in EXTS:
 				out.append(d.path_join(f))
-	out.sort()
 	return out
 
 
 static func load_track(path: String) -> AudioStream:
+	if path.begins_with("res://"):
+		return load(path)
 	match path.get_extension().to_lower():
 		"mp3":
 			return AudioStreamMP3.load_from_file(path)
@@ -77,12 +85,57 @@ static func load_track(path: String) -> AudioStream:
 	return null
 
 
+## Que música a "rádio" está tocando agora: [índice, segundo]. Mesma conta em todos os PCs (hora do relógio).
+static func on_air(now: float, lengths: Array) -> Array:
+	var total := 0.0
+	for l in lengths:
+		total += l
+	if total <= 0.0:
+		return [0, 0.0]
+	var at := fmod(now, total)
+	for i in lengths.size():
+		if at < lengths[i]:
+			return [i, at]
+		at -= lengths[i]
+	return [0, 0.0]
+
+
+## Entra na rádio, no ponto em que ela está.
+func tune_in() -> void:
+	radio = true
+	var streams := []
+	var lengths := []
+	for p in tracks:
+		if p.begins_with("res://"):
+			streams.append(load(p))
+			lengths.append((streams.back() as AudioStream).get_length())
+	if streams.is_empty():
+		next_track()
+		return
+	var a := on_air(Time.get_unix_time_from_system(), lengths)
+	index = a[0]
+	_set_title(_pretty(tracks[index].get_file().get_basename()))
+	player.stream = streams[index]
+	player.play(a[1])
+
+
+func _on_finished() -> void:
+	if radio:
+		tune_in()
+	else:
+		next_track()
+
+
 func next_track() -> void:
 	if tracks.is_empty():
 		return
 	if _loading != -1:
 		return
 	index = (index + 1) % tracks.size()
+	if index == 0 and not radio:   # deu a volta na fila: volta para a rádio
+		tune_in()
+		return
+	radio = false
 	var path := tracks[index]
 	_set_title(_pretty(path.get_file().get_basename()))
 	if _cache.has(path):
@@ -374,8 +427,8 @@ func _build() -> void:
 	add_child(label)
 
 func _exit_tree() -> void:
-	if player != null and player.finished.is_connected(next_track):
-		player.finished.disconnect(next_track)
+	if player != null and player.finished.is_connected(_on_finished):
+		player.finished.disconnect(_on_finished)
 	if _loading != -1:   # não deixa a thread solta com a cena apagada; a música que carregou toca mesmo assim
 		WorkerThreadPool.wait_for_task_completion(_loading)
 		_loading = -1

@@ -5,17 +5,26 @@
 ## depois, a primeira bola encaçapada sem falta define os grupos. Falta = o outro time joga com a branca
 ## na mão (põe onde quiser). A 8 só no fim: antes da hora, ou junto com falta, perde.
 ## Bolas: 0 = branca, 1-7 lisas, 8 = preta, 9-15 listradas.
+##
+## Física (modelo usual de simuladores: cada bola tem velocidade E giro):
+## - a tacada fora do centro dá giro; a bola DESLIZA no pano até o giro casar com a velocidade, e aí ROLA (freia bem menos);
+## - na batida entre bolas o giro fica: puxada faz a branca voltar, corrida faz seguir, no centro ela para;
+## - a tabela devolve menos quando a pancada é forte e, com efeito de lado, muda o ângulo da volta.
 extends RefCounted
 
 const W := 2.24          # comprimento da área de jogo (x)
 const H := 1.12          # largura (z)
 const R := 0.028         # raio da bola
 const DT := 1.0 / 240.0
-const DECEL := 0.55      # atrito de rolamento (m/s²)
-const DAMP := 0.12       # atrito proporcional à velocidade
-const CUSHION := 0.78    # quanto a tabela devolve
-const BALL_E := 0.94     # quanto a batida entre bolas devolve
-const MAX_SPEED := 4.2
+const G := 9.81
+const MU_SLIDE := 0.2    # atrito da bola deslizando no pano
+const MU_ROLL := 0.022   # atrito da bola rolando (pano de bar, um pouco mais lento que o de torneio)
+const MU_CUSHION := 0.18 # atrito da bola na borracha (o que faz o efeito de lado pegar)
+const SPIN_LOSS := 0.55  # quanto o giro de lado perde por segundo (m/s na borda da bola)
+const CUSHION := 0.82    # quanto a tabela devolve numa batida fraca (forte devolve menos)
+const BALL_E := 0.95     # quanto a batida entre bolas devolve
+const MAX_SPEED := 6.5   # abertura forte
+const MAX_TIP := 0.5     # até onde o taco acerta fora do centro (fração do raio; mais que isso ele escorrega)
 const POCKET_R := 0.062
 const JAW_C := 0.085      # a tabela acaba a esta distância do canto (boca da caçapa)
 const JAW_S := 0.068      # e a esta distância do meio, nas caçapas do meio
@@ -24,6 +33,8 @@ const FOOT := Vector2(W / 4, 0)      # ponta do triângulo
 
 var pos: Array = []        # Vector2 de cada bola (16)
 var vel: Array = []
+var roll: Array = []       # giro "para a frente" (velocidade que a bola teria se já rolasse sem deslizar)
+var side: Array = []       # efeito de lado: giro em pé (m/s na borda da bola)
 var potted: Array = []     # bool
 var names: Array = []
 var teams: Array = []      # 0 ou 1 para cada jogador
@@ -40,6 +51,8 @@ var clacks := 0            # contadores para a cena tocar sons
 var drops := 0
 var last_angle := 0.0
 var last_power := 0.0
+var last_tip := Vector2.ZERO   # onde o taco pegou na branca: x = lado (direita +), y = altura (cima +), de -1 a 1
+var hits: Array = []           # batidas ainda não ouvidas: [tipo, velocidade, Vector2] ("bola", "tabela", "cacapa")
 # acompanhamento da tacada em andamento
 var _first_hit := -1
 var _potted_now: Array = []
@@ -84,10 +97,14 @@ static func group_of(ball: int) -> String:
 func rack() -> void:
 	pos.clear()
 	vel.clear()
+	roll.clear()
+	side.clear()
 	potted.clear()
 	for k in 16:
 		pos.append(Vector2.ZERO)
 		vel.append(Vector2.ZERO)
+		roll.append(Vector2.ZERO)
+		side.append(0.0)
 		potted.append(false)
 	pos[0] = HEAD
 	# triângulo: 8 no meio da 3ª fileira, uma lisa e uma listrada nos cantos de trás
@@ -137,15 +154,15 @@ func targets(team: int) -> Array:
 
 # ---------------------------------------------------------------- física
 
-## Começa a tacada: "angle" em radianos (0 = para +x), "power" de 0 a 1.
-func shoot(i: int, angle: float, power: float) -> String:
+## Começa a tacada: "angle" em radianos (0 = para +x), "power" de 0 a 1, "tip" = ponto da branca onde o taco pega.
+func shoot(i: int, angle: float, power: float, tip := Vector2.ZERO) -> String:
 	if phase != "aim":
 		return "espere as bolas pararem"
 	if i != turn:
 		return "não é sua vez"
-	if not is_finite(angle) or not is_finite(power):
+	if not is_finite(angle) or not is_finite(power) or not tip.is_finite():
 		return "tacada inválida"
-	replay_shot(angle, power)
+	replay_shot(angle, power, tip)
 	shot_id += 1
 	return ""
 
@@ -178,10 +195,18 @@ func spot_free(p: Vector2) -> bool:
 
 
 ## Põe a branca em movimento (cliente usa para animar a tacada que o host mandou).
-func replay_shot(angle: float, power: float) -> void:
+func replay_shot(angle: float, power: float, tip := Vector2.ZERO) -> void:
 	last_angle = angle
 	last_power = power
-	vel[0] = Vector2(cos(angle), sin(angle)) * clampf(power, 0.03, 1.0) * MAX_SPEED
+	last_tip = tip.limit_length(1.0)
+	var v := speed_of(power)
+	for b in 16:
+		vel[b] = Vector2.ZERO
+		roll[b] = Vector2.ZERO
+		side[b] = 0.0
+	vel[0] = Vector2(cos(angle), sin(angle)) * v
+	roll[0] = vel[0] * 2.5 * last_tip.y * MAX_TIP   # 2/5 = inércia da esfera: bater a 40% do raio já sai rolando
+	side[0] = -v * 2.5 * last_tip.x * MAX_TIP
 	_legal = targets(team_of(turn))
 	_first_hit = -1
 	_potted_now = []
@@ -190,104 +215,160 @@ func replay_shot(angle: float, power: float) -> void:
 	phase = "moving"
 
 
+## Velocidade da branca para uma força de 0 a 1 (curva: o começo da barra é bem fino).
+static func speed_of(power: float) -> float:
+	return MAX_SPEED * pow(clampf(power, 0.03, 1.0), 1.5)
+
+
+static func power_for(speed: float) -> float:
+	return clampf(pow(maxf(speed, 0.0) / MAX_SPEED, 1.0 / 1.5), 0.05, 1.0)
+
+
+## Atrito do pano numa bola: deslizando (velocidade e giro não casam) ou rolando.
+func _cloth(b: int) -> void:
+	var v: Vector2 = vel[b]
+	var u: Vector2 = roll[b]
+	var slip := v - u
+	var sl := slip.length()
+	var push := MU_SLIDE * G * DT
+	if sl > push * 3.5:   # desliza: o atrito freia (ou empurra) a bola e muda o giro 5/2 mais rápido
+		var dir := slip / sl
+		v -= dir * push
+		u += dir * push * 2.5
+	else:                 # casou: rola
+		v = v - slip * (2.0 / 7.0)
+		var sp := v.length()
+		v = v / sp * maxf(0.0, sp - MU_ROLL * G * DT) if sp > 0.0001 else Vector2.ZERO
+		u = v
+	vel[b] = v
+	roll[b] = u
+	side[b] = move_toward(side[b], 0.0, SPIN_LOSS * DT)
+
+
+## Batida na tabela; "n" aponta para fora da mesa.
+func _cushion_hit(b: int, n: Vector2) -> void:
+	var v: Vector2 = vel[b]
+	var into := v.dot(n)
+	var e := CUSHION - 0.045 * minf(into, 5.0)
+	v -= n * into * (1.0 + e)
+	# atrito na borracha: o efeito de lado empurra a bola ao longo da tabela
+	var t := Vector2(-n.y, n.x)
+	var slip: float = v.dot(t) + side[b]
+	var j := clampf(slip * 2.0 / 7.0, -MU_CUSHION * (1.0 + e) * into, MU_CUSHION * (1.0 + e) * into)
+	v -= t * j
+	side[b] -= j * 2.5
+	vel[b] = v
+	var u: Vector2 = roll[b]   # a borracha pega acima do centro e mata quase todo o giro para dentro dela
+	roll[b] = u - n * u.dot(n) * 0.85
+	if into > 0.08:
+		hits.append(["tabela", into, pos[b]])
+	_rail(b)
+
+
+func _pot(b: int) -> void:
+	potted[b] = true
+	hits.append(["cacapa", vel[b].length(), pos[b]])
+	vel[b] = Vector2.ZERO
+	roll[b] = Vector2.ZERO
+	side[b] = 0.0
+	_potted_now.append(b)
+	drops += 1
+
+
 ## Um passo de física. Devolve true enquanto alguma bola anda.
 func step() -> bool:
 	var moving := false
+	var live: Array = []
 	for b in 16:
 		if potted[b]:
 			continue
-		var v: Vector2 = vel[b]
-		var sp := v.length()
-		if sp < 0.004:
+		live.append(b)
+		if vel[b].length_squared() < 0.000036 and (vel[b] - roll[b]).length_squared() < 0.0004:
 			vel[b] = Vector2.ZERO
+			roll[b] = Vector2.ZERO
+			side[b] = 0.0
 			continue
 		moving = true
-		sp = maxf(0.0, sp - (DECEL + DAMP * sp) * DT)
-		v = v.normalized() * sp
-		vel[b] = v
-		pos[b] += v * DT
+		_cloth(b)
+		pos[b] += vel[b] * DT
 	# batidas entre bolas
-	for a in 16:
-		if potted[a]:
-			continue
-		for b in range(a + 1, 16):
-			if potted[b]:
-				continue
+	var two_r := 2.0 * R
+	for ia in live.size():
+		var a: int = live[ia]
+		for ib in range(ia + 1, live.size()):
+			var b: int = live[ib]
 			var d: Vector2 = pos[b] - pos[a]
-			var dist := d.length()
-			if dist >= 2.0 * R or dist < 0.00001:
+			if absf(d.x) >= two_r or absf(d.y) >= two_r:
 				continue
-			var n := d / dist
-			var rel: float = (vel[a] - vel[b]).dot(n)
-			var overlap := 2.0 * R - dist
-			pos[a] -= n * overlap * 0.5
-			pos[b] += n * overlap * 0.5
+			var d2 := d.length_squared()
+			if d2 >= two_r * two_r or d2 < 0.0000000001:
+				continue
+			# volta até o instante exato do toque (rápida, a bola entra na outra e o ângulo sairia errado)
+			var rv: Vector2 = vel[a] - vel[b]
+			var back := 0.0
+			var qa := rv.length_squared()
+			var qb := d.dot(rv)
+			if qa > 0.0001 and qb > 0.0:
+				back = minf((-qb + sqrt(maxf(qb * qb + qa * (two_r * two_r - d2), 0.0))) / qa, DT)
+				pos[a] -= vel[a] * back
+				pos[b] -= vel[b] * back
+				d = pos[b] - pos[a]
+			var n := d.normalized()
+			var rel := rv.dot(n)
 			if rel > 0.0:
-				if rel > 0.05:
-					clacks += 1
 				var j := rel * (1.0 + BALL_E) * 0.5
 				vel[a] -= n * j
 				vel[b] += n * j
+				if rel > 0.05:
+					clacks += 1
+					hits.append(["bola", rel, pos[b]])
 				if _first_hit == -1:
 					if a == 0:
 						_first_hit = b
 					elif b == 0:
 						_first_hit = a
+			pos[a] += vel[a] * back
+			pos[b] += vel[b] * back
+			d = pos[b] - pos[a]
+			var overlap := two_r - d.length()
+			if overlap > 0.0:   # ainda encavaladas (bolo da abertura): separa
+				pos[a] -= n * overlap * 0.5
+				pos[b] += n * overlap * 0.5
 	# caçapas e tabelas
-	for b in 16:
-		if potted[b]:
+	for b: int in live:
+		if vel[b] == Vector2.ZERO:
 			continue
 		var p: Vector2 = pos[b]
 		var in_pocket := false
 		for pk in pockets():
-			if p.distance_to(pk) < POCKET_R:
+			if p.distance_squared_to(pk) < POCKET_R * POCKET_R:
 				in_pocket = true
-		if in_pocket:
-			potted[b] = true
-			vel[b] = Vector2.ZERO
-			_potted_now.append(b)
-			drops += 1
-			continue
-		var v: Vector2 = vel[b]
-		if absf(p.x) > W / 2 + 0.12 or absf(p.y) > H / 2 + 0.12:   # passou da boca: caiu
-			potted[b] = true
-			vel[b] = Vector2.ZERO
-			_potted_now.append(b)
-			drops += 1
+				break
+		if in_pocket or absf(p.x) > W / 2 + 0.12 or absf(p.y) > H / 2 + 0.12:   # caiu (ou passou da boca)
+			_pot(b)
 			continue
 		var on_side: bool = absf(p.y) <= H / 2 - JAW_C                                # tem tabela à esquerda/direita aqui?
 		var on_long: bool = absf(p.x) <= W / 2 - JAW_C and absf(p.x) >= JAW_S         # e em cima/embaixo?
-		if on_side and p.x > W / 2 - R and v.x > 0:
-			p.x = W / 2 - R
-			v.x = -v.x * CUSHION
-			_rail(b)
-		elif on_side and p.x < -W / 2 + R and v.x < 0:
-			p.x = -W / 2 + R
-			v.x = -v.x * CUSHION
-			_rail(b)
-		if on_long and p.y > H / 2 - R and v.y > 0:
-			p.y = H / 2 - R
-			v.y = -v.y * CUSHION
-			_rail(b)
-		elif on_long and p.y < -H / 2 + R and v.y < 0:
-			p.y = -H / 2 + R
-			v.y = -v.y * CUSHION
-			_rail(b)
+		if on_side and absf(p.x) > W / 2 - R and vel[b].x * p.x > 0.0:
+			var sx := signf(p.x)
+			pos[b].x = sx * (W / 2 - R)
+			_cushion_hit(b, Vector2(sx, 0))
+		if on_long and absf(p.y) > H / 2 - R and vel[b].y * p.y > 0.0:
+			var sy := signf(p.y)
+			pos[b].y = sy * (H / 2 - R)
+			_cushion_hit(b, Vector2(0, sy))
 		if not (on_side and on_long):   # perto de uma boca: pode bater no bico da tabela e cuspir a bola
 			for j in jaws():
+				p = pos[b]
 				var ab: Vector2 = j[1] - j[0]
 				var q: Vector2 = j[0] + ab * clampf((p - j[0]).dot(ab) / ab.length_squared(), 0.0, 1.0)
 				var out := p - q
 				var dist := out.length()
 				if dist < R and dist > 0.00001:
 					var n := out / dist
-					p = q + n * R
-					var into := v.dot(n)
-					if into < 0.0:
-						v -= n * into * (1.0 + CUSHION * 0.8)
-						_rail(b)
-		pos[b] = p
-		vel[b] = v
+					pos[b] = q + n * R
+					if vel[b].dot(n) < 0.0:
+						_cushion_hit(b, -n)
 	return moving
 
 
@@ -297,10 +378,11 @@ func _rail(_b: int) -> void:
 
 
 ## Roda a tacada inteira até tudo parar (host e testes).
-func simulate(max_steps := 240 * 25) -> void:
+func simulate(max_steps := 240 * 40) -> void:
 	var n := 0
 	while step() and n < max_steps:
 		n += 1
+	hits.clear()
 	resolve()
 
 
@@ -312,6 +394,8 @@ func resolve() -> void:
 		return
 	for b in 16:
 		vel[b] = Vector2.ZERO
+		roll[b] = Vector2.ZERO
+		side[b] = 0.0
 	var team := team_of(turn)
 	var other := 1 - team
 	var was_break := breaking
@@ -435,8 +519,7 @@ func bot_shot(i: int) -> Array:
 			var score := -cut * 2.0 - aim.length() * 0.4 - to_pocket.length() * 0.5 - (3.0 if blocked else 0.0)
 			if score > best_score:
 				best_score = score
-				var pw := clampf(0.25 + (aim.length() + to_pocket.length()) * 0.28 + cut * 0.2, 0.2, 0.95)
-				best = [aim.angle() + randf_range(-0.012, 0.012), pw]
+				best = [aim.angle() + randf_range(-0.011, 0.011), _bot_power(aim.length(), to_pocket.length(), cut)]
 	if best_score == -INF:   # nenhum corte possível: pelo menos acerta uma bola dele
 		for b in targets(team):
 			best = [(pos[b] - pos[0]).angle(), 0.5]
@@ -445,6 +528,14 @@ func bot_shot(i: int) -> Array:
 
 
 var _bot_score := 0.0
+
+
+## Força para a bola chegar na caçapa com folga: conta de trás para a frente (rolamento, deslize e corte).
+func _bot_power(to_ball: float, to_pocket: float, cut: float) -> float:
+	var ar := 2.0 * MU_ROLL * G
+	var v_obj := sqrt(0.9 * 0.9 + ar * to_pocket) * 1.3                       # sai deslizando: perde até 2/7
+	var v_hit := v_obj / maxf(cos(cut) * (1.0 + BALL_E) * 0.5, 0.25)
+	return power_for(sqrt(v_hit * v_hit + ar * to_ball) * 1.25)
 
 
 ## Bicho com a branca na mão: experimenta lugares e fica com o que dá a tacada mais fácil.
@@ -479,7 +570,7 @@ func snapshot() -> Dictionary:
 	return {"pos": ps, "potted": potted.duplicate(), "names": names.duplicate(), "teams": teams.duplicate(),
 		"group": group.duplicate(), "turn": turn, "phase": phase, "winner_team": winner_team,
 		"shot_id": shot_id, "log": log_lines.duplicate(), "ball_in_hand": ball_in_hand, "breaking": breaking,
-		"shot": [last_angle, last_power]}
+		"shot": [last_angle, last_power, last_tip.x, last_tip.y]}
 
 
 ## Cliente: copia o estado do host (posições inclusive).
@@ -487,6 +578,8 @@ func load_snapshot(s: Dictionary) -> void:
 	for b in 16:
 		pos[b] = Vector2(s.pos[b][0], s.pos[b][1])
 		vel[b] = Vector2.ZERO
+		roll[b] = Vector2.ZERO
+		side[b] = 0.0
 	potted = s.potted.duplicate()
 	group = s.group.duplicate()
 	turn = int(s.turn)

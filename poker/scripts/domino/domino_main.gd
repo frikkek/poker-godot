@@ -520,7 +520,7 @@ func _draw_tiles() -> void:
 			node.rotation.z += 0.6
 			var tw := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 			tw.tween_property(node, "transform", xf, 0.4)
-			sfx.stream = Sfx.chip()
+			sfx.stream = Sfx.domino()
 			sfx.play()
 		else:
 			node.transform = xf
@@ -750,7 +750,7 @@ func _show_banner(text: String, won: bool) -> void:
 	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 	tw.tween_interval(3.0)
 	tw.tween_callback(func(): banner.visible = false)
-	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.stream = Sfx.win() if won else Sfx.domino()
 	sfx.play()
 
 
@@ -783,6 +783,8 @@ func _show_end(won: bool, ps: Array, w: int) -> void:
 	var lines: Array[String] = []
 	for gi in ps.size():
 		lines.append("%s: %d pontos" % [ps[gi].name, int(ps[gi].score)])
+	if won:
+		lines.append("\nPrêmio: +%s fichas" % Settings.fmt(Settings.premio("domino")))
 	var body := _label("\n".join(lines), 18)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(body)

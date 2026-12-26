@@ -34,6 +34,8 @@ var names: Array = ["", "", "", "", ""]
 var looks: Array = ["human", "human", "human", "human", "human"]
 var faces := {}
 var peer_seat := {}
+var wallets := {}              # host: {cadeira: fichas que a pessoa trouxe}
+var confirmed := {}            # host: {cadeira: 0} quem já está jogando com as próprias fichas
 var game: RefCounted
 var order: Array = []          # índice no jogo → cadeira
 var my_seat := 2
@@ -167,7 +169,9 @@ func _ready() -> void:
 		if not Net.last_state.is_empty():
 			_set_state.call_deferred(Net.last_state)
 		status_label.text = "Conectado! Esperando o host começar..."
+		Net.request_action("carteira", Settings.fichas_para_jogar())   # levo as minhas fichas para a mesa
 	else:
+		wallets[my_seat] = Settings.fichas_para_jogar()
 		names[my_seat] = Settings.player_name
 		looks[my_seat] = Settings.look_key()
 		faces[my_seat] = Settings.load_face().save_png_to_buffer()
@@ -233,7 +237,20 @@ func _start_match() -> void:
 	if order.is_empty():
 		return
 	game = BJ.new(ns)
+	for s in SEATS:   # cada um traz as próprias fichas
+		_give_wallet(s)
 	_after_change()
+
+
+## Fichas de cada pessoa ao sentar: {cadeira: total}. O cliente manda a dele ("carteira"); a minha é a daqui.
+func _give_wallet(s: int) -> void:
+	var gi := _gi(s)
+	if game == null or gi == -1 or not wallets.has(s) or confirmed.has(s):
+		return
+	if game.phase != "bet" or game.players[gi].bet > 0:   # chegou no meio da rodada: entra na próxima
+		return
+	game.players[gi].chips = int(wallets[s])
+	confirmed[s] = 0
 
 
 func _gi(seat: int) -> int:
@@ -259,13 +276,15 @@ func _after_change() -> void:
 			_next_round_at = 0.0
 			if game != null and game.round_number == rn:
 				game.new_round()
+				for s in SEATS:
+					_give_wallet(s)
 				_after_change())
 	_watch_idle()
 	_run_bots()
 
 
 func _snap() -> Dictionary:
-	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null}
+	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null, "carteira": confirmed}
 	if game != null:
 		s.merge(game.snapshot())
 	return s
@@ -392,6 +411,7 @@ func _on_peer_left(id: int) -> void:
 	if game == null:
 		kinds[s] = "empty"
 		names[s] = ""
+		wallets.erase(s)
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
@@ -402,6 +422,12 @@ func _on_peer_left(id: int) -> void:
 
 
 func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if action == "carteira" and peer_seat.has(id):
+		wallets[peer_seat[id]] = clampi(amount, Settings.FICHAS_MIN, 999999999)
+		_give_wallet(peer_seat[id])
+		if game != null:
+			_after_change()
+		return
 	if game == null or not peer_seat.has(id):
 		return
 	if _do(_gi(peer_seat[id]), action, amount) == "":
@@ -438,6 +464,10 @@ func _set_state(snap: Dictionary) -> void:
 	names = snap.names
 	looks = snap.looks
 	order = snap.order
+	var gi := order.find(my_seat)
+	if gi != -1 and not snap.get("lobby", true):   # aposta ainda não jogada continua sendo minha
+		var me: Dictionary = snap.players[gi]
+		Settings.fichas_da_mesa(snap, my_seat, int(me.chips) + (int(me.bet) if str(snap.phase) == "bet" else 0))
 	refresh()
 
 
@@ -706,7 +736,7 @@ func _show_banner(text: String, won: bool) -> void:
 	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 	tw.tween_interval(2.5)
 	tw.tween_callback(func(): banner.visible = false)
-	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.stream = Sfx.win() if won else Sfx.chips_rake()
 	sfx.play()
 
 

@@ -12,24 +12,31 @@ const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Roda := preload("res://scripts/roulette/roda.gd")
 
 const SEATS := 5
 const TABLE_Y := 0.76
 const RX := 1.5
 const RZ := 1.05
-const SPIN_TIME := 5.5
+const SPIN_TIME := Roda.SPIN_TIME
 const NEXT_ROUND := 4.5
 const OWN_LAYER := 2
 const SEAT_PREF := [1, 3, 0, 4]
 const DEALER_ID := "gata"
 const CHIP_STEPS := [5, 25, 100]
-const WHEEL_R := 0.42
+const WHEEL_POS := Vector3(0, TABLE_Y, -0.42)
+const CELL := 0.094                                    # tamanho de cada casa do pano de apostas
+const LAYOUT := Vector2(-7.0 * CELL, 0.135)            # canto do pano na mesa (x, z)
+## Cor das fichas de cada cadeira (na roleta de verdade cada jogador tem a sua cor).
+const SEAT_COLORS := [Color(0.95, 0.55, 0.12), Color(0.2, 0.5, 0.95), Color(0.95, 0.8, 0.2), Color(0.85, 0.35, 0.75), Color(0.25, 0.8, 0.75)]
 
 var kinds: Array = ["empty", "empty", "you", "empty", "empty"]
 var names: Array = ["", "", "", "", ""]
 var looks: Array = ["human", "human", "human", "human", "human"]
 var faces := {}
 var peer_seat := {}
+var wallets := {}              # host: {cadeira: fichas que a pessoa trouxe}
+var confirmed := {}            # host: {cadeira: 0} quem já está jogando com as próprias fichas
 var game: RefCounted
 var order: Array = []
 var my_seat := 2
@@ -54,14 +61,15 @@ var tags: Array = [null, null, null, null, null]
 var voices: Array = []
 var dealer_toon: Node3D
 var chips_root: Node3D
-var wheel: Node3D            # disco que gira
-var ball: MeshInstance3D
-var wheel_angle := 0.0
-var ball_angle := 0.0
-var ball_r := WHEEL_R - 0.05
+var _chip_mesh := CylinderMesh.new()
+var _chip_mats := {}
+var roda: Node3D             # roda, disco e bolinha (scripts/roulette/roda.gd)
+var pip: SubViewportContainer # telinha com a roda de perto enquanto a bolinha gira
+var pip_view: SubViewport
+var pip_cam: Camera3D
+var marker: Node3D           # pino de latão no número que saiu
 var _shown_round := -1       # rodada cujo giro já foi animado
 var _revealed := true        # a bolinha já parou (pode mostrar quem ganhou)
-var _spin_t := 0.0
 
 # --- interface
 var info_title: Label
@@ -79,7 +87,6 @@ var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
 var sfx: AudioStreamPlayer
-var tick: AudioStreamPlayer
 
 
 const IDLE_SECS := 45.0
@@ -160,7 +167,9 @@ func _ready() -> void:
 		if not Net.last_state.is_empty():
 			_set_state.call_deferred(Net.last_state)
 		status_label.text = "Conectado! Esperando o host começar..."
+		Net.request_action("carteira", Settings.fichas_para_jogar())   # levo as minhas fichas para a mesa
 	else:
+		wallets[my_seat] = Settings.fichas_para_jogar()
 		names[my_seat] = Settings.player_name
 		looks[my_seat] = Settings.look_key()
 		faces[my_seat] = Settings.load_face().save_png_to_buffer()
@@ -241,7 +250,20 @@ func _start_match() -> void:
 	if order.is_empty():
 		return
 	game = RG.new(ns)
+	for s in SEATS:   # cada um traz as próprias fichas
+		_give_wallet(s)
 	_after_change()
+
+
+## Fichas de cada pessoa ao sentar: {cadeira: total}. O cliente manda a dele ("carteira"); a minha é a daqui.
+func _give_wallet(s: int) -> void:
+	var gi := _gi(s)
+	if game == null or gi == -1 or not wallets.has(s) or confirmed.has(s):
+		return
+	if game.phase != "bet" or not game.players[gi].bets.is_empty():   # chegou no meio da rodada: entra na próxima
+		return
+	game.players[gi].chips = int(wallets[s])
+	confirmed[s] = 0
 
 
 func _gi(seat: int) -> int:
@@ -266,13 +288,15 @@ func _after_change() -> void:
 		Net.after(self, SPIN_TIME + NEXT_ROUND, func():
 			if game != null and game.round_number == rn:
 				game.new_round()
+				for s in SEATS:
+					_give_wallet(s)
 				_after_change())
 	_watch_idle()
 	_run_bots()
 
 
 func _snap() -> Dictionary:
-	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null}
+	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null, "carteira": confirmed}
 	if game != null:
 		s.merge(game.snapshot())
 	return s
@@ -381,6 +405,7 @@ func _on_peer_left(id: int) -> void:
 	if game == null:
 		kinds[s] = "empty"
 		names[s] = ""
+		wallets.erase(s)
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
@@ -391,6 +416,12 @@ func _on_peer_left(id: int) -> void:
 
 
 func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if action == "carteira" and peer_seat.has(id):
+		wallets[peer_seat[id]] = clampi(amount, Settings.FICHAS_MIN, 999999999)
+		_give_wallet(peer_seat[id])
+		if game != null:
+			_after_change()
+		return
 	if game == null or not peer_seat.has(id):
 		return
 	if _do(_gi(peer_seat[id]), action, amount) == "":
@@ -427,6 +458,14 @@ func _set_state(snap: Dictionary) -> void:
 	names = snap.names
 	looks = snap.looks
 	order = snap.order
+	var mgi := order.find(my_seat)
+	if mgi != -1 and not snap.get("lobby", true):   # aposta ainda não girada continua sendo minha
+		var me: Dictionary = snap.players[mgi]
+		var staked := 0
+		if str(snap.phase) == "bet":
+			for k in me.bets:
+				staked += int(me.bets[k])
+		Settings.fichas_da_mesa(snap, my_seat, int(me.chips) + staked)
 	if not snap.get("lobby", true) and snap.phase == "done" and int(snap.round_number) != _shown_round:
 		_shown_round = int(snap.round_number)
 		_spin_to(int(snap.result))
@@ -435,41 +474,36 @@ func _set_state(snap: Dictionary) -> void:
 
 # ---------------------------------------------------------------- roda
 
-## Gira a roda e a bolinha (em sentidos opostos) até a bolinha parar na casa do número.
+## Lança a bolinha; quando ela cai na casa, mostra o resultado.
 func _spin_to(n: int) -> void:
 	_revealed = false
-	var k: int = RG.WHEEL.find(n)
-	var w0 := wheel_angle
-	var wf := w0 + TAU * 3.0 + randf() * TAU
-	var b0 := ball_angle
-	var bf := wf + k * TAU / 37.0 - TAU * 5.0
-	# a bolinha precisa terminar "atrás" de onde começou (gira ao contrário)
-	while bf > b0 - TAU * 4.0:
-		bf -= TAU
-	_spin_t = 0.0
-	var tw := create_tween()
-	tw.tween_method(func(t: float):
-		var e := 1.0 - pow(1.0 - t, 3.0)
-		wheel_angle = lerpf(w0, wf, e)
-		ball_angle = lerpf(b0, bf, 1.0 - pow(1.0 - t, 2.2))
-		ball_r = lerpf(WHEEL_R - 0.04, WHEEL_R - 0.13, clampf((t - 0.55) / 0.35, 0.0, 1.0))
-		_spin_t = t, 0.0, 1.0, SPIN_TIME)
-	tw.tween_callback(func():
-		_revealed = true
-		refresh()
-		if not state.is_empty() and state.has("players"):
-			var gi := order.find(my_seat)
-			if gi != -1:
-				var d := int(state.players[gi].delta)
-				if d != 0 or not state.players[gi].bets.is_empty():
-					_show_banner("%d %s" % [n, "VERMELHO" if RG.color_of(n) == "red" else ("PRETO" if RG.color_of(n) == "black" else "ZERO")], d > 0)
-			if not Net.is_client() and game != null:
-				for g in order.size():
-					var dd := int(state.players[g].delta)
-					if dd > 0:
-						_toon(order[g], "win" if dd >= 300 else "raise")
-					elif dd < 0 and dd <= -100:
-						_toon(order[g], "lose"))
+	marker.visible = false
+	roda.spin_to(n)
+	pip.visible = true
+
+
+func _on_ball_landed() -> void:
+	_revealed = true
+	refresh()
+	Net.after(self, 1.8, func(): pip.visible = not _revealed)
+	if state.is_empty() or not state.has("players") or str(state.phase) != "done":
+		return
+	var n := int(state.result)
+	marker.visible = true
+	marker.position = _spot(str(n)) + Vector3(0, 0.12, 0)
+	create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).tween_property(marker, "position:y", TABLE_Y + 0.004, 0.45)
+	var gi := order.find(my_seat)
+	if gi != -1:
+		var d := int(state.players[gi].delta)
+		if d != 0 or not state.players[gi].bets.is_empty():
+			_show_banner("%d %s" % [n, "VERMELHO" if RG.color_of(n) == "red" else ("PRETO" if RG.color_of(n) == "black" else "ZERO")], d > 0)
+	if not Net.is_client() and game != null:
+		for g in order.size():
+			var dd := int(state.players[g].delta)
+			if dd > 0:
+				_toon(order[g], "win" if dd >= 300 else "raise")
+			elif dd <= -100:
+				_toon(order[g], "lose")
 
 
 func _seat_angle(s: int) -> float:
@@ -517,39 +551,58 @@ func _apply_faces() -> void:
 		t.face_quad.material_override = m
 
 
-## Fichas apostadas: uma pilha na frente de cada um.
+## Centro da casa de uma aposta no pano (mesmas medidas de tools/gerar_roleta.py).
+func _spot(key: String) -> Vector3:
+	var c := Vector2.ZERO
+	if key == "0":
+		c = Vector2(0.52, 1.5)
+	elif key.is_valid_int():
+		c = Vector2(1.5 + (int(key) - 1) / 3, 2.5 - (int(key) - 1) % 3)
+	elif key.begins_with("col"):
+		c = Vector2(13.5, 3.5 - int(key.right(1)))
+	elif key.begins_with("dozen"):
+		c = Vector2(int(key.right(1)) * 4.0 - 1.0, 3.4)
+	else:
+		c = Vector2(2.0 + ["low", "even", "red", "black", "odd", "high"].find(key) * 2.0, 4.2)
+	return Vector3(LAYOUT.x + c.x * CELL, TABLE_Y, LAYOUT.y + c.y * CELL)
+
+
+## Fichas apostadas: cada pilha fica em cima da casa em que a pessoa apostou, na cor dela.
+## Depois que a bolinha cai, as que perderam somem e as que ganharam crescem.
 func _draw_chips() -> void:
 	for c in chips_root.get_children():
 		c.queue_free()
 	if state.get("lobby", true):
 		return
+	var done: bool = str(state.phase) == "done" and _revealed
+	if str(state.phase) == "bet":
+		marker.visible = false
 	var ps: Array = state.players
 	for gi in ps.size():
-		var total := 0
-		for k in ps[gi].bets:
-			total += int(ps[gi].bets[k])
-		if total > 0:
-			var base: Transform3D = seat_nodes[order[gi]].global_transform
-			_chip_stack(base * Vector3(0, TABLE_Y, -0.62), total)
+		var seat: int = order[gi]
+		var off := Vector3(cos(seat * TAU / 5.0) * 0.021, 0, sin(seat * TAU / 5.0) * 0.021)
+		for key in ps[gi].bets:
+			var v := int(ps[gi].bets[key])
+			if done:
+				v *= RG.payout(str(key), int(state.result)) + (1 if RG.payout(str(key), int(state.result)) > 0 else 0)
+			if v > 0:
+				_chip_stack(_spot(str(key)) + off, v, SEAT_COLORS[seat])
 
 
-func _chip_stack(at: Vector3, amount: int) -> void:
-	var colors := [Color(0.9, 0.9, 0.9), Color(0.85, 0.15, 0.15), Color(0.15, 0.55, 0.25), Color(0.1, 0.1, 0.12)]
-	var n := clampi(amount / 10, 1, 14)
+func _chip_stack(at: Vector3, amount: int, color: Color) -> void:
+	var n := clampi(ceili(sqrt(amount / 5.0) * 1.4), 1, 14)
 	for k in n:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.022
-		c.bottom_radius = 0.022
-		c.height = 0.007
-		c.radial_segments = 16
 		var mi := MeshInstance3D.new()
-		mi.mesh = c
-		var m := StandardMaterial3D.new()
-		m.albedo_color = colors[k % colors.size()]
-		m.roughness = 0.5
-		mi.material_override = m
+		mi.mesh = _chip_mesh
+		mi.material_override = _chip_mat(color if k % 2 == 0 else color.lerp(Color.WHITE, 0.75))
+		mi.position = at + Vector3(sin(k * 2.4) * 0.0012, 0.0045 + k * 0.0066, cos(k * 1.7) * 0.0012)
 		chips_root.add_child(mi)
-		mi.global_position = at + Vector3(0, 0.004 + k * 0.0072, 0)
+
+
+func _chip_mat(c: Color) -> StandardMaterial3D:
+	if not _chip_mats.has(c):
+		_chip_mats[c] = _mat(c, 0.45)
+	return _chip_mats[c]
 
 
 func _update_hud() -> void:
@@ -605,7 +658,7 @@ func _update_hud() -> void:
 			staked += int(p.bets[k])
 		var shown_chips := int(p.chips) - (int(p.delta) + staked if phase == "done" and not _revealed else 0)
 		tags[seat].text = "%s  •  %d%s" % [p.name, shown_chips, extra]
-		tags[seat].modulate = Color.WHITE
+		tags[seat].modulate = SEAT_COLORS[seat].lerp(Color.WHITE, 0.45)   # a cor das fichas dele
 	if my_gi == -1:
 		board.visible = false
 		return
@@ -649,7 +702,7 @@ func _show_banner(text: String, won: bool) -> void:
 	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 	tw.tween_interval(2.5)
 	tw.tween_callback(func(): banner.visible = false)
-	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.stream = Sfx.win() if won else Sfx.chips_rake()
 	sfx.play()
 
 
@@ -680,16 +733,10 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 
 func _process(delta: float) -> void:
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
-	wheel.rotation.y = wheel_angle
-	ball.position = Vector3(cos(-ball_angle) * ball_r, 0.07 + absf(sin(_spin_t * 40.0)) * 0.012 * (1.0 - _spin_t), sin(-ball_angle) * ball_r)
-	if not _revealed:   # tique-tique da bolinha batendo nas casas
-		var pocket := int(floor(ball_angle / (TAU / 37.0)))
-		if pocket != tick.get_meta("p", 0) and _spin_t > 0.3:
-			tick.set_meta("p", pocket)
-			tick.pitch_scale = randf_range(1.6, 2.0)
-			tick.play()
 	# todo mundo olha para a roda
-	var target := wheel.global_position + Vector3(0, 0.1, 0)
+	var target := WHEEL_POS + Vector3(0, 0.1, 0)
+	if roda.spinning:   # os olhos seguem a bolinha
+		target = roda.ball.global_position
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t == null:
@@ -779,98 +826,62 @@ func _build_table() -> void:
 	world.add_child(rm)
 	Moveis.leather(rm)
 	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
-	# tabuleiro de apostas pintado no feltro (enfeite: as apostas são feitas no painel de baixo)
-	for i in 36:
-		var n := i + 1
-		var col := (n - 1) / 3
-		var row := (n - 1) % 3
-		var c := Color(0.75, 0.1, 0.1) if RG.color_of(n) == "red" else Color(0.08, 0.08, 0.08)
-		var cell := _box(Vector3(0.075, 0.004, 0.07), c, Vector3(-0.45 + col * 0.08, TABLE_Y + 0.001, 0.2 + (2 - row) * 0.075))
-		var lbl := Label3D.new()
-		lbl.text = str(n)
-		lbl.font = font
-		lbl.font_size = 40
-		lbl.pixel_size = 0.0009
-		lbl.rotation = Vector3(-PI / 2, 0, 0)
-		lbl.position = Vector3(0, 0.003, 0)
-		cell.add_child(lbl)
-	_box(Vector3(0.075, 0.004, 0.22), Color(0.1, 0.5, 0.2), Vector3(-0.53, TABLE_Y + 0.001, 0.275))
+	# friso de latão na beira do pano
+	var trim := TorusMesh.new()
+	trim.inner_radius = 0.952
+	trim.outer_radius = 0.962
+	trim.rings = 96
+	var tm := MeshInstance3D.new()
+	tm.mesh = trim
+	tm.material_override = Moveis.Mat.brass(Color(0.9, 0.65, 0.28))
+	tm.scale = Vector3(RX, 0.6, RZ)
+	tm.position = Vector3(0, TABLE_Y, 0)
+	world.add_child(tm)
+	# pano de apostas pintado no feltro (as fichas ficam em cima das casas)
+	var tex: Texture2D = preload("res://assets/sala/pano_roleta.png")
+	var q := QuadMesh.new()
+	q.size = Vector2(tex.get_width(), tex.get_height()) / 128.0 * CELL
+	var lay := MeshInstance3D.new()
+	lay.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.95
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	lay.material_override = m
+	lay.rotation.x = -PI / 2
+	lay.position = Vector3(LAYOUT.x + 7.0 * CELL, TABLE_Y + 0.0015, LAYOUT.y + 2.3 * CELL)
+	world.add_child(lay)
+	for s in [-1, 1]:   # bandejas de fichas da crupiê
+		var rack: Node3D = Moveis.model("roleta_fichas")
+		rack.position = Vector3(s * 0.78, TABLE_Y, -0.42)
+		rack.rotation.y = s * 0.35
+		world.add_child(rack)
+	marker = Node3D.new()
+	marker.visible = false
+	world.add_child(marker)
+	var prof := [[0.017, 0.0, 0.006], [0.007, 0.006, 0.05], [0.013, 0.05, 0.062]]   # [raio, base, topo]
+	for p in prof:
+		var cm := CylinderMesh.new()
+		cm.top_radius = p[0]
+		cm.bottom_radius = p[0]
+		cm.height = p[2] - p[1]
+		var mi := MeshInstance3D.new()
+		mi.mesh = cm
+		mi.material_override = Moveis.Mat.brass(Color(0.95, 0.75, 0.35))
+		mi.position.y = (p[1] + p[2]) / 2.0
+		marker.add_child(mi)
+	_chip_mesh.top_radius = 0.0175
+	_chip_mesh.bottom_radius = 0.0175
+	_chip_mesh.height = 0.006
+	_chip_mesh.radial_segments = 20
 
 
-## Roda: cuba de madeira, disco com 37 casas coloridas que gira, e a bolinha.
 func _build_wheel() -> void:
-	var holder := Node3D.new()
-	holder.position = Vector3(0, TABLE_Y, -0.42)
-	world.add_child(holder)
-	var bowl := CylinderMesh.new()
-	bowl.top_radius = WHEEL_R + 0.06
-	bowl.bottom_radius = WHEEL_R
-	bowl.height = 0.1
-	bowl.radial_segments = 48
-	var bw := MeshInstance3D.new()
-	bw.mesh = bowl
-	bw.material_override = _mat(Color(0.3, 0.14, 0.06), 0.35)
-	bw.position = Vector3(0, 0.03, 0)
-	holder.add_child(bw)
-	var track := CylinderMesh.new()   # pista onde a bolinha corre
-	track.top_radius = WHEEL_R + 0.02
-	track.bottom_radius = WHEEL_R + 0.02
-	track.height = 0.01
-	track.radial_segments = 48
-	var tr := MeshInstance3D.new()
-	tr.mesh = track
-	tr.material_override = _mat(Color(0.55, 0.32, 0.15), 0.3)
-	tr.position = Vector3(0, 0.08, 0)
-	holder.add_child(tr)
-	wheel = Node3D.new()
-	wheel.position = Vector3(0, 0.085, 0)
-	holder.add_child(wheel)
-	for k in 37:
-		var n: int = RG.WHEEL[k]
-		var a := k * TAU / 37.0
-		var c := Color(0.1, 0.55, 0.2) if n == 0 else (Color(0.78, 0.08, 0.08) if RG.color_of(n) == "red" else Color(0.06, 0.06, 0.06))
-		var seg := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.068, 0.012, 0.16)
-		seg.mesh = bm
-		seg.material_override = _mat(c, 0.4)
-		seg.position = Vector3(cos(-a) * (WHEEL_R - 0.1), 0, sin(-a) * (WHEEL_R - 0.1))
-		seg.rotation.y = a + PI / 2
-		wheel.add_child(seg)
-		var lbl := Label3D.new()
-		lbl.text = str(n)
-		lbl.font = font
-		lbl.font_size = 36
-		lbl.pixel_size = 0.0009
-		lbl.modulate = Color(1, 0.95, 0.8)
-		lbl.position = Vector3(cos(-a) * (WHEEL_R - 0.05), 0.008, sin(-a) * (WHEEL_R - 0.05))
-		lbl.rotation = Vector3(-PI / 2, a - PI / 2, 0)
-		wheel.add_child(lbl)
-	var hub := CylinderMesh.new()
-	hub.top_radius = 0.1
-	hub.bottom_radius = 0.16
-	hub.height = 0.05
-	var hb := MeshInstance3D.new()
-	hb.mesh = hub
-	hb.material_override = _mat(Color(0.8, 0.6, 0.25), 0.55)
-	hb.position = Vector3(0, 0.02, 0)
-	wheel.add_child(hb)
-	var spike := CylinderMesh.new()
-	spike.top_radius = 0.01
-	spike.bottom_radius = 0.025
-	spike.height = 0.09
-	var sp := MeshInstance3D.new()
-	sp.mesh = spike
-	sp.material_override = hb.material_override
-	sp.position = Vector3(0, 0.08, 0)
-	wheel.add_child(sp)
-	var bs := SphereMesh.new()
-	bs.radius = 0.018
-	bs.height = 0.036
-	ball = MeshInstance3D.new()
-	ball.mesh = bs
-	ball.material_override = _mat(Color(0.97, 0.97, 0.95), 0.15)
-	holder.add_child(ball)
+	roda = Roda.new()
+	roda.position = WHEEL_POS
+	world.add_child(roda)
+	roda.landed.connect(_on_ball_landed)
 
 
 func _build_chair(seat: Node3D) -> void:
@@ -945,11 +956,37 @@ func _build_hud() -> void:
 	sfx.bus = "SFX"
 	sfx.volume_db = -7.0
 	add_child(sfx)
-	tick = AudioStreamPlayer.new()
-	tick.bus = "SFX"
-	tick.volume_db = -16.0
-	tick.stream = Sfx.chip()
-	add_child(tick)
+
+	# telinha: a roda vista de cima enquanto a bolinha gira
+	pip = SubViewportContainer.new()
+	pip.stretch = true
+	pip.custom_minimum_size = Vector2(330, 250)
+	pip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	pip.offset_left = -342
+	pip.offset_right = -12
+	pip.offset_top = 56
+	pip.offset_bottom = 306
+	pip.visible = false
+	pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(pip)
+	pip_view = SubViewport.new()
+	pip_view.msaa_3d = Viewport.MSAA_2X
+	pip.add_child(pip_view)
+	pip_cam = Camera3D.new()
+	pip_cam.fov = 40
+	pip_view.add_child(pip_cam)
+	pip_cam.look_at_from_position(WHEEL_POS + Vector3(0, 1.05, 0.62), WHEEL_POS + Vector3(0, 0.05, 0.03))
+	pip_cam.current = true
+	var fr := Panel.new()
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color(0, 0, 0, 0)
+	fsb.border_color = UITheme.GOLD.darkened(0.2)
+	fsb.set_border_width_all(3)
+	fsb.set_corner_radius_all(4)
+	fr.add_theme_stylebox_override("panel", fsb)
+	fr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pip.add_child(fr)
 
 	var info := PanelContainer.new()
 	info.add_theme_stylebox_override("panel", _panel_box(0.9))
@@ -1144,8 +1181,8 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			game.set_ready(me)
 		_after_change()
 		if args.has("--spin"):
-			for _f in 60:
-				await get_tree().process_frame
+			var wi := args.find("--wait")
+			await get_tree().create_timer(float(args[wi + 1]) if wi != -1 else 3.0).timeout
 	if args.has("--third"):
 		_toggle_view()
 	for _f in (150 if Net.is_client() else 40):

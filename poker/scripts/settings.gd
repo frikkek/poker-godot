@@ -53,6 +53,68 @@ var trophies: Array = []   # textos: "a dentadura de ouro (Vó Cida)"
 
 func felt_unlocked(i: int) -> bool:
 	return i <= wins
+
+
+# ---------------------------------------------------------------- fichas (carteira que vale em todos os jogos)
+## Fichas de mentira, guardadas num arquivo só delas (user://fichas.cfg). Quem senta no poker, no blackjack
+## ou na roleta leva as fichas para a mesa; o que ganhar ou perder lá volta para cá. Ganhar no dominó, na
+## Cartada ou na sinuca dá um prêmio.
+signal fichas_changed
+const FICHAS_PATH := "user://fichas.cfg"
+const FICHAS_INICIO := 2000
+const FICHAS_MIN := 100          # abaixo disso o clube empresta
+const FICHAS_EMPRESTIMO := 500
+const PREMIO := {"domino": 200, "cartada": 200, "sinuca": 200}
+var fichas := FICHAS_INICIO
+var fichas_recorde := FICHAS_INICIO
+var salvar_fichas := true        # os testes desligam, para não mexer na carteira de verdade
+
+
+func set_fichas(v: int) -> void:
+	v = clampi(v, 0, 999999999)
+	if v == fichas:
+		return
+	fichas = v
+	fichas_recorde = maxi(fichas_recorde, v)
+	if salvar_fichas:
+		var cfg := ConfigFile.new()
+		cfg.set_value("fichas", "total", fichas)
+		cfg.set_value("fichas", "recorde", fichas_recorde)
+		cfg.save(FICHAS_PATH)
+	fichas_changed.emit()
+
+
+## Antes de sentar numa mesa de apostas: quem está sem nada pega um empréstimo do clube.
+func fichas_para_jogar() -> int:
+	if fichas < FICHAS_MIN:
+		set_fichas(FICHAS_EMPRESTIMO)
+	return fichas
+
+
+## Prêmio por ganhar um jogo que não é de aposta. Devolve quanto ganhou.
+func premio(jogo: String) -> int:
+	var v := int(PREMIO.get(jogo, 0))
+	set_fichas(fichas + v)
+	return v
+
+
+## A mesa mandou o estado dela: atualiza a carteira com o que é meu. "carteira" só tem quem a mesa confirmou
+## ({cadeira: fichas fora da mesa}); mesa de versão antiga não manda nada e aí a carteira não muda.
+func fichas_da_mesa(snap: Dictionary, seat: int, na_mesa: int) -> void:
+	var c: Dictionary = snap.get("carteira", {})
+	if c.has(seat):
+		set_fichas(int(c[seat]) + na_mesa)
+
+
+## 1234567 → "1.234.567"
+static func fmt(v: int) -> String:
+	var s := str(absi(v))
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.right(3) + out
+		s = s.left(-3)
+	return ("-" if v < 0 else "") + s + out
+
 signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
 var voice_chat := true     # mandar a sua voz para a mesa
 var mic_peak := 0.0        # volume bruto do microfone (medidor)
@@ -133,6 +195,13 @@ func _ready() -> void:
 
 
 func load_settings() -> void:
+	var args := OS.get_cmdline_user_args()
+	if "--shot" in args or " ".join(OS.get_cmdline_args()).contains("res://tests/"):
+		salvar_fichas = false
+	var fc := ConfigFile.new()
+	if fc.load(FICHAS_PATH) == OK:
+		fichas = maxi(0, int(fc.get_value("fichas", "total", fichas)))
+		fichas_recorde = maxi(fichas, int(fc.get_value("fichas", "recorde", fichas_recorde)))
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return

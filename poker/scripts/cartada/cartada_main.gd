@@ -582,7 +582,7 @@ func _draw_center() -> void:
 			tw.tween_property(holder, "position", to + Vector3(0, 0.12, 0), 0.22)
 			tw.parallel().tween_property(holder, "rotation:y", float(_pile[k][1]), 0.28)
 			tw.tween_property(holder, "position", to, 0.09)
-			sfx.stream = Sfx.chip()
+			sfx.stream = Sfx.card_down()
 			sfx.play()
 	var layers := clampi(int(state.deck) / 7, 1, 12)
 	for k in layers:   # baralho de compra
@@ -690,7 +690,10 @@ func _update_hud() -> void:
 		status_label.text = "%s ganhou a %s! (+%d)" % [who, "PARTIDA" if phase == "match_over" else "rodada", int(state.last_points)]
 		if _last_round != int(state.round_number):
 			_last_round = int(state.round_number)
-			_show_banner(("VOCÊ GANHOU!" if w == my_gi else "%s ganhou" % ps[w].name), w == my_gi)
+			var extra := ""
+			if phase == "match_over" and w == my_gi:
+				extra = "\n+%s fichas" % Settings.fmt(Settings.premio("cartada"))
+			_show_banner(("VOCÊ GANHOU!" + extra if w == my_gi else "%s ganhou" % ps[w].name), w == my_gi)
 	elif my_turn:
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
 		status_label.text = "▶ SUA VEZ — " + ("%s jogou +4: compre ou duvide!" % ps[int(state.pending)].name if pend else ("jogue a carta comprada ou passe" if drew else "jogue uma carta ou compre"))
@@ -753,7 +756,7 @@ func _show_banner(text: String, won: bool) -> void:
 	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 	tw.tween_interval(2.5)
 	tw.tween_callback(func(): banner.visible = false)
-	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.stream = Sfx.win() if won else Sfx.card_away()
 	sfx.play()
 
 

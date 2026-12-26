@@ -1,5 +1,5 @@
-## Sons do jogo gerados por código (não precisa de arquivo de áudio).
-## Cada som é uma onda curta montada aqui: carta deslizando, ficha batendo, aviso de vez, vitória.
+## Sons do jogo: gravações de verdade e livres (CC0) em assets/sons (tools/gerar_sons.py, CREDITOS_SONS.md).
+## Cada som tem várias versões (carta_0, carta_1...): o jogo sorteia uma e muda um pouquinho o tom, para não repetir igual.
 extends RefCounted
 
 const RATE := 22050
@@ -15,73 +15,6 @@ static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	w.mix_rate = RATE
 	w.data = data
 	return w
-
-
-## Carta: chiado curto que some rápido (papel deslizando).
-static func card() -> AudioStreamWAV:
-	var n := int(RATE * 0.09)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var last := 0.0
-	for i in n:
-		var t := float(i) / n
-		var noise := randf_range(-1.0, 1.0)
-		last = lerp(last, noise, 0.35)   # filtro simples: tira o agudo demais
-		s[i] = last * 0.6 * pow(1.0 - t, 2.0) * min(1.0, t * 20.0)
-	return _wav(s)
-
-
-## Ficha: dois "tecs" de plástico batendo.
-static func chip() -> AudioStreamWAV:
-	var n := int(RATE * 0.16)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for hit: Array in [[0.0, 1.0], [0.055, 0.6]]:
-		var start := int(float(hit[0]) * RATE)
-		for i in range(start, n):
-			var t := float(i - start) / RATE
-			var env: float = exp(-t * 90.0) * float(hit[1])
-			s[i] += env * (sin(TAU * 3100.0 * t) * 0.5 + sin(TAU * 5200.0 * t) * 0.3 + randf_range(-0.4, 0.4))
-	return _wav(s)
-
-
-## Sua vez: "dim-dom" suave.
-static func turn() -> AudioStreamWAV:
-	var n := int(RATE * 0.5)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for i in n:
-		var t := float(i) / RATE
-		var f: float = 880.0 if t < 0.16 else 660.0
-		var tt: float = t if t < 0.16 else t - 0.16
-		s[i] = sin(TAU * f * t) * exp(-tt * 9.0) * 0.45
-	return _wav(s)
-
-
-## Vitória: arpejo curto subindo.
-static func win() -> AudioStreamWAV:
-	var notes := [523.25, 659.25, 783.99, 1046.5]
-	var step := 0.09
-	var n := int(RATE * (step * notes.size() + 0.4))
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for k in notes.size():
-		var start := int(k * step * RATE)
-		for i in range(start, n):
-			var t := float(i - start) / RATE
-			s[i] += (sin(TAU * notes[k] * t) + 0.3 * sin(TAU * notes[k] * 2.0 * t)) * exp(-t * 5.0) * 0.22
-	return _wav(s)
-
-
-## Tique do relógio quando o tempo está acabando.
-static func tick() -> AudioStreamWAV:
-	var n := int(RATE * 0.05)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	for i in n:
-		var t := float(i) / RATE
-		s[i] = sin(TAU * 1800.0 * t) * exp(-t * 120.0) * 0.4
-	return _wav(s)
 
 
 ## "Blá" de desenho animado: sílaba curta de onda quadrada com vibrato (fala dos bichos).
@@ -100,50 +33,10 @@ static func blip(pitch: float) -> AudioStreamWAV:
 		s[i] = (sq * 0.25 + sin(ph * 2.0) * 0.15) * env
 	return _wav(s)
 
-## Vidro quebrando: estalo forte + vários tilintares agudos espalhados.
-static func glass() -> AudioStreamWAV:
-	var n := int(RATE * 0.9)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var last := 0.0
-	for i in n:   # estalo inicial (ruído agudo que some rápido)
-		var t := float(i) / RATE
-		var noise := randf_range(-1.0, 1.0)
-		var hp := noise - last   # só o agudo
-		last = noise
-		s[i] = hp * 0.55 * exp(-t * 18.0)
-	for k in 22:   # cacos tilintando
-		var start := int(RATE * randf_range(0.01, 0.6))
-		var f := randf_range(2500.0, 7500.0)
-		var dur := int(RATE * randf_range(0.04, 0.15))
-		var amp := randf_range(0.08, 0.25) * (1.0 - float(start) / n)
-		for j in dur:
-			if start + j >= n:
-				break
-			var tt := float(j) / RATE
-			s[start + j] += sin(TAU * f * tt) * amp * exp(-tt * 40.0)
-	return _wav(s)
-
-## Tiro da pistola de pólvora: estouro grave com chiado que some (BUM cartoon) + "piu" no fim.
-static func bang() -> AudioStreamWAV:
-	var n := int(RATE * 0.55)
-	var s := PackedFloat32Array()
-	s.resize(n)
-	var low := 0.0
-	var ph := 0.0
-	for i in n:
-		var t := float(i) / n
-		var noise := randf_range(-1.0, 1.0)
-		low = lerp(low, noise, 0.08 + 0.3 * (1.0 - t))
-		ph += (90.0 - 50.0 * t) / RATE
-		var boom := sin(ph * TAU) * pow(1.0 - t, 3.0)
-		s[i] = (low * 1.6 * pow(1.0 - t, 4.0) + boom * 0.9) * min(1.0, t * 200.0)
-	return _wav(s)
-
 static var _cartoon := {}
 
-## Sons de desenho opcionais: arquivos em sons/cartoon/<nome>.mp3 (ou .ogg/.wav) ao lado do jogo.
-## Não vão para o GitHub (são de terceiros); sem eles o jogo usa só os sons gerados aqui.
+## Sons de desenho do salão (tombo, bonk, ricochete...). Vêm dentro do jogo, então todo mundo ouve.
+## Quem quiser troca os seus: arquivos em sons/cartoon/<nome>.mp3 (ou .ogg/.wav) ao lado do jogo; só valem no PC da pessoa.
 static func cartoon(name: String) -> AudioStream:
 	if _cartoon.has(name):
 		return _cartoon[name]
@@ -159,5 +52,48 @@ static func cartoon(name: String) -> AudioStream:
 					"mp3": s = AudioStreamMP3.load_from_file(p)
 					"ogg": s = AudioStreamOggVorbis.load_from_file(p)
 					"wav": s = AudioStreamWAV.load_from_file(p)
+	if s == null and name != "tiro":
+		s = get_sound(name.trim_suffix("2"))
 	_cartoon[name] = s
 	return s
+
+
+static var _recorded := {}
+
+
+## Som gravado pelo nome, sorteando entre as versões. "vary" = quanto o tom pode mudar.
+static func get_sound(name: String, vary := 1.06) -> AudioStream:
+	if _recorded.has(name):
+		return _recorded[name]
+	var r := AudioStreamRandomizer.new()
+	r.random_pitch = vary
+	r.random_volume_offset_db = 1.0
+	var k := 0
+	while ResourceLoader.exists("res://assets/sons/%s_%d.ogg" % [name, k]):
+		r.add_stream(-1, load("res://assets/sons/%s_%d.ogg" % [name, k]))
+		k += 1
+	_recorded[name] = r
+	return r
+
+
+## Som contínuo (bolinha rolando, ambiente do cassino).
+static func get_loop(name: String) -> AudioStream:
+	var s := load("res://assets/sons/%s_0.ogg" % name) as AudioStreamOggVorbis
+	s.loop = true
+	return s
+
+
+static func card() -> AudioStream: return get_sound("carta")             # carta deslizando no pano
+static func card_down() -> AudioStream: return get_sound("carta_mesa")   # carta batendo na mesa
+static func card_away() -> AudioStream: return get_sound("carta_fora")   # largar as cartas (fold)
+static func shuffle() -> AudioStream: return get_sound("embaralha")
+static func chip() -> AudioStream: return get_sound("ficha")             # uma ficha
+static func chips() -> AudioStream: return get_sound("fichas")           # pilha de fichas
+static func chips_rake() -> AudioStream: return get_sound("fichas_puxa") # puxar o prêmio
+static func turn() -> AudioStream: return get_sound("vez", 1.0)          # campainha: sua vez
+static func win() -> AudioStream: return get_sound("palmas", 1.0)
+static func tick() -> AudioStream: return get_sound("tique", 1.0)
+static func glass() -> AudioStream: return get_sound("vidro", 1.12)
+static func bang() -> AudioStream: return get_sound("tiro", 1.05)
+static func domino() -> AudioStream: return get_sound("pedra")
+static func domino_shuffle() -> AudioStream: return get_sound("embaralha_pedras")

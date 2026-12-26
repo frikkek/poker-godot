@@ -53,6 +53,51 @@ func _init() -> void:
 		g.step()
 	check(g.vel[3].x > 0.5 and absf(g.vel[0].x) < g.vel[3].x * 0.2, "batida reta passa a velocidade adiante")
 
+	# efeito: no mesmo tiro reto, puxada volta, corrida segue, no centro fica perto
+	var ends := []
+	for tipy in [-1.0, 0.0, 1.0]:
+		g = S.new(["A", "B"])
+		_empty(g, {0: Vector2(-0.3, 0), 3: Vector2(0, 0)})
+		g.shoot(0, 0, 0.45, Vector2(0, tipy))
+		for k in 240:
+			g.step()
+		ends.append(g.pos[0].x)
+	check(ends[0] < -0.15 and absf(ends[1] + 0.05) < 0.12 and ends[2] > 0.1, "puxada volta, centro para, corrida segue (%.2f %.2f %.2f)" % ends)
+	# efeito de lado muda a volta da tabela
+	ends = []
+	for tipx in [-1.0, 0.0, 1.0]:
+		g = S.new(["A", "B"])
+		_empty(g, {0: Vector2(0.3, 0)})
+		g.shoot(0, 0, 0.5, Vector2(tipx, 0))
+		for k in 240:
+			g.step()
+		ends.append(g.pos[0].y)
+	check(ends[0] * ends[2] < 0.0 and absf(ends[1]) < 0.001 and absf(ends[0]) > 0.05, "efeito de lado abre o ângulo na tabela (%.2f %.2f %.2f)" % ends)
+	# ângulo de saída com a branca bem rápida: a bola vai na linha dos centros
+	g = S.new(["A", "B"])
+	_empty(g, {0: Vector2(-0.8, 0.025), 3: Vector2(0, 0)})
+	g.shoot(0, 0, 1.0)
+	while g.vel[3] == Vector2.ZERO and g.step():
+		pass
+	check(absf(g.vel[3].angle() - (-asin(0.025 / (2.0 * S.R)))) < 0.03, "corte com tacada forte sai no ângulo certo")
+	# host e cliente simulam igual
+	var h1 := S.new(["A", "B"])
+	var h2 := S.new(["A", "B"])
+	h2.load_snapshot(h1.snapshot())
+	h1.shoot(0, 0.01, 1.0, Vector2(0.3, -0.4))
+	h2.replay_shot(h1.last_angle, h1.last_power, h1.last_tip)
+	var steps := 0
+	while h1.step():
+		h2.step()
+		steps += 1
+	h2.step()
+	var same := true
+	for b in 16:
+		if h1.pos[b].distance_to(h2.pos[b]) > 0.0001:
+			same = false
+	check(same, "host e cliente chegam no mesmo lugar")
+	check(steps < 240 * 14, "a abertura acaba logo (%.1f s)" % (steps / 240.0))
+
 	# encaçapar: bola na boca da caçapa do canto
 	g = S.new(["A", "B"])
 	_empty(g, {0: Vector2(0.6, 0.2), 3: Vector2(0.9, 0.4), 11: Vector2(-0.6, -0.3), 8: Vector2(-0.8, 0.3)})

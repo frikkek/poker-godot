@@ -107,6 +107,7 @@ var _head_send := 0.0
 
 # --- estado mostrado na tela (snapshot da mesa, já filtrado para você)
 var state := {}
+var reserva := {}             # host: {cadeira: fichas da pessoa que ficaram fora da mesa}
 var heads := {}               # cadeira → [yaw, pitch] dos outros humanos
 var faces := {}               # cadeira → PackedByteArray (PNG do rosto)
 var kinds: Array = []         # cadeira → "empty" | "you" | "bot" | "peer" | "gone"
@@ -192,6 +193,7 @@ func _ready() -> void:
 			Net.hook(self, Net.heads_received, func(h): heads = h)
 			Net.faces_received.connect(_on_faces)
 			Net.disconnected.connect(_on_disconnected)
+			Net.request_action("carteira", Settings.fichas_para_jogar())   # levo as minhas fichas para a mesa
 			lobby_label.text = "Conectado em %s — esperando o host começar a mão" % Net.join_address
 			if not Net.last_faces.is_empty():
 				_on_faces.call_deferred(Net.last_faces)
@@ -217,6 +219,7 @@ func _setup_host_table() -> void:
 		names.append("")
 	table = Table.new(names, 0, SMALL_BLIND, BIG_BLIND)
 	table.set_seat(0, Settings.player_name, START_STACK)
+	_buy_in(0, Settings.fichas_para_jogar())
 	kinds[0] = "you"
 	looks[0] = Settings.look_key()
 	faces[0] = Settings.load_face().save_png_to_buffer()
@@ -230,6 +233,31 @@ func _setup_host_table() -> void:
 		lobby_label.text = ""
 		new_hand()
 		_toon_greet()
+
+
+## Compra as fichas da mesa com a carteira da pessoa: no máximo START_STACK na mesa, o resto fica guardado.
+func _buy_in(seat: int, total: int) -> void:
+	if reserva.has(seat):
+		return
+	var p: Dictionary = table.players[seat]
+	if table.hand_over or not p.in_hand:
+		p.stack = mini(int(p.stack), total)   # (quem caiu e voltou continua com o que tinha na mesa)
+	reserva[seat] = maxi(0, total - int(p.stack) - int(p.total if p.in_hand and not table.hand_over else 0))
+
+
+## Quebrou: compra de novo com o que sobrou fora da mesa; sem nada, a casa empresta um pouco.
+func _rebuy(seat: int) -> void:
+	if not reserva.has(seat):
+		table.players[seat].stack = START_STACK
+		return
+	var take := mini(int(reserva[seat]), START_STACK)
+	if take < Settings.FICHAS_MIN:
+		table.players[seat].stack = Settings.FICHAS_EMPRESTIMO
+		reserva[seat] = 0
+		table.history.append("A casa emprestou %d fichas para %s" % [Settings.FICHAS_EMPRESTIMO, table.players[seat].name])
+	else:
+		table.players[seat].stack = take
+		reserva[seat] = int(reserva[seat]) - take
 
 
 func _connect_host_signals() -> void:
@@ -316,7 +344,7 @@ func new_hand() -> void:
 				table.set_seat(i, "", 0)
 				kinds[i] = "empty"
 			else:
-				table.players[i].stack = START_STACK
+				_rebuy(i)
 	if tournament:
 		var lvl: int = mini(table.hand_number / HANDS_PER_LEVEL, BLIND_LEVELS.size() - 1)
 		if lvl != t_level:
@@ -342,10 +370,13 @@ func _after_change() -> void:
 		var snap: Dictionary = table.snapshot_for(peer_seat[id])
 		snap["kinds"] = kinds
 		snap["looks"] = looks
+		snap["carteira"] = reserva
 		Net.send_state(id, snap)
 	state = table.snapshot_for(my_seat)
 	state["kinds"] = kinds
 	state["looks"] = looks
+	state["carteira"] = reserva
+	Settings.fichas_da_mesa(state, my_seat, int(state.players[my_seat].stack))
 	var seated := 0
 	for k in kinds:
 		if k != "empty" and k != "gone":
@@ -436,6 +467,7 @@ func _on_peer_left(id: int) -> void:
 	var seat: int = peer_seat[id]
 	peer_seat.erase(id)
 	heads.erase(seat)
+	reserva.erase(seat)
 	table.history.append("%s saiu da mesa" % table.players[seat].name)
 	Net.keep_seat(id, str(table.players[seat].name), [seat, int(table.players[seat].stack)])
 	if table.hand_over:
@@ -449,6 +481,10 @@ func _on_peer_left(id: int) -> void:
 
 
 func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if action == "carteira" and peer_seat.has(id):
+		_buy_in(peer_seat[id], clampi(amount, Settings.FICHAS_MIN, 999999999))
+		_after_change()
+		return
 	if not peer_seat.has(id) or peer_seat[id] != table.to_act:
 		return
 	_observe(peer_seat[id], action, amount)
@@ -466,6 +502,7 @@ func _on_state(snap: Dictionary) -> void:
 	state = snap
 	kinds = snap.get("kinds", kinds)
 	looks = snap.get("looks", looks)
+	Settings.fichas_da_mesa(snap, my_seat, int(snap.players[my_seat].stack))
 	if snap.hand_number != old_hand:
 		_clear_cards()
 	if snap.hand_number > 0:
@@ -1568,7 +1605,8 @@ func _build_hud() -> void:
 	sfx_player.max_polyphony = 4
 	sfx_player.volume_db = -7.0
 	add_child(sfx_player)
-	sounds = {"card": Sfx.card(), "chip": Sfx.chip(), "turn": Sfx.turn(), "win": Sfx.win(), "tick": Sfx.tick()}
+	sounds = {"card": Sfx.card(), "chip": Sfx.chip(), "turn": Sfx.turn(), "win": Sfx.win(), "tick": Sfx.tick(),
+		"chips": Sfx.chips(), "rake": Sfx.chips_rake(), "fold": Sfx.card_away(), "shuffle": Sfx.shuffle()}
 
 	_build_bubbles(layer)
 	options = OptionsMenu.new()

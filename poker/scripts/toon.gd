@@ -18,6 +18,17 @@ var _prop: Node3D          # sombrinha do frevo
 const CHIBI := 0.7      # em pé: tronco e membros mais curtos (cabeça grande, estilo chibi)
 var body_y := 0.45   # malhas do corpo (Blender), carregadas uma vez
 var hand_points: Array[Vector3] = []
+var tail: Node3D                     # rabo (à parte: some da câmera de quem é o dono)
+## Mão presa num ponto do mundo (taco, copo, corrimão...): Vector3 ou null. [esquerda, direita]
+## Se ficar longe demais o braço estica, como em desenho antigo.
+var hold: Array = [null, null]
+var lean := 0.0                      # curva o corpo para a frente (tacada de sinuca, bêbado...)
+var bebado := 0.0                    # 0 sóbrio .. 1 trançando as pernas
+var gesture := ""                    # gesto das mãos em andamento (vale sentado e em pé)
+var _gest_t := 0.0
+var _gest_secs := 1.0
+var _gest_at: Variant = null         # ponto do mundo para "jogar" e "apontar"
+var _arms: Array = []                # medidas de cada braço em repouso (para dobrar e esticar)
 ## Braços estilo Big Walk: 0 = solto, 1 = para cima, 2 = aberto para o lado. [esquerdo, direito]
 var arm_pose := [0, 0]
 var walk_speed := 0.0               # 0 parado; >0 andando (o lobby informa)
@@ -287,21 +298,18 @@ func _build_body() -> void:
 			shoulder = Vector3(0.145 * s, 0.43 * CHIBI, 0)
 			elbow = Vector3(0.2 * s, 0.18, -0.01)
 			hand = Vector3(0.21 * s, 0.04, -0.04)
-			ap = Node3D.new()
-			ap.position = shoulder
-			body.add_child(ap)
-			o = shoulder
-			arm_pivots.append(ap)
-		_part(ap, "braco_sup", cols, shoulder - o, elbow - o)
-		var hp: Node3D = ap          # pai do antebraço e da mão
-		var ho := o
-		if standing:
-			hp = Node3D.new()
-			hp.position = elbow - o
-			ap.add_child(hp)
-			ho = elbow
-			elbow_pivots.append(hp)
-		_part(hp, "braco_inf", cols, elbow - ho, hand - ho)
+		ap = Node3D.new()
+		ap.position = shoulder
+		body.add_child(ap)
+		o = shoulder
+		arm_pivots.append(ap)
+		var sup := _part(ap, "braco_sup", cols, Vector3.ZERO, elbow - o)
+		var hp := Node3D.new()       # antebraço e mão
+		hp.position = elbow - o
+		ap.add_child(hp)
+		var ho := elbow
+		elbow_pivots.append(hp)
+		var inf := _part(hp, "braco_inf", cols, Vector3.ZERO, hand - ho)
 		if sp == "frog":   # mão laranja com dedos de bolinha
 			var orange := Color(1.0, 0.45, 0.1)
 			_ball(hp, 0.045, orange, hand - ho, Vector3(1.0, 0.7, 1.1))
@@ -313,6 +321,11 @@ func _build_body() -> void:
 		else:
 			_part(hp, "luva", cols, hand - ho, hand - ho + (hand - elbow).normalized() * 0.1, 0.1)
 		hand_points.append(hand - o)
+		var kids: Array = []
+		for c in hp.get_children():
+			if c != inf:
+				kids.append([c, (c as Node3D).position])
+		_arms.append({"sup": sup, "sup_b": sup.basis, "inf": inf, "inf_b": inf.basis, "kids": kids, "elbow": elbow - o, "hand": hand - ho, "f": 1.0})
 		# pernas e sapatões
 		var hip := Vector3(0.085 * s, 0.08 * (CHIBI if standing else 1.0), 0)
 		if standing:   # pivô no quadril e no joelho
@@ -336,15 +349,17 @@ func _build_body() -> void:
 			_part(body, "canela", cols, knee, foot)
 			_part(body, "sapato", cols, foot + Vector3(0, -0.01, 0))
 	# rabos
+	tail = Node3D.new()
+	body.add_child(tail)
 	if sp == "raccoon":
 		for k in 6:
 			var f := k / 5.0
 			var col := Color(0.15, 0.15, 0.17) if k % 2 == 0 else skin
-			_ball(body, 0.075 - f * 0.015, col, Vector3(0.18 + f * 0.2, 0.05 + f * 0.25 + sin(f * 3.0) * 0.05, 0.15 + f * 0.08))
+			_ball(tail, 0.075 - f * 0.015, col, Vector3(0.18 + f * 0.2, 0.05 + f * 0.25 + sin(f * 3.0) * 0.05, 0.15 + f * 0.08))
 	elif sp == "cat":
 		for k in 7:
 			var f := k / 6.0
-			_ball(body, 0.04, skin, Vector3(0.2 + f * 0.12, 0.05 + f * 0.4, 0.15 + sin(f * 4.0) * 0.08))
+			_ball(tail, 0.04, skin, Vector3(0.2 + f * 0.12, 0.05 + f * 0.4, 0.15 + sin(f * 4.0) * 0.08))
 
 
 func _build_head() -> void:
@@ -585,8 +600,16 @@ func _glasses(ex: float, ey: float, er: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_move_pupils(delta)
+	if gesture != "":
+		_gest_t += delta
+		if _gest_t >= _gest_secs:
+			gesture = ""
 	if standing:
 		_animate_standing(delta)
+	else:
+		_animate_seated(delta)
+	if tail != null:   # rabo abana devagar
+		tail.rotation.y = sin(_t * 1.9 + _phase) * 0.18
 	if not _busy:
 		var b := 1.0 + sin(_t * 2.4 + _phase) * 0.025
 		body.scale = Vector3(1.0 + (1.0 - b) * 0.6, b, 1.0 + (1.0 - b) * 0.6)
@@ -658,6 +681,11 @@ func _animate_standing(delta: float) -> void:
 		var bend := 0.18 + 0.1 * sin(_t * 1.3 + i) if not moving else 0.35 + maxf(0.0, -sw * side) * 0.5
 		if sitting:
 			bend = 0.8
+		var goal: Variant = _hand_goal(i, side)
+		if goal != null and emote == "":   # mão no taco, no copo, fazendo um gesto...
+			_point_arm(i, side, goal, clampf(delta * 16.0, 0.0, 1.0))
+			continue
+		_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
 		if int(arm_pose[i]) != 0 or emote != "":
 			bend = 0.05
 		if emote == "palmas":
@@ -692,14 +720,122 @@ func _animate_standing(delta: float) -> void:
 	if not _busy:
 		var bob := absf(sw) * 0.06 * amp
 		body.position = body.position.lerp(Vector3(0, body_y + bob, 0), k)
+		var tonto := Vector2(sin(_t * 1.7 + _phase) + sin(_t * 2.9) * 0.4, sin(_t * 1.2) * 0.7) * bebado * 0.17
 		body.rotation.y = lerpf(body.rotation.y, 0.0, k)
-		body.rotation.z = lerpf(body.rotation.z, sw * 0.08 * amp, k)
-		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp, k)
+		body.rotation.z = lerpf(body.rotation.z, sw * (0.08 + bebado * 0.16) * amp + tonto.x, k)
+		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - lean + tonto.y, k)
+		if head_fx != null and bebado > 0.05 and emote == "":
+			head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(_t * 1.1 + 1.0) * 0.4 * bebado, delta * 3.0)
 		if head_fx != null and emote == "":
 			head_fx.rotation.y = lerpf(head_fx.rotation.y, 0.0 if moving else sin(_t * 0.4 + _phase) * 0.35, delta * 2.0)
 	if emote != "":
 		_emote_t += delta
 		_emote_body()
+
+
+## Sentado na mesa: mãos em repouso, ou presas em algo, ou fazendo um gesto.
+func _animate_seated(delta: float) -> void:
+	if _arms.size() < 2:
+		return
+	var k := clampf(delta * 13.0, 0.0, 1.0)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var goal: Variant = _hand_goal(i, side)
+		if goal != null:
+			_point_arm(i, side, goal, k)
+			continue
+		_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
+		var idle := Quaternion.from_euler(Vector3(sin(_t * 1.5 + i * 2.0 + _phase) * 0.03, 0, 0))   # respira com as mãos
+		arm_pivots[i].quaternion = arm_pivots[i].quaternion.slerp(idle, k)
+		elbow_pivots[i].quaternion = elbow_pivots[i].quaternion.slerp(Quaternion.IDENTITY, k)
+	if not _busy:
+		body.rotation.z = lerpf(body.rotation.z, (sin(_t * 1.5 + _phase) + sin(_t * 2.6) * 0.4) * bebado * 0.14, k)
+		body.rotation.x = lerpf(body.rotation.x, -lean, k)
+
+
+## Onde a mão deve estar agora, no espaço do corpo (ou null = solta).
+func _hand_goal(i: int, side: float) -> Variant:
+	if hold[i] != null:
+		return body.global_transform.affine_inverse() * (hold[i] as Vector3)
+	if gesture == "":
+		return null
+	var t := _gest_t
+	var o := Vector3.INF   # a partir do ombro; x positivo = para fora
+	match gesture:
+		"palmas":
+			o = Vector3(-0.115 + absf(sin(t * 13.0)) * 0.09, 0.02, -0.24)
+		"comemorar":
+			o = Vector3(0.07 + sin(t * 11.0) * 0.03, 0.27 + absf(sin(t * 11.0)) * 0.07, -0.05)
+		"susto":   # mãos para o alto, tremendo
+			o = Vector3(0.1 + sin(t * 40.0) * 0.008, 0.24, -0.1)
+		"rosto":   # mãos na cara (perdeu feio)
+			o = Vector3(-0.07, 0.24 + sin(t * 9.0) * 0.01, -0.25)
+		"facepalm":
+			if i == 1:
+				o = Vector3(-0.12, 0.33, -0.24)
+		"pensar":
+			o = Vector3(-0.11, 0.12, -0.25) if i == 1 else Vector3(-0.1, -0.06, -0.24)
+		"roer":   # nervoso, roendo as unhas
+			o = Vector3(-0.1 + sin(t * 23.0) * 0.006, 0.2 + sin(t * 31.0) * 0.008, -0.27)
+		"soco":   # soca a mesa
+			o = Vector3(0.02, 0.02 + absf(sin(t * 9.0 + i * 1.5)) * 0.18, -0.3)
+		"tamborilar":
+			if i == 1:
+				o = hand_points[i] * Vector3(side, 1, 1) + Vector3(0, maxf(0.0, sin(t * 16.0)) * 0.035, 0)
+		"ombros":   # "fazer o quê?"
+			o = Vector3(0.17, 0.04 + sin(minf(t * 4.0, PI)) * 0.05, -0.15)
+		"beber":   # leva à boca, inclina e volta
+			if i == 1:
+				o = Vector3(-0.115, 0.17, -0.3)
+		"jogar", "apontar":
+			if i == 1 and _gest_at != null:
+				var to: Vector3 = body.global_transform.affine_inverse() * (_gest_at as Vector3)
+				var from: Vector3 = arm_pivots[i].position + hand_points[i]
+				if gesture == "apontar":
+					var sh: Vector3 = arm_pivots[i].position
+					return sh + (to - sh).normalized() * 0.3
+				return from.lerp(to, sin(PI * clampf(t / _gest_secs, 0.0, 1.0)))
+	if o == Vector3.INF:
+		return null
+	return arm_pivots[i].position + Vector3(o.x * side, o.y, o.z)
+
+
+## Faz um gesto com as mãos: palmas, comemorar, susto, rosto, facepalm, pensar, roer, soco, tamborilar,
+## ombros, beber, jogar (leva a mão até "at") e apontar.
+func gesto(name: String, secs := 1.4, at: Variant = null) -> void:
+	gesture = name
+	_gest_t = 0.0
+	_gest_secs = secs
+	_gest_at = at
+
+
+## Leva a mão ao ponto (espaço do corpo). Longe demais: o braço estica (até 3x) e afina.
+func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
+	var a: Vector3 = _arms[i].elbow
+	var b: Vector3 = _arms[i].hand
+	var need := (goal - arm_pivots[i].position).length() / ((a.length() + b.length()) * 0.98)
+	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 3.0), k))
+	var f: float = _arms[i].f
+	_reach(arm_pivots[i], elbow_pivots[i], a * f, b * f, goal, Vector3(0.9 * side, -0.8, 0.25), k)
+
+
+func _set_stretch(i: int, f: float) -> void:
+	var m: Dictionary = _arms[i]
+	if absf(float(m.f) - f) < 0.0005:
+		return
+	m.f = f
+	var thin := 1.0 / sqrt(f)
+	for part in ["sup", "inf"]:
+		var b: Basis = m[part + "_b"]
+		(m[part] as Node3D).basis = Basis(b.x * thin, b.y * f, b.z * thin)
+	elbow_pivots[i].position = (m.elbow as Vector3) * f
+	for kd in m.kids:
+		(kd[0] as Node3D).position = (kd[1] as Vector3) + (m.hand as Vector3) * (f - 1.0)
+
+
+## Ponto do mundo onde está a palma da mão.
+func palm(i: int) -> Vector3:
+	return elbow_pivots[i].global_transform * ((_arms[i].hand as Vector3) * float(_arms[i].f))
 
 
 func play_emote(name: String) -> void:
@@ -753,7 +889,8 @@ func _dance(delta: float) -> void:
 		# braço: a mão vai ao ponto pedido, o cotovelo aponta para "pole"
 		var h: Vector3 = p.hands[i]
 		var po: Vector3 = p.pole
-		_reach(arm_pivots[i], elbow_pivots[i], elbow_pivots[i].position, hand_points[i] - elbow_pivots[i].position,
+		_set_stretch(i, 1.0)
+		_reach(arm_pivots[i], elbow_pivots[i], _arms[i].elbow, _arms[i].hand,
 			Vector3(h.x * side, h.y, h.z), Vector3(po.x * side, po.y, po.z), k)
 
 
@@ -936,7 +1073,27 @@ func talk(secs: float) -> void:
 # ---------------------------------------------------------------- reações (física de desenho)
 
 func react(kind: String) -> void:
+	if hold[0] == null and hold[1] == null:   # as mãos acompanham
+		match kind:
+			"win": gesto("comemorar", 2.4)
+			"lose": gesto(["rosto", "facepalm", "soco"].pick_random(), 1.8)
+			"shock": gesto("susto", 1.1)
+			"think": gesto("pensar", 1.6)
+			"fold": gesto("ombros", 1.1)
+			"allin": gesto("soco", 0.9)
+			"check": gesto("tamborilar", 0.7)
 	match kind:
+		"palmas":
+			gesto("palmas", 1.8)
+			_nod(0.1)
+		"nervoso":
+			gesto("roer", 2.2)
+			_fidget()
+		"rir":
+			gesto("facepalm" if randf() < 0.3 else "soco", 1.5)
+			_laugh()
+		"olho":
+			_pop_eyes(0.8)
 		"raise": _hop(0.12, 1.18)
 		"call": _nod(0.25)
 		"tell_good": _smug()      # tell: gostou das cartas (queixo pra cima, estufa o peito)
@@ -952,6 +1109,18 @@ func react(kind: String) -> void:
 		"shock": _shock_species()
 		"think": _think()
 		"bust": _bust()
+
+
+## Gargalhada: cabeça para trás e barriga pulando.
+func _laugh() -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(head_fx, "rotation:x", -0.35, 0.15)
+	for k in 6:
+		tw.tween_property(body, "scale", Vector3(1.05, 0.94, 1.05), 0.09)
+		tw.tween_property(body, "scale", Vector3(0.97, 1.04, 0.97), 0.09)
+	tw.tween_property(head_fx, "rotation:x", 0.0, 0.25)
+	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.2)
+	talk(1.2)
 
 
 func _squash_to(tw: Tween, sy: float, t: float) -> void:

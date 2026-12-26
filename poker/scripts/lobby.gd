@@ -747,6 +747,7 @@ func _player() -> void:
 		toon.face_quad.material_override = m
 	_set_layer(toon, 1)          # 1ª pessoa: vê o próprio corpo olhando para baixo...
 	_set_layer(toon.head, 2)     # ...menos a cabeça (a câmera fica dentro dela)
+	_set_layer(toon.tail, 2)     # ...e o rabo, que balançava na frente dos olhos
 	cam_pivot = Node3D.new()
 	cam_pivot.position = Vector3(0, EYE, 0)
 	player.add_child(cam_pivot)

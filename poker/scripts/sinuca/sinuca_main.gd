@@ -1,6 +1,10 @@
 ## Mesa de Sinuca (bola 8): 1x1 ou 2x2. Quem está na vez fica em pé atrás da branca segurando o taco.
-## Mira: mexa o mouse (Shift = mira fina). Força: segure o clique (ou Espaço) e solte para tacar.
-## V troca a câmera (atrás da branca / de cima). Modos SOLO, HOST e CLIENT como nas outras mesas:
+## Controles (os que os jogos de bilhar 3D costumam usar):
+## - mouse para os lados = mira (Shift = fina; A/D também); mouse para cima/baixo e roda = câmera mais alta ou mais perto;
+## - segurar o clique e PUXAR o mouse para trás = força, como puxar o taco; soltar = taca (soltar sem puxar cancela).
+##   Espaço também serve: segure e solte;
+## - botão direito + mouse (ou clique na bolinha do canto) = onde o taco pega: em cima segue, embaixo volta, lado faz curva na tabela. X = centro;
+## - V troca a câmera: mira / de cima / em volta da mesa (com o botão direito gira e dá para ver a cara de todo mundo). Modos SOLO, HOST e CLIENT como nas outras mesas:
 ## o host valida a tacada, todo mundo anima igual e o host manda as posições finais.
 extends Control
 
@@ -15,7 +19,10 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 4
-const TABLE_Y := 0.8
+const TABLE_Y := 0.66         # altura do pano: na cintura dos bonecos
+const OrbitCam := preload("res://scripts/orbit_cam.gd")
+const STROKE := 0.11             # segundos do taco indo até a bola
+const PULL_PX := 260.0           # quanto puxar o mouse para a força máxima
 const STEPS_PER_FRAME := 4
 const CHARGE_TIME := 1.3         # segundos segurando para chegar a 100%         # 240 passos de física por segundo a 60 fps
 const BALL_COLORS := [Color(0.97, 0.96, 0.9), Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1),
@@ -37,7 +44,7 @@ var _anim_shot := -1
 var _over_shown := -1
 
 # --- mira
-var aim := PI
+var aim := 0.0
 var power := 0.0
 var charging := false
 var _charge_t := 0.0
@@ -47,7 +54,25 @@ var font: Font
 var world: Node3D
 var aim_cam: Camera3D
 var top_cam: Camera3D
-var use_top := false
+var use_top := false             # câmera de cima
+var use_orbit := false           # câmera em volta da mesa
+var orbit: Node3D
+var cam_h := 0.34                # altura e distância da câmera da mira
+var cam_d := 0.95
+var tip := Vector2.ZERO          # onde o taco pega na branca (efeito)
+var tip_pad: Control
+var _pull := 0.0
+var _by_key := false             # carregando com o Espaço
+var _stroke_t := -1.0            # tacada em andamento: o taco vai até a bola, bate e segue um pouco
+var _stroke_from := Vector3.ZERO
+var _last_moving := false
+var _shooter_cam := false
+var _aim_sent := 0.0
+var guide2: MeshInstance3D       # para onde vai a bola acertada
+var guide3: MeshInstance3D       # para onde vai a branca depois
+var _hit_ball := -1
+var _voices3: Array = []         # tocadores das batidas (várias ao mesmo tempo)
+var _voice_i := 0
 var balls: Array = []
 var cue: Node3D
 var guide: MeshInstance3D
@@ -56,8 +81,6 @@ var toons: Array = [null, null, null, null]
 var tags: Array = [null, null, null, null]
 var holders: Array = []
 var voices: Array = []
-var _last_clacks := 0
-var _last_drops := 0
 
 # --- interface
 var info_title: Label
@@ -71,8 +94,6 @@ var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
 var sfx: AudioStreamPlayer
-var clack: AudioStreamPlayer
-var drop: AudioStreamPlayer
 
 
 const IDLE_SECS := 60.0
@@ -108,7 +129,7 @@ func _ready() -> void:
 		tag.outline_size = 14
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		tag.no_depth_test = true
-		tag.position = Vector3(0, 1.5, 0)
+		tag.position = Vector3(0, 1.72, 0)
 		h.add_child(tag)
 		tags[s] = tag
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
@@ -121,11 +142,24 @@ func _ready() -> void:
 	world.add_child(aim_cam)
 	top_cam = Camera3D.new()
 	top_cam.fov = 55
-	top_cam.position = Vector3(0, 3.0, 1.6)
+	top_cam.position = Vector3(0, 2.75, 0.5)
 	world.add_child(top_cam)
 	top_cam.look_at(Vector3(0, TABLE_Y, 0.1))
 	top_cam.current = true
+	orbit = OrbitCam.new()
+	orbit.position = Vector3(0, TABLE_Y + 0.1, 0)
+	orbit.pitch = -0.42
+	orbit.dist = 3.1
+	world.add_child(orbit)
+	for k in 8:
+		var vp := AudioStreamPlayer3D.new()
+		vp.bus = "SFX"
+		vp.unit_size = 4.0
+		world.add_child(vp)
+		_voices3.append(vp)
 	_build_hud()
+	Net.heads_received.connect(_on_heads)
+	Net.head_moved.connect(_on_head_moved)
 	Net.hook(self, Settings.changed, refresh)
 	Settings.voice_chunk.connect(_on_my_voice)
 
@@ -306,8 +340,8 @@ func _watch_idle() -> void:
 	_after_change()
 
 
-func _do(gi: int, angle: float, pw: float) -> String:
-	var err: String = game.shoot(gi, angle, pw)
+func _do(gi: int, angle: float, pw: float, tp := Vector2.ZERO) -> String:
+	var err: String = game.shoot(gi, angle, pw, tp)
 	if err == "":
 		power = 0.0
 	return err
@@ -372,13 +406,41 @@ func _on_peer_left(id: int) -> void:
 	_after_change()
 
 
-## Cliente manda "shoot:ângulo:força".
+## Mira ao vivo: quem está na vez manda ângulo e força do taco, todo mundo vê ele se mexendo.
+func _on_head_moved(id: int, a: float, pw: float, _m: float) -> void:
+	if game != null and peer_seat.has(id) and game.phase == "aim" and order[game.turn] == int(peer_seat[id]):
+		_show_aim(a, pw)
+		Net.broadcast_heads({int(peer_seat[id]): [a, pw, 0.0]})
+
+
+func _on_heads(h: Dictionary) -> void:
+	if game != null and game.phase == "aim" and not _my_turn() and h.has(order[game.turn]):
+		_show_aim(float(h[order[game.turn]][0]), float(h[order[game.turn]][1]))
+
+
+func _show_aim(a: float, pw: float) -> void:
+	aim = lerp_angle(aim, a, 0.6)
+	power = clampf(pw, 0.0, 1.0)
+
+
+func _send_aim(delta: float) -> void:
+	_aim_sent += delta
+	if _aim_sent < 0.08 or Net.mode == Net.Mode.SOLO or game == null or game.phase != "aim":
+		return
+	_aim_sent = 0.0
+	if Net.is_client() and _my_turn():
+		Net.send_head(aim, power, 0.0)
+	elif Net.is_host() and (_my_turn() or kinds[order[game.turn]] == "bot"):
+		Net.broadcast_heads({order[game.turn]: [aim, power, 0.0]})
+
+
+## Cliente manda "shoot:ângulo:força:lado:altura".
 func _on_action_requested(id: int, action: String, _amount: int) -> void:
 	if game == null or not peer_seat.has(id):
 		return
 	var p := action.split(":")
-	if p.size() == 3 and p[0] == "shoot":
-		if _do(_gi(peer_seat[id]), float(p[1]), float(p[2])) == "":
+	if p.size() in [3, 5] and p[0] == "shoot":
+		if _do(_gi(peer_seat[id]), float(p[1]), float(p[2]), Vector2(float(p[3]), float(p[4])) if p.size() == 5 else Vector2.ZERO) == "":
 			_after_change()
 	elif p.size() == 3 and p[0] == "place":
 		game.place(_gi(peer_seat[id]), Vector2(float(p[1]), float(p[2])))
@@ -396,8 +458,7 @@ func _place_mine() -> void:
 	else:
 		game.place(_gi(my_seat), game.pos[0])
 		_after_change()
-	sfx.stream = Sfx.chip()
-	sfx.play()
+	_play3(Sfx.get_sound("pedra"), _cue_ball_world(), -8.0)
 	_update_hud()
 
 
@@ -405,10 +466,11 @@ func _shoot_mine() -> void:
 	if state.is_empty() or state.get("lobby", true):
 		return
 	if Net.is_client():
-		Net.request_action("shoot:%f:%f" % [aim, power], 0)
-		power = 0.0
+		Net.request_action("shoot:%f:%f:%f:%f" % [aim, power, tip.x, tip.y], 0)
+		tip = Vector2.ZERO
 		return
-	var err := _do(_gi(my_seat), aim, power)
+	var err := _do(_gi(my_seat), aim, power, tip)
+	tip = Vector2.ZERO
 	if err != "":
 		status_label.text = "⚠ " + err
 		return
@@ -435,7 +497,7 @@ func _set_state(snap: Dictionary) -> void:
 			_anim_shot = int(snap.shot_id)
 			game.load_snapshot(snap)
 			game.phase = "aim"
-			game.replay_shot(float(snap.shot[0]), float(snap.shot[1]))
+			game.replay_shot(float(snap.shot[0]), float(snap.shot[1]), Vector2(float(snap.shot[2]), float(snap.shot[3])) if snap.shot.size() >= 4 else Vector2.ZERO)
 		elif snap.phase != "moving" and game.phase == "moving":
 			_pending = snap   # aplica quando as bolas pararem aqui
 			state = snap
@@ -470,7 +532,7 @@ func _set_look(s: int, id: String) -> void:
 	t.standing = true
 	t.setup(Chars.by_id(id), 2 if s == my_seat else 1)   # o meu boneco some na câmera de mira
 	t.set_meta("key", id)
-	t.scale = Vector3.ONE * 1.25
+	t.scale = Vector3.ONE * 1.45
 	holders[s].add_child(t)
 	toons[s] = t
 
@@ -519,7 +581,7 @@ func _update_hud() -> void:
 		tags[s].modulate = Color.WHITE
 	if lobby or game == null:
 		info_title.text = "Sinuca  •  esperando jogadores"
-		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMira: mouse ou A/D (Shift = fino). Força: segure o clique ou Espaço e solte.\nBotão direito cancela. V: câmera de cima (o taco segue o cursor). Esc: menu."
+		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMouse: mira (Shift = fina). Segure o clique e puxe para trás: força. Solte: taca.\nBotão direito + mouse: efeito na branca. V: câmera. Roda: zoom."
 		groups_label.text = ""
 		balls_row.get_parent().visible = false
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
@@ -529,7 +591,7 @@ func _update_hud() -> void:
 	var turn: int = int(st.turn)
 	var team_names := ["A", "B"]
 	info_title.text = "Sinuca bola 8  •  vez do time %s" % team_names[turn % 2 if st.teams.is_empty() else int(st.teams[turn])]
-	log_label.text = "\n".join(st.log.slice(0, 6))
+	log_label.text = str(st.log[0]) if not st.log.is_empty() else ""
 	var g: Array = st.group
 	var left := [0, 0]
 	for b in range(1, 16):
@@ -556,14 +618,14 @@ func _update_hud() -> void:
 		if _over_shown != int(st.shot_id) or Net.is_client():
 			if banner.get_meta("shown", -1) != int(st.shot_id):
 				banner.set_meta("shown", int(st.shot_id))
-				_show_banner("VOCÊS VENCERAM!" if wt == my_team else "Time %s venceu" % team_names[wt], wt == my_team)
+				_show_banner(("VITÓRIA!\n+%s fichas" % Settings.fmt(Settings.premio("sinuca"))) if wt == my_team else "Time %s venceu" % team_names[wt], wt == my_team)
 	elif st.phase == "moving" or (game != null and game.phase == "moving"):
-		status_label.text = "Bolas rolando..."
+		status_label.text = ""
 	elif _my_turn():
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-		status_label.text = "▶ SUA VEZ — " + ("o taco aponta para o mouse" if use_top else "mouse ou A/D: mira") + " • segure o clique: força • solte: taca" + ("  •  B: mudar a branca de lugar" if st.ball_in_hand else " • botão direito: cancela")
+		status_label.text = "▶ SUA VEZ" + ("  •  B: mudar a branca de lugar" if st.ball_in_hand else "")
 		if placing:
-			status_label.text = "▶ BRANCA NA MÃO — clique onde quer pôr a bola branca"
+			status_label.text = "▶ Clique onde quer pôr a branca"
 	else:
 		status_label.text = "Vez de %s..." % st.names[turn]
 
@@ -610,7 +672,7 @@ func _show_banner(text: String, won: bool) -> void:
 	tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 	tw.tween_interval(2.5)
 	tw.tween_callback(func(): banner.visible = false)
-	sfx.stream = Sfx.win() if won else Sfx.chip()
+	sfx.stream = Sfx.win() if won else Sfx.get_sound("cacapa")
 	sfx.play()
 
 
@@ -618,13 +680,28 @@ func _show_banner(text: String, won: bool) -> void:
 
 func _physics_process(_delta: float) -> void:
 	if game == null or game.phase != "moving":
+		_last_moving = false
+		return
+	if not _last_moving:   # tacada nova: primeiro o taco vai até a bola
+		_last_moving = true
+		_stroke_t = 0.0
+		aim = game.last_angle
+		power = maxf(game.last_power, 0.12)
+		_stroke_from = _cue_ball_world()
+		_shooter_cam = order.find(my_seat) == game.turn
+	if _stroke_t >= 0.0 and _stroke_t < STROKE:
+		_stroke_t += _delta
+		if _stroke_t >= STROKE:
+			_play3(Sfx.get_sound("taco"), _stroke_from, linear_to_db(0.25 + 0.75 * game.last_power))
 		return
 	var moving := true
 	for k in STEPS_PER_FRAME:
 		moving = game.step()
 		if not moving:
 			break
+	_play_hits()
 	if not moving:
+		power = 0.0
 		if Net.is_client():
 			game.phase = "aim"
 			if not _pending.is_empty():
@@ -643,8 +720,42 @@ func _physics_process(_delta: float) -> void:
 			_after_change()
 
 
+## Batidas que aconteceram na física: som de bola, tabela ou caçapa, no lugar certo e no volume da pancada.
+func _play_hits() -> void:
+	var played := 0
+	for h in game.hits:
+		if played >= 4:
+			break
+		played += 1
+		var at := Vector3(h[2].x, TABLE_Y + 0.05, h[2].y)
+		var v: float = h[1]
+		match h[0]:
+			"bola":
+				if v > 3.0 and bool(state.get("breaking", false)):
+					_play3(Sfx.get_sound("abertura"), at, 2.0)
+				else:
+					_play3(Sfx.get_sound("bola"), at, clampf(linear_to_db(v / 2.6), -26.0, 2.0))
+			"tabela": _play3(Sfx.get_sound("tabela"), at, clampf(linear_to_db(v / 3.5) - 3.0, -28.0, -1.0))
+			"cacapa": _play3(Sfx.get_sound("cacapa"), at, 1.0)
+	game.hits.clear()
+
+
+func _play3(s: AudioStream, at: Vector3, db: float) -> void:
+	var p: AudioStreamPlayer3D = _voices3[_voice_i]
+	_voice_i = (_voice_i + 1) % _voices3.size()
+	p.position = at
+	p.stream = s
+	p.volume_db = db
+	p.play()
+
+
 func _process(delta: float) -> void:
-	if charging:
+	_send_aim(delta)
+	if _stroke_t >= STROKE:   # depois de bater o taco ainda segue um pouco
+		_stroke_t += delta
+		if _stroke_t > 0.6 or game == null:
+			_stroke_t = -1.0
+	if charging and _by_key:
 		_charge_t += delta
 		power = clampf(_charge_t / CHARGE_TIME, 0.0, 1.0)   # enche até o máximo e fica lá
 	if _my_turn() and not charging:   # A/D (ou setas) giram a mira; Shift = devagar
@@ -656,6 +767,8 @@ func _process(delta: float) -> void:
 		if turn_dir != 0.0:
 			aim = wrapf(aim + turn_dir * delta * (0.15 if Input.is_key_pressed(KEY_SHIFT) else 0.9), -PI, PI)
 	_update_mouse_mode()
+	tip_pad.visible = _my_turn() and not placing
+	tip_pad.queue_redraw()
 	power_bar.value = power * 100.0
 	# bolas
 	if game != null and not state.get("lobby", true):
@@ -676,18 +789,13 @@ func _process(delta: float) -> void:
 			_sink.erase(b)
 			mi.visible = true
 			var np := Vector3(p.x, TABLE_Y + SG.R, p.y)
-			var v: Vector2 = game.vel[b]
-			if v.length() > 0.001:   # rola de verdade
-				var axis := Vector3(v.y, 0, -v.x).normalized()
-				mi.rotate(axis, v.length() * delta / SG.R)
+			if game.phase == "moving" and _stroke_t != 0.0:   # gira pelo giro de verdade (dá para ver a puxada patinando)
+				var v: Vector2 = game.roll[b]
+				if v.length() > 0.001:
+					mi.rotate(Vector3(v.y, 0, -v.x).normalized(), v.length() * delta / SG.R)
+				if absf(game.side[b]) > 0.01:
+					mi.rotate(Vector3.UP, -game.side[b] * delta / SG.R)
 			mi.position = np
-		if game.clacks != _last_clacks:
-			_last_clacks = game.clacks
-			clack.pitch_scale = randf_range(1.4, 1.8)
-			clack.play()
-		if game.drops != _last_drops:
-			_last_drops = game.drops
-			drop.play()
 	_place_players(delta)
 	_place_cue_and_cameras()
 	for s in SEATS:
@@ -717,12 +825,19 @@ func _place_players(delta: float) -> void:
 				if absf(q.x) > SG.W / 2 + 0.42 or absf(q.z) > SG.H / 2 + 0.42:
 					break
 				d += 0.05
-			target = Vector3(cb.x, 0, cb.z) + back * d
-			look = Vector3(cb.x, 0, cb.z)
+			if game.phase == "moving":   # já tacou: fica onde estava, olhando as bolas
+				target = h.position
+				look = Vector3(cb.x, 0, cb.z)
+			else:   # do lado do taco, inclinado sobre a mesa
+				target = Vector3(cb.x, 0, cb.z) + back * maxf(d, 0.62) + Vector3(sin(aim), 0, -cos(aim)) * 0.17
+				look = target - back
 			if t != null:
-				t.arm_pose = [3, 3]
+				var on_cue := cue.visible and h.position.distance_to(target) < 0.35
+				t.hold = [cue.to_global(Vector3(0, -0.012, 0.24)), cue.to_global(Vector3(0, -0.012, minf(1.0, maxf(d, 0.62) + 0.3)))] if on_cue else [null, null]
+				t.lean = lerpf(t.lean, 0.42 if on_cue else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		elif t != null:
-			t.arm_pose = [0, 0]
+			t.hold = [null, null]
+			t.lean = lerpf(t.lean, 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		h.position = h.position.lerp(target, clampf(delta * 5.0, 0.0, 1.0))
 		var to := look - h.position
 		if t != null and to.length() > 0.01:
@@ -741,10 +856,13 @@ func _cue_ball_world() -> Vector3:
 func _place_cue_and_cameras() -> void:
 	var cb := _cue_ball_world()
 	var dir := Vector3(cos(aim), 0, sin(aim))
-	var show_cue: bool = game != null and not state.get("lobby", true) and game.phase == "aim" and not placing
+	var playing: bool = game != null and not state.get("lobby", true)
+	var show_cue: bool = playing and ((game.phase == "aim" and not placing) or _stroke_t >= 0.0)
 	cue.visible = show_cue
 	guide.visible = show_cue and _my_turn()
 	ghost.visible = guide.visible
+	guide2.visible = false
+	guide3.visible = false
 	if placing:   # aro na branca: claro = cabe, vermelho = não cabe
 		ghost.visible = true
 		ghost.position = cb
@@ -754,32 +872,60 @@ func _place_cue_and_cameras() -> void:
 		ghost.scale = Vector3.ONE
 		(ghost.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.25)
 	if show_cue:
-		var pull := 0.03 + power * 0.28
-		cue.position = cb - dir * pull + Vector3(0, 0.035, 0)
-		cue.look_at(cue.position + dir + Vector3(0, -0.08, 0), Vector3.UP)
-		# linha-guia até a primeira bola (ou tabela) no caminho
-		var hit := _first_contact(Vector2(cb.x, cb.z), Vector2(cos(aim), sin(aim)))
-		var end := Vector3(hit.x, TABLE_Y + 0.002, hit.y)
-		var mid := (Vector3(cb.x, TABLE_Y + 0.002, cb.z) + end) / 2.0
-		var length := Vector2(cb.x, cb.z).distance_to(hit)
-		guide.position = mid
-		guide.scale = Vector3(1, 1, maxf(length, 0.01))
-		guide.rotation = Vector3(0, -aim + PI / 2, 0)
+		var from := cb
+		var pull := 0.035 + power * 0.3 + sin(Time.get_ticks_msec() * 0.004) * 0.006   # respira na mira
+		var tp := tip if _my_turn() else Vector2.ZERO
+		if _stroke_t >= 0.0:
+			from = _stroke_from
+			tp = game.last_tip
+			var f := _stroke_t / STROKE
+			pull = lerpf(0.035 + power * 0.3, 0.0, f * f) if f < 1.0 else -minf((_stroke_t - STROKE) * 1.2, 0.03 + power * 0.1)
+		cue.position = from - dir * (SG.R + pull) + Vector3(-sin(aim), 0, cos(aim)) * tp.x * SG.R * SG.MAX_TIP + Vector3(0, tp.y * SG.R * SG.MAX_TIP, 0)
+		cue.look_at(cue.position + dir + Vector3(0, -0.085, 0), Vector3.UP)
+	if guide.visible:
+		# linha-guia até a primeira bola (ou tabela), e para onde a bola acertada e a branca saem
+		var d2 := Vector2(cos(aim), sin(aim))
+		var hit := _first_contact(Vector2(cb.x, cb.z), d2)
+		_line(guide, Vector2(cb.x, cb.z), hit)
 		ghost.position = Vector3(hit.x, TABLE_Y + SG.R, hit.y)
-	# câmera atrás da branca (quando é a minha vez) ou de cima
-	var want_aim: bool = _my_turn() and not use_top and not placing
-	if want_aim:
-		var cam_pos := cb - dir * (0.85 + power * 0.15) + Vector3(0, 0.42, 0)
-		aim_cam.position = aim_cam.position.lerp(cam_pos, 0.25) if aim_cam.current else cam_pos
-		aim_cam.look_at(cb + dir * 0.6, Vector3.UP)
+		if _hit_ball != -1:
+			var n: Vector2 = (game.pos[_hit_ball] - hit).normalized()
+			var fwd := d2.dot(n)
+			guide2.visible = true
+			_line(guide2, game.pos[_hit_ball] + n * SG.R, game.pos[_hit_ball] + n * (SG.R + 0.05 + 0.3 * fwd))
+			var side_v := d2 - n * fwd
+			if side_v.length() > 0.08:
+				guide3.visible = true
+				_line(guide3, hit, hit + side_v.normalized() * (0.05 + 0.2 * side_v.length()))
+	# câmera: atrás da branca na minha vez (e enquanto a minha tacada corre), de cima, ou em volta
+	var mine: bool = playing and not use_top and not use_orbit and not placing and (_my_turn() or (game.phase == "moving" and _shooter_cam))
+	if mine:
+		var focus := cb if game.phase == "aim" else _stroke_from
+		var h := cam_h if game.phase == "aim" else maxf(cam_h, 0.62)   # sobe para ver as bolas correrem
+		var cam_pos := focus - dir * (cam_d + power * 0.1) + Vector3(0, h, 0)
+		if aim_cam.current:
+			aim_cam.position = aim_cam.position.lerp(cam_pos, 0.25 if game.phase == "aim" else 0.05)
+		else:
+			aim_cam.position = cam_pos
+		aim_cam.look_at(focus + dir * (0.6 if game.phase == "aim" else 0.9), Vector3.UP)
 		aim_cam.current = true
-	else:
+	elif use_top or placing or not playing:
 		top_cam.current = true
+	else:
+		orbit.camera.current = true
+
+
+func _line(m: MeshInstance3D, a: Vector2, b: Vector2) -> void:
+	var mid := (a + b) / 2.0
+	m.position = Vector3(mid.x, TABLE_Y + 0.003, mid.y)
+	m.scale = Vector3(1, 1, maxf(a.distance_to(b), 0.01))
+	m.rotation = Vector3(0, -(b - a).angle() + PI / 2, 0)
 
 
 ## Onde a branca vai encostar primeiro andando na direção "d" (bola fantasma ou tabela).
 func _first_contact(from: Vector2, d: Vector2) -> Vector2:
 	var best := INF
+	_hit_ball = -1
 	for b in range(1, 16):
 		if game.potted[b]:
 			continue
@@ -790,7 +936,9 @@ func _first_contact(from: Vector2, d: Vector2) -> Vector2:
 		var perp := (to - d * t).length()
 		if perp < 2.0 * SG.R:
 			var back := sqrt(4.0 * SG.R * SG.R - perp * perp)
-			best = minf(best, t - back)
+			if t - back < best:
+				best = t - back
+				_hit_ball = b
 	var lim_x := SG.W / 2 - SG.R
 	var lim_y := SG.H / 2 - SG.R
 	if absf(d.x) > 0.0001:
@@ -825,17 +973,33 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 	voices[seat].push(data, Settings.player_volume(str(names[seat])))
 
 
+## Troca a câmera: mira → de cima → em volta da mesa.
+func _next_view() -> void:
+	if use_top:
+		use_top = false
+		use_orbit = true
+	elif use_orbit:
+		use_orbit = false
+	else:
+		use_top = true
+
+
+func _cancel_shot() -> void:
+	charging = false
+	power = 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
 		if event.pressed:
 			match event.keycode:
 				KEY_ESCAPE:
 					if charging:
-						charging = false
-						power = 0.0
+						_cancel_shot()
 					else:
 						options.visible = not options.visible
-				KEY_V: use_top = not use_top
+				KEY_V: _next_view()
+				KEY_X: tip = Vector2.ZERO
 				KEY_B:
 					if _my_turn() and game.ball_in_hand and not charging:
 						placing = true
@@ -843,11 +1007,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				KEY_SPACE:
 					if _my_turn() and not charging and not placing:
 						charging = true
+						_by_key = true
 						_charge_t = 0.0
-		elif event.keycode == KEY_SPACE and charging:
+		elif event.keycode == KEY_SPACE and charging and _by_key:
 			charging = false
 			if _my_turn():
 				_shoot_mine()
+		return
+	if orbit.camera.current and orbit.handle(event):
 		return
 	if not _my_turn():
 		return
@@ -859,32 +1026,74 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 				_place_mine()
 		return
-	if event is InputEventMouseMotion and not charging:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:   # câmera atrás da branca: gira a mira
-			var k := 0.0006 if Input.is_key_pressed(KEY_SHIFT) else 0.0035
-			aim = wrapf(aim + event.relative.x * k * (0.4 + Settings.mouse_sensitivity), -PI, PI)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if event is InputEventMouseMotion:
+		var rel: Vector2 = event.relative
+		if charging:
+			if not _by_key:   # puxar para trás = força; empurrar de volta = tira força
+				_pull = clampf(_pull + rel.y, 0.0, PULL_PX)
+				power = _pull / PULL_PX
+		elif captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			tip = (tip + Vector2(rel.x, -rel.y) * 0.006).limit_length(1.0)
+		elif captured:
+			var k := (0.0006 if Input.is_key_pressed(KEY_SHIFT) else 0.0035) * (0.4 + Settings.mouse_sensitivity)
+			aim = wrapf(aim + rel.x * k, -PI, PI)
+			if not Input.is_key_pressed(KEY_SHIFT):
+				cam_h = clampf(cam_h + rel.y * 0.0012, 0.12, 1.1)
 		elif use_top:   # vista de cima: a mira aponta para o cursor
 			_aim_at_cursor(event.position)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and charging:
-		charging = false   # botão direito cancela
-		power = 0.0
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and not charging:
-			if use_top:
-				_aim_at_cursor(event.position)
-			charging = true
-			_charge_t = 0.0
-		elif not event.pressed and charging:
-			charging = false
-			_shoot_mine()
+	elif event is InputEventMouseButton:
+		if event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and charging:
+			_cancel_shot()
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cam_d = maxf(0.5, cam_d - 0.08)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cam_d = minf(1.6, cam_d + 0.08)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and not charging:
+				if use_top:
+					_aim_at_cursor(event.position)
+				charging = true
+				_by_key = false
+				_pull = 0.0
+			elif not event.pressed and charging and not _by_key:
+				charging = false
+				if power < 0.05:   # soltou sem puxar: não taca
+					_cancel_shot()
+				else:
+					_shoot_mine()
 
 
 ## Mouse preso só quando dá para mirar com ele (sua vez, câmera atrás da branca, sem menu aberto).
 func _update_mouse_mode() -> void:
-	var want := _my_turn() and not use_top and not placing and not options.visible and not lobby_panel.visible
+	var want := _my_turn() and not use_top and not use_orbit and not placing and not options.visible and not lobby_panel.visible
 	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
+
+
+## Bolinha do canto: mostra (e muda, com clique) onde o taco pega na branca.
+func _build_tip_pad(layer: CanvasLayer) -> void:
+	tip_pad = Control.new()
+	tip_pad.custom_minimum_size = Vector2(84, 84)
+	tip_pad.size = Vector2(84, 84)
+	tip_pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	tip_pad.position += Vector2(-104, -150)
+	tip_pad.tooltip_text = "Efeito: em cima a branca segue, embaixo ela volta, dos lados muda a volta na tabela (X = centro)"
+	tip_pad.draw.connect(func():
+		var c := tip_pad.size / 2.0
+		tip_pad.draw_circle(c + Vector2(2, 3), 40, Color(0, 0, 0, 0.4))
+		tip_pad.draw_circle(c, 40, Color(0.97, 0.96, 0.9))
+		tip_pad.draw_arc(c, 40 * SG.MAX_TIP + 4, 0, TAU, 40, Color(0, 0, 0, 0.15), 1.5, true)
+		tip_pad.draw_line(c - Vector2(6, 0), c + Vector2(6, 0), Color(0, 0, 0, 0.2), 1.0)
+		tip_pad.draw_line(c - Vector2(0, 6), c + Vector2(0, 6), Color(0, 0, 0, 0.2), 1.0)
+		tip_pad.draw_circle(c + Vector2(tip.x, -tip.y) * 40.0 * SG.MAX_TIP, 6, Color(0.2, 0.45, 0.85)))
+	tip_pad.gui_input.connect(func(e: InputEvent):
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			var d: Vector2 = (e.position - tip_pad.size / 2.0) / (40.0 * SG.MAX_TIP)
+			tip = Vector2(d.x, -d.y).limit_length(1.0)
+			tip_pad.accept_event())
+	layer.add_child(tip_pad)
 
 
 ## Ponto do pano embaixo do cursor (ou null).
@@ -1012,6 +1221,12 @@ func _build_table() -> void:
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	guide.material_override = gm
 	world.add_child(guide)
+	guide2 = guide.duplicate()
+	world.add_child(guide2)
+	guide3 = guide.duplicate()
+	guide3.material_override = gm.duplicate()
+	(guide3.material_override as StandardMaterial3D).albedo_color = Color(0.6, 0.85, 1, 0.4)
+	world.add_child(guide3)
 	var gs := SphereMesh.new()
 	gs.radius = SG.R
 	gs.height = SG.R * 2
@@ -1033,13 +1248,13 @@ func _build_balls() -> void:
 		s.rings = 16
 		var mi := MeshInstance3D.new()
 		mi.mesh = s
-		var m := _mat(Color(0.97, 0.95, 0.88) if b == 0 else Color.WHITE, 0.12)
+		var m := _mat(Color(0.9, 0.88, 0.8) if b == 0 else Color(0.86, 0.86, 0.86), 0.3)
 		if b != 0:
 			m.albedo_texture = load("res://assets/bolas/%d.png" % b)
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		m.clearcoat_enabled = true
-		m.clearcoat = 1.0
-		m.clearcoat_roughness = 0.05
+		m.clearcoat = 0.45
+		m.clearcoat_roughness = 0.12
 		mi.material_override = m
 		world.add_child(mi)
 		mi.position = Vector3(0, -1, 0)
@@ -1091,18 +1306,6 @@ func _build_hud() -> void:
 	sfx.bus = "SFX"
 	sfx.volume_db = -7.0
 	add_child(sfx)
-	clack = AudioStreamPlayer.new()
-	clack.bus = "SFX"
-	clack.volume_db = -8.0
-	clack.stream = Sfx.chip()
-	add_child(clack)
-	drop = AudioStreamPlayer.new()
-	drop.bus = "SFX"
-	drop.volume_db = -6.0
-	drop.pitch_scale = 0.6
-	drop.stream = Sfx.chip()
-	add_child(drop)
-
 	var info := PanelContainer.new()
 	info.add_theme_stylebox_override("panel", _panel_box(0.9))
 	info.position = Vector2(12, 12)
@@ -1123,7 +1326,7 @@ func _build_hud() -> void:
 	layer.add_child(right)
 	var cam := _button("🎥 Câmera (V)", Color(0.22, 0.2, 0.24))
 	cam.custom_minimum_size = Vector2(0, 32)
-	cam.pressed.connect(func(): use_top = not use_top)
+	cam.pressed.connect(_next_view)
 	right.add_child(cam)
 	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
 	opt.custom_minimum_size = Vector2(0, 32)
@@ -1222,7 +1425,8 @@ func _build_hud() -> void:
 	for b in [add, rem, start]:
 		lobby_buttons.add_child(b)
 
-	banner = _label("", 44)
+	_build_tip_pad(layer)
+	banner = _label("", 40)
 	banner.add_theme_font_override("font", UITheme.title_font())
 	banner.add_theme_color_override("font_color", UITheme.GOLD)
 	banner.add_theme_constant_override("outline_size", 14)
@@ -1279,8 +1483,13 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		press.pressed = true
 		press.position = mm.position
 		Input.parse_input_event(press)
-		for _f in 50:
+		var drag := InputEventMouseMotion.new()
+		drag.position = mm.position
+		drag.relative = Vector2(0, 40)
+		for _f in 4:
+			Input.parse_input_event(drag)
 			await get_tree().process_frame
+		await get_tree().process_frame
 		print("FORÇA segurando: ", power)
 		var rel := press.duplicate()
 		rel.pressed = false
@@ -1288,6 +1497,11 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		for _f in 3:
 			await get_tree().process_frame
 		print("TACOU: ", game.shot_id > 0, "  fase: ", game.phase)
+	if args.has("--volta"):
+		use_orbit = true
+		orbit.yaw = float(args[args.find("--volta") + 1])
+		orbit.pitch = float(args[args.find("--volta") + 2])
+		orbit.dist = float(args[args.find("--volta") + 3])
 	if args.has("--top"):
 		use_top = true
 	for _f in (150 if Net.is_client() else 40):
