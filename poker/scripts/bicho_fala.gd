@@ -30,6 +30,36 @@ static func pick(look: String, kind: String) -> String:
 	return text
 
 
+## O que a mesa faz quando alguém ganha, perde ou aposta alto (chance de cada reação).
+const PLATEIA := {
+	"win": [["palmas", 0.4], ["nervoso", 0.15], ["olho", 0.15]],
+	"lose": [["rir", 0.35], ["olho", 0.15]],
+	"bust": [["rir", 0.3], ["olho", 0.4]],
+	"shock": [["rir", 0.4], ["palmas", 0.1], ["olho", 0.15]],
+	"raise": [["olho", 0.25], ["nervoso", 0.2]],
+	"allin": [["olho", 0.45], ["nervoso", 0.4]],
+}
+static var _prox_plateia := 0.0
+
+
+## Host/solo: os outros bichos da mesa reagem ao que aconteceu com "quem", cada um no seu tempo.
+## faz = func(cadeira, reação), chamada para cada um que reagir.
+static func plateia(host: Node, quem: int, kind: String, kinds: Array, faz: Callable) -> void:
+	var agora := Time.get_ticks_msec() / 1000.0
+	if not PLATEIA.has(kind) or agora < _prox_plateia or not host.is_inside_tree():
+		return
+	_prox_plateia = agora + 1.6
+	for s in kinds.size():
+		if s == quem or kinds[s] != "bot":
+			continue
+		var sorte := randf()
+		for r in PLATEIA[kind]:
+			sorte -= float(r[1])
+			if sorte < 0.0:
+				Net.after(host, randf_range(0.25, 1.0), faz.bind(s, r[0]))
+				break
+
+
 ## Todos: balão 3D em cima do boneco e a voz (o som sai do próprio boneco).
 static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	if toon == null or text == "":
@@ -42,7 +72,8 @@ static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	l.name = "Balao"
 	l.text = _wrap(text, 24)
 	l.font_size = 48
-	l.pixel_size = 0.004
+	l.pixel_size = 0.0025
+	l.add_to_group("rotulo")   # encolhe perto da câmera (settings.gd)
 	l.outline_size = 12
 	l.outline_modulate = Color(0.08, 0.05, 0.03)
 	l.modulate = Color(1, 0.97, 0.88)

@@ -245,3 +245,19 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 ## v0.10.1 (2026-12-14)
 - Sinuca estava injogável: a raiz Control (tela cheia) engolia o mouse (mouse_filter STOP) e cursor batia na borda. Agora mouse_filter IGNORE; mouse preso na câmera atrás da branca durante a sua vez; vista de cima (V) = taco aponta para o cursor; força enche em 1,3 s e para no máximo; botão direito/Esc cancela; A/D giram a mira. Teste com eventos reais: sinuca.tscn -- --shot f.png --play [--top].
 - Blackjack com os termos em inglês (Hit, Stand, Double, Bet, Bust, Push, Win, Lose, Dealer; placa BLACKJACK PAYS 3 TO 2 / DEALER STANDS ON 17), resto em português como no poker.
+
+## v0.16.0 (2026-12-26) — bichos novos, salão com brinquedos, menu novo
+- **Personagens:** 17 bichos + humano, corpo chibi de uma peça só (`tools/blender_chibi.py`), esqueleto com molinha (`toon.gd`: `_ossos`, `_mola`, `_desclipar`), pose parada e andar próprios (`poses.gd`). Clipping medido: 0,7% dos quadros acima de 1,2 cm. Bonecos antigos continuam em Opções.
+- **Personalização:** chapéu, rosto, pescoço, costas, roupa, cor livre de tudo (até a pele) e **desenho na camisa** (`ui/camisa_editor.gd`, 48x48, viaja na chave do visual).
+- **Falas:** `falas.gd` + `characters.gd`: 1375 falas, uma voz diferente por bicho (`ferramentas/gravar_falas.py`: Kokoro misturado + Piper). As gravações ficam fora do git e vão dentro do .exe.
+- **Salão:** bar com garrafas (beber, ficar bêbado), brinquedos (dardos, cesta, caça-níquel, cama elástica, dados...), mãos soltas com Q/E.
+- **Jogos:** `olhar.gd` (olhar para os lados: botão direito, Q/E, setas ou mouse na lateral), bichos se espiam e a mesa reage às jogadas (`bicho_fala.gd: plateia`), cartas 3D com canto redondo e espessura (`carta3d.gd`), cartas do blackjack saem do sapato, botões do canto viraram ícones, nomes e balões encolhem perto da câmera (grupo "rotulo", `settings.gd`).
+- **Fichas** valem em todos os jogos (`user://fichas.cfg`). Fotos e testes não mexem nas configurações nem nas fichas (`Settings.teste()`).
+- **Menu:** cena 3D (`ui/menu_cena.gd`), fonte Lilita One, ícones Phosphor, ícone do jogo (`tools/gerar_icone.py`).
+- **Poker:** all-ins curtos somados reabrem a aposta; sobra não paga volta ao dono; não pergunta nada a quem não tem mais adversário com fichas.
+- **Roleta e sinuca:** roda e bola refeitas; sinuca com física de efeito e som real de bolas.
+
+## Próximos passos possíveis
+- Blackjack: dividir par e seguro. Roleta: apostar em 2, 4 ou 6 números e repetir a aposta. Dominó: duplas 2x2. Poker: 2ª mesa ou espectadores quando passar de 8. Cartada: regras opcionais.
+- Testar com 12 pessoas pela internet de verdade.
+- Jogos novos: truco, buraco, dados (craps/general), bingo, caça-palpite de blefe com dados, dardos valendo fichas.

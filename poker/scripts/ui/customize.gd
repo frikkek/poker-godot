@@ -1,4 +1,4 @@
-## Personalização: escolhe o boneco (com prévia 3D girando), chapéu, rosto e as cartas.
+## Personalização: guarda-roupa por abas (boneco, cabeça, rosto, pescoço, costas, roupa, cores) com prévia 3D, e as cartas.
 ## Funciona no menu e dentro do jogo (Settings.look_changed avisa a mesa).
 extends PanelContainer
 
@@ -12,7 +12,6 @@ const CardArt := preload("res://scripts/poker/card_art.gd")
 var pivot: Node3D
 var toon: Node3D
 var char_buttons := {}
-var hat_buttons := {}
 var card_preview: HBoxContainer
 var _dragging := false
 
@@ -82,68 +81,226 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(hint)
 
-	# --- escolhas
+	# --- escolhas: uma aba por parte do corpo, com miniatura de cada peça no seu boneco
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	root.add_child(right)
+	tab_bar = HFlowContainer.new()
+	tab_bar.custom_minimum_size = Vector2(620, 0)
+	right.add_child(tab_bar)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(430, 520)
+	scroll.custom_minimum_size = Vector2(620, 430)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 8)
-	scroll.add_child(box)
-
-	_section(box, "Boneco")
-	var grid := GridContainer.new()
-	grid.columns = 2
-	box.add_child(grid)
-	var all: Array = [Chars.HUMAN] + Chars.LIST
-	for c in all:
+	right.add_child(scroll)
+	page = VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 8)
+	scroll.add_child(page)
+	for name in TABS:
 		var b := Button.new()
-		b.text = "Você" if c.id == "human" else str(c.name)
+		b.text = name
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(205, 78)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.icon = _portrait(c.id)   # foto 3x4 do rosto
-		b.expand_icon = false
+		b.custom_minimum_size = Vector2(0, 36)
+		b.add_theme_font_size_override("font_size", 16)
+		var tab: String = name
+		b.pressed.connect(func(): _open_tab(tab))
+		tab_bar.add_child(b)
+		tab_buttons[name] = b
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	right.add_child(row)
+	for spec in [["Sortear", _random_look], ["Tirar tudo", func():
+			Settings.hat = ""
+			Settings.visual = {}
+			_changed()
+			_open_tab(_tab)], ["Pronto", func():
+			visible = false
+			closed.emit()
+			queue_free()]]:
+		var b := Button.new()
+		b.text = spec[0]
+		b.custom_minimum_size = Vector2(0, 44)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(spec[1])
+		row.add_child(b)
+
+	_rebuild()
+	_open_tab("Boneco")
+	_center.call_deferred()
+
+
+const Roupas := preload("res://scripts/roupas.gd")
+const CamisaEditor := preload("res://scripts/ui/camisa_editor.gd")
+const TABS := {"Boneco": ["pele"], "Cabeça": ["cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
+	"Roupa": ["roupa", "estampa"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": []}
+const NOMES := {"roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
+	"cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
+var tab_bar: HFlowContainer
+var page: VBoxContainer
+var tab_buttons := {}
+var part_buttons := {}   # campo → {valor: botão}
+var _tab := "Boneco"
+
+
+func _open_tab(name: String) -> void:
+	_tab = name
+	for k in tab_buttons:
+		tab_buttons[k].button_pressed = k == name
+	for c in page.get_children():
+		c.queue_free()
+	for vp in _thumbs:
+		if is_instance_valid(vp):
+			vp.queue_free()
+	_thumbs.clear()
+	char_buttons.clear()
+	part_buttons.clear()
+	card_preview = null
+	match name:
+		"Boneco": _page_chars()
+		"Cartas": _page_cards()
+		"Desenho": _page_draw()
+		_:
+			for campo in TABS[name]:
+				_page_part(campo)
+	_mark()
+
+
+func _page_chars() -> void:
+	var grid := GridContainer.new()
+	grid.columns = 5
+	page.add_child(grid)
+	for c in [Chars.HUMAN] + Chars.LIST:
+		var b := _tile("Você" if c.id == "human" else str(c.name), _thumb(str(c.id), "cabeca"), 118)
 		var id: String = c.id
 		b.pressed.connect(func():
 			Settings.character = id
 			_changed())
 		grid.add_child(b)
 		char_buttons[id] = b
-
-	_section(box, "Chapéu")
-	var hats := GridContainer.new()
-	hats.columns = 3
-	box.add_child(hats)
-	for k in Chars.HATS:
-		var b := Button.new()
-		b.text = Chars.HATS[k]
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(135, 32)
-		var key: String = k
-		b.pressed.connect(func():
-			Settings.hat = key
-			_changed())
-		hats.add_child(b)
-		hat_buttons[k] = b
-
-	_section(box, "Rosto")
+	_page_part("pele")
 	var face_btn := Button.new()
-	face_btn.text = "Desenhar rosto"
-	face_btn.custom_minimum_size = Vector2(0, 36)
+	face_btn.text = "Desenhar o seu rosto"
+	face_btn.custom_minimum_size = Vector2(0, 38)
 	face_btn.pressed.connect(func():
 		var ed := FaceEditor.new()
 		visible = false
 		ed.closed.connect(func():
 			visible = true
-			_changed())
+			_changed()
+			_open_tab("Boneco"))
 		get_parent().add_child(ed))
-	box.add_child(face_btn)
+	page.add_child(face_btn)
 
-	_section(box, "Cartas")
+
+func _page_draw() -> void:
+	var ed := CamisaEditor.new()
+	ed.fundo = Roupas.cor(str(Settings.visual.camisa)) if Settings.visual.has("camisa") else Chars.by_id(Settings.character).get("shirt", Color(0.8, 0.8, 0.8))
+	ed.px = Roupas.ler_desenho(str(Settings.visual.get("desenho", "")))
+	ed.mudou.connect(func(px: PackedByteArray, fim: bool):
+		var v := Roupas.gravar_desenho(px)
+		if v == "" or v.length() > Roupas.MAX_DESENHO:
+			Settings.visual.erase("desenho")
+		else:
+			Settings.visual["desenho"] = v
+		if fim:   # terminou o traço: salva e avisa a mesa
+			_changed()
+		elif toon != null and toon._tinta != null:
+			toon.desenhar(px))
+	page.add_child(ed)
+	if OS.get_cmdline_user_args().has("--demo"):   # foto de teste: desenha um exemplo
+		ed.modo = "Coração"
+		ed.grosso = 3
+		ed._carimba(Vector2i(24, 20))
+		ed.modo = "pincel"
+		ed.tinta = 6
+		ed.risca(Vector2i(6, 40), Vector2i(41, 34))
+		ed._pronto()
+
+
+func _set_part(campo: String, val: String) -> void:
+	if campo == "hat":
+		Settings.hat = val
+	elif val == "":
+		Settings.visual.erase(campo)
+	else:
+		Settings.visual[campo] = val
+	_changed()
+
+
+## Linha de cores: a do boneco, as prontas e "outra" (qualquer cor).
+func _color_row(campo: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	page.add_child(row)
+	var l := Label.new()
+	l.text = NOMES[campo]
+	l.custom_minimum_size = Vector2(96, 0)
+	row.add_child(l)
+	part_buttons[campo] = {}
+	for v in [""] + Roupas.CORES.keys():
+		var b := Button.new()
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(26, 30)
+		b.tooltip_text = "A do boneco" if v == "" else str(v)
+		b.text = "✕" if v == "" else ""
+		b.add_theme_font_size_override("font_size", 14)
+		_swatch(b, Color(0.2, 0.19, 0.22) if v == "" else Roupas.CORES[v])
+		var val: String = v
+		b.pressed.connect(func(): _set_part(campo, val))
+		row.add_child(b)
+		part_buttons[campo][v] = b
+	var pick := ColorPickerButton.new()
+	pick.custom_minimum_size = Vector2(54, 30)
+	pick.tooltip_text = "Qualquer cor"
+	pick.edit_alpha = false
+	var cur := str(Settings.visual.get(campo, ""))
+	pick.color = Roupas.cor(cur) if cur != "" else Color(0.9, 0.5, 0.2)
+	var cp := pick.get_picker()
+	cp.presets_visible = false
+	cp.sampler_visible = false
+	cp.color_modes_visible = false
+	cp.sliders_visible = false
+	pick.popup_closed.connect(func(): _set_part(campo, pick.color.to_html(false)))
+	row.add_child(pick)
+
+
+func _swatch(b: Button, c: Color) -> void:
+	for st in ["normal", "hover", "pressed"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = c.lightened(0.12) if st == "hover" else c
+		s.set_corner_radius_all(7)
+		s.set_border_width_all(3 if st == "pressed" else 1)
+		s.border_color = Color(1, 0.85, 0.4) if st == "pressed" else Color(0, 0, 0, 0.6)
+		b.add_theme_stylebox_override(st, s)
+
+
+func _page_part(campo: String) -> void:
+	if campo in Roupas.DE_COR:
+		_color_row(campo)
+		return
+	if NOMES.has(campo):
+		_section(page, NOMES[campo])
+	var opts := Roupas.opcoes(campo)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	page.add_child(grid)
+	part_buttons[campo] = {}
+	for v in opts:
+		var d := Settings.visual.duplicate()
+		d["id"] = Settings.character
+		d["hat"] = Settings.hat if campo != "rosto" else "nada"
+		d[campo] = v
+		var b := _tile(str(opts[v]), _thumb(Chars.key_of(d), "cabeca" if campo in ["hat", "rosto"] else ("costas" if campo == "costas" else "corpo")), 118)
+		var val: String = v
+		b.pressed.connect(func(): _set_part(campo, val))
+		grid.add_child(b)
+		part_buttons[campo][v] = b
+
+
+func _page_cards() -> void:
+	_section(page, "Desenho das cartas")
 	var skins := HBoxContainer.new()
-	box.add_child(skins)
+	page.add_child(skins)
 	for i in Settings.CARD_SKINS.size():
 		var b := Button.new()
 		b.text = Settings.CARD_SKINS[i]
@@ -155,7 +312,7 @@ func _ready() -> void:
 			_refresh_cards())
 		skins.add_child(b)
 	var backs := HBoxContainer.new()
-	box.add_child(backs)
+	page.add_child(backs)
 	for i in Settings.BACK_COLORS.size():
 		var b := Button.new()
 		b.text = "Verso " + str(Settings.BACK_COLORS[i])
@@ -168,34 +325,63 @@ func _ready() -> void:
 		backs.add_child(b)
 	card_preview = HBoxContainer.new()
 	card_preview.add_theme_constant_override("separation", 6)
-	box.add_child(card_preview)
-
-	var close := Button.new()
-	close.text = "Pronto"
-	close.custom_minimum_size = Vector2(0, 44)
-	close.pressed.connect(func():
-		visible = false
-		closed.emit()
-		queue_free())
-	box.add_child(close)
-
-	_rebuild()
+	page.add_child(card_preview)
 	_refresh_cards()
-	_center.call_deferred()
 
 
-## Foto 3x4: renderiza só a cabeça do boneco num SubViewport pequeno (uma vez).
-func _portrait(id: String) -> Texture2D:
+func _tile(text: String, icon: Texture2D, w: int) -> Button:
+	var b := Button.new()
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(w, w + 14)
+	b.icon = icon
+	b.text = text
+	b.clip_text = true
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_font_size_override("font_size", 13)
+	b.tooltip_text = text
+	for st in ["normal", "hover", "pressed"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = {"normal": Color(0.17, 0.16, 0.19), "hover": Color(0.26, 0.24, 0.29), "pressed": Color(0.32, 0.25, 0.12)}[st]
+		s.set_corner_radius_all(10)
+		s.set_content_margin_all(5)
+		s.set_border_width_all(2)
+		s.border_color = Color(1, 0.8, 0.35) if st == "pressed" else Color(0.32, 0.3, 0.35)
+		b.add_theme_stylebox_override(st, s)
+	return b
+
+
+func _random_look() -> void:
+	Settings.character = (Chars.LIST.pick_random() as Dictionary).id
+	Settings.hat = Roupas.CHAPEUS.keys().pick_random()
+	Settings.visual = {}
+	for campo in Roupas.CAMPOS:
+		if campo in ["pele", "desenho"] or campo.begins_with("cor_"):
+			continue
+		if campo != "hat" and randf() < 0.55:
+			var v: String = Roupas.opcoes(campo).keys().pick_random()
+			if v != "":
+				Settings.visual[campo] = v
+	_changed()
+	_open_tab(_tab)
+
+
+var _thumbs: Array = []
+
+
+## Miniatura: desenha o boneco uma vez num SubViewport pequeno e congela.
+func _thumb(key: String, view: String) -> Texture2D:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(54, 68)
+	vp.size = Vector2i(92, 92)
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
+	_thumbs.append(vp)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.78, 0.72, 0.62)
+	env.environment.background_color = Color(0.8, 0.74, 0.63)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
 	vp.add_child(env)
@@ -204,25 +390,28 @@ func _portrait(id: String) -> Texture2D:
 	vp.add_child(sun)
 	var t := Toon.new()
 	t.standing = true
-	t.setup(Chars.by_id(id), 1)
+	t.setup(Chars.by_id(key), 1)
 	vp.add_child(t)
-	if t.face_quad != null:
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		t.face_quad.material_override = m
+	t.rotation.y = PI + 0.4 if view == "costas" else -0.3
+	_draw_face(t)
 	var cam := Camera3D.new()
 	vp.add_child(cam)
-	var head_y := t.head.global_position.y + 0.2 if t.head != null else 1.05
-	cam.position = Vector3(0, head_y + 0.02, -0.95)
+	var y: float = {"cabeca": 0.95, "corpo": 0.52, "costas": 0.62}[view]
 	cam.fov = 30
-	cam.look_at(Vector3(0, head_y, 0))
-	# congela depois de desenhar (não fica renderizando à toa)
-	Net.after(self, 0.3, func():
-		if is_instance_valid(vp):
-			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	cam.position = Vector3(0, y + 0.03, {"cabeca": -1.45, "corpo": -1.35, "costas": -1.7}[view])
+	cam.look_at(Vector3(0, y, 0))
+	Net.after(vp, 0.3, func(): vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
 	return vp.get_texture()
+
+
+func _draw_face(t: Node3D) -> void:
+	if t.face_quad == null:
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	t.face_quad.material_override = m
 
 
 func _center() -> void:
@@ -242,32 +431,35 @@ func _changed() -> void:
 	Settings.save_settings()
 	Settings.look_changed.emit()
 	_rebuild()
+	_mark()
+
+
+func _mark() -> void:
+	for id in char_buttons:
+		_lit(char_buttons[id], id == Settings.character)
+	for campo in part_buttons:
+		var cur := Settings.hat if campo == "hat" else str(Settings.visual.get(campo, ""))
+		for v in part_buttons[campo]:
+			_lit(part_buttons[campo][v], v == cur)
+
+
+func _lit(b: Button, on: bool) -> void:
+	b.button_pressed = on
 
 
 func _rebuild() -> void:
-	for id in char_buttons:
-		var b: Button = char_buttons[id]
-		b.button_pressed = id == Settings.character
-		b.modulate = Color(1.25, 1.2, 0.7) if b.button_pressed else Color(0.85, 0.85, 0.85)
-	for k in hat_buttons:
-		var b: Button = hat_buttons[k]
-		b.button_pressed = k == Settings.hat
-		b.modulate = Color(1.25, 1.2, 0.7) if b.button_pressed else Color(0.85, 0.85, 0.85)
 	if toon != null:
 		toon.queue_free()
 	toon = Toon.new()
 	toon.standing = true
 	toon.setup(Chars.by_id(Settings.look_key()), 1)
 	pivot.add_child(toon)
-	if toon.face_quad != null:
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		toon.face_quad.material_override = m
+	_draw_face(toon)
 
 
 func _refresh_cards() -> void:
+	if card_preview == null:
+		return
 	for c in card_preview.get_children():
 		c.queue_free()
 	for code in ["As", "Kh", "Qd", "Jc", ""]:

@@ -73,11 +73,12 @@ static func tts_ok() -> bool:
 
 
 # ---------------------------------------------------------------- falas gravadas
-## Falas gravadas com o Piper (vozes livres pt-BR) por ferramentas/gravar_falas.ps1:
+## Falas gravadas com o Piper e o Kokoro (vozes livres) por ferramentas/gravar_falas.py:
 ## res://assets/vozes/<bicho>/<md5 da frase>.ogg. Aqui só o tom de cada bicho (o ritmo já vem gravado).
 const VOICE_PITCH := {
 	"buldogue": 1.2, "tartaruga": 1.1, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.25,
-	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6,
+	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6, "porco": 1.0, "galinha": 1.45,
+	"jacare": 0.82, "capivara": 0.92, "caramelo": 1.35, "burro": 1.05, "preguica": 0.95, "tucano": 1.12,
 }
 
 
@@ -90,13 +91,17 @@ static func recorded(who: String, text: String) -> AudioStream:
 
 
 static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: float) -> void:
+	var drunk := 0.0
+	if at != null and at.get("toon") != null:
+		drunk = float(at.toon.bebado)
+	pitch_scale *= 1.0 - 0.14 * drunk
 	if at != null:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.unit_size = 4.0
 		p3.max_distance = 18.0
 		p3.stream = stream
 		p3.pitch_scale = pitch_scale
-		p3.bus = "SFX"
+		p3.bus = "BebadoSFX" if drunk > 0.35 else "SFX"
 		at.add_child(p3)
 		p3.position = Vector3(0, 1.4, 0)
 		p3.finished.connect(p3.queue_free)

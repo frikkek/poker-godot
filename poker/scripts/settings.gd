@@ -2,6 +2,7 @@
 ## Fica sempre carregado (autoload "Settings").
 extends Node
 
+const Chars := preload("res://scripts/characters.gd")
 const VoiceCodec := preload("res://scripts/voice_codec.gd")
 
 signal changed
@@ -37,7 +38,9 @@ var mic_gain := 1.0              # 1 = normal; até 3 = 300%
 var mic_mouth := true      # a boca do seu boneco mexe com o microfone
 const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
 const VOICE_MODES := ["Resmungo (sons)", "Falada (voz do computador)", "Bichês (língua de bicho)", "Falada esquisita (aguda/grave)"]
-var hat := ""               # chapéu escolhido (Chars.HATS)
+var hat := ""               # chapéu escolhido (Roupas.CHAPEUS)
+var visual := {}           # resto do guarda-roupa: {rosto, pescoco, costas, roupa, estampa, camisa, calca, sapato}
+var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos (só muda na sua tela)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var talk_level := 1        # quanto os bichos do clube falam
@@ -76,7 +79,7 @@ func set_fichas(v: int) -> void:
 		return
 	fichas = v
 	fichas_recorde = maxi(fichas_recorde, v)
-	if salvar_fichas:
+	if salvar_fichas and not teste():
 		var cfg := ConfigFile.new()
 		cfg.set_value("fichas", "total", fichas)
 		cfg.set_value("fichas", "recorde", fichas_recorde)
@@ -143,7 +146,10 @@ const FACE_SIZE := 256
 ## Rosto desenhado pelo jogador (ou um rosto padrão se nunca desenhou).
 ## Seu visual como chave de rede: "bicho" ou "bicho#chapéu".
 func look_key() -> String:
-	return character + ("#" + hat if hat != "" else "")
+	var v := visual.duplicate()
+	v["id"] = character
+	v["hat"] = hat
+	return Chars.key_of(v)
 
 
 func load_face() -> Image:
@@ -155,6 +161,8 @@ func load_face() -> Image:
 
 
 func save_face(img: Image) -> void:
+	if teste():
+		return
 	img.save_png(FACE_PATH)
 	changed.emit()
 
@@ -180,6 +188,21 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	for spec in [["Bebado", "Voice"], ["BebadoSFX", "SFX"]]:   # voz enrolada de quem bebeu demais
+		AudioServer.add_bus()
+		var bi := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, spec[0])
+		AudioServer.set_bus_send(bi, spec[1])
+		var ps := AudioEffectPitchShift.new()
+		ps.pitch_scale = 0.84
+		AudioServer.add_bus_effect(bi, ps)
+		var ch := AudioEffectChorus.new()   # tom subindo e descendo, como fala arrastada
+		ch.wet = 0.6
+		ch.dry = 0.7
+		for v in 2:
+			ch.set_voice_rate_hz(v, 0.7 + v * 0.4)
+			ch.set_voice_depth_ms(v, 6.0)
+		AudioServer.add_bus_effect(bi, ch)
 	load_settings()
 	_fake_voice = "--fake-voice" in OS.get_cmdline_user_args()
 	_setup_mic()
@@ -226,6 +249,8 @@ func load_settings() -> void:
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
 	character = str(cfg.get_value("player", "character", character))
 	hat = str(cfg.get_value("player", "hat", hat))
+	visual = cfg.get_value("player", "visual", visual)
+	bonecos_classicos = bool(cfg.get_value("player", "bonecos_classicos", bonecos_classicos))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
 	wins = cfg.get_value("club", "wins", wins)
 	trophies = cfg.get_value("club", "trophies", trophies)
@@ -237,7 +262,15 @@ func load_settings() -> void:
 	player_muted = cfg.get_value("audio", "player_muted", player_muted)
 
 
+## Foto ou teste automático: nunca mexe nas configurações, no rosto nem nas fichas de quem joga.
+static func teste() -> bool:
+	var a := OS.get_cmdline_user_args()
+	return a.has("--shot") or a.has("--teste") or "res://tests" in " ".join(OS.get_cmdline_args())
+
+
 func save_settings() -> void:
+	if teste():
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "music", music_volume)
@@ -260,6 +293,8 @@ func save_settings() -> void:
 	cfg.set_value("game", "palavroes", palavroes)
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "hat", hat)
+	cfg.set_value("player", "visual", visual)
+	cfg.set_value("player", "bonecos_classicos", bonecos_classicos)
 	cfg.set_value("game", "felt_color", felt_color)
 	cfg.set_value("club", "wins", wins)
 	cfg.set_value("club", "trophies", trophies)
@@ -376,7 +411,22 @@ func _set_mic_on(on: bool) -> void:
 		mic_level = 0.0
 
 
+## Textos que flutuam (nomes, balões): do tamanho feito quando estão longe, menores bem na frente da câmera.
+func _rotulos() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for l: Label3D in get_tree().get_nodes_in_group("rotulo"):
+		if not l.has_meta("px"):
+			l.set_meta("px", l.pixel_size)
+		var perto := clampf(cam.global_position.distance_to(l.global_position) / 2.6, 0.2, 1.0)
+		var quer: float = float(l.get_meta("px")) * perto
+		if absf(l.pixel_size - quer) > quer * 0.02:
+			l.pixel_size = quer
+
+
 func _process(delta: float) -> void:
+	_rotulos()
 	if _fake_voice:
 		_fake_voice_tick(delta)
 		return

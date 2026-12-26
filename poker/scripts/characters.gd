@@ -22,7 +22,7 @@ const LIST := [
 			"shock": ["Oxente! Que menino ousado!", "Eita, mainha do céu!"],
 			"taunt": ["Cuidado, apressadinho, visse?", "Quem corre cansa, cabra."],
 			"idle": ["Alguém quer um bolo de rolo?", "Esse feltro precisa de um crochê, visse?"],
-			"tiro": ["Oxente! Quem atirou na vó?!", "Valha-me! Tô preta que nem panela de barro!"],
+			"tiro": ["Oxente! Quem atirou na vó?!", "Valha-me! Tô torrada que nem panela de barro!"],
 			"xingo": ["Fela da puta, viu!", "Eita porra, cabra safado!", "Vá pra baixa da égua, abestado!", "Arrombado! Num se atira na vó não!"],
 		},
 	},
@@ -44,7 +44,7 @@ const LIST := [
 			"shock": ["Orra, meu!", "Caraca, mano, que fita é essa?!"],
 			"taunt": ["Isso aí é blefe, mano, eu sinto o cheiro!", "Vai com calma, truta."],
 			"idle": ["Alguém viu minha coxinha?", "Mó fome, meu. Rola um pastel de feira?"],
-			"tiro": ["Orra, meu! Quem atirou?!", "Mano, fiquei preto que nem asfalto da Marginal!"],
+			"tiro": ["Orra, meu! Quem atirou?!", "Mano, fiquei tostado que nem pneu na Marginal!"],
 			"xingo": ["Puta que pariu, meu!", "Vai se foder, mano!", "Caralho, meu, que vacilo!", "Filho da puta, tá tirando, truta?"],
 		},
 	},
@@ -66,7 +66,7 @@ const LIST := [
 			"shock": ["Credo! Que jogada irracional!", "Hu?! Fascinante, daí!"],
 			"taunt": ["Tua aposta é estatisticamente duvidosa, piá.", "Já calculei você."],
 			"idle": ["Sabiam que existem 2.598.960 mãos de cinco cartas?", "Alguém quer um pão com vina? Daí eu anoto."],
-			"tiro": ["Credo! Projétil de pólvora, trajetória perfeita!", "Hu! Fiquei preto, isso não estava no modelo!"],
+			"tiro": ["Credo! Projétil de pólvora, trajetória perfeita!", "Hu! Fiquei chamuscado, isso não estava no modelo!"],
 			"xingo": ["Puta merda, daí!", "Credo, que porra é essa?", "Caralho, piá, errei a conta!"],
 		},
 	},
@@ -88,7 +88,7 @@ const LIST := [
 			"shock": ["Nó! Que coragem, sô!", "Uai?! Quê que é isso, gente?"],
 			"taunt": ["Eu pago qualquer trem, viu, sô?", "Pode aumentar, uai, que eu vou junto!"],
 			"idle": ["Que saudade do meu cavalo, sô.", "Alguém tem um ossinho? Ou um queijim?"],
-			"tiro": ["Uai! Quem atirou em mim, sô?!", "Nossinhora! Fiquei preto igual fundo de panela!"],
+			"tiro": ["Uai! Quem atirou em mim, sô?!", "Nossinhora! Fiquei tostado igual pão de queijo esquecido!"],
 			"xingo": ["Ô trem do capeta, porra!", "Puta merda, sô!", "Ah, vai cagar no mato, uai!", "Caralho, sô, que trem é esse?!"],
 		},
 	},
@@ -110,7 +110,7 @@ const LIST := [
 			"shock": ["Ó-lhó-lhó-lhó! Que energia caótica!", "Miau?! Ixtepô!"],
 			"taunt": ["Vejo um blefe no teu futuro, querido.", "Teu destino é desistir, tás?"],
 			"idle": ["Queres que eu leia tua mão?", "Sinto um flush chegando, ó-lhó-lhó."],
-			"tiro": ["FFFSSS! Tás tolo?! Meu pelo!", "Ó-lhó-lhó! Fiquei preta... até que combina."],
+			"tiro": ["FFFSSS! Tás tolo?! Meu pelo!", "Ó-lhó-lhó! Fiquei chamuscada... até que combina."],
 			"xingo": ["Ixtepô, porra!", "Tás tolo, filho da puta?!", "Vai pra merda, ó-lhó-lhó!"],
 		},
 	},
@@ -154,7 +154,7 @@ const LIST := [
 			"shock": ["Bah! Quem me acordou, tchê?!", "Barbaridade! Caí da cadeira!"],
 			"taunt": ["Joga logo, guri, tô com sono.", "Calma, tchê, ninguém tem pressa."],
 			"idle": ["Alguém passa o chimarrão?", "Zzz... hã? Bah, minha vez?"],
-			"tiro": ["Bah, tchê! Quem atirou?!", "Barbaridade! Fiquei preto que nem carvão de churrasco!"],
+			"tiro": ["Bah, tchê! Quem atirou?!", "Barbaridade! Fiquei tostado que nem costela de churrasco!"],
 			"xingo": ["Bah, que merda, tchê!", "Puta que pariu, guri!", "Mas bah, vai à merda!", "Caralho, tchê, que tri azar!"],
 		},
 	},
@@ -176,7 +176,7 @@ const LIST := [
 			"shock": ["Caraca, que isso, rapaz!", "Sinistro, mermão!"],
 			"taunt": ["Blefe? Sinto de longe, parceiro.", "Tá tremendo, mermão?"],
 			"idle": ["Alguém tem fogo, parceiro?", "Esse lugar tem um jazz maneiro."],
-			"tiro": ["Caraca, mermão! Quem atirou?!", "Sinistro! Fiquei mais preto que meu fedora!"],
+			"tiro": ["Caraca, mermão! Quem atirou?!", "Sinistro! Fiquei mais chamuscado que meu fedora!"],
 			"xingo": ["Porra, mermão!", "Caralho, que parada sinistra!", "Vai tomar no cu, parceiro!", "Puta merda, amassou meu fedora!"],
 		},
 	},
@@ -198,8 +198,184 @@ const LIST := [
 			"shock": ["Croac?! Que remix é esse, boy?!", "Oxe, parou a música!"],
 			"taunt": ["Tá fora do ritmo, visse?", "Esse blefe desafina, boy."],
 			"idle": ["Alguém pede um brega funk aí?", "Tum tss tum tss... massa."],
-			"tiro": ["Croac! Oxe, boy, quem atirou?!", "Fiquei preto que nem vinil, visse!"],
+			"tiro": ["Croac! Oxe, boy, quem atirou?!", "Fiquei torrado que nem amendoim, visse!"],
 			"xingo": ["Oxe, porra!", "Fela da puta, boy!", "Caralho, visse, arranhou tudo!"],
+		},
+	},
+	{
+		"id": "porco", "name": "Barão Toicinho", "species": "pig", "classico": false,
+		"skin": Color(1.0, 0.66, 0.7), "shirt": Color(0.2, 0.16, 0.3),
+		"pitch": 1.05, "item": "a cartola de seda",
+		"style": {"skill": 0.5, "tight": 0.0, "aggr": 0.55, "bluff": 0.35, "loose": 0.1},
+		"lines": {
+			"greet": ["Boa noite, plebe! O Barão chegou, uai!", "Nu! Que mesa mais simples. Sento assim mesmo."],
+			"check": ["Passo, com elegância.", "Um nobre não tem pressa, sô."],
+			"call": ["Pago. Põe na conta do castelo.", "Acompanho, é troco de pão de queijo."],
+			"raise": ["Aumento! Isso pra mim é trocado!", "Sobe! O Barão num anda de carroça!"],
+			"allin": ["TUDO! Aposto até o chiqueiro!", "Vai o castelo, a cartola e o monóculo!"],
+			"fold": ["Retiro-me. Tenho um baile.", "Nu, que carta mais sem berço."],
+			"win": ["Óinc! Digo... magnífico!", "O sangue azul venceu, uai!"],
+			"lose": ["Óinc! Isso é um ultraje!", "Meu mordomo vai saber disso!"],
+			"bust": ["Minha cartola! Voltei pro chiqueiro, uai!"],
+			"shock": ["Óinc! Meu monóculo caiu!", "Nu! Que falta de modos!"],
+			"taunt": ["Vossa senhoria tem ficha pra isso?", "Cheiro de blefe... ou sou eu?"],
+			"idle": ["O bufê já abriu? Pergunto por um amigo.", "Alguém viu meu mordomo? Eu nunca tive um."],
+			"tiro": ["Óinc! Quase virei torresmo!", "Ultraje! Estou no ponto de pururuca!"],
+			"xingo": ["Porra, que ultraje!", "Vá à merda, plebeu!", "Puta que pariu, minha cartola!"],
+		},
+	},
+	{
+		"id": "galinha", "name": "Dona Cocota", "species": "chicken", "classico": false,
+		"skin": Color(0.98, 0.96, 0.92), "shirt": Color(0.95, 0.45, 0.25),
+		"pitch": 1.6, "item": "o ninho de estimação",
+		"style": {"skill": 0.4, "tight": 0.18, "aggr": 0.25, "bluff": 0.05, "loose": -0.05},
+		"lines": {
+			"greet": ["Cocó! Valha, já começou? Tô atrasada?", "Vixe, quanta gente! Tô nervosa, macho!"],
+			"check": ["Passo! Passo! Cocó!", "Deixa eu respirar, macho."],
+			"call": ["Pago! Ai, meu coração!", "Vou, mas vou tremendo!"],
+			"raise": ["Aumento! Valha, o que foi que eu fiz?!", "Subi! Cocoricó!"],
+			"allin": ["TUDO! Botei todos os ovos na mesma cesta!", "Vai até a granja, macho!"],
+			"fold": ["Fugi! Cocó!", "Arre égua, tenho amor às penas."],
+			"win": ["Cocoricóóó! Ganhei, macho!", "Valha! Botei um ovo de alegria!"],
+			"lose": ["Cocó... vou chocar essa mágoa.", "Arre égua, me depenaram!"],
+			"bust": ["Meu ninho! Fui depenada, macho!"],
+			"shock": ["COCÓ! Que susto da gota!", "Vixe, soltei uma pena!"],
+			"taunt": ["Tá com medo? Eu tô, e nem é minha vez!", "Cê tá choco, é, macho?"],
+			"idle": ["Alguém contou meus ovos hoje?", "Por que eu atravessei a rua? Num lembro."],
+			"tiro": ["COCÓ! Virei galinha à passarinho!", "Valha! Tô assada!"],
+			"xingo": ["Porra, macho, meu ovo!", "Arre égua, caralho!", "Vá se lascar, seu fela da puta!"],
+		},
+	},
+	{
+		"id": "jacare", "name": "Valdir Jacaré", "species": "gator", "classico": false,
+		"skin": Color(0.2, 0.52, 0.25), "shirt": Color(0.95, 0.85, 0.55),
+		"pitch": 0.62, "item": "a bota de couro sintético",
+		"style": {"skill": 0.65, "tight": 0.05, "aggr": 0.65, "bluff": 0.12, "loose": 0.05},
+		"lines": {
+			"greet": ["Vôte! Cheguei do Pantanal agorinha.", "Ocês têm medo de jacaré? Bom."],
+			"check": ["Tô só de tocaia, moço.", "Passo. Olho fora d'água, só olhando."],
+			"call": ["Pago. Boca aberta não paga ficha.", "Vou junto, moço."],
+			"raise": ["Aumento! Mordi, não largo!", "Sobe a água do rio aí, moço!"],
+			"allin": ["TUDO! É o bote do jacaré!", "Vai o Pantanal inteiro, vôte!"],
+			"fold": ["Mergulhei. Fui.", "Vou tomar um sol na beirada."],
+			"win": ["Nhac! Engoli o pote inteiro!", "Vôte, que delícia de ficha!"],
+			"lose": ["Chorei. É lágrima de jacaré, mas chorei.", "Vôte! Me passaram a perna curta!"],
+			"bust": ["Minha bota! E é sintética, tá? Tenho princípio!"],
+			"shock": ["Vôte! Que é isso, moço?!", "Até meus dentes tremeram!"],
+			"taunt": ["Nadar com jacaré tem preço, moço.", "Tô sentindo cheiro de blefe na água."],
+			"idle": ["Sentei nessa cadeira... num é couro, né?", "Quem tem braço curto num paga conta."],
+			"tiro": ["Vôte! Quer fazer bolsa de mim?!", "Fiquei torrado que nem mato na seca!"],
+			"xingo": ["Vôte, porra!", "Caralho, moço!", "Vai tomar no cu, bicho de duas pernas!"],
+		},
+	},
+	{
+		"id": "capivara", "name": "Mestre Capi", "species": "capybara", "classico": false,
+		"skin": Color(0.66, 0.44, 0.26), "shirt": Color(0.55, 0.8, 0.75),
+		"pitch": 0.78, "item": "a laranja sagrada",
+		"style": {"skill": 0.8, "tight": 0.1, "aggr": 0.15, "bluff": 0.02, "loose": 0.0},
+		"lines": {
+			"greet": ["Paz, véi. Só entrei pela água quente.", "Respira. É só ficha, véi."],
+			"check": ["Passo. Tudo passa.", "Deixa a carta fluir, véi."],
+			"call": ["Pago. Sem apego.", "Vou junto. Eu vou junto com todo mundo."],
+			"raise": ["Aumento, em paz.", "Subi. Sem maldade, véi."],
+			"allin": ["Tudo. O universo provê.", "All-in. Tô suave."],
+			"fold": ["Largo. Largar é viver.", "Soltei. Que alívio, véi."],
+			"win": ["Que bom. Ou não. Tanto faz.", "A laranja sabia."],
+			"lose": ["Perdi. E a água continua quentinha.", "Tudo certo, véi. Tudo certo."],
+			"bust": ["Fiquei sem nada. Enfim, livre."],
+			"shock": ["...Uau.", "Pisquei. Foi muito forte isso."],
+			"taunt": ["Tua pressa te entrega, véi.", "Respira, tu tá blefando."],
+			"idle": ["Cabe mais um aqui? Sempre cabe.", "Já sentou do lado de um jacaré? Gente boa."],
+			"tiro": ["Ai. Mas eu perdoo.", "Virei carvão. Aceito."],
+			"xingo": ["Porra... desculpa. Respira.", "Caralho, véi, perdi a paz!", "Puta merda. Pronto, passou."],
+		},
+	},
+	{
+		"id": "caramelo", "name": "Caramelo", "species": "dog", "classico": false,
+		"skin": Color(0.88, 0.58, 0.26), "shirt": Color(0.98, 0.85, 0.2),
+		"pitch": 1.2, "item": "o osso enterrado",
+		"style": {"skill": 0.2, "tight": -0.2, "aggr": 0.5, "bluff": 0.02, "loose": 0.3},
+		"lines": {
+			"greet": ["AU! Oi! Oi! Oi! Cês têm comida?", "Moço! Moça! Me adota!"],
+			"check": ["Passo! Au!", "Isso é de comer?"],
+			"call": ["PAGO! Não sei o quê, mas pago!", "Eu vou! Eu vou! Eu vou!"],
+			"raise": ["Mais! Mais! Joga mais!", "Aumento! Meu rabo decidiu!"],
+			"allin": ["TUDO! AU AU AU!", "Vai o osso, a bola e a rua inteira!"],
+			"fold": ["Larguei. Vi um carteiro.", "Fui... ó, um pombo!"],
+			"win": ["GANHEI! Ganhei o quê? GANHEI!", "AU! Bom menino! Sou eu!"],
+			"lose": ["Caim caim caim...", "Perdi? Mas eu fui um bom menino..."],
+			"bust": ["Meu osso! Eu nem lembro onde enterrei!"],
+			"shock": ["AU?! Foi trovão?!", "Que foi isso?! Que foi isso?!"],
+			"taunt": ["Tô sentindo seu cheiro... é medo e coxinha.", "Eu mordo, hein! Mentira, eu lambo."],
+			"idle": ["Alguém falou em passear?", "Eu era pra estar na nota de duzentos, sabia?"],
+			"tiro": ["CAIM! Virei cachorro-quente!", "AU! Não foi eu que fiz xixi!"],
+			"xingo": ["Porra! Au!", "Caralho, um gato!", "Vai pra puta que pariu, carteiro!"],
+		},
+	},
+	{
+		"id": "burro", "name": "Doutor Jumêncio", "species": "donkey", "classico": false,
+		"skin": Color(0.56, 0.54, 0.6), "shirt": Color(0.3, 0.45, 0.35),
+		"pitch": 0.9, "item": "o diploma por correspondência",
+		"style": {"skill": 0.12, "tight": -0.1, "aggr": 0.6, "bluff": 0.2, "loose": 0.2},
+		"lines": {
+			"greet": ["Boa noite. Doutor Jumêncio, formado em tudo.", "Óia, eu li um livro uma vez. Tinha figura."],
+			"check": ["Passo, cientificamente.", "Um gênio espera, homi."],
+			"call": ["Pago. Dois mais dois dá flush.", "A lógica manda pagar. Acho."],
+			"raise": ["Aumento! É matemática, homi, num adianta discutir!", "Subo ao quadrado! Ou ao triângulo!"],
+			"allin": ["TUDO! Meu diploma garante!", "All-in! Cem por cento de chance de cinquenta!"],
+			"fold": ["Desisto por excesso de inteligência.", "Larguei. Era carta de letra miúda."],
+			"win": ["Ió! Ió! O gênio venceu!", "Eu num disse? Eu disse? Num lembro!"],
+			"lose": ["Ió... o baralho é que é burro.", "Vou processar a matemática!"],
+			"bust": ["Meu diploma! Custou três prestações, homi!"],
+			"shock": ["Ió?! Isso num tava na apostila!", "Oxe, buguei!"],
+			"taunt": ["Tu blefa mal. Falo como doutor.", "Eu sei tua carta. É de papel."],
+			"idle": ["Sabia que a Terra é redonda? De lado.", "Quem me chamou de burro? É Doutor Burro!"],
+			"tiro": ["Ió! Meu diploma pegou fogo!", "Fiquei tostado! Agora sou doutor em carvão!"],
+			"xingo": ["Porra, homi, sou doutor!", "Caralho, errei a tabuada!", "Vá pra casa do cacete, seu analfabeto!"],
+		},
+	},
+	{
+		"id": "preguica", "name": "Lindalva Preguiça", "species": "sloth", "classico": false,
+		"skin": Color(0.6, 0.5, 0.38), "shirt": Color(0.65, 0.8, 0.55),
+		"pitch": 0.85, "item": "a rede de dormir",
+		"style": {"skill": 0.6, "tight": 0.15, "aggr": 0.1, "bluff": 0.08, "loose": -0.05},
+		"lines": {
+			"greet": ["Oi... maninho... acabei de chegar... de ontem.", "Eu saí de casa... na terça."],
+			"check": ["Passo... devagar...", "Calma... tô lendo a primeira carta."],
+			"call": ["Pago... quando der.", "Vou... já, já..."],
+			"raise": ["Aumento... ufa... cansei.", "Sobe... um pouquinho... maninho."],
+			"allin": ["Tudo... pra não ter que jogar de novo.", "All... espera... in."],
+			"fold": ["Larguei... meu braço dormiu.", "Desisto... pesa muito."],
+			"win": ["Eba... comemoro amanhã.", "Ganhei? Que dia é hoje, maninho?"],
+			"lose": ["Perdi... quando eu entender eu choro.", "Ah... não... que... pena."],
+			"bust": ["Minha rede... e agora... onde eu durmo?"],
+			"shock": ["Ai... que susto... de meia hora atrás.", "Égua... foi... rápido... demais."],
+			"taunt": ["Tu é muito apressado... maninho.", "Eu espero... eu tenho o dia todo."],
+			"idle": ["Pisquei... e perdi três rodadas.", "Será que eu deixei o fogão ligado... em março?"],
+			"tiro": ["Ai... doeu... daqui a pouco.", "Quem... atirou... semana... passada?"],
+			"xingo": ["Por... ra...", "Vai... à... merda... depois.", "Que... caralho... maninho."],
+		},
+	},
+	{
+		"id": "tucano", "name": "Comandante Bicudo", "species": "toucan", "classico": false,
+		"skin": Color(0.1, 0.1, 0.14), "shirt": Color(0.96, 0.96, 0.96),
+		"pitch": 1.3, "item": "o quepe de piloto",
+		"style": {"skill": 0.55, "tight": -0.02, "aggr": 0.6, "bluff": 0.28, "loose": 0.03},
+		"lines": {
+			"greet": ["Égua, mano! Aqui quem fala é o comandante!", "Senhores passageiros, apertem as fichas!"],
+			"check": ["Passo. Tráfego na pista.", "Mantendo altitude, mano."],
+			"call": ["Pago. Autorizado o pouso.", "Câmbio, tô dentro!"],
+			"raise": ["Aumento! Subindo pra dez mil pés!", "Turbulência à frente, mano! Subi!"],
+			"allin": ["TUDO! Decolagem sem combustível!", "Mayday nada! É all-in, pai d'égua!"],
+			"fold": ["Ejetar! Ejetar!", "Voo cancelado, mano."],
+			"win": ["Pai d'égua! Pouso perfeito!", "Obrigado por voarem com o Bicudo!"],
+			"lose": ["Égua! Perdemos o motor dois!", "Caixa-preta, registra: fui roubado!"],
+			"bust": ["Meu quepe! Caí de bico, mano!"],
+			"shock": ["Égua! Turbulência!", "Mayday! Mayday!"],
+			"taunt": ["Meu bico sente blefe de longe, mano.", "Tu voa em baixa altitude, hein?"],
+			"idle": ["Servem açaí com peixe nesse voo?", "Bico grande? É de família, mano."],
+			"tiro": ["Égua! Fogo no motor!", "Mayday! Tostaram minhas penas!"],
+			"xingo": ["Égua, porra!", "Caralho, mano, caí!", "Filho da puta, isso é espaço aéreo!"],
 		},
 	},
 ]
@@ -215,37 +391,46 @@ const SWEAR := {
 	"shock": ["Puta que pariu!", "Caralho, que isso?!", "Ah, vai se ferrar!", "Porra, sério?!"],
 	"taunt": ["Vem, seu bosta!", "Chora não, porra!", "Tá com medo, caralho?"],
 	"win": ["Toma, porra!", "Chupa essa, caralho!"],
-	"tiro": ["AI, CARALHO!", "Porra, quem atirou?!", "Puta que pariu, tô todo preto!", "Merda! Isso arde!", "Ei, seu desgraçado!", "Filho da mãe! Minha roupa nova!"],
+	"tiro": ["AI, CARALHO!", "Porra, quem atirou?!", "Puta que pariu, tô todo chamuscado!", "Merda! Isso arde!", "Ei, seu desgraçado!", "Filho da mãe! Minha roupa nova!"],
 }
 ## Versão sem palavrão (quando a opção está desligada).
 const CLEAN := {
-	"tiro": ["AI! Quem foi?!", "Minha nossa, tô todo preto!", "Isso arde!", "Ei! Minha roupa nova!", "Socorro, pólvora!"],
+	"tiro": ["AI! Quem foi?!", "Minha nossa, tô todo chamuscado!", "Isso arde!", "Ei! Minha roupa nova!", "Socorro, pólvora!"],
 }
 
-const HATS := {"": "Sem chapéu", "cartola": "Cartola", "bone": "Boné", "chapeu": "Chapéu", "touca": "Touca", "coroa": "Coroa", "festa": "Chapéu de festa"}
+const Roupas := preload("res://scripts/roupas.gd")
 
 
-## Aceita "id" ou "id#chapeu" (o chapéu escolhido na personalização).
+## Aceita "id" ou "id#chapeu#rosto#pescoco#costas#roupa#estampa#camisa#calca#sapato" (personalização; ver roupas.gd).
 static func by_id(key: String) -> Dictionary:
-	var parts := key.split("#")
+	var parts := key.substr(0, 2200).split("#")
 	var base: Dictionary = HUMAN
 	for c in LIST:
 		if c.id == parts[0]:
 			base = c
 			break
-	if parts.size() > 1 and HATS.has(parts[1]) and parts[1] != "":
-		base = base.duplicate()
-		base["hat"] = parts[1]
+	var dressed := false
+	for i in Roupas.CAMPOS.size():
+		var v := parts[i + 1] if parts.size() > i + 1 else ""
+		if Roupas.valido(Roupas.CAMPOS[i], v):
+			if not dressed:
+				base = base.duplicate()
+				dressed = true
+			base[Roupas.CAMPOS[i]] = v
 	return base
+
+
+## Chave de um visual (dicionário do by_id), sem sobras no fim.
+static func key_of(c: Dictionary) -> String:
+	var out := str(c.get("id", "human"))
+	for campo in Roupas.CAMPOS:
+		out += "#" + str(c.get(campo, ""))
+	return out.rstrip("#")
 
 
 ## Chave limpa e válida (o que vem pela rede passa por aqui).
 static func sanitize(key: String) -> String:
-	var c := by_id(key)
-	var out := str(c.get("id", "human"))
-	if c.has("hat"):
-		out += "#" + str(c.hat)
-	return out
+	return key_of(by_id(key))
 
 
 static func line(id: String, event: String) -> String:
@@ -253,19 +438,56 @@ static func line(id: String, event: String) -> String:
 	var dirty: bool = st == null or st.palavroes
 	var c := by_id(id)
 	var mine: Dictionary = c.get("lines", {})
+	var quem := str(c.id)
 	# Cada bicho tem o sotaque da sua região (Bento é mineiro, Vó Cida nordestina, Jonento
 	# gaúcho, Juca paulista, Jubisco carioca...), com o palavrão do lugar em "xingo".
 	if event == "tiro":
 		if dirty and mine.has("xingo") and randf() < 0.5:
-			return (mine.xingo as Array).pick_random()
-		if mine.has("tiro") and randf() < 0.7:
-			return (mine.tiro as Array).pick_random()
-		return ((SWEAR if dirty else CLEAN).tiro as Array).pick_random()
-	if dirty and event in ["lose", "bust", "shock", "taunt", "win"] and randf() < 0.4:   # boca-suja de vez em quando
+			return _nova(quem, mine.xingo)
+		if mine.has("tiro") and randf() < 0.6:
+			return _nova(quem, mine.tiro)
+		return _nova(quem, geral(quem, "tiro", dirty))
+	if dirty and event in ["lose", "bust", "shock", "taunt", "win"] and randf() < 0.35:   # boca-suja de vez em quando
 		if event != "win" and mine.has("xingo") and randf() < 0.7:
-			return (mine.xingo as Array).pick_random()
-		return (SWEAR[event] as Array).pick_random()
-	if not mine.has(event):
+			return _nova(quem, mine.xingo)
+		return _nova(quem, geral(quem, event, true))
+	return _nova(quem, Falas.do_bicho(quem, mine, event))
+
+
+const Falas := preload("res://scripts/falas.gd")
+static var _ditas := {}   # as últimas falas de cada bicho: não repete logo em seguida
+
+
+## Palavrões (ou a versão limpa) que este bicho usa nesta situação.
+static func geral(id: String, event: String, dirty: bool) -> Array:
+	return Falas.parte(id, ((SWEAR if dirty else CLEAN).get(event, []) as Array) + ((Falas.PALAVRAO if dirty else Falas.LIMPO).get(event, []) as Array))
+
+
+## Sorteia uma fala que o bicho não disse há pouco.
+static func _nova(id: String, opts: Array) -> String:
+	if opts.is_empty():
 		return ""
-	var opts: Array = mine[event]
-	return opts[randi() % opts.size()]
+	var ja: Array = _ditas.get_or_add(id, [])
+	var livres := opts.filter(func(l): return l not in ja)
+	var l: String = (livres if not livres.is_empty() else opts).pick_random()
+	ja.append(l)
+	if ja.size() > 14:
+		ja.pop_front()
+	return l
+
+
+## Tudo o que cada bicho pode dizer (para gravar as vozes): {id: [falas]}.
+static func todas() -> Dictionary:
+	var npc := load("res://scripts/lobby_npc.gd")
+	var out := {}
+	for c in LIST:
+		var l: Array = []
+		for ev in c.lines:
+			l.append_array(Falas.do_bicho(c.id, c.lines, ev))
+		for ev in SWEAR:
+			l.append_array(geral(c.id, ev, true))
+		l.append_array(geral(c.id, "tiro", false))
+		for lista in [npc.CHAT_LINES + Falas.CONVERSA, npc.SEAT_LINES + Falas.CADEIRA, npc.BAR_LINES + Falas.BAR, npc.BEBADO_LINES + Falas.BEBADO]:
+			l.append_array(Falas.parte(c.id, lista))
+		out[c.id] = l
+	return out

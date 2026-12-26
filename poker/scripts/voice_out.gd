@@ -42,6 +42,13 @@ func push(data: PackedByteArray, volume: float) -> void:
 		pb.push_frame(Vector2(s, s))
 
 
+## Voz enrolada quando a pessoa está bêbada (canal "Bebado": tom mais grave, arrastado e tremido).
+func drunk(on: bool) -> void:
+	var bus := "Bebado" if on else "Voice"
+	if player != null and player.bus != bus:
+		player.bus = bus
+
+
 func talking() -> bool:
 	return Time.get_ticks_msec() / 1000.0 - last_heard < 0.35
 

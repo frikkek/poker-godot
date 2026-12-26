@@ -106,6 +106,28 @@ func run() -> void:
 	t.act(0, "call")
 	check("depois de pagar, vai para o flop", t.street == Table.Street.FLOP)
 
+	print("\nAll-ins curtos somados, sobra e quem não tem o que decidir:")
+	var c := table(4, [1000, 160, 190, 1000])
+	c.start_hand()                     # button 0, SB 1 (160), BB 2 (190), começa o 3
+	c.act(3, "raise", 100)             # aumento de 90
+	c.act(0, "call")
+	c.act(1, "allin")                  # 160: curto (+60)
+	check("um all-in curto sozinho não reabre", not c.players[3].can_raise and not c.players[0].can_raise)
+	c.act(2, "allin")                  # 190: curto (+30), mas os dois somam 90
+	check("dois all-ins curtos que somam um aumento reabrem", c.legal_actions(3).raise)
+	var u := table(2, [1000, 300])
+	u.start_hand()
+	u.act(u.to_act, "allin")
+	u.act(u.to_act, "allin")
+	check("sobra não paga volta e não vira pote", u.hand_over and u.results.size() == 1 and u.results[0].amount == 600 and chips(u) == 1300, str(u.results))
+	var w := table(3, [6, 1000, 5])     # button 0 com 6 fichas; o BB (2) só tem 5
+	w.start_hand()
+	w.act(0, "allin")
+	check("SB ainda decide o que falta pagar", w.hand_over or w.to_act == 1)
+	if not w.hand_over:
+		w.act(1, "call")
+	check("sem adversário com fichas, a mão corre até o fim", w.hand_over and chips(w) == 1011)
+
 	print("\nSide pots e showdown (seções 6 e 8):")
 	t = table(3, [100, 300, 1000])
 	t.start_hand()       # button 0 (100), SB 1 (300), BB 2 (1000)

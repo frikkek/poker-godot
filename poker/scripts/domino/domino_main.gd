@@ -42,6 +42,8 @@ var state := {}               # o que você vê (snapshot)
 var _bots_running := false
 var _next_round_at := 0.0
 var _prev_line := 0
+var _prev_rodada := -1
+var bandeja: PanelContainer   # barra de baixo (só durante a partida)
 var _prev_origin := 0
 
 # --- cena
@@ -50,6 +52,8 @@ var world: Node3D
 var camera: Camera3D
 var head_pivot: Node3D
 var head_yaw := 0.0
+const Olhar := preload("res://scripts/olhar.gd")
+var olhar: Node
 var head_pitch := -0.62
 var orbit: Node3D
 var third_person := false
@@ -117,6 +121,7 @@ func _ready() -> void:
 		tag.visible = v != 0
 		s.add_child(tag)
 		tags[v] = tag
+		tag.add_to_group("rotulo")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
 		s.add_child(vo)
@@ -130,6 +135,7 @@ func _ready() -> void:
 	camera.cull_mask = 0xFFFFF & ~OWN_LAYER
 	head_pivot.add_child(camera)
 	camera.current = true
+	olhar = Olhar.novo(self, camera, head_pitch)
 	orbit = preload("res://scripts/orbit_cam.gd").new()
 	orbit.position = Vector3(0, TABLE_Y, 0)
 	orbit.dist = 2.6
@@ -334,6 +340,10 @@ func _toon(seat: int, kind: String) -> void:
 	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
 	_toon_event(seat, kind, text)
 	Net.broadcast_toon(seat, kind, text)
+	BichoFala.plateia(self, seat, kind, kinds, func(quem: int, r: String):
+		if kinds[quem] == "bot":
+			_toon_event(quem, r, "")
+			Net.broadcast_toon(quem, r, ""))
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -493,6 +503,10 @@ func _draw_tiles() -> void:
 	var line: Array = state.get("line", [])
 	if line.is_empty():
 		_prev_line = 0
+		if not state.get("lobby", true) and int(state.get("round_number", 1)) != _prev_rodada:   # embaralhou de novo
+			_prev_rodada = int(state.get("round_number", 1))
+			sfx.stream = Sfx.domino_shuffle()
+			sfx.play()
 		return
 	var origin: int = state.get("origin", 0)
 	var xfs: Array = []
@@ -613,6 +627,7 @@ func _draw_hands() -> void:
 func _update_hud() -> void:
 	var lobby: bool = state.get("lobby", true)
 	lobby_panel.visible = lobby
+	bandeja.visible = not lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
 	var lines: Array[String] = []
@@ -830,11 +845,18 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 
 func _process(delta: float) -> void:
 	log_label.get_parent().visible = log_label.text != ""   # sem histórico: some o quadradinho vazio
+	olhar.pausado = options.visible
+	head_yaw = olhar.yaw
+	head_pitch = olhar.pitch
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	# os bichos olham para quem está jogando
 	var actor := -1
 	if not state.is_empty() and not state.get("lobby", true) and state.to_act >= 0:
 		actor = order[state.to_act]
+	var rostos := [camera.global_position]
+	for t in toons:
+		if t != null and t.head != null and t != toons[0]:
+			rostos.append(t.head.global_position)
 	for s in SEATS:
 		var v := _v(s)
 		var t: Node3D = toons[v]
@@ -843,11 +865,7 @@ func _process(delta: float) -> void:
 		var target := Vector3(0, TABLE_Y, 0)
 		if actor >= 0 and actor != s:
 			target = seat_nodes[_v(actor)].global_position + Vector3(0, 1.2, 0)
-		var local: Vector3 = seat_nodes[v].to_local(target) - seat_nodes[v].to_local(t.head.global_position)
-		var yaw := clampf(atan2(-local.x, -local.z), -1.3, 1.3)
-		var pitch := clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4)
-		t.head.rotation.y = lerp_angle(t.head.rotation.y, yaw, delta * 6.0)
-		t.head.rotation.x = lerp_angle(t.head.rotation.x, pitch, delta * 6.0)
+		Olhar.vira(t, seat_nodes[v], target, rostos, delta, 6.0)
 	for v in SEATS:
 		var tt: Node3D = toons[v]
 		if tt != null:
@@ -863,7 +881,7 @@ func _toggle_view() -> void:
 	else:
 		camera.current = true
 	if btn_cam != null:
-		btn_cam.text = "🎥 3ª pessoa (V)" if third_person else "👁 1ª pessoa (V)"
+		btn_cam.icon = UITheme.icone("record" if third_person else "eye")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -873,11 +891,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_view()
 	elif third_person and orbit.handle(event):
 		pass
-	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		var k := 0.002 + Settings.mouse_sensitivity * 0.008
-		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
-		head_yaw = clampf(head_yaw - event.relative.x * k, -1.7, 1.7)
-		head_pitch = clampf(head_pitch - dy * k, -1.1, 0.5)
 
 
 # ---------------------------------------------------------------- construção
@@ -996,18 +1009,10 @@ func _build_hud() -> void:
 	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	menu_row.add_theme_constant_override("separation", 6)
 	right.add_child(menu_row)
-	btn_cam = _button("👁 1ª pessoa (V)", Color(0.22, 0.2, 0.24))
-	btn_cam.custom_minimum_size = Vector2(0, 32)
-	btn_cam.pressed.connect(_toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, Q e E, ou o mouse na lateral", _toggle_view)
 	menu_row.add_child(btn_cam)
-	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
-	opt.custom_minimum_size = Vector2(0, 32)
-	opt.pressed.connect(func(): options.visible = not options.visible)
-	var back := _button("Sair", Color(0.22, 0.2, 0.24))
-	back.custom_minimum_size = Vector2(0, 32)
-	back.pressed.connect(_leave)
-	menu_row.add_child(opt)
-	menu_row.add_child(back)
+	menu_row.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
+	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 	var log_panel := PanelContainer.new()
 	log_panel.add_theme_stylebox_override("panel", _panel_box(0.85))
 	log_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -1030,6 +1035,7 @@ func _build_hud() -> void:
 	sb.content_margin_bottom = 10
 	tray.add_theme_stylebox_override("panel", sb)
 	layer.add_child(tray)
+	bandeja = tray
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	tray.add_child(row)

@@ -27,16 +27,65 @@ static func body_font() -> Font:
 	return f
 
 
-## Fonte de títulos: serifada, clássica de cassino.
+## Fonte de títulos: gordinha de desenho animado (Lilita One, licença livre OFL, vai dentro do jogo).
 static func title_font() -> Font:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Times New Roman"])
-	f.font_weight = 700
-	f.font_italic = true
+	var f := FontVariation.new()
+	f.base_font = load("res://assets/fontes/LilitaOne-Regular.ttf")
 	var fb := SystemFont.new()
 	fb.font_names = PackedStringArray(["Segoe UI Symbol"])
 	f.fallbacks = [fb]
 	return f
+
+
+## Ícone (Phosphor, licença MIT: assets/icones).
+static func icone(nome: String) -> Texture2D:
+	return load("res://assets/icones/%s-fill.svg" % nome) if ResourceLoader.exists("res://assets/icones/%s-fill.svg" % nome) else load("res://assets/icones/%s.svg" % nome)
+
+
+## Botão com ícone. cor = fundo (padrão: vermelho do tema).
+static func botao(texto: String, nome: String, cor := BTN, tam := 20) -> Button:
+	var b := Button.new()
+	b.text = texto
+	b.icon = icone(nome)
+	b.add_theme_constant_override("icon_max_width", int(tam * 1.35))
+	b.add_theme_constant_override("h_separation", int(tam * 0.55))
+	b.add_theme_font_size_override("font_size", tam)
+	if cor != BTN:
+		b.add_theme_stylebox_override("normal", _box(cor, cor.darkened(0.45)))
+		b.add_theme_stylebox_override("hover", _box(cor.lightened(0.12), cor.darkened(0.3)))
+		b.add_theme_stylebox_override("pressed", _box(cor.darkened(0.15), cor.darkened(0.5), 10, 10, 1))
+	add_juice(b)
+	return b
+
+
+## Botão só com o ícone (canto da tela); a explicação aparece ao parar o mouse.
+static func botao_icone(nome: String, dica: String, acao: Callable, tam := 36) -> Button:
+	var b := Button.new()
+	b.icon = icone(nome)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(tam, tam)
+	b.tooltip_text = dica
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color(0.08, 0.07, 0.09, 0.72), "hover": Color(0.3, 0.27, 0.33, 0.95), "pressed": Color(0.18, 0.16, 0.2, 0.95)}[st]
+		sb.set_corner_radius_all(9)
+		sb.set_content_margin_all(tam * 0.2)
+		b.add_theme_stylebox_override(st, sb)
+	b.pressed.connect(acao)
+	add_juice(b)
+	return b
+
+
+static func figura(nome: String, tam: int, cor := INK) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = icone(nome)
+	t.custom_minimum_size = Vector2(tam, tam)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.modulate = cor
+	return t
 
 
 static func build() -> Theme:
@@ -58,6 +107,8 @@ static func build() -> Theme:
 	t.set_stylebox("disabled", "Button", _box(Color(0.22, 0.2, 0.22), Color(0.12, 0.11, 0.12)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		t.set_stylebox(st, "CheckBox", StyleBoxEmpty.new())
 	t.set_stylebox("normal", "OptionButton", _box(BLUE, BLUE.darkened(0.45)))
 	t.set_stylebox("hover", "OptionButton", _box(BLUE.lightened(0.12), BLUE.darkened(0.3)))
 	t.set_stylebox("pressed", "OptionButton", _box(BLUE.darkened(0.15), BLUE.darkened(0.5), 10, 10, 1))

@@ -139,7 +139,7 @@ static func pose(name: String, b: float) -> Dictionary:
 			var flap := absf(sin(PI * b * 2.0))
 			hip = Vector3(0, -0.05, 0.02)
 			rot = Vector3(-0.3, 0, 0)
-			hl = Vector3(0.13, 0.25, -0.06)
+			hl = Vector3(0.185, 0.235, -0.07)
 			hr = hl
 			pole = Vector3(1.0, -0.6 + flap * 1.5, 0.25)
 			head = Vector3(0.3 - bounce * 0.35, 0, 0)

@@ -121,7 +121,7 @@ func _ready() -> void:
 	mic_row.add_child(mic)
 
 	_section(box, "Personalização")
-	var face_row := _row(box, "Boneco, chapéu, rosto e cartas")
+	var face_row := _row(box, "Boneco, roupas e cartas")
 	var face_btn := Button.new()
 	face_btn.text = "Abrir personalização"
 	face_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -131,6 +131,9 @@ func _ready() -> void:
 		ed.closed.connect(func(): visible = true)
 		get_parent().add_child(ed))
 	face_row.add_child(face_btn)
+	_choice(box, "Modelo dos personagens", ["Novos (cartoon)", "Clássicos"], 1 if Settings.bonecos_classicos else 0, func(i):
+		Settings.bonecos_classicos = i == 1
+		Settings.look_changed.emit())
 
 	_section(box, "Cartas")
 	_choice(box, "Skin", Settings.CARD_SKINS, Settings.card_skin, func(i): Settings.card_skin = i)

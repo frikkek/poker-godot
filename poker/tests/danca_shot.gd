@@ -21,7 +21,7 @@ func _ready() -> void:
 		for c in 8:
 			var t := Toon.new()
 			t.standing = true
-			t.setup(Chars.by_id(["guaxinim", "gata", "buldogue", "coruja", "raposa", "tartaruga"][r]), 1)
+			t.setup(Chars.by_id(["guaxinim", "gata", "jonento", "coruja", "jubisco", "porco"][r]), 1)
 			add_child(t)
 			t.position = Vector3(c * 1.0 - 3.4, -r * 1.12, 0)
 			t.rotation.y = PI - 0.45

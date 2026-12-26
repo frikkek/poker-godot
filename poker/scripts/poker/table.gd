@@ -47,6 +47,7 @@ func _new_player(name: String, stack: int) -> Dictionary:
 		"in_hand": false,    # recebeu cartas nesta mão
 		"folded": false,
 		"all_in": false,
+		"visto": -1,          # aposta da mesa quando agiu pela última vez na rodada (-1 = ainda não agiu)
 		"bet": 0,            # apostado nesta rodada
 		"total": 0,          # apostado na mão inteira (para os side pots)
 		"acted": false,      # já agiu desde o último aumento
@@ -140,6 +141,7 @@ func start_hand() -> void:
 		p.total = 0
 		p.acted = false
 		p.can_raise = true
+		p.visto = -1
 		p.last_action = ""
 
 	var in_hand := func(p): return p.in_hand
@@ -238,13 +240,14 @@ func act(i: int, action: String, amount := 0) -> String:
 					continue
 				if full:
 					o.can_raise = true
-				elif o.acted:
-					o.can_raise = false   # all-in curto não reabre a aposta para quem já agiu
+				elif int(o.visto) >= 0:   # all-in curto não reabre para quem já agiu... a não ser que vários somem um aumento inteiro
+					o.can_raise = amount - int(o.visto) >= min_raise
 				o.acted = false
 			p.last_action = ("All-in %d" % p.bet) if p.all_in else ("%s %d" % [word, p.bet])
 		_:
 			return "ação desconhecida: %s" % action
 	p.acted = true
+	p.visto = current_bet
 	_log("%s: %s" % [p.name, p.last_action])
 	_advance()
 	return ""
@@ -256,6 +259,7 @@ func _advance() -> void:
 		if _contender(players[j]):
 			alive.append(j)
 	if alive.size() == 1:
+		_devolve_sobra()
 		# todos os outros desistiram: o último leva tudo, sem mostrar cartas
 		var w: int = alive[0]
 		var amount := pot_total()
@@ -275,6 +279,15 @@ func _needs_action(p: Dictionary) -> bool:
 
 
 func _round_complete() -> bool:
+	# só um ainda pode apostar e já cobriu os all-ins: não há o que perguntar
+	var ativos: Array = players.filter(_can_act)
+	if ativos.size() == 1:
+		var maior := 0
+		for p in players:
+			if p != ativos[0] and _contender(p):
+				maior = maxi(maior, p.bet)
+		if ativos[0].bet >= maior:
+			return true
 	for p in players:
 		if _needs_action(p):
 			return false
@@ -286,6 +299,7 @@ func _next_street() -> void:
 		p.bet = 0
 		p.acted = false
 		p.can_raise = true
+		p.visto = -1
 	current_bet = 0
 	min_raise = big_blind
 	if street == Street.RIVER:
@@ -344,9 +358,27 @@ func build_pots() -> Array:
 	return pots
 
 
+## A parte da maior aposta que ninguém pagou volta para o dono (não é prêmio).
+func _devolve_sobra() -> void:
+	var dono := 0
+	for j in players.size():
+		if players[j].total > players[dono].total:
+			dono = j
+	var segundo := 0
+	for j in players.size():
+		if j != dono:
+			segundo = maxi(segundo, players[j].total)
+	var sobra: int = players[dono].total - segundo
+	if sobra > 0 and _contender(players[dono]):
+		players[dono].total -= sobra
+		players[dono].stack += sobra
+		_log("%s recebeu de volta %d" % [players[dono].name, sobra])
+
+
 func _showdown() -> void:
 	street = Street.SHOWDOWN
 	to_act = -1
+	_devolve_sobra()
 	var values := {}
 	for j in players.size():
 		if _contender(players[j]):

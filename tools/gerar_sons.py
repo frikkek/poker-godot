@@ -115,6 +115,15 @@ for name, files, peak in [("sacar", ["tools_02", "tools_04"], 0.5), ("guardar", 
                           ("bonk", ["pot_01", "pot_02"], 0.8), ("queda", ["slam_02", "slam_05"], 0.7), ("levanta", ["spring_02", "spring_05"], 0.5), ("grito", ["spring_07"], 0.5)]:
     for k, f in enumerate(files):
         save(name, k, load(Z + f)[:int(1.2 * RATE)], peak)
+# --- bar e brinquedos (mesmo pacote)
+for name, files, peak, secs in [("tinido", ["glass_01", "glass_02", "glass_03"], 0.5, 0.8), ("mola", ["spring_01", "spring_03", "spring_06"], 0.6, 1.2),
+                                ("quique", ["wooden_01", "slam_04"], 0.5, 0.35), ("gongo", ["gong_01"], 0.7, 3.0), ("sino", ["bell_01", "bell_03"], 0.5, 2.0),
+                                ("alavanca", ["machine_01"], 0.5, 1.2), ("botao", ["switch_01"], 0.8, 0.5), ("dardo", ["wooden_02"], 0.7, 0.4), ("splash", ["splash_01"], 0.5, 1.0),
+                                ("esquisito", ["weird_01", "weird_02", "weird_05"], 0.45, 1.2)]:
+    for k, f in enumerate(files):
+        save(name, k, cut(load(Z + f), 0, secs, fout=min(0.3, secs / 3)), peak)
+if "--sem-musica" in __import__("sys").argv:
+    raise SystemExit
 # --- músicas da jukebox (dentro do jogo: todo mundo ouve as mesmas)
 MUS = os.path.join(ROOT, "poker", "assets", "musicas")
 os.makedirs(MUS, exist_ok=True)

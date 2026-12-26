@@ -1,8 +1,9 @@
 ## Empacota as posições do salão em poucos bytes (~20 por pessoa, em vez de ~120).
 ## Assim um mundo cheio (12 amigos + bichos) cabe num pacote só e não engasga a conexão.
 ## Quem usa é o net.gd; o resto do jogo continua vendo listas normais.
-## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item]
-## Bicho:   [x, z, giro, passo, emote, falando, y, sentado]
+## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD]  (mãos: Vector3 a partir dos pés, ou null)
+## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, bebendo]
+## Brinquedo: [x, y, z, quatérnio]
 extends RefCounted
 
 const POS := 400.0   # 2,5 mm de precisão, até ±80 m
@@ -36,6 +37,14 @@ static func _write_player(b: StreamPeerBuffer, s: Array) -> void:
 	b.put_u8(1 if bool(s[8]) else 0)
 	_put_str(b, str(s[7]))
 	_put_str(b, str(s[9]))
+	b.put_u8(clampi(roundi((float(s[10]) if s.size() > 10 else 0.0) * 255.0), 0, 255))
+	var hands := [s[11] if s.size() > 11 else null, s[12] if s.size() > 12 else null]
+	b.put_u8((1 if hands[0] != null else 0) | (2 if hands[1] != null else 0))
+	for h in hands:
+		if h != null:
+			_put_pos(b, h.x)
+			_put_pos(b, h.y)
+			_put_pos(b, h.z)
 
 
 static func _read_player(b: StreamPeerBuffer) -> Array:
@@ -49,7 +58,18 @@ static func _read_player(b: StreamPeerBuffer) -> Array:
 	var arms := b.get_u8()
 	var sit := b.get_u8() == 1
 	var emote := _get_str(b)
-	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, _get_str(b)]
+	var item := _get_str(b)
+	if b.get_available_bytes() < 2:
+		return []
+	var drunk := b.get_u8() / 255.0
+	var flags := b.get_u8()
+	var hands := [null, null]
+	for i in 2:
+		if flags & (1 << i):
+			if b.get_available_bytes() < 6:
+				return []
+			hands[i] = Vector3(b.get_16(), b.get_16(), b.get_16()) / POS
+	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, item, drunk, hands[0], hands[1]]
 
 
 static func pack_player(state: Array) -> PackedByteArray:
@@ -80,8 +100,16 @@ static func pack_world(states: Dictionary) -> PackedByteArray:
 		_put_pos(b, float(s[1]))
 		b.put_16(roundi(wrapf(float(s[2]), -PI, PI) * 10000.0))
 		b.put_u8(clampi(roundi(float(s[3]) * 20.0), 0, 255))
-		b.put_u8((1 if bool(s[5]) else 0) | (2 if bool(s[7]) else 0))
+		b.put_u8((1 if bool(s[5]) else 0) | (2 if bool(s[7]) else 0) | (4 if s.size() > 9 and bool(s[9]) else 0))
+		b.put_u8(clampi(roundi((float(s[8]) if s.size() > 8 else 0.0) * 255.0), 0, 255))
 		_put_str(b, str(s[4]))
+	var o: Array = states.get("o", [])
+	b.put_u8(o.size())
+	for t in o:
+		for k in 3:
+			_put_pos(b, float(t[k]))
+		for k in range(3, 7):
+			b.put_8(clampi(roundi(float(t[k]) * 127.0), -127, 127))
 	return b.data_array
 
 
@@ -103,7 +131,7 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 	if b.get_available_bytes() < 1:
 		return {"p": p, "n": n}
 	for _k in b.get_u8():
-		if b.get_available_bytes() < 11:
+		if b.get_available_bytes() < 12:
 			break
 		var x := b.get_16() / POS
 		var y := b.get_16() / POS
@@ -111,5 +139,17 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 		var yaw := b.get_16() / 10000.0
 		var walk := b.get_u8() / 20.0
 		var flags := b.get_u8()
-		n.append([x, z, yaw, walk, _get_str(b), flags & 1 == 1, y, flags & 2 == 2])
-	return {"p": p, "n": n}
+		var drunk := b.get_u8() / 255.0
+		n.append([x, z, yaw, walk, _get_str(b), flags & 1 == 1, y, flags & 2 == 2, drunk, flags & 4 == 4])
+	var o: Array = []
+	if b.get_available_bytes() >= 1:
+		for _k in b.get_u8():
+			if b.get_available_bytes() < 10:
+				break
+			var t: Array = []
+			for k in 3:
+				t.append(b.get_16() / POS)
+			for k in 4:
+				t.append(b.get_8() / 127.0)
+			o.append(t)
+	return {"p": p, "n": n, "o": o}

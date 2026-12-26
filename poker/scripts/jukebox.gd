@@ -424,6 +424,7 @@ func _build() -> void:
 	label.outline_size = 12
 	label.modulate = Color(1, 0.9, 0.6)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.add_to_group("rotulo")
 	add_child(label)
 
 func _exit_tree() -> void:

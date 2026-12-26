@@ -44,6 +44,7 @@ const TABLE_A := 1.4    # meio-comprimento da mesa (eixo X)
 const TABLE_B := 0.8    # meia-largura da mesa (eixo Z)
 const TABLE_Y := 0.76   # altura do feltro
 const CARD_SIZE := Vector3(0.09, 0.004, 0.125)
+const Carta3D := preload("res://scripts/carta3d.gd")
 const DECK_POS := Vector3(0.62, TABLE_Y + 0.02, -0.22)
 const OWN_BODY_LAYER := 2   # seu próprio corpo: a sua câmera não desenha a sua cabeça
 
@@ -102,6 +103,11 @@ var _layer := 1
 # --- você
 var my_seat := 0
 var head_yaw := 0.0
+var _prev_hand := 0
+var _prev_fora := 0
+const BichoFalaMesa := preload("res://scripts/bicho_fala.gd")
+const Olhar := preload("res://scripts/olhar.gd")
+var olhar: Node
 var head_pitch := -0.42
 var _head_send := 0.0
 
@@ -575,6 +581,9 @@ func _v(seat: int) -> int:
 
 
 func _process(delta: float) -> void:
+	olhar.pausado = options.visible
+	head_yaw = olhar.yaw
+	head_pitch = olhar.pitch
 	head_pivots[0].rotation = Vector3(head_pitch, head_yaw, 0)
 	_tick_turn_timer()
 	_update_mouths(delta)
@@ -611,11 +620,24 @@ func _process(delta: float) -> void:
 			var target := Vector3(0, TABLE_Y, 0)
 			if to_act >= 0 and to_act != seat:
 				target = seat_nodes[_v(to_act)].global_position + Vector3(0, 1.2, 0)
+			var dono: Node3D = toons[v] if v < toons.size() and toons[v] != null else null
+			if dono != null and dono.head == pivot:
+				Olhar.vira(dono, seat_nodes[v], target, _rostos(), delta, 6.0)
+				continue
 			var local: Vector3 = seat_nodes[v].to_local(target) - seat_nodes[v].to_local(pivot.global_position)
 			yaw = clamp(atan2(-local.x, -local.z), -1.3, 1.3)
 			pitch = clamp(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4)
 		pivot.rotation.y = lerp_angle(pivot.rotation.y, yaw, delta * 6.0)
 		pivot.rotation.x = lerp_angle(pivot.rotation.x, pitch, delta * 6.0)
+
+
+## Onde estão as cabeças da mesa (a sua é a primeira): para os bichos espiarem uns aos outros.
+func _rostos() -> Array:
+	var r := [camera.global_position]
+	for v in range(1, SEATS):
+		if head_pivots[v] != null and kinds[posmod(v + my_seat, SEATS)] != "empty":
+			r.append(head_pivots[v].global_position)
+	return r
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -648,11 +670,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				if my_turn: raise_slider.value -= raise_slider.step * 2
 	elif third_person and orbit.handle(event):
 		pass
-	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		var k := 0.002 + Settings.mouse_sensitivity * 0.008
-		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
-		head_yaw = clamp(head_yaw - event.relative.x * k, -1.7, 1.7)
-		head_pitch = clamp(head_pitch - dy * k, -1.1, 0.7)
 
 
 # ---------------------------------------------------------------- desenho
@@ -1243,6 +1260,7 @@ func _build_stickman(v: int, s: Node3D) -> void:
 		tag.position = Vector3(0, 1.82, 0) if v in [3, 4, 5] else Vector3(0, 1.05, -0.6)
 		seat_nodes[v].add_child(tag)
 		name_tags[v] = tag
+		tag.add_to_group("rotulo")
 
 
 ## Troca o boneco da posição visual "v" (bicho do clube ou humano). Devolve true se trocou.
@@ -1299,6 +1317,7 @@ func _build_camera() -> void:
 	camera.cull_mask = 0xFFFFF & ~OWN_BODY_LAYER
 	head_pivots[0].add_child(camera)
 	camera.current = true
+	olhar = Olhar.novo(self, camera, head_pitch)
 	orbit = preload("res://scripts/orbit_cam.gd").new()
 	orbit.position = Vector3(0, TABLE_Y, 0)
 	world.add_child(orbit)
@@ -1319,7 +1338,7 @@ func _toggle_view() -> void:
 		orbit.camera.current = true
 	else:
 		camera.current = true
-	btn_cam.text = "🎥 3ª pessoa (V)" if third_person else "👁 1ª pessoa (V)"
+	btn_cam.text = "3ª pessoa (V)" if third_person else "1ª pessoa (V)"
 
 
 func _cam() -> Camera3D:
@@ -1368,7 +1387,7 @@ func _build_hud() -> void:
 	menu_row.add_child(log_btn)
 	var cheat := _small_button("Hands (H)", _toggle_cheat)
 	menu_row.add_child(cheat)
-	btn_cam = _small_button("👁 1ª pessoa (V)", _toggle_view)
+	btn_cam = _small_button("1ª pessoa (V)", _toggle_view)
 	btn_open_room = _small_button("Abrir sala", _open_room)
 	btn_open_room.visible = Net.mode == Net.Mode.SOLO
 	btn_copy_ip = _small_button("Copiar IP", func(): pass)
@@ -1704,27 +1723,12 @@ func _make_card(code: String, face: bool) -> Node3D:
 	var black_skin := skin == CardArt.BLACK_SKIN
 	var root := Node3D.new()
 	var edge := Color(0.05, 0.05, 0.06) if black_skin else Color(0.96, 0.94, 0.9)
-	_box(CARD_SIZE, edge, Vector3.ZERO, root)
 	var back_tex := CardArt.back_texture(skin, Settings.back_color)
 	var face_tex: Texture2D = CardArt.face_texture(skin, code) if face and code != "" else null
-	var quad := QuadMesh.new()
-	quad.size = Vector2(CARD_SIZE.x, CARD_SIZE.z)
-	for side in [1, -1]:
-		var q := MeshInstance3D.new()
-		q.mesh = quad
-		q.rotation_degrees = Vector3(-90 * side, 0, 0)
-		q.position = Vector3(0, side * (CARD_SIZE.y / 2 + 0.0004), 0)
-		var m := StandardMaterial3D.new()
-		m.roughness = 1.0
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		if side == 1 and face_tex != null:
-			m.albedo_texture = face_tex
-		elif side == 1 and face:
-			m.albedo_color = Color(0.07, 0.07, 0.08) if black_skin else Color(0.96, 0.92, 0.82)
-		else:
-			m.albedo_texture = back_tex
-		q.material_override = m
-		root.add_child(q)
+	var mi := Carta3D.nova(Vector2(CARD_SIZE.x, CARD_SIZE.z), face_tex if face else back_tex, back_tex, edge)
+	mi.rotation.x = -PI / 2
+	mi.position.y = 0.002
+	root.add_child(mi)
 	if face and code != "" and face_tex == null:
 		var ink: Color
 		if black_skin:
@@ -1755,8 +1759,18 @@ func _on_state_events() -> void:
 	var bets := 0
 	for p in state.players:
 		bets += int(p.total)
-	if bets > _prev_bets and not state.hand_over:
-		_play("chip")
+	var fora := 0
+	for p in state.players:
+		if p.get("folded", false):
+			fora += 1
+	if state.hand_number != _prev_hand and state.hand_number > 0:
+		_play("shuffle")
+	elif fora > _prev_fora and not state.hand_over:
+		_play("fold")
+	elif bets > _prev_bets and not state.hand_over:
+		_play("chips" if bets - _prev_bets >= 100 else "chip")
+	_prev_hand = state.hand_number
+	_prev_fora = fora
 	_prev_bets = bets if not state.hand_over else 0
 	if state.to_act == my_seat and _prev_to_act != my_seat and not state.hand_over:
 		_play("turn")
@@ -1798,7 +1812,7 @@ func _show_banner() -> void:
 	if i_won:
 		_play("win")
 	else:
-		_play("chip")
+		_play("rake")
 
 
 const CHEAT := [
@@ -2260,6 +2274,10 @@ func _toon(seat: int, kind: String, event: String, chance := 1.0) -> void:
 		return
 	_toon_event(seat, kind, text)
 	Net.broadcast_toon(seat, kind, text)
+	BichoFalaMesa.plateia(self, seat, kind, kinds, func(quem: int, r: String):
+		if kinds[quem] == "bot":
+			_toon_event(quem, r, "")
+			Net.broadcast_toon(quem, r, ""))
 
 
 func _random_bot(except_seat := -1) -> int:

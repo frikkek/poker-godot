@@ -1,0 +1,155 @@
+## Falas extras: mais frases de cada bicho (com o sotaque dele) e papos gerais do salão.
+## Dos papos gerais cada bicho usa só a parte dele: menos repetição e menos áudio gravado.
+extends RefCounted
+
+const EXTRA := {
+	"tartaruga": {
+		"greet": ["Boa noite, meus netinho! Quem vai perder pra vó hoje?", "Cheguei, visse? Saí de casa anteontem."],
+		"call": ["Eu cubro, que nem cubro neto no frio."], "raise": ["Bota mais lenha nesse fogão!", "A vó vai é apertar vocês, visse?"],
+		"fold": ["Largo, que vó sabida num se afoba."], "win": ["Eita, que o cofrinho da vó engordou!", "Vem cá, ficha, vem com vó."],
+		"lose": ["Ô vida aperreada! Isso é jogo de cabra safado.", "Vou contar tudo pra tua mãe, visse?"], "shock": ["Valha-me minha Nossa Senhora!"],
+		"taunt": ["Eu jogava isso antes de tu nascer, menino.", "Tira o cotovelo da mesa e aprende."],
+		"idle": ["No meu tempo ficha era caroço de feijão.", "Alguém me ajuda a ler essa carta? Tá miudinha.", "Vou fazer um cafezinho pra vocês perder acordado."]},
+	"guaxinim": {
+		"greet": ["Salve, salve! Esconde a carteira que eu cheguei!", "Opa, firmeza? Vim só olhar. Mentira."],
+		"call": ["Tô dentro, mano, sem medo."], "raise": ["Taca mais ficha, tá suave!", "Vou subir que nem preço de busão, meu!"],
+		"fold": ["Vazei. Fui no banheiro, já era."], "win": ["Passa pra cá, que o saco tá vazio!", "Tá vendo? Honestidade compensa. Às vezes."],
+		"lose": ["Alguém revira esse lixo que tem carta aí, meu!", "Perdi mais que o Corinthians na Série B, mano!"], "shock": ["Que que é isso, tiozão?!"],
+		"taunt": ["Tua cara tá mais aberta que a Paulista no domingo.", "Relaxa, eu devolvo. Um dia."],
+		"idle": ["Achei um relógio aqui. É de alguém? Não? Então é meu.", "Lata de lixo de rico é outro nível, meu.", "Isso aí no seu bolso é ficha, mano?"]},
+	"coruja": {
+		"greet": ["Atenção, turma. Celular guardado, fichas na mesa.", "Boa noite. Quem fez a lição de casa, piá?"],
+		"call": ["Aceito a hipótese. Pago."], "raise": ["A evidência sugere aumentar, daí.", "Corrijo a aposta de vocês: está baixa."],
+		"fold": ["Reprovado. Largo esta mão."], "win": ["Nota dez para mim, daí.", "A ciência venceu outra vez. Hu-hu."],
+		"lose": ["Impossível! Refaçam a conta!", "Uma anomalia estatística, piá."], "shock": ["Isso contraria a literatura!"],
+		"taunt": ["Você calcula com os dedos, daí?", "Vai cair na prova: por que você perdeu."],
+		"idle": ["Curiosidade: ninguém pediu, mas eu vou explicar.", "Eu durmo de dia. E vocês, qual a desculpa?", "Quem apagou a lousa? Estava tudo lá."]},
+	"buldogue": {
+		"greet": ["Ô de casa! Cheguei, sô!", "Boa noite procês. Trem bão essa mesa, uai."],
+		"call": ["Uai, eu vou nesse trem."], "raise": ["Bota mais um tiquim de ficha aí, sô.", "Agora ocês vão ver o que é mineiro, uai!"],
+		"fold": ["Esse trem tá esquisito. Tô fora."], "win": ["Nó, que trem bão demais da conta!", "Quietim, quietim, e levei tudo."],
+		"lose": ["Nossinhora, que trem custoso!", "Uai, mas cadê minhas ficha?"], "shock": ["Nu! Que isso, sô?!"],
+		"taunt": ["Ocê late mais que morde, sô.", "Tá nervoso? Come um queijo que passa."],
+		"idle": ["Pão de queijo sem café é covardia.", "Lá na roça a gente joga é por galinha.", "Cadê o trem que tava aqui em cima do trem?"]},
+	"gata": {
+		"greet": ["Boa noite, queridos. Os astros já me contaram tudo.", "Ó, cheguei. Podem ficar nervosos, ó."],
+		"call": ["Pago, meu querido. Eu já sabia."], "raise": ["Vênus mandou subir, tás vendo?", "Mais fichas. A lua tá gulosa hoje."],
+		"fold": ["Mercúrio retrógrado. Largo."], "win": ["Estava escrito, ó-lhó-lhó!", "Miau. Paguem a consulta."],
+		"lose": ["As cartas mentiram pra mim, istepô!", "Alguém trocou o meu destino, dás um banho!"], "shock": ["Credo, até meu bigode arrepiou!"],
+		"taunt": ["Vejo no seu futuro... uma carteira vazia.", "Tás tolo? Eu leio até borra de café."],
+		"idle": ["Sua aura tá precisando de um banho, querido.", "Quer que eu leia a sua mão? A do jogo eu já li.", "Tem um espírito nessa mesa. Ele também tá perdendo."]},
+	"ziriguidum": {
+		"greet": ["O rei chegou, meu pai! Toquem o tambor!", "Axé, meu povo! Quem vai beijar a coroa?"],
+		"call": ["O rei cobre, na maciota."], "raise": ["Sobe o som e sobe a aposta, vá!", "Aumento de rei, meu rei!"],
+		"fold": ["O rei descansa. É rede e água de coco."], "win": ["Bota pra lascar! O leão comeu tudo!", "Ê, Bahia! Chora não, bichinho!"],
+		"lose": ["Oxe, traição no meu próprio reino!", "Minha juba caiu toda agora, véi!"], "shock": ["Vixe Maria, meu pai!"],
+		"taunt": ["Tu num aguenta nem um batuque, vá.", "Miado eu já ouvi. Quero ver rugir."],
+		"idle": ["Um acarajé agora... com muita pimenta.", "Quem é rei não corre, dá uma volta no bloco.", "Essa coroa pesa, viu? Mas é só charme."]},
+	"jonento": {
+		"greet": ["Buenas, vivente... já é hora de dormir?", "Bah, me acordaram pra isso, tchê?"],
+		"call": ["Vou junto, tchê. Dá menos trabalho."], "raise": ["Bah, aumenta aí antes que eu durma.", "Tri cansado, mas subo."],
+		"fold": ["Larguei, tchê. O travesseiro me chama."], "win": ["Bah, ganhei dormindo, guri!", "Tri legal. Agora me deixem deitar."],
+		"lose": ["Capaz! Perdi e nem vi, tchê!", "Bah, que pesadelo barbaridade!"], "shock": ["Barbaridade, tchê!"],
+		"taunt": ["Tu me dá um sono, guri.", "Fala baixo que eu tô blefando deitado."],
+		"idle": ["Um mate e uma cama. Não peço mais nada.", "Sonhei que eu ganhava. Aí me acordaram.", "Eu não tô gordo, tchê. Tô de pijama por baixo."]},
+	"jubisco": {
+		"greet": ["Coé, rapaziada! Chegou o brabo!", "Fala, mermão! Bora ficar rico sem trabalhar?"],
+		"call": ["Já é, mermão, tô nessa."], "raise": ["Vou meter o louco, valeu?", "Sobe aí, que o pai tá on!"],
+		"fold": ["Sujou! Tô fora, parceiro."], "win": ["Caraca, moleque! Mó moral!", "Hoje tem churrasco na laje, mermão!"],
+		"lose": ["Pô, mermão, aí tu me quebra!", "Que isso, cara? Tava ganho, pô!"], "shock": ["Caraca, mermão, sinistro!"],
+		"taunt": ["Tu tá de caô, eu tô vendo daqui.", "Ih, alá, o cara tá suando!"],
+		"idle": ["Altas onda hoje, mas eu vim pro carteado.", "Tenho um esquema aí, só preciso das tuas fichas.", "Alguém viu meu guarda-sol? Era alugado."]},
+	"coaxo": {
+		"greet": ["Solta o grave! DJ Coaxo na área, visse?", "Boa noite, Recife! Quer dizer... boa noite, mesa!"],
+		"call": ["Entro no compasso, boy."], "raise": ["Aumenta o volume e a aposta, boy!", "Lá vem o refrão! Subi!"],
+		"fold": ["Desliguei a caixa. Passo."], "win": ["É hit! É hit! Croac!", "Pode pedir bis, boy, que eu ganho de novo!"],
+		"lose": ["Arranhou o disco todinho, visse?", "Oxe, boy, que playlist triste!"], "shock": ["Eita, boy, estourou a caixa!"],
+		"taunt": ["Tá fora do ritmo, visse?", "Teu blefe tá desafinado, boy."],
+		"idle": ["Tum, tis, tum, tis... foi mal, pensei alto.", "Essa mesa tá precisando de um brega funk.", "Engoli uma mosca. Tava com gosto de vitória."]},
+	"porco": {
+		"greet": ["Boa noite, plebe! Digo, amigos.", "Uai, trouxeram só isso de ficha?"],
+		"call": ["Pago. É troco de pinga, uai."], "raise": ["Subo. O brasão da família exige.", "Mais alto, criatura, isso é uma mesa nobre!"],
+		"fold": ["Largo. Não sujo o casco à toa."], "win": ["Oinc! Quer dizer... magnífico!", "Mais uma fazenda pra coleção, uai."],
+		"lose": ["Um ultraje! Chamem meu contador, sô!", "Vou ter que vender um chiqueiro!"], "shock": ["Pela gravata do meu avô!"],
+		"taunt": ["Pobreza pega, viu? Chega mais pra lá.", "Você aposta igual quem pede fiado, uai."],
+		"idle": ["Torresmo? Nesta mesa essa palavra é proibida.", "Meu mordomo joga melhor, e ele é uma porta.", "Lama importada, meu caro. Da Suíça mineira."]},
+	"galinha": {
+		"greet": ["Cocó! Quem mexeu no meu ovo?", "Ô, macho, arreda aí que eu cheguei!"],
+		"call": ["Pago, mas tô de olho, viu?"], "raise": ["Subi! E se reclamar eu bico!", "Bota mais, seus amarelo queimado!"],
+		"fold": ["Vou é ciscar em outro canto."], "win": ["Cocoricó! Botei foi ovo de ouro!", "Arre égua, que eu sou boa demais!"],
+		"lose": ["Me depenaram todinha, macho!", "Égua, vou botar um ovo de raiva!"], "shock": ["Vixe, macho, quase boto um ovo!"],
+		"taunt": ["Tu é frouxo que só pinto molhado, viu?", "Quem canta de galo aqui sou eu!"],
+		"idle": ["Eu nasci antes do ovo. Fui eu que perguntei.", "Alguém falou em canja?! Eu ouvi!", "Meus pinto já joga melhor que vocês."]},
+	"jacare": {
+		"greet": ["Boa. Cheguei sem fazer onda.", "Senta aí. Eu não mordo. Hoje."],
+		"call": ["Pago. No sossego do rio."], "raise": ["Subi. Quem nada, nada. Quem não nada, vira janta.", "Mais. E sem espernear."],
+		"fold": ["Afundei. Volto já."], "win": ["Nhac. Sem mastigar.", "Jacaré parado virou dono do pote."],
+		"lose": ["Vou chorar. E é lágrima de verdade.", "Alguém secou meu rio."], "shock": ["Eita, bateu na água!"],
+		"taunt": ["Você tá na beira, compadre. Eu tô dentro.", "Bolsa de couro? Repete, se for homem."],
+		"idle": ["Tenho oitenta dentes. Um pra cada conselho.", "Lá no Pantanal a gente joga com piranha. Ela trapaceia.", "Tomar sol também é trabalho."]},
+	"capivara": {
+		"greet": ["Namastê, véi. Senta na paz.", "Cheguei boiando, véi."],
+		"call": ["Acompanho, igual folha no lago."], "raise": ["Subo, mas com carinho, véi.", "Mais ficha, menos ego."],
+		"fold": ["Deixo ir. Tudo passa, véi."], "win": ["Veio até mim. Eu só respirei.", "Gratidão, universo. Gratidão, otário."],
+		"lose": ["Perdi ficha, ganhei leveza. Dói, mas é leve.", "Véi... até o zen tem limite."], "shock": ["Eita, véi, abriu meu chacra!"],
+		"taunt": ["Sua mente tá agitada. E suas cartas, ruins.", "Solta esse blefe, véi, ele te prende."],
+		"idle": ["Tem um passarinho na minha cabeça? Deixa ele.", "Água morna resolve noventa por cento da vida.", "Ninguém briga com capivara, véi. Já reparou?"]},
+	"caramelo": {
+		"greet": ["É gente! É gente nova! Au, au!", "Oi! Joga a bolinha! Não? Então joga a carta!"],
+		"call": ["Eu vou! Eu vou! Pra onde a gente vai?"], "raise": ["Sobe! Sobe! Eu subo até no sofá!", "Mais petisco! Digo, mais ficha!"],
+		"fold": ["Larguei! Viu? Eu sei largar!"], "win": ["Eu fui um bom menino! Eu fui! Eu fui!", "Ganhei! Vou enterrar tudo no quintal!"],
+		"lose": ["Cadê a bolinha? Cadê? Cê fingiu que jogou!", "Fiz cara de dó e nem funcionou!"], "shock": ["Trovão?! Foi trovão?!"],
+		"taunt": ["Cheirei sua mão! Tá ruim! Tá muito ruim!", "Eu corro atrás de moto, cê acha que eu tenho medo?"],
+		"idle": ["Quem é o carteiro aqui? Eu não gosto dele!", "Cocei atrás da orelha e esqueci minhas cartas.", "Se cê não vai comer isso, eu como!"]},
+	"burro": {
+		"greet": ["Senhoras e senhores, chegou a inteligência!", "Oxe, trouxe meu diploma. Tá em branco, mas é meu."],
+		"call": ["Pago! Fiz as conta aqui e deu amarelo."], "raise": ["Subo a raiz quadrada de muito!", "Aumento, segundo o filósofo eu mesmo!"],
+		"fold": ["Desisto, mas é por estratégia avançada, homi."], "win": ["Eu falei! Inteligência é de nascença!", "Ganhei! Alguém me explica como?"],
+		"lose": ["Isso num tava no livro!", "Hi-hó! Digo... que lástima acadêmica!"], "shock": ["Eita, bugou meu raciocínio!"],
+		"taunt": ["Ocê é tão burro que eu me sinto em casa.", "Quer que eu desenhe? Eu num sei desenhar."],
+		"idle": ["Dois mais dois é quatro. Às vezes cinco, no verão.", "Eu tenho três doutorado. Achei tudo na feira.", "Sócrates disse: gol!"]},
+	"preguica": {
+		"greet": ["Bom dia... já é noite? Égua...", "Cheguei... maninho... comecem sem mim..."],
+		"call": ["Pago... quando a mão chegar lá..."], "raise": ["Vou... subir... espera... subindo...", "Égua... mais uma ficha... que peso..."],
+		"fold": ["Larguei... deu menos trabalho."], "win": ["Ganhei? Que horas foi isso?", "Oba... me acordem... pra comemorar."],
+		"lose": ["Perdi... mas foi bem devagarinho.", "Ainda tô ficando... triste... pera."], "shock": ["Égua... eu ia me assustar..."],
+		"taunt": ["Você é... muito... esqueci.", "Calma, maninho... correr pra quê?"],
+		"idle": ["Comecei a coçar o nariz ontem.", "Tem musgo no meu braço. É de estimação.", "Vou piscar. Já volto."]},
+	"tucano": {
+		"greet": ["Atenção, tripulação! Embarque imediato na mesa!", "Aqui é o comandante. Previsão de turbulência no seu bolso."],
+		"call": ["Autorizado, mano. Pago."], "raise": ["Trem recolhido! Subindo!", "Mais potência nos motores, mano!"],
+		"fold": ["Arremeti. Pista molhada."], "win": ["Pouso perfeito! Palmas, por favor!", "Égua, mano! Milhas em dobro!"],
+		"lose": ["Mayday! Mayday! Caí no igarapé!", "Perdi o motor direito e metade das fichas!"], "shock": ["Égua, mano, bateu um urubu!"],
+		"taunt": ["Você tá voando baixo, mano.", "Torre pra você: seu blefe tá no radar."],
+		"idle": ["Em caso de derrota, máscaras cairão do teto.", "Eu sei voar, mas avião tem lanchinho.", "Bagagem extraviada? Chama-se perder no poker."]},
+}
+
+## Papo de salão, cadeira, bar e bebedeira: listas grandes, um pedaço para cada bicho.
+const CONVERSA := ["Apostei que eu parava de apostar. Perdi.", "Meu psicólogo mandou eu largar o jogo. Apostei com ele que não.", "Alguém me empresta uma ficha? Devolvo quando eu lembrar.",
+	"Essa máquina caça-níquel piscou pra mim. É hoje.", "O segredo do blefe é acreditar. Eu não acredito em mais nada.", "A roleta parou no meu número. Ontem. Eu não tava aqui.",
+	"Dominó é igual família: sempre tem uma peça que não encaixa.", "Vinte e um é fácil. Difícil é parar no vinte e dois.", "Eu ia embora cedo. Isso foi terça.",
+	"Quem inventou o caiu fora não tinha amigos.", "Ouvi dizer que o dono da casa também tá devendo.", "Se eu ganhar, eu pago todo mundo. Se eu perder, eu nunca disse isso.",
+	"Dança comigo? Prometo só pisar num pé.", "Já viram o buraco da caçapa do meio? Minha dignidade tá lá.", "Tô economizando. Hoje só vou perder metade."]
+const CADEIRA := ["Essa cadeira me entende.", "Não levanto mais nem com guindaste.", "Guarda meu lugar? Eu já tô nele.", "Sentar é o meu esporte.", "Opa, ainda tá quentinha.", "Daqui a pouco eu jogo. Ou durmo."]
+const BAR := ["Me vê o de sempre. O de sempre é o que tiver.", "Um suco pra mim, que eu tô dirigindo a conversa.", "Essa pimenta aí é bebida ou ameaça?", "Garçom, a conta. Mentira, mais um.",
+	"Água? Isso não enferruja a gente?", "Brindo aos meus prejuízos!", "Capricha no colarinho, chefe!"]
+const BEBADO := ["Eu tô ótimo. O salão é que tá balançando.", "Hic! Vocês três são meus melhores amigos. Cadê os outros dois?", "Quem colocou uma parede aqui?", "Vou ligar pra minha ex. Hic! Que número é banana?",
+	"Shhh... o tapete tá dormindo.", "Eu canto melhor assim. Hic! Todo mundo canta.", "Prometo que amanhã eu paro. Hic! Amanhã de outro dia."]
+const PALAVRAO := {"lose": ["Vai tomar banho, baralho desgraçado!", "Puta merda, nem rezando!", "Que caralho de sorte é essa?!"], "win": ["É isso, porra! Aqui é brabo!"], "shock": ["Eita porra!", "Cacete, essa doeu!"],
+	"taunt": ["Tu não ganha nem par ou ímpar, cacete."], "bust": ["Fodeu! Fali!"], "tiro": ["Caralho, meu ouvido!", "Que porra é essa, tá maluco?!"]}
+const LIMPO := {"tiro": ["Tá maluco? Isso aí tem licença?", "Chamem o segurança! Cadê o segurança?"]}
+
+
+## Falas próprias do bicho para a situação: as do cadastro + as extras.
+static func do_bicho(id: String, base: Dictionary, evento: String) -> Array:
+	return (base.get(evento, []) as Array) + ((EXTRA.get(id, {}) as Dictionary).get(evento, []) as Array)
+
+
+## O pedaço da lista geral que é deste bicho (sempre o mesmo; nunca vazio).
+static func parte(id: String, lista: Array) -> Array:
+	var n := absi(hash(id)) % 3
+	var out: Array = []
+	for i in lista.size():
+		if i % 3 == n:
+			out.append(lista[i])
+	return out if not out.is_empty() else [lista[n % lista.size()]]

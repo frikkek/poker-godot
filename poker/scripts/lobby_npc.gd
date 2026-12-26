@@ -36,13 +36,27 @@ const SEAT_LINES := ["Ahh, que cadeira gostosa.", "Daqui eu vejo todo mundo perd
 
 ## Papo do salão: metade com o sotaque do bicho, metade conversa geral.
 func _chat_line() -> String:
+	if toon.bebado > 0.35 and randf() < 0.6:
+		return _papo(BEBADO_LINES + Falas.BEBADO)
 	if randf() < 0.55:
 		var l := Chars.line(look, ["idle", "greet", "taunt", "idle"].pick_random())
 		if l != "":
 			return l
-	return CHAT_LINES.pick_random()
+	return _papo(CHAT_LINES + Falas.CONVERSA)
 
 
+const Falas := preload("res://scripts/falas.gd")
+
+
+func _papo(lista: Array) -> String:
+	var id := str(look).split("#")[0]
+	return Chars._nova(id, Falas.parte(id, lista))
+
+
+const BEBADO_LINES := ["Eu... hic... eu te amo, cara.", "Quem tá girando esse salão?", "Mais uma! Hic! Quer dizer... meia.", "Eu não tô bêbado, o chão é que tá torto.",
+	"Essa garrafa piscou pra mim.", "Garçom, me vê um chão mais firme!", "Hic! Desculpa, foi o tapete.", "Eu consigo andar em linha reta. As duas linhas."]
+const BAR_LINES := ["Desce mais um chope!", "Põe na conta do Jubisco.", "À nossa, que a deles já foi!", "Esse coquetel tem mais abacaxi que álcool.", "Cachaça da Vó Cida? Essa é braba.", "Brinde a quem ainda tem ficha!"]
+const CANECA := 10
 const SPEED := 1.5
 const CHAT_GAP := 0.9            # distância entre os dois na conversa
 
@@ -74,6 +88,9 @@ var net_yaw := 0.0
 var net_walk := 0.0
 var net_emote := ""
 var net_talk := false
+var salao: Node3D                # o lobby.gd (gole, brindes)
+var give_hand := 0.0             # segundos com a mão levantada (toca aqui)
+var _sip_t := 0.0
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -94,15 +111,16 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag = Label3D.new()
 	_tag.text = str(Chars.by_id(look_id).get("name", ""))
 	_tag.font_size = 36
-	_tag.pixel_size = 0.004
+	_tag.pixel_size = 0.0027
 	_tag.outline_size = 8
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.position = Vector3(0, 1.45, 0)
+	_tag.add_to_group("rotulo")
 	add_child(_tag)
 	look = look_id
 	_say = Label3D.new()
 	_say.font_size = 30
-	_say.pixel_size = 0.0035
+	_say.pixel_size = 0.0029
 	_say.outline_size = 10
 	_say.modulate = Color(1, 0.95, 0.8)
 	_say.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -110,6 +128,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_say.position = Vector3(0, 2.0, 0)
 	_say.visible = false
+	_say.add_to_group("rotulo")
 	add_child(_say)
 	_greet_cd = randf_range(0.0, 6.0)
 	_choose_intent()
@@ -130,6 +149,33 @@ func say(text: String, secs: float) -> void:
 	Fala.speak(self, text, float(Chars.by_id(look).get("pitch", 1.0)), secs, look, self)
 
 
+## Caneca de chope na mão (ou guarda).
+func mug(on: bool) -> void:
+	if on == (toon.carry != null):
+		return
+	if on:
+		var g: Node3D = preload("res://scripts/bebida.gd").garrafa(CANECA)
+		add_child(g)
+		g.top_level = true
+		toon.carry = g
+		toon.carry_grip = 0.07
+	else:
+		toon.carry.queue_free()
+		toon.carry = null
+
+
+## Botão vermelho: dança um tempo onde está.
+func party(secs: float) -> void:
+	_leave_seat()
+	mug(false)
+	intent = "acenar"
+	target = global_position
+	_arrived = true
+	face_to = Vector3.INF
+	_stay = secs
+	toon.play_emote(Toon.DANCES.pick_random())
+
+
 func busy() -> bool:
 	return down or intent == "conversa" or intent == "acenar"
 
@@ -140,6 +186,7 @@ func _choose_intent() -> void:
 	if puppet:   # no PC do amigo quem decide é o host (antes ele "reservava" cadeiras para sempre)
 		return
 	_leave_seat()
+	mug(false)
 	_arrived = false
 	_stuck = 0.0
 	face_to = Vector3.INF
@@ -161,7 +208,8 @@ func _choose_intent() -> void:
 		var b: Vector3 = pois.bar
 		target = b + Vector3(0, 0, randf_range(-1.8, 1.8))
 		face_to = target + Vector3(-1, 0, 0)
-		_stay = randf_range(5.0, 10.0)
+		_stay = randf_range(9.0, 18.0)
+		_sip_t = randf_range(1.5, 3.0)
 	elif r < 0.57 and _start_chat():
 		return
 	else:
@@ -193,7 +241,7 @@ func _sit_down() -> void:
 	toon.rotation.y = seat.yaw
 	toon.sitting = true
 	if randf() < 0.35:
-		say(SEAT_LINES.pick_random(), 2.0)
+		say(_papo(SEAT_LINES + Falas.CADEIRA), 2.0)
 
 
 func _leave_seat() -> void:
@@ -273,6 +321,11 @@ func _physics_process(delta: float) -> void:
 	if down:
 		toon.walk_speed = 0.0
 		return
+	give_hand -= delta
+	if give_hand <= 0.0:   # mão da caneca na frente do peito; sem caneca, solta
+		toon.hold[1] = toon.global_transform * Vector3(0.17, 0.52, -0.27) if toon.carry != null else null
+	if not puppet:
+		toon.bebado = maxf(0.0, toon.bebado - delta * 0.006)
 	if puppet:
 		global_position = global_position.lerp(net_pos, clampf(delta * 10.0, 0.0, 1.0))
 		toon.rotation.y = lerp_angle(toon.rotation.y, net_yaw, delta * 10.0)
@@ -298,10 +351,11 @@ func _physics_process(delta: float) -> void:
 			if intent == "sentar":
 				_sit_down()
 		else:
-			var dir := to.normalized()
-			velocity = dir * SPEED
+			var dir := to.normalized().rotated(Vector3.UP, sin(Time.get_ticks_msec() / 600.0 + position.x) * 0.8 * toon.bebado)
+			var pace: float = SPEED * (1.0 - 0.45 * toon.bebado)
+			velocity = dir * pace
 			toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
-			toon.walk_speed = SPEED
+			toon.walk_speed = pace
 			if get_slide_collision_count() > 0:   # preso numa cadeira/mesa: desiste
 				_stuck += delta
 				if _stuck > 1.5:
@@ -330,8 +384,16 @@ func _do_intent(delta: float) -> void:
 			if randf() < 0.003:
 				toon.play_emote(["palmas", "pensar", "joinha"].pick_random())
 		"bar":
-			if randf() < 0.002:
-				toon.play_emote(["rir", "pensar"].pick_random())
+			mug(true)
+			_sip_t -= delta
+			if _sip_t <= 0.0:
+				_sip_t = randf_range(3.5, 6.0)
+				if salao != null:
+					salao._sip(toon, CANECA)
+					Net.lobby_event_send("bicho_gole", [salao.npcs.find(self), CANECA])
+				toon.bebado = minf(1.0, toon.bebado + 0.17)
+				if randf() < 0.45:
+					say(_papo(BEBADO_LINES + Falas.BEBADO if toon.bebado > 0.4 else BAR_LINES + Falas.BAR), 2.4)
 		"sentar":
 			if randf() < 0.002:
 				toon.play_emote(["rir", "pensar", "palmas", "joinha"].pick_random())
@@ -395,6 +457,7 @@ func knock(impulse: Vector3) -> void:
 	if intent == "conversa":
 		_end_intent()
 	_leave_seat()
+	mug(false)
 	if intent == "sentar":
 		intent = "passear"
 	down = true

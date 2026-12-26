@@ -132,6 +132,7 @@ func _ready() -> void:
 		tag.position = Vector3(0, 1.72, 0)
 		h.add_child(tag)
 		tags[s] = tag
+		tag.add_to_group("rotulo")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.2, 0)
 		h.add_child(vo)
@@ -361,6 +362,10 @@ func _toon(seat: int, kind: String) -> void:
 	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
 	_toon_event(seat, kind, text)
 	Net.broadcast_toon(seat, kind, text)
+	BichoFala.plateia(self, seat, kind, kinds, func(quem: int, r: String):
+		if kinds[quem] == "bot":
+			_toon_event(quem, r, "")
+			Net.broadcast_toon(quem, r, ""))
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -1324,18 +1329,9 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
-	var cam := _button("🎥 Câmera (V)", Color(0.22, 0.2, 0.24))
-	cam.custom_minimum_size = Vector2(0, 32)
-	cam.pressed.connect(_next_view)
-	right.add_child(cam)
-	var opt := _button("Opções (Esc)", Color(0.22, 0.2, 0.24))
-	opt.custom_minimum_size = Vector2(0, 32)
-	opt.pressed.connect(func(): options.visible = not options.visible)
-	right.add_child(opt)
-	var back := _button("Sair", Color(0.22, 0.2, 0.24))
-	back.custom_minimum_size = Vector2(0, 32)
-	back.pressed.connect(_leave)
-	right.add_child(back)
+	right.add_child(UITheme.botao_icone("record", "Trocar a câmera (V)", _next_view))
+	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
+	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)

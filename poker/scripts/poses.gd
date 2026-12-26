@@ -1,0 +1,193 @@
+## Jeito de cada personagem ficar parado e andar (poses nossas, por código).
+## O toon.gd dobra o corpo macio para chegar nelas; os pés ficam plantados no chão.
+extends RefCounted
+
+## Passo de cada um: [ginga do quadril, quique, balanço dos braços, corpo para a frente]
+const ANDAR := {
+	"tartaruga": [0.6, 0.5, 0.5, 0.3], "guaxinim": [1.2, 1.2, 0.9, 0.22], "coruja": [0.7, 0.6, 0.6, 0.0], "buldogue": [1.5, 0.8, 0.8, -0.08],
+	"gata": [2.2, 0.7, 0.8, -0.05], "ziriguidum": [2.0, 1.4, 1.2, -0.12], "jonento": [1.5, 0.5, 0.6, 0.12], "jubisco": [1.7, 1.0, 0.9, -0.12],
+	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
+	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
+	"tucano": [0.8, 1.0, 1.3, -0.12]}
+
+
+## Pose parada no instante t. peito = curva da coluna; hip/rot = quadril; head = cabeça;
+## hands = [esq, dir] (x para fora, y altura, z negativo = frente); pole = cotovelos; feet = desvio dos pés.
+static func parado(id: String, t: float) -> Dictionary:
+	var resp := sin(t * 1.9)                    # respiração
+	var troca := clampf(sin(t * 0.42) * 3.0, -1.0, 1.0)   # muda o peso de perna de vez em quando
+	var hip := Vector3(0.012 * troca, 0, 0)
+	var rot := Vector3(0, 0, 0.03 * troca)
+	var peito := Vector3(resp * 0.015, 0, -0.05 * troca)
+	var head := Vector3(resp * 0.02, sin(t * 0.37) * 0.3, 0.03 * troca)
+	var hl := Vector3(0.24, 0.045, -0.04)
+	var hr := Vector3(0.24, 0.045, -0.04)
+	var pl := Vector3(0.7, -0.2, 0.7)
+	var pr := Vector3(0.7, -0.2, 0.7)
+	var fl := Vector3.ZERO
+	var fr := Vector3.ZERO
+	match id:
+		"tartaruga":   # vó corcunda, mãozinhas juntas na frente
+			peito = Vector3(-0.3 + resp * 0.02, 0, 0.02 * troca)
+			hip.z = 0.03
+			head = Vector3(0.12 + sin(t * 2.4) * 0.03, sin(t * 0.5) * 0.25, 0.04 * troca)
+			hl = Vector3(0.03, 0.12 + resp * 0.004, -0.235)
+			hr = Vector3(0.02, 0.135 + resp * 0.004, -0.245)
+		"guaxinim":   # esfregando as mãos, tramando alguma
+			peito = Vector3(-0.2, sin(t * 0.8) * 0.12, -0.06 * troca)
+			hip.y = -0.018
+			head = Vector3(0.1, sin(t * 0.9) * 0.45, 0.08 * sin(t * 0.7))
+			var esf := sin(t * 7.0) * 0.022 * clampf(sin(t * 0.9) * 3.0 + 1.5, 0.0, 1.0)
+			hl = Vector3(0.025, 0.2 + esf, -0.23)
+			hr = Vector3(0.025, 0.215 - esf, -0.235)
+			fl = Vector3(-0.02, 0, 0.02)
+			fr = Vector3(0.02, 0, -0.02)
+		"coruja":   # professor: uma mão nas costas, a outra no queixo
+			peito = Vector3(0.06, 0.1, 0)
+			head = Vector3(0.03, sin(t * 0.45) * 0.5, 0.12 * sin(t * 0.6))
+			hl = Vector3(0.0, 0.1, 0.2)
+			pl = Vector3(1, 0, 0.6)
+			hr = Vector3(0.05, 0.285 + maxf(0.0, sin(t * 0.7) - 0.7) * 0.1, -0.225)
+			pr = Vector3(0.4, -1, -0.1)
+		"buldogue":   # pernas abertas, polegares no cinto
+			hip.y = -0.012
+			peito = Vector3(0.12 + resp * 0.02, 0, -0.03 * troca)
+			hl = Vector3(0.145, 0.055, -0.14)
+			hr = Vector3(0.145, 0.055, -0.14)
+			pl = Vector3(1, 0.1, 0.35)
+			pr = pl
+			fl = Vector3(-0.045, 0, 0)
+			fr = Vector3(0.045, 0, 0)
+		"gata":   # quadril jogado, mão na cintura e a outra patinha no ar
+			var s := sin(t * 1.1)
+			hip = Vector3(0.035, -0.004, 0)
+			rot = Vector3(0, 0.12, 0.13 + s * 0.02)
+			peito = Vector3(0.05, 0, -0.26 - s * 0.03)
+			head = Vector3(0, sin(t * 0.5) * 0.3 - 0.1, 0.12)
+			hr = Vector3(0.155, 0.07, -0.035)
+			pr = Vector3(1, 0.2, 0.5)
+			hl = Vector3(0.24, 0.27 + s * 0.012, -0.13)
+			pl = Vector3(0.5, -1, 0.2)
+			fl = Vector3(0.02, 0, -0.045)
+		"ziriguidum":   # rei do samba: peito aberto, gingando no lugar
+			var s := sin(t * 3.4)
+			hip = Vector3(s * 0.028, -0.01 - absf(cos(t * 3.4)) * 0.012, 0)
+			rot = Vector3(0, s * 0.1, -s * 0.09)
+			peito = Vector3(0.14, -s * 0.14, s * 0.13)
+			head = Vector3(-0.04, sin(t * 0.6) * 0.25, -s * 0.06)
+			hl = Vector3(0.3, 0.13 + s * 0.03, -0.09)
+			hr = Vector3(0.3, 0.13 - s * 0.03, -0.09)
+			pl = Vector3(0.6, -0.8, 0.5)
+			pr = pl
+		"jonento":   # cochilando em pé, coçando a barriga
+			var cochilo := pow(maxf(0.0, sin(t * 0.55)), 4.0)
+			peito = Vector3(-0.1 - cochilo * 0.16, 0, sin(t * 0.8) * 0.05)
+			rot = Vector3(0, 0, sin(t * 0.8) * 0.035)
+			hip = Vector3(sin(t * 0.8) * 0.012, 0, 0.02)
+			head = Vector3(-0.05 - cochilo * 0.3, 0.12 * sin(t * 0.3), 0.1)
+			hr = Vector3(0.09 + sin(t * 5.0) * 0.012, 0.13 + cos(t * 5.0) * 0.012, -0.245)
+			hl = Vector3(0.28, 0.03, -0.05)
+			fl = Vector3(-0.02, 0, 0)
+			fr = Vector3(0.02, 0, 0)
+		"jubisco":   # na boa: mãos atrás da cabeça
+			hip = Vector3(-0.022, 0, -0.022)
+			rot = Vector3(0, 0, -0.06)
+			peito = Vector3(0.17 + resp * 0.02, 0, 0.12)
+			head = Vector3(0.1, sin(t * 0.4) * 0.3, -0.05)
+			hl = Vector3(0.085, 0.425, 0.135)
+			hr = Vector3(0.085, 0.425, 0.135)
+			pl = Vector3(1, 0.4, -0.15)
+			pr = pl
+			fr = Vector3(0.02, 0, -0.05)
+		"coaxo":   # DJ: mão no fone, balançando na batida
+			var b := absf(sin(t * 3.6))
+			hip = Vector3(0, -0.035 * b, 0)
+			peito = Vector3(-0.12 * b, 0.16 * sin(t * 1.8), 0)
+			head = Vector3(-0.16 * b, 0.12 * sin(t * 1.8), -0.12)
+			hr = Vector3(0.235, 0.47 - 0.035 * b, -0.01)
+			pr = Vector3(1, -0.3, 0.2)
+			hl = Vector3(0.2, 0.17 + b * 0.05, -0.17)
+			pl = Vector3(0.7, -0.8, 0.3)
+			fl = Vector3(-0.035, 0, 0)
+			fr = Vector3(0.035, 0, 0)
+		"porco":   # barão: peito estufado, mão na lapela e a outra nas costas
+			peito = Vector3(0.17 + resp * 0.02, 0.08, 0)
+			hip.z = -0.012
+			head = Vector3(0.12, sin(t * 0.4) * 0.35, 0.05)
+			hr = Vector3(0.075, 0.225, -0.225)
+			pr = Vector3(1, -0.3, 0.1)
+			hl = Vector3(0.02, 0.09, 0.225)
+			pl = Vector3(1, 0, 0.5)
+		"galinha":   # mãos na cintura, batendo o pé
+			hip = Vector3(-0.022, 0, 0)
+			rot = Vector3(0, 0, -0.07)
+			peito = Vector3(-0.07, 0, 0.12)
+			head = Vector3(-0.04, snappedf(sin(t * 1.3), 0.5) * 0.45, snappedf(sin(t * 0.9), 1.0) * 0.12)
+			hl = Vector3(0.175, 0.075, -0.05)
+			hr = hl
+			pl = Vector3(1, 0.15, 0.35)
+			pr = pl
+			fr = Vector3(0.03, maxf(0.0, sin(t * 9.0)) * 0.02 * clampf(sin(t * 0.8) * 4.0, 0.0, 1.0), -0.05)
+		"jacare":   # braços cruzados, encarando
+			peito = Vector3(0.09 + resp * 0.02, 0, -0.03 * troca)
+			head = Vector3(-0.07, sin(t * 0.35) * 0.4, 0)
+			hl = Vector3(-0.055, 0.195 + resp * 0.004, -0.2)
+			hr = Vector3(-0.055, 0.225 + resp * 0.004, -0.225)
+			pl = Vector3(1, -0.35, 0)
+			pr = pl
+			fl = Vector3(-0.035, 0, 0)
+			fr = Vector3(0.035, 0, 0)
+		"capivara":   # zen: palmas juntas, quase imóvel
+			var z := sin(t * 0.9)
+			hip = Vector3(sin(t * 0.45) * 0.008, 0, 0)
+			rot = Vector3.ZERO
+			peito = Vector3(0.02 + z * 0.02, 0, sin(t * 0.45) * 0.03)
+			head = Vector3(-0.04 + z * 0.02, 0, sin(t * 0.45) * 0.04)
+			hl = Vector3(0.012, 0.235 + z * 0.005, -0.235)
+			hr = hl
+			pl = Vector3(1, -0.35, 0)
+			pr = pl
+			fl = Vector3(0.015, 0, 0)
+			fr = Vector3(-0.015, 0, 0)
+		"caramelo":   # animado: patinhas no peito, pulinho, bunda rebolando com o rabo
+			var p := absf(sin(t * 5.0)) * clampf(sin(t * 0.8) * 3.0 + 1.0, 0.25, 1.0)
+			hip = Vector3(sin(t * 10.0) * 0.008, -0.03 + p * 0.03, 0)
+			rot = Vector3(-0.05, sin(t * 10.0) * 0.07, 0)
+			peito = Vector3(-0.12 + p * 0.06, -sin(t * 10.0) * 0.05, 0)
+			head = Vector3(0.12, sin(t * 0.7) * 0.4, 0.18 * sin(t * 0.9))
+			hl = Vector3(0.07, 0.215 + p * 0.02, -0.215)
+			hr = hl
+			pl = Vector3(0.6, -1, 0.1)
+			pr = pl
+		"burro":   # discursando: dedo para o alto, outra mão nas costas
+			var fala := sin(t * 2.2) * clampf(sin(t * 0.7) * 3.0, 0.0, 1.0)
+			peito = Vector3(0.1, 0.12, -0.04)
+			head = Vector3(0.1, sin(t * 0.5) * 0.35, 0.07)
+			hr = Vector3(0.2, 0.4 + fala * 0.025, -0.13 - fala * 0.02)
+			pr = Vector3(0.7, -1, 0.1)
+			hl = Vector3(0.01, 0.1, 0.17)
+			pl = Vector3(1, 0, 0.6)
+			fr = Vector3(0.015, 0, -0.035)
+		"preguica":   # derretendo: braços pendurados, corpo pingando de um lado para o outro
+			var s := sin(t * 0.7)
+			hip = Vector3(s * 0.025, -0.02, 0.035)
+			rot = Vector3(-0.05, 0, -s * 0.06)
+			peito = Vector3(-0.42, 0, s * 0.13)
+			head = Vector3(0.22, s * 0.15, s * 0.2)
+			hl = Vector3(0.17 + s * 0.02, -0.005, -0.17)
+			hr = Vector3(0.17 - s * 0.02, -0.005, -0.17)
+		"tucano":   # comandante: continência de vez em quando, mão na cintura
+			var sauda := clampf(sin(t * 0.6) * 6.0 - 1.5, 0.0, 1.0)
+			peito = Vector3(0.12, 0, 0)
+			head = Vector3(0.06, sin(t * 0.45) * 0.45 * (1.0 - sauda), 0)
+			hr = Vector3(0.2, 0.09, -0.04).lerp(Vector3(0.175, 0.545, -0.1), sauda)
+			pr = Vector3(1, 0.1, 0.25)
+			hl = Vector3(0.165, 0.075, -0.04)
+			pl = Vector3(1, 0.15, 0.4)
+		_:   # pessoa: peso numa perna, mão na cintura
+			hip = Vector3(0.022, 0, 0)
+			rot = Vector3(0, 0, 0.06)
+			peito = Vector3(0.03 + resp * 0.015, 0, -0.1)
+			hr = Vector3(0.155, 0.07, -0.05)
+			pr = Vector3(1, 0.1, 0.4)
+	return {"hip": hip, "rot": rot, "peito": peito, "head": head, "hands": [hl, hr], "pole": [pl, pr], "feet": [fl, fr]}

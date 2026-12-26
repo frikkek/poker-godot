@@ -20,6 +20,7 @@ const TABLE_Y := 0.76
 const RX := 1.5            # mesa oval: raio em x e em z
 const RZ := 1.05
 const CARD := Vector2(0.12, 0.168)
+const SAPATO := Vector3(0.52, TABLE_Y + 0.05, -RZ + 0.46)   # caixa de onde saem as cartas
 const BOT_MIN := 1.6     # bicho "pensa" um pouco antes de jogar (nem rápido demais, nem lento)
 const BOT_MAX := 2.6
 const NEXT_ROUND := 5.0
@@ -50,6 +51,8 @@ var world: Node3D
 var camera: Camera3D
 var head_pivot: Node3D
 var head_yaw := 0.0
+const Olhar := preload("res://scripts/olhar.gd")
+var olhar: Node
 var head_pitch := -0.55
 var orbit: Node3D
 var third_person := false
@@ -121,6 +124,7 @@ func _ready() -> void:
 		tag.position = Vector3(0, 1.62, 0)
 		n.add_child(tag)
 		tags[s] = tag
+		tag.add_to_group("rotulo")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
 		n.add_child(vo)
@@ -142,6 +146,7 @@ func _ready() -> void:
 	camera.cull_mask = 0xFFFFF & ~OWN_LAYER
 	head_pivot.add_child(camera)
 	camera.current = true
+	olhar = Olhar.novo(self, camera, head_pitch)
 	orbit = preload("res://scripts/orbit_cam.gd").new()
 	orbit.position = Vector3(0, TABLE_Y, 0)
 	orbit.dist = 2.8
@@ -375,6 +380,10 @@ func _toon(seat: int, kind: String) -> void:
 	var text := BichoFala.pick(str(looks[seat]), kind) if kinds[seat] == "bot" else ""   # bicho fala com o sotaque dele
 	_toon_event(seat, kind, text)
 	Net.broadcast_toon(seat, kind, text)
+	BichoFala.plateia(self, seat, kind, kinds, func(quem: int, r: String):
+		if kinds[quem] == "bot":
+			_toon_event(quem, r, "")
+			Net.broadcast_toon(quem, r, ""))
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
@@ -519,17 +528,13 @@ func _apply_faces() -> void:
 		t.face_quad.material_override = m
 
 
+const Carta3D := preload("res://scripts/carta3d.gd")
+
+
 func _card_mesh(code: String) -> MeshInstance3D:
-	var q := QuadMesh.new()
-	q.size = CARD
-	var mi := MeshInstance3D.new()
-	mi.mesh = q
-	var m := StandardMaterial3D.new()
-	var tex: Texture2D = CardArt.back_texture(Settings.card_skin, Settings.back_color) if code == "" else CardArt.face_texture(Settings.card_skin, code)
-	m.albedo_texture = tex
-	m.roughness = 0.6
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mi.material_override = m
+	var verso := CardArt.back_texture(Settings.card_skin, Settings.back_color)
+	var escura := Settings.card_skin == CardArt.BLACK_SKIN
+	var mi := Carta3D.nova(CARD, verso if code == "" else CardArt.face_texture(Settings.card_skin, code), verso, Color(0.05, 0.05, 0.06) if escura else Color(0.96, 0.94, 0.9))
 	mi.rotation.x = -PI / 2
 	return mi
 
@@ -538,8 +543,12 @@ func _card_mesh(code: String) -> MeshInstance3D:
 func _draw_cards() -> void:
 	for c in cards_root.get_children():
 		c.queue_free()
+	_voando.clear()
 	if state.get("lobby", true):
 		return
+	if _rodada_cartas != int(state.round_number):
+		_rodada_cartas = int(state.round_number)
+		_chegou.clear()
 	var ps: Array = state.players
 	for gi in ps.size():
 		var seat: int = order[gi]
@@ -551,6 +560,7 @@ func _draw_cards() -> void:
 			var local := Vector3((k - (hand.size() - 1) / 2.0) * 0.07, TABLE_Y + 0.003 + k * 0.001, -0.85 - k * 0.015)
 			cm.global_position = base * local
 			cm.global_rotation = Vector3(-PI / 2, seat_nodes[seat].rotation.y, 0)
+			_voa(cm, "%d_%d" % [gi, k])
 		if int(ps[gi].bet) > 0:
 			_chip_stack(base * Vector3(0, TABLE_Y, -0.58), int(ps[gi].bet))
 	var d: Array = state.dealer
@@ -559,6 +569,46 @@ func _draw_cards() -> void:
 		cards_root.add_child(cm)
 		cm.position = Vector3((k - (d.size() - 1) / 2.0) * 0.14, TABLE_Y + 0.003, -RZ + 0.38)
 		cm.rotation = Vector3(-PI / 2, 0, 0)
+		_voa(cm, "d_%d%s" % [k, "" if str(d[k]) == "" else "v"], _chegou.has("d_%d" % k))
+
+
+# As cartas saem do sapato uma por uma e viram no caminho; a carta fechada da banca vira no lugar.
+const VOO := 0.36
+var _chegou := {}          # carta → hora em que saiu do sapato
+var _voando: Array = []    # [carta, destino, hora, vira no lugar, tocou]
+var _rodada_cartas := -1
+var _fila := 0.0
+
+
+func _voa(cm: MeshInstance3D, key: String, no_lugar := false) -> void:
+	var agora := Time.get_ticks_msec() / 1000.0
+	if not _chegou.has(key):
+		_fila = maxf(_fila, agora)
+		_chegou[key] = _fila
+		_fila += 0.17
+	if agora < float(_chegou[key]) + VOO:
+		_voando.append([cm, cm.global_transform, _chegou[key], no_lugar, agora > float(_chegou[key]) + 0.05])
+		_passo_cartas()
+
+
+func _passo_cartas() -> void:
+	var agora := Time.get_ticks_msec() / 1000.0
+	for v in _voando:
+		if not is_instance_valid(v[0]) or v[0].is_queued_for_deletion():
+			continue
+		var fim: Transform3D = v[1]
+		var u := clampf((agora - float(v[2])) / VOO, 0.0, 1.0)
+		v[0].visible = u > 0.0 or v[3]
+		if u > 0.0 and not v[4]:
+			v[4] = true
+			sfx.stream = Sfx.card_down() if v[3] else Sfx.card()
+			sfx.play()
+		var s := u * u * (3.0 - 2.0 * u)
+		var virada := clampf((u - 0.35) / 0.65, 0.0, 1.0)
+		var b := fim.basis * Basis(Vector3.UP, PI * (1.0 - virada))   # começa de costas
+		var de: Vector3 = fim.origin if v[3] else SAPATO
+		v[0].global_transform = Transform3D(b, de.lerp(fim.origin, s) + Vector3(0, sin(u * PI) * (0.09 if v[3] else 0.14), 0))
+	_voando = _voando.filter(func(v): return agora < float(v[2]) + VOO + 0.1)
 
 
 func _chip_stack(at: Vector3, amount: int) -> void:
@@ -766,11 +816,19 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 
 
 func _process(delta: float) -> void:
+	_passo_cartas()
+	olhar.pausado = options.visible
+	head_yaw = olhar.yaw
+	head_pitch = olhar.pitch
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	# todo mundo olha para quem está jogando (ou para a banca)
 	var actor := -1
 	if not state.is_empty() and not state.get("lobby", true) and int(state.get("to_act", -1)) >= 0:
 		actor = order[int(state.to_act)]
+	var rostos := [camera.global_position]
+	for t in toons:
+		if t != null and t.head != null and t != toons[my_seat]:
+			rostos.append(t.head.global_position)
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t == null:
@@ -779,9 +837,7 @@ func _process(delta: float) -> void:
 			var target := dealer_toon.global_position + Vector3(0, 1.4, 0)
 			if actor >= 0 and actor != s:
 				target = seat_nodes[actor].global_position + Vector3(0, 1.2, 0)
-			var local: Vector3 = seat_nodes[s].to_local(target) - seat_nodes[s].to_local(t.head.global_position)
-			t.head.rotation.y = lerp_angle(t.head.rotation.y, clampf(atan2(-local.x, -local.z), -1.3, 1.3), delta * 6.0)
-			t.head.rotation.x = lerp_angle(t.head.rotation.x, clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.8, 0.4), delta * 6.0)
+			Olhar.vira(t, seat_nodes[s], target, rostos, delta, 6.0)
 		t.mic_level = Settings.mic_level if s == my_seat else voices[s].level
 		if tags[s] != null and s != my_seat and voices[s].talking():
 			tags[s].modulate = Color(0.55, 1, 0.6)
@@ -794,7 +850,7 @@ func _toggle_view() -> void:
 	else:
 		camera.current = true
 	if btn_cam != null:
-		btn_cam.text = "🎥 3ª pessoa (V)" if third_person else "👁 1ª pessoa (V)"
+		btn_cam.text = "3ª pessoa (V)" if third_person else "1ª pessoa (V)"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -809,11 +865,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if third_person and orbit.handle(event):
 		return
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		var k := 0.002 + Settings.mouse_sensitivity * 0.008
-		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
-		head_yaw = clampf(head_yaw - event.relative.x * k, -1.7, 1.7)
-		head_pitch = clampf(head_pitch - dy * k, -1.1, 0.5)
 
 
 # ---------------------------------------------------------------- construção
@@ -866,6 +917,11 @@ func _build_table() -> void:
 	world.add_child(rm)
 	Moveis.leather(rm)
 	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
+	# sapato (a caixa das cartas), do lado da banca
+	var caixa := _box(Vector3(0.15, 0.085, 0.2), Color(0.1, 0.07, 0.07), SAPATO + Vector3(0, -0.006, -0.1))
+	caixa.rotation.y = -0.25
+	_box(Vector3(0.118, 0.004, 0.05), Color(0.95, 0.93, 0.88), Vector3(0, 0.0, 0.11), caixa).rotation.x = 0.5
+	_box(Vector3(0.152, 0.012, 0.202), UITheme.GOLD.darkened(0.2), Vector3(0, 0.0, 0), caixa)
 	var sign := Label3D.new()
 	sign.text = "BLACKJACK PAYS 3 TO 2\nDEALER STANDS ON 17"
 	sign.font = font
@@ -1019,7 +1075,7 @@ func _build_hud() -> void:
 	burger.size_flags_horizontal = Control.SIZE_SHRINK_END
 	right_col.add_child(burger)
 	right_col.add_child(menu_row)
-	btn_cam = _small("👁 1ª pessoa (V)", _toggle_view)
+	btn_cam = _small("1ª pessoa (V)", _toggle_view)
 	for b in [_small("Histórico (L)", func(): log_box.visible = not log_box.visible), btn_cam,
 			_small("Opções (Esc)", func(): options.visible = not options.visible), _small("Sair", _leave)]:
 		menu_row.add_child(b)
