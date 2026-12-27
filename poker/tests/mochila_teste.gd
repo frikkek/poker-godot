@@ -10,6 +10,8 @@ func ok(c: bool, t: String) -> void:
 
 
 func _ready() -> void:
+	Settings.barra = ["", "pistola", "escopeta", "celular", "instrumentos", "filmadora", "-", "-"]   # a ordem de fábrica, não a de quem joga
+	Settings.bolsa = []
 	await super()
 	_roda.call_deferred()
 

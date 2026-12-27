@@ -46,6 +46,19 @@ func _mede(nome: String, secs: float) -> void:
 	printerr("%-22s média %.2f ms   metade %.2f   95%% %.2f   pior %.2f%s" % [nome, soma / l.size(), l[l.size() / 2], l[int(l.size() * 0.95)], l[-1], esp])
 
 
+## A telinha muda em todo quadro enquanto a câmera vira?
+func _lisa(nome: String) -> void:
+	var antes := PackedByteArray()
+	var novas := 0
+	for k in 60:
+		yaw += 0.03
+		await RenderingServer.frame_post_draw
+		var b: PackedByteArray = filma.olho.get_texture().get_image().get_data()
+		novas += int(b != antes)
+		antes = b
+	printerr("%-22s telinha nova em %d de 60 quadros%s" % [nome, novas, "" if novas >= 59 else "   FALHOU"])
+
+
 func _roda() -> void:
 	player.position = Vector3(0, 0.05, 2.8)
 	await get_tree().create_timer(3.0).timeout
@@ -53,9 +66,11 @@ func _roda() -> void:
 	_equip("filmadora")
 	await get_tree().create_timer(1.0).timeout
 	await _mede("filmadora na mão", 5.0)
+	await _lisa("filmadora na mão")
 	filma.grava()
 	await get_tree().create_timer(0.4).timeout
 	await _mede("gravando", 5.0)
+	await _lisa("gravando")
 	var v := OS.get_cmdline_user_args()
 	if v.size() > 0:
 		get_viewport().get_texture().get_image().save_png(v[0])

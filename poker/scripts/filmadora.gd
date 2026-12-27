@@ -9,12 +9,15 @@ const Tema := preload("res://scripts/ui/ui_theme.gd")
 const FORA := 1 << 10        # a lente não enxerga a própria filmadora
 const MAX_SEG := 60.0
 const ESCALA := 1.25
-const VISOR := Vector2i(384, 216)   # só olhando na telinha: imagem pequena, 15 vezes por segundo e sem sombras
+const SOMBRAS := 1024
+const VISOR := Vector2i(320, 180)   # a telinha: imagem pequena e sem sombras, mas em todo quadro (lisa como a do celular)
 
 var lobby: Node3D
 var vista: Node3D            # a filmadora na 1ª pessoa
-var vp: SubViewport          # o que a lente vê
+var vp: SubViewport          # a lente da fita: só trabalha gravando, na medida do vídeo
 var cam: Camera3D
+var olho: SubViewport        # a lente da telinha: só visual, não tem nada a ver com o que vai para a fita
+var cam_olho: Camera3D
 var visor: SubViewport       # telinha: imagem + REC
 var tela: Control
 var selfie := false
@@ -65,39 +68,26 @@ func mostra(on: bool) -> void:
 		vista = null
 		vp.queue_free()
 		vp = null
+		olho.queue_free()
+		olho = null
 		visor.queue_free()
 		visor = null
 		selfie = false
 		lobby.toon.reto = false
 		return
 	zoom = 1.0
-	vp = SubViewport.new()
-	vp.size = VISOR
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	vp.msaa_3d = get_viewport().msaa_3d   # igual à da tela: diferente, a placa de vídeo teria que preparar tudo de novo (engasgo)
-	vp.positional_shadow_atlas_size = 0
-	vp.mesh_lod_threshold = 4.0
-	add_child(vp)
-	vp.world_3d = lobby.get_world_3d()
-	cam = Camera3D.new()
-	cam.near = 0.05
-	cam.far = 45.0
-	cam.cull_mask = 0xFFFFF & ~FORA
-	var mundo: Environment = vp.world_3d.environment
-	if mundo != null:   # a mesma luz, sem os enfeites caros
-		var e: Environment = mundo.duplicate()
-		e.ssao_enabled = false
-		e.ssil_enabled = false
-		e.ssr_enabled = false
-		e.sdfgi_enabled = false
-		e.volumetric_fog_enabled = false
-		cam.environment = e
-	vp.add_child(cam)
-	cam.current = true
+	vp = _lente(Clipe.TAM, SOMBRAS, SubViewport.UPDATE_DISABLED)
+	cam = vp.get_child(0)
+	olho = _lente(VISOR, 0, SubViewport.UPDATE_ALWAYS)
+	olho.mesh_lod_threshold = 8.0
+	cam_olho = olho.get_child(0)
+	cam_olho.far = 28.0
+	if cam_olho.environment != null:
+		cam_olho.environment.glow_enabled = false
 	visor = SubViewport.new()
 	visor.size = Vector2i(640, 360)
 	visor.disable_3d = true
-	visor.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	visor.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(visor)
 	tela = Control.new()
 	tela.size = Vector2(640, 360)
@@ -114,6 +104,32 @@ func mostra(on: bool) -> void:
 	_p = Vector3(0.12, -0.6, -0.4)
 	vista.position = _p
 	pega(0)
+
+
+func _lente(tam: Vector2i, sombras: int, modo: SubViewport.UpdateMode) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = tam
+	v.render_target_update_mode = modo
+	v.msaa_3d = get_viewport().msaa_3d   # igual à da tela: diferente, a placa de vídeo teria que preparar tudo de novo (engasgo)
+	v.positional_shadow_atlas_size = sombras
+	add_child(v)
+	v.world_3d = lobby.get_world_3d()
+	var c := Camera3D.new()
+	c.near = 0.05
+	c.far = 45.0
+	c.cull_mask = 0xFFFFF & ~FORA
+	var mundo: Environment = v.world_3d.environment
+	if mundo != null:   # a mesma luz, sem os enfeites caros
+		var e: Environment = mundo.duplicate()
+		e.ssao_enabled = false
+		e.ssil_enabled = false
+		e.ssr_enabled = false
+		e.sdfgi_enabled = false
+		e.volumetric_fog_enabled = false
+		c.environment = e
+	v.add_child(c)
+	c.current = true
+	return v
 
 
 # ---------------------------------------------------------------- na mão de cada um
@@ -260,8 +276,7 @@ func grava() -> void:
 		Net.toast("Não consegui gravar em %s" % arquivo.get_base_dir(), 5.0)
 		return
 	_toca("cel_tecla")
-	vp.size = Clipe.TAM
-	vp.positional_shadow_atlas_size = 1024
+	vp.positional_shadow_atlas_size = SOMBRAS
 	await get_tree().create_timer(0.12).timeout   # (o bipe não entra no vídeo)
 	if vista == null:
 		g.fecha()
@@ -288,8 +303,6 @@ func para() -> void:
 			AudioServer.remove_bus_effect(0, i)
 	_captura = null
 	Settings.mic_clipe = null
-	if vp != null:
-		_economiza.call_deferred()
 	g.set_meta("acaba", true)
 	var onde := arquivo
 	_toca("cel_fim")
@@ -299,14 +312,6 @@ func para() -> void:
 	_fecham.append([g, onde if tempo > 0.4 else ""])
 	if tempo <= 0.4:
 		Net.toast("Vídeo curto demais: não foi salvo.", 3.0)
-
-
-## Acabou o vídeo: a lente volta para a imagem pequena (depois que os últimos quadros voltarem da placa de vídeo).
-func _economiza() -> void:
-	await get_tree().create_timer(0.5).timeout
-	if vp != null and not gravando():
-		vp.size = VISOR
-		vp.positional_shadow_atlas_size = 0
 
 
 func _exit_tree() -> void:
@@ -369,29 +374,33 @@ func _poe(delta: float) -> void:
 		var bal: Vector3 = lobby.balanco() * 0.5   # mão de gente: balança um pouquinho
 		cam.global_transform = Transform3D(frente * Basis.from_euler(Vector3(bal.y * 0.6, bal.x * 0.6, 0)), de - frente.z * 0.4 + frente * bal)
 	cam.fov = clampf(58.0 / zoom, 8.0, 74.0)
+	cam_olho.global_transform = cam.global_transform
+	cam_olho.fov = cam.fov
+	var modo := SubViewport.UPDATE_ALWAYS if vista.visible else SubViewport.UPDATE_DISABLED   # em 3ª pessoa ninguém vê a telinha
+	olho.render_target_update_mode = modo
+	visor.render_target_update_mode = modo
 
 
-## De quanto em quanto tempo a lente faz uma imagem. Gravando num PC apertado ela faz menos: o jogo não pode engasgar.
+## De quanto em quanto tempo a lente da fita faz uma imagem. Gravando num PC apertado ela faz menos: o jogo não pode engasgar.
 func _passo() -> float:
-	if not gravando():
-		return 1.0 / 15.0
 	var q := Engine.get_frames_per_second()
 	return 1.0 / Clipe.FPS if q >= 55.0 or q < 1.0 else (1.0 / 20.0 if q >= 40.0 else 1.0 / 15.0)
 
 
-## Um quadro novo na telinha e, gravando, ele vai para o arquivo junto com o som desse pedaço.
+## Gravando: um quadro novo vai para o arquivo junto com o som desse pedaço. (A telinha anda sozinha.)
 func _filma(delta: float) -> void:
+	tela.queue_redraw()
+	if not gravando():
+		return
 	_acc += delta
 	_rel += delta
 	var passo := _passo()
+	if tempo > 1.0 and vp.positional_shadow_atlas_size > 0 and Engine.get_frames_per_second() < 52.0:
+		vp.positional_shadow_atlas_size = 0   # PC apertado: a fita fica sem sombras e o jogo continua liso
 	if _acc < passo:
 		return
 	_acc = fmod(_acc, passo) if _acc < 0.2 else 0.0
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	visor.render_target_update_mode = SubViewport.UPDATE_ONCE
-	tela.queue_redraw()
-	if not gravando():
-		return
 	var som := _captura.get_buffer(_captura.get_frames_available())
 	var voz: PackedFloat32Array = Settings.mic_clipe
 	Settings.mic_clipe = PackedFloat32Array()
@@ -429,12 +438,12 @@ func _pede(g: RefCounted, n: int) -> void:
 
 
 func _desenha() -> void:
-	if vp == null:
+	if olho == null:
 		return
 	var r := Rect2(0, 0, 640, 360)
 	if selfie:   # espelho, como em toda câmera virada para a gente
 		tela.draw_set_transform(Vector2(640, 0), 0.0, Vector2(-1, 1))
-	tela.draw_texture_rect(vp.get_texture(), r, false)
+	tela.draw_texture_rect(olho.get_texture(), r, false)
 	tela.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var f := _fonte
 	for q in [[18, 18, 1, 1], [622, 18, -1, 1], [18, 342, 1, -1], [622, 342, -1, -1]]:   # cantos do visor
