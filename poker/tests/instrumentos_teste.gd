@@ -24,6 +24,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	Settings.barra = ["", "pistola", "escopeta", "celular", "instrumentos", "filmadora", "-", "-"]   # a ordem de fábrica, não a de quem joga
+	Settings.bolsa = []
 	var lb: Node = load("res://scenes/lobby.tscn").instantiate()
 	get_tree().root.add_child(lb)
 	for _i in 40:

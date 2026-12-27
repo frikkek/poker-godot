@@ -1,6 +1,6 @@
-## O que os bichos falam durante o jogo, num chatzinho no canto esquerdo. Fica escondido: só o ícone (com quantas falas
-## novas). Mouse em cima = abre; clique = deixa aberto. Quem não entende a voz (jogo em inglês enquanto as vozes são em
-## português, ou fala sem gravação) vê a última frase aparecer um instante do lado do ícone.
+## O que os bichos falam durante o jogo, num chatzinho no canto de cima, à esquerda. Fica escondido: o ícone (com quantas
+## falas novas) só aparece com o mouse perto do canto. Clique nele = abre; clique de novo = esconde tudo. Quem não entende a
+## voz (jogo em inglês enquanto as vozes são em português, ou fala sem gravação) vê a última frase um instante; clicar nela some.
 extends CanvasLayer
 
 const UITema := preload("res://scripts/ui/ui_theme.gd")
@@ -9,6 +9,8 @@ const Chars := preload("res://scripts/characters.gd")
 const Idioma := preload("res://scripts/idioma.gd")
 const Fala := preload("res://scripts/fala.gd")
 const MAX := 9
+const CANTO := Vector2(14, 92)      # embaixo do enfeite do canto e das fichas de quem joga
+const PERTO := Rect2(0, 0, 190, 190)
 const CORES := ["ffcf6b", "8fd3ff", "ffa28f", "b6e88a", "d9b0ff", "ffb7dc", "9fe8d2", "f2e08a"]
 
 var linhas: Array = []        # [nome, texto já na língua da tela]
@@ -41,9 +43,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_botao = UITema.botao_icone("chat-circle", "", _prende, 38)
-	_botao.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	_botao.position.x += 10
-	_botao.modulate.a = 0.75
+	_botao.position = CANTO
+	_botao.modulate.a = 0.0
+	_botao.visible = false
 	add_child(_botao)
 	_conta = Hud.texto("", 12, Color.WHITE)
 	_conta.position = Vector2(25, -7)
@@ -61,18 +63,27 @@ func _ready() -> void:
 	a = _quadro(300.0)
 	_espia = a[0]
 	_espia_texto = a[1]
-	_botao.mouse_entered.connect(_abre)
-	_botao.mouse_exited.connect(func(): _painel.visible = _preso)
+	_espia.mouse_filter = Control.MOUSE_FILTER_STOP
+	_espia.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_espia.accept_event()
+			novas = 0
+			_espia.visible = false
+			_atualiza())
 	_atualiza()
+
+
+func _process(delta: float) -> void:
+	var quer := _preso or (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and PERTO.has_point(_botao.get_global_mouse_position()))
+	_botao.modulate.a = move_toward(_botao.modulate.a, 0.9 if quer else 0.0, delta * 5.0)
+	_botao.visible = _botao.modulate.a > 0.01
+	_espia.position.x = CANTO.x + (46.0 if _botao.visible else 0.0)
 
 
 func _quadro(larg: float) -> Array:
 	var q := PanelContainer.new()
 	q.add_theme_stylebox_override("panel", Hud.caixa(Color(0.06, 0.045, 0.06, 0.9), 12, 14, 9))
-	q.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	q.grow_vertical = Control.GROW_DIRECTION_BOTH
-	q.offset_left = 58
-	q.offset_right = 58
+	q.position = CANTO + Vector2(46, 0)
 	q.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	q.visible = false
 	add_child(q)

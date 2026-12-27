@@ -1556,7 +1556,7 @@ func _throw_bottle() -> void:
 ## Bichos perto reagem juntos ("palmas" etc. é emote; o resto é reação).
 func crowd(at: Vector3, moves: Array, reach := 6.5) -> void:
 	for n in npcs:
-		if n.down or n.global_position.distance_to(at) > reach:
+		if n.down or n.toon.emote == "dormir" or n.global_position.distance_to(at) > reach:
 			continue
 		var m: String = moves.pick_random()
 		var node: Node3D = n
@@ -1979,6 +1979,10 @@ func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, onde: Vector3, done: 
 
 ## Impulso → velocidade, com o som de cada parte batendo no chão. Os bichos (lobby_npc) usam também.
 func cai_mole(t: Node3D, impulse: Vector3, onde: Vector3, fora: Array[RID], piso: float) -> void:
+	for s in seats:   # estava num assento: o chão é o da frente dele, não o da almofada
+		if (s.pos as Vector3).distance_to(Vector3(t.global_position.x, piso, t.global_position.z)) < 0.35:
+			piso = s.out.y
+			break
 	t.amolece(impulse / 3.0 + Vector3(0, 1.1, 0), piso, Callable(), fora, onde)
 	var ult := [0]
 	var som := func(forca: float) -> void:
@@ -2016,6 +2020,7 @@ func _move_remotes(delta: float) -> void:
 		node.global_position = node.global_position.lerp(r.target, k)
 		if r.get("down", false):
 			continue
+		Npc.molda(r.node.get_child(0), r.toon)
 		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
 		r.toon.walk_speed = r.walk
 		if r.toon.emote == "":
@@ -2572,7 +2577,7 @@ func _fire() -> void:
 		if k > 0:
 			var an := k * TAU / 6.0 + randf() * 0.6
 			dir = (dir + (cb.x * cos(an) + cb.y * sin(an)) * randf_range(0.03, 0.085) * abre).normalized()
-		var res := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dir * 160.0, 1 | 8, [player.get_rid()]))
+		var res := _mira_em(o, dir, 160.0)
 		var hit: Vector3 = res.position if not res.is_empty() else o + dir * 160.0
 		var kind := 0
 		var idx := -1
@@ -2587,7 +2592,6 @@ func _fire() -> void:
 						idx = id
 		if primeiro:
 			_gun_fx(from, hit, false, item)
-			_assusta(from)
 		elif not res.is_empty():
 			_smoke(hit, 0.03, Color(0.2, 0.2, 0.2, 0.8), Vector3(0, 0.15, 0))
 		if kind == 0 and not estande.tiro(o, dir, hit, primeiro and not duas) and primeiro and not res.is_empty():
@@ -2598,10 +2602,29 @@ func _fire() -> void:
 				Net.lobby_event_send("gun", [from.x, from.y, from.z, hit.x, hit.y, hit.z, kind, idx, 0 if primeiro else 1])
 		feitos[[kind, idx]] = true
 		primeiro = false
+	_assusta(from)   # depois do tiro: quem dormia leva o tiro deitado, não já fugindo
 	arma.dispara()
 	_abre_mira = 1.0
 	if duas:   # empurra quem atirou
 		player.velocity += cb.z * Vector3(1, 0, 1) * 2.4
+
+
+## O que o tiro acerta. Encosto e braço de assento são caixas maiores que o desenho: quem está logo atrás deles leva o tiro.
+func _mira_em(o: Vector3, dir: Vector3, longe: float) -> Dictionary:
+	var esp := get_world_3d().direct_space_state
+	var res := esp.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dir * longe, 1 | 8, [player.get_rid()]))
+	if res.is_empty() or not res.collider is StaticBody3D:
+		return res
+	var atras := esp.intersect_ray(PhysicsRayQueryParameters3D.create(res.position, res.position + dir * 0.75, 8, [player.get_rid()]))
+	if atras.is_empty():
+		return res
+	var no: Object = (res.collider as StaticBody3D).shape_owner_get_owner((res.collider as StaticBody3D).shape_find_owner(res.shape))
+	var alto := 9.0
+	if no is CollisionShape3D and (no as CollisionShape3D).shape is BoxShape3D:
+		alto = ((no as CollisionShape3D).shape as BoxShape3D).size.y
+	elif no is CollisionShape3D and (no as CollisionShape3D).shape is CylinderShape3D:
+		alto = ((no as CollisionShape3D).shape as CylinderShape3D).height
+	return atras if alto < 1.45 else res   # parede não: só móvel
 
 
 ## Efeito do tiro: clarão, BANG!, fumaça na boca do cano e um POF onde acertou.

@@ -7,7 +7,7 @@ const En := preload("res://scripts/idioma.gd")
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	En.usa("en" if "en" in a else "pt")
-	var c: Node = (load("res://scenes/domino.tscn") as PackedScene).instantiate()
+	var c: Node = (load("res://scenes/%s.tscn" % ("main" if "main" in a else "domino")) as PackedScene).instantiate()
 	add_child(c)
 	await get_tree().create_timer(4.0).timeout
 	var P := preload("res://scripts/ui/papo.gd")

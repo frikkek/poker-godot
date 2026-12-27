@@ -116,7 +116,7 @@ func clica() -> void:
 func pose() -> void:
 	for n in lobby.npcs:
 		var d: Vector3 = n.global_position + Vector3(0, 1.1, 0) - cam.global_position
-		if n.down or d.length() > 6.0 or (-cam.global_basis.z).angle_to(d) > 0.75:
+		if n.down or n.toon.emote == "dormir" or d.length() > 6.0 or (-cam.global_basis.z).angle_to(d) > 0.75:
 			continue
 		n.toon.olhar_para(cam.global_position, 2.5)
 		if not n.toon.sitting and n.toon.emote == "" and n.toon.carry == null:

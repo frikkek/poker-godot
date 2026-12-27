@@ -2080,10 +2080,6 @@ func amolece(vel: Vector3, piso := 0.0, limite := Callable(), fora: Array[RID] =
 	if mole != null:
 		mole.empurra(vel, onde)
 		return
-	if emote != "":
-		stop_emote()
-	gesture = ""
-	_limpa = _tira_pose()
 	var g := body.global_transform.orthonormalized()
 	var esc := global_basis.get_scale().x
 	var pt := PackedVector3Array()
@@ -2104,6 +2100,10 @@ func amolece(vel: Vector3, piso := 0.0, limite := Callable(), fora: Array[RID] =
 			poe.call(Mole.COXA_E + i, lp.position)
 			poe.call(Mole.JOE_E + i, jo)
 			poe.call(Mole.PE_E + i, jo + lp.basis.orthonormalized() * knee_pivots[i].basis.orthonormalized() * Vector3(0, -0.16, 0))
+	if emote != "":   # só depois de anotar onde está cada parte: quem dormia despenca deitado
+		stop_emote()
+	gesture = ""
+	_limpa = _tira_pose()
 	mole = Mole.new()
 	mole.limite = limite
 	mole.comeca(pt, esc, vel, piso, onde)

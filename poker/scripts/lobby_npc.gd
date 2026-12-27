@@ -536,7 +536,7 @@ func _usa_programa() -> void:
 			if s.has("piano") and s.who == null and not pois.taken.call(s):
 				seat = s
 				s.who = self
-				_shape.disabled = true
+				_no_assento(true)
 				global_position = s.pos
 				toon.rotation.y = s.yaw
 				toon.sitting = true
@@ -547,8 +547,25 @@ func _usa_programa() -> void:
 		toon.play_emote(Toon.DANCES.pick_random() if t == "danca" else "acenar")
 
 
+## Sentado ou deitado: ninguém esbarra nele, mas tiro e garrafa acertam (camada 4, a mesma dos amigos).
+func _no_assento(on: bool) -> void:
+	collision_layer = 8 if on else 1
+
+
+## A cápsula que leva os tiros acompanha quem está deitado (dos pés à cabeça).
+static func molda(cs: CollisionShape3D, t: Node3D) -> void:
+	if t.emote == "dormir":
+		var c: Vector3 = (cs.get_parent() as Node3D).to_local(t.head.global_position)
+		cs.position = c * 0.5
+		cs.quaternion = Quaternion(Vector3.UP, c.normalized())
+	elif cs.quaternion != Quaternion.IDENTITY:
+		cs.quaternion = Quaternion.IDENTITY
+		cs.position = Vector3(0, 0.725, 0)
+
+
 func _sit_down() -> void:
-	_shape.disabled = true
+	_no_assento(true)
+	toon.walk_speed = 0.0
 	global_position = seat.pos
 	toon.rotation.y = seat.yaw
 	toon.sitting = not seat.has("deita")
@@ -568,7 +585,7 @@ func _leave_seat() -> void:
 			toon.stop_emote()
 		toon.sitting = false
 		global_position = seat.out
-		_shape.disabled = false
+		_no_assento(false)
 	seat.who = null
 	seat = {}
 
@@ -697,6 +714,9 @@ func _physics_process(delta: float) -> void:
 	if down:
 		toon.walk_speed = 0.0
 		return
+	molda(_shape, toon)
+	if puppet:
+		_no_assento(toon.sitting or toon.emote == "dormir")
 	give_hand -= delta
 	if give_hand <= 0.0:   # mão da caneca na frente do peito; sem caneca, solta
 		if salao == null or not salao.cel.ocupa(-1 - salao.npcs.find(self)):
@@ -818,7 +838,7 @@ func _do_intent(delta: float) -> void:
 				if randf() < 0.45:
 					say(_papo(BEBADO_LINES + Falas.BEBADO if toon.bebado > 0.4 else BAR_LINES + Falas.BAR), 2.4)
 		"sentar":
-			if randf() < 0.002:
+			if randf() < 0.002 and toon.emote != "dormir":
 				toon.play_emote(["rir", "pensar", "palmas", "joinha"].pick_random())
 		"conversa":
 			if not is_instance_valid(partner) or partner.partner != self:
@@ -888,16 +908,20 @@ func knock(impulse: Vector3, onde := Vector3.INF) -> void:
 		return
 	if intent == "conversa":
 		_end_intent()
+	down = true
+	var fora: Array[RID] = [get_rid()]
+	get_parent().cai_mole(toon, impulse, onde, fora, global_position.y)   # sentado: despenca do próprio assento
+	if not seat.is_empty():
+		toon.sitting = false
+		global_position = seat.out   # só o ponto de onde ele vai levantar; o corpo já está solto
+		_no_assento(false)
 	_leave_seat()
 	_larga_programa()
 	mug(false)
 	if intent in ["sentar", "casa"]:
 		intent = "passear"
-	down = true
 	_tag.visible = false
 	_shape.disabled = true
-	var fora: Array[RID] = [get_rid()]
-	get_parent().cai_mole(toon, impulse, onde, fora, global_position.y)
 	Net.after(self, 3.0, _get_up)
 
 
