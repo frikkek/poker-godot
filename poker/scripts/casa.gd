@@ -8,6 +8,7 @@ const Bebida := preload("res://scripts/bebida.gd")
 
 const ALTURA := 2.6
 const PORTA_H := 1.96
+const PortaFisica := preload("res://scripts/porta_fisica.gd")
 const ESPELHO_Y := 1.31          # os olhos dos bonecos ficam a 1,05 m
 ## Sala → [chão (x, z, largura, fundo), altura, textura do chão, metros por repetição, textura da parede, metros, cor da luz, força]
 const Luz := preload("res://scripts/luz.gd")
@@ -301,7 +302,9 @@ func _porta(i: int) -> void:
 		o.scale.x = -1.0
 		folhas.append([o, -1.0])
 	if not folhas.is_empty():
-		_portas.append({"g": g, "f": folhas, "a": 0.0, "v": 0.0, "tipo": d[5], "aberta": false, "i": i, "w": w})
+		var fisica := PortaFisica.new()
+		fisica.setup(g, folhas, d[5], w)
+		_portas.append({"g": g, "f": folhas, "a": 0.0, "tipo": d[5], "aberta": false, "i": i, "w": w, "fisica": fisica})
 
 
 ## Duas folhas no chão que abrem para os lados, a escada e as paredes do buraco. Abre com [F]; sozinho para quem sobe e para os bichos.
@@ -353,7 +356,7 @@ func _move_alcapao(p: Dictionary, delta: float) -> void:
 	var abriu: bool = alvo > 0.0
 	if abriu != p.aberta:
 		p.aberta = abriu
-		lobby._play_at(Sfx.get_sound("porta" if abriu else "porta_fecha"), p.g.global_position, 0.0, -2.0)
+		lobby._play_at(Sfx.get_sound("alcapao" if abriu else "alcapao_fecha"), p.g.global_position, 0.0, -2.0)
 	for f in p.f:
 		f[0].rotation.z = p.a * f[1]
 	if _grade != null:
@@ -380,33 +383,21 @@ func _process(delta: float) -> void:
 		_onde = s
 	_mostra()
 	var gente := _gente()
-	for p in _portas:   # portas: empurradas por quem chega, voltam sozinhas
-		var alvo := 0.0
+	for p in _portas:   # portas: empurradas pelo corpo de quem passa (porta_fisica.gd)
 		var g: Node3D = p.g
 		if g.global_position.distance_to(cam) > 16.0 and p.tipo != "alcapao":
+			if p.a != 0.0:
+				p.fisica.fecha()
+				p.a = 0.0
 			continue
 		if p.tipo == "alcapao":
 			_move_alcapao(p, delta)
 			continue
-		for q in gente:
-			var loc: Vector3 = g.to_local(q)
-			if absf(loc.x) < float(p.w) / 2.0 + 0.45 and absf(loc.z) < 1.25:
-				alvo = 1.75 if loc.z > 0.0 else -1.75
-				if p.a != 0.0 and absf(p.a) > 0.4:
-					alvo = 1.75 * signf(p.a)
-				break
-		if p.tipo == "saloon":   # vai e vem com mola
-			p.v += ((alvo * 0.8 - p.a) * 46.0 - p.v * 3.4) * minf(delta, 0.03)
-			p.a += p.v * minf(delta, 0.03)
-		else:
-			p.a = move_toward(p.a, alvo, delta * 4.5)
-		var abriu := absf(p.a) > 0.15
-		if abriu != p.aberta:
-			p.aberta = abriu
-			if p.tipo != "saloon" or abriu:   # a de mola não tem trinco: só o abrir
-				lobby._play_at(Sfx.get_sound("porta" if abriu else "porta_fecha"), g.global_position + Vector3(0, 1, 0), 0.0, -7.0)
-		for f in p.f:
-			f[0].rotation.y = p.a * f[1]
+		p.fisica.passo(gente, delta)
+		p.a = p.fisica.abertura()
+		p.aberta = absf(p.a) > 0.15
+		for som in p.fisica.sons:   # [nome, volume]
+			lobby._play_at(Sfx.get_sound(som[0]), g.global_position + Vector3(0, 1, 0), 0.0, som[1])
 	for f in _fogos:
 		if f[0].is_visible_in_tree():
 			var k := 0.82 + 0.18 * sin(Time.get_ticks_msec() / 90.0 + f[2]) * sin(Time.get_ticks_msec() / 47.0)

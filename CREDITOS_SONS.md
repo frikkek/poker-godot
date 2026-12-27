@@ -33,7 +33,8 @@ Gravações do **BigSoundBank** (https://bigsoundbank.com), de Joseph Sardin, CC
 - **Partituras que os bichos tocam** (`poker/assets/instrumentos/musicas`): obras em domínio público (Chopin, Debussy, Beethoven, Satie, Mozart, Bach, Scott Joplin...), arquivos MIDI do [Mutopia Project](https://www.mutopiaproject.org) em domínio público.
 - **Tiros da pistola e da espingarda:** gravações de verdade da [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), CC0, cortadas por `tools/cortar_sons_gravados.py`.
 - **Descarga e torneira:** [Various Sound Effects](https://opengameart.org/content/various-sound-effects), de laleksic, CC0. **Grilos do quintal:** [crickets ambient noise](https://opengameart.org/content/crickets-ambient-noise-loopable), CC0.
-- **Recarga, portas e outros sons da casa:** feitos por código em `tools/gerar_sons_armas.py`, `gerar_sons_porta.py` e `gerar_sons_casa.py`.
+- **Recarga e outros sons da casa:** feitos por código em `tools/gerar_sons_armas.py` e `gerar_sons_casa.py`.
+- **Portas e alçapão:** gravações do [BigSoundBank](https://bigsoundbank.com), de Joseph Sardin, CC0 (1702, 1703, 1704, 1705 e 3205), e de [Various Sound Effects](https://opengameart.org/content/various-sound-effects), de laleksic, CC0. Cortadas por `tools/cortar_sons_porta.py`.
 
 ## Instrumentos (violão e baterias)
 - **Violão**: FreePats, Spanish Classical Guitar (CC0) — https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
