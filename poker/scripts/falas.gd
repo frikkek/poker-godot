@@ -163,7 +163,14 @@ const EXTRA := {
 		"fold": ["Voltei pro rancho. Tá brabo o mar."], "win": ["Quem é o pato agora, hein? Hein?", "Rede cheia! Chama a vizinhança!"],
 		"lose": ["Até a minhoca foi embora.", "Isso foi praga de siri, só pode."], "shock": ["Quá! Um tubarão!"],
 		"taunt": ["Você nada, nada, e não sai do lugar.", "Mordeu a isca. Agora aguenta."],
-		"idle": ["Na Lagoa tem uma bruxa que joga truco. Perdi pra ela.", "Pato não se afoga. Mas eu já cheguei perto.", "Segue reto toda vida e dobra na figueira. É lá que eu moro."]}
+		"idle": ["Na Lagoa tem uma bruxa que joga truco. Perdi pra ela.", "Pato não se afoga. Mas eu já cheguei perto.", "Segue reto toda vida e dobra na figueira. É lá que eu moro."]},
+	"maca": {
+		"greet": ["Cheguei. Não precisa levantar. Eu também não levantaria.", "Que alegria estar do outro lado da mesa. Esta é a minha cara de alegria."],
+		"call": ["Pago. Tanto faz, tanto fruta."], "raise": ["Sobe. Eu também já estive lá em cima."],
+		"fold": ["Desisto com dignidade. O resto eu já perdi."], "win": ["Ganhei. Vou contar para as sementes.", "Obrigado. A gorjeta também conta."],
+		"lose": ["Que mão azeda.", "A fruta podre da mesa era a minha carta."], "shock": ["Alguém embaralhou mal. Não fui eu, estou de folga."],
+		"taunt": ["Respire. Você está ficando mais vermelho que eu.", "Já vi blefe melhor em criança comendo escondido."],
+		"idle": ["Um senhor uma vez sentou debaixo da minha tia. Descobriu a gravidade.", "Na salada de fruta eu sou sempre a que escurece primeiro.", "Me puseram um adesivo quando eu nasci. Ainda não saiu."]}
 }
 
 ## Papo de salão, cadeira, bar e bebedeira: listas grandes, um pedaço para cada bicho.

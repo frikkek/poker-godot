@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 9   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 10   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -67,6 +67,15 @@ var join_address := "127.0.0.1"
 var my_seat := 0          # cliente: cadeira dada pelo host
 var port := DEFAULT_PORT
 var room_players := 1      # host: quantos estão sentados (vai no aviso)
+var correio: Node           # correio.gd: fotos e clipes entre amigos
+
+
+func _ready() -> void:
+	correio = preload("res://scripts/correio.gd").new()
+	correio.name = "Correio"
+	add_child(correio)
+
+
 var game := "poker"         # "poker" ou "domino": qual jogo esta sala é
 var room_max := 8
 
@@ -653,7 +662,8 @@ func _lb_down(data: PackedByteArray) -> void:
 
 func lobby_send_roster(roster: Dictionary) -> void:
 	for id in members:
-		_lb_roster.rpc_id(id, roster)
+		if id in multiplayer.get_peers():   # dois saíram juntos: um deles já não existe mais
+			_lb_roster.rpc_id(id, roster)
 
 
 @rpc("authority", "reliable")

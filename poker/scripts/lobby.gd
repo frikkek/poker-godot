@@ -19,12 +19,13 @@ const ARMAS := ["pistola", "escopeta"]
 const Bebida := preload("res://scripts/bebida.gd")
 const Brinquedos := preload("res://scripts/brinquedos.gd")
 const Casa := preload("res://scripts/casa.gd")
-## Inventário: o que dá para segurar na mão (tecla 1, 2... ou I para abrir a mochila).
+## Inventário: o que dá para segurar na mão (1 a 8; Tab abre a mochila: mochila.gd).
 const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
 	["pistola", "🔫", "Pistola de pólvora", "Pinta o alvo de pólvora: ele cai e levanta em 3 s."],
 	["escopeta", "💥", "Espingarda de 2 canos", "Dois tiros de pólvora que se espalham; recarrega sozinha (ou R)."],
 	["celular", "📱", "Celular", "Liga e escreve para amigos e bichos. Tem câmera, Blocos e Cobrinha."],
-	["instrumentos", "🎸", "Instrumentos", "Violão, keytar, bateria, sopros: segure e escolha na rodinha."]]
+	["instrumentos", "🎸", "Instrumentos", "Violão, keytar, bateria, sopros: segure e escolha na rodinha."],
+	["filmadora", "🎥", "Filmadora", "Grava clipes de até 1 minuto, com som. Passe na televisão da sala de música para todos."]]
 const RodaInstr := preload("res://scripts/roda_instr.gd")
 const Celular := preload("res://scripts/celular.gd")
 const Instrumentos := preload("res://scripts/instrumentos.gd")
@@ -72,6 +73,7 @@ var toys: Node3D                   # brinquedos.gd
 var armario: Control = null        # personalização aberta pelo guarda-roupa
 var casa: Node3D                   # casa.gd: as outras salas
 var cel: Node                      # celular.gd
+var filma: Node                    # filmadora.gd
 var russa: Node3D                # roleta_russa.gd
 var estande: Node3D              # tiro_alvo.gd
 var som: Node                    # acustica.gd: voz e barulho abafados por distância, porta e parede
@@ -87,7 +89,9 @@ var item := ""                     # item na mão (ITEMS): "" = mãos livres
 var arma: Node3D                   # pistola ou escopeta nas mãos do meu boneco (arma_mao.gd)
 var _gun_cd := 0.0
 var hotbar: HBoxContainer
-var inv_panel: PanelContainer
+var inv_panel: Control             # mochila.gd
+var fita: Node                     # fita.gd
+var juke_tela: Control             # ui/jukebox_tela.gd
 var roda_i: RodaInstr              # rodinha de instrumentos (segurar 5)
 var wheel: RodaEmotes              # roda de emotes (segurar B)
 const SalasJogos := preload("res://scripts/casa_jogos.gd")
@@ -145,6 +149,12 @@ func _ready() -> void:
 	cel.process_priority = -9
 	add_child(cel)
 	cel.setup(self)
+	filma = preload("res://scripts/filmadora.gd").new()
+	add_child(filma)
+	filma.setup(self)
+	fita = preload("res://scripts/fita.gd").new()
+	add_child(fita)
+	fita.setup(self)
 	var leve := preload("res://scripts/leve.gd")
 	leve.malhas(self, 0.24, 22.0)
 	leve.luzes(self)
@@ -214,6 +224,10 @@ func _ready() -> void:
 					npcs[0].intent = "casa"
 					npcs[0]._arrived = true
 					npcs[0]._usa_programa()
+		if args.has("--juke"):
+			juke_tela.abre()
+		if args.has("--mochila"):
+			_toggle_inventory()
 		if args.has("--rodai"):   # teste: roda de instrumentos
 			roda_i.abre()
 			roda_i._vec = Vector2(80, 30)
@@ -1043,9 +1057,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if wheel != null and wheel.evento(event):
 		return
-	if roda_i != null and roda_i.evento(event, KEY_1 + ITEMS.size() - 1):
+	if roda_i != null and roda_i.evento(event, KEY_1 + Settings.barra.find("instrumentos")):
 		return
 	if ordens != null and ordens.tecla(event):
+		return
+	if casa == null:
+		return
+	if inv_panel != null and inv_panel.visible:
+		if event is InputEventKey and event.pressed and not event.echo and inv_panel.tecla(int(event.keycode) if Teclas.de(event) != KEY_TAB else KEY_TAB):
+			return
+		if event is InputEventMouseButton and event.pressed:
+			inv_panel.alterna(false)
+			return
+	if juke_tela.visible:
+		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_F, KEY_ESCAPE]:
+			juke_tela.fecha()
+		return
+	if casa.tv_clipes.aberto():
+		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_F, KEY_ESCAPE]:
+			casa.tv_clipes.fecha()
+		return
+	if held == null and toys.holding < 0 and filma.entrada(event):
 		return
 	if mapa != null and mapa.visible:
 		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_M, KEY_ESCAPE]:
@@ -1060,8 +1092,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			if inv_panel != null:
-				inv_panel.visible = false
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:   # estica ou encolhe a mão levantada
 			for i in 2:
 				if Teclas.segura([KEY_Q, KEY_E][i]):
@@ -1098,8 +1128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					op.act.call()
 			KEY_B: wheel.abre()
 			KEY_M: mapa.abre()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: _equip(str(ITEMS[event.keycode - KEY_1][0]))
-			KEY_I: _toggle_inventory()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:   # a mesma tecla de novo guarda
+				var q: String = Settings.barra[int(event.keycode) - KEY_1]
+				_equip("" if q == "-" or q == item else q)
+			KEY_TAB, KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				pause_panel.visible = true
@@ -1116,7 +1148,7 @@ func _olhos(delta: float) -> void:
 		f = minf(f, 0.24)
 	var alvo := cam_pivot.basis.inverse() * (Basis(Vector3.UP, cam_pivot.rotation.y) * Vector3(0, 0, -f))
 	spring.position = spring.position.lerp(alvo, clampf(delta * 18.0, 0.0, 1.0)) if spring.position.length() < 0.5 else alvo
-	if my_seat.is_empty() and (toon.emote == "" or toon.walk_speed > 0.1 or cel.foto.selfie) and not stunned:
+	if my_seat.is_empty() and (toon.emote == "" or toon.walk_speed > 0.1 or cel.foto.selfie or filma.selfie) and not stunned:
 		toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
 
 
@@ -1136,6 +1168,8 @@ func _physics_process(delta: float) -> void:
 			if Teclas.segura(KEY_S): input.y += 1
 		elif my_seat.has("piano"):
 			input = Vector2.ZERO
+		if my_seat.has("balanco"):   # no balanço, W e S dão embalo (balancos.gd)
+			input.y = 0.0
 		input = input.limit_length(1.0)
 	if not my_seat.is_empty():   # sentado: andar levanta; senão fica parado no assento
 		if input.length() > 0.5:
@@ -1175,6 +1209,8 @@ func _physics_process(delta: float) -> void:
 		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 10.0)
 	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
 	_net_tick(delta)
+	var aqui: String = Casa.sala_de(player.global_position)
+	juke_tela.tocador.vai_para("" if aqui == "quintal" else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
 	_move_remotes(delta)
 	_hands(delta)
 	_gun_cd -= delta
@@ -1194,6 +1230,10 @@ func _held_hint() -> String:
 		return ru
 	if toys.holding >= 0:
 		return "Clique: jogar"
+	if my_seat.has("balanco"):
+		return "[W] e [S] Pegar embalo   [C] Descer"
+	if item == "filmadora":
+		return filma.dica()
 	if held == null:
 		return ""
 	if int(held.get_meta("tipo")) < 0:
@@ -1274,7 +1314,7 @@ func _hands(delta: float) -> void:
 	var keys := [KEY_Q, KEY_E]
 	var busy: bool = stunned or (pause_panel != null and (pause_panel.visible or options.visible))
 	for i in 2:
-		if item == "celular":
+		if item == "celular" or item in ["filmadora", "fita"] and i == 1:
 			toon.arm_pose[i] = 0
 			if not third and my_seat.is_empty():
 				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
@@ -1612,7 +1652,8 @@ func _net_setup() -> void:
 		return
 	var ids: Array = []
 	for c in Chars.LIST:
-		ids.append(c.id)
+		if c.id != "maca":   # está trabalhando na mesa de blackjack
+			ids.append(c.id)
 	ids.shuffle()
 	_spawn_npcs(ids.slice(0, 8))
 	if Net.is_host():
@@ -1659,6 +1700,8 @@ func _my_state() -> Array:
 		it = "dardo" if int(held.get_meta("tipo")) < 0 else "g%d" % int(held.get_meta("tipo"))
 	elif item == "celular":
 		it = cel.estado()
+	elif item == "filmadora":
+		it = filma.estado()
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
 		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting, it, Bebida.nivel(),
 		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null]
@@ -1786,6 +1829,8 @@ func _on_states(states: Dictionary) -> void:
 			instr.guarda(id)
 			instr.pega(id, it)
 			cel.recebe_item(id, it)
+			filma.recebe_item(id, it)
+			fita.recebe_item(id, it)
 			if r.toon.carry != null and is_instance_valid(r.toon.carry):
 				r.toon.carry.queue_free()
 			r.toon.carry = null
@@ -2006,6 +2051,9 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"resposta":   # host avisa: um bicho respondeu a alguém
 			if Net.is_client() and data.size() == 3 and int(data[0]) >= 0 and int(data[0]) < npcs.size():
 				_responde(npcs[int(data[0])], str(data[1]).left(20), str(data[2]).left(160))
+		"papo":   # host avisa: dois bichos estão conversando
+			if Net.is_client() and data.size() == 3 and int(data[0]) >= 0 and int(data[0]) < npcs.size():
+				fala_dialogo(npcs[int(data[0])], int(data[1]), int(data[2]))
 		"gesto":
 			if data.size() == 1 and remotes.has(_from) and str(data[0]) in Toon.GESTOS_MAO:
 				_gesto_mao(remotes[_from].toon, str(data[0]))
@@ -2041,6 +2089,8 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			casa.evento(data)
 		"cel":
 			cel.evento(data, _from)
+		"tv":
+			casa.tv_clipes.evento(data, _from)
 		"cel_bicho":
 			if data.size() == 2:
 				cel._bicho_segura(int(data[0]), bool(data[1]))
@@ -2115,6 +2165,21 @@ func _fala_de(n: Node3D, reac: String, texto: String) -> void:
 	_responde(n, reac, texto)
 	if Net.is_host():
 		Net.lobby_event_send("resposta", [npcs.find(n), reac, texto])
+
+
+## Uma fala de conversa entre dois bichos (dialogos.gd); devolve quanto ela dura. O anfitrião avisa os amigos.
+func fala_dialogo(n: Node3D, i: int, k: int) -> float:
+	var D := preload("res://scripts/dialogos.gd")
+	if i < 0 or i >= D.LISTA.size() or k < 0 or k >= D.LISTA[i][2].size():
+		return 0.0
+	var texto: String = D.LISTA[i][2][k]
+	var voz: AudioStream = preload("res://scripts/fala.gd").recorded(n.look, texto.replace("\"", ""))
+	var secs := voz.get_length() if voz != null else clampf(texto.length() * 0.065, 1.4, 5.0)
+	if not n.down:
+		n.say(texto, secs)
+	if Net.is_host():
+		Net.lobby_event_send("papo", [npcs.find(n), i, k])
+	return secs
 
 
 ## Pedido feito pelo painel (ou vindo de um amigo).
@@ -2209,6 +2274,8 @@ func _play_at(stream: AudioStream, at: Vector3, max_secs := 0.0, vol_db := 0.0) 
 # ---------------------------------------------------------------- roda de emotes (segurar B)
 
 func _build_wheel(layer: CanvasLayer) -> void:
+	juke_tela = preload("res://scripts/ui/jukebox_tela.gd").new()
+	layer.add_child(juke_tela)
 	wheel = RodaEmotes.new()
 	wheel.maos = true
 	layer.add_child(wheel)
@@ -2312,6 +2379,39 @@ func _make_icons() -> void:
 	gq.blit_rect(gi, gu, Vector2i((gs - gu.size.x) / 2, (gs - gu.size.y) / 2))
 	gq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
 	gq.save_png(dir.path_join("item_pistola.png"))
+	g.queue_free()
+	g = Instrumentos.modelo("filmadora")
+	vp.add_child(g)
+	g.position = Vector3(0.02, -0.05, 0)
+	cam.position = Vector3(0.62, 0.22, -0.5)
+	cam.look_at(Vector3(0, 0.0, 0))
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	gi = vp.get_texture().get_image()
+	gi.convert(Image.FORMAT_RGBA8)
+	gu = gi.get_used_rect().grow(4)
+	gs = maxi(gu.size.x, gu.size.y)
+	gq = Image.create(gs, gs, false, Image.FORMAT_RGBA8)
+	gq.blit_rect(gi, gu, Vector2i((gs - gu.size.x) / 2, (gs - gu.size.y) / 2))
+	gq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	gq.save_png(dir.path_join("item_filmadora.png"))
+	g.queue_free()
+	g = preload("res://scripts/fita.gd").modelo()
+	vp.add_child(g)
+	g.position = Vector3(0, 0, -0.4)
+	g.rotation_degrees = Vector3(-14, 24, -8)
+	cam.position = Vector3.ZERO
+	cam.rotation = Vector3.ZERO
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	gi = vp.get_texture().get_image()
+	gi.convert(Image.FORMAT_RGBA8)
+	gu = gi.get_used_rect().grow(4)
+	gs = maxi(gu.size.x, gu.size.y)
+	gq = Image.create(gs, gs, false, Image.FORMAT_RGBA8)
+	gq.blit_rect(gi, gu, Vector2i((gs - gu.size.x) / 2, (gs - gu.size.y) / 2))
+	gq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
+	gq.save_png(dir.path_join("item_fita.png"))
 	vp.queue_free()
 	print("ICONES PRONTOS: ", ids.size() + 1)
 
@@ -2326,91 +2426,26 @@ func _build_inventory(layer: CanvasLayer) -> void:
 	hotbar.add_theme_constant_override("separation", 6)
 	hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hotbar)
-	for i in ITEMS.size():
-		var p := PanelContainer.new()
-		p.custom_minimum_size = Vector2(64, 52)
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := _icon("item_" + str({"": "maos", "instrumentos": "violao"}.get(ITEMS[i][0], ITEMS[i][0])))
-		if icon != null:
-			var tr := TextureRect.new()
-			tr.texture = icon
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(48, 44)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			p.add_child(tr)
-		var l := Label.new()
-		l.text = str((i + 1) % 10) if icon != null else "%s %d" % [ITEMS[i][1], i + 1]
-		l.add_theme_font_size_override("font_size", 11)
-		l.modulate = Color(1, 1, 1, 0.6)
-		l.size_flags_vertical = Control.SIZE_SHRINK_END
-		l.size_flags_horizontal = Control.SIZE_SHRINK_END
-		p.add_child(l)
-		hotbar.add_child(p)
-	inv_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.05, 0.04, 0.92)
-	sb.border_color = Color(0.95, 0.75, 0.35)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(16)
-	inv_panel.add_theme_stylebox_override("panel", sb)
-	inv_panel.set_anchors_preset(Control.PRESET_CENTER)
-	inv_panel.custom_minimum_size = Vector2(460, 0)
-	inv_panel.visible = false
+	var cat := {}
+	for q in ITEMS:
+		cat[q[0]] = [q[2], q[3], _icon("item_" + str({"": "maos", "instrumentos": "roda"}.get(q[0], q[0])))]
+	for q in RodaInstr.LISTA:
+		cat[q[0]] = [q[1], "Toca de verdade com o teclado do computador.", _icon("item_" + str(q[0]))]
+	cat["fita"] = ["Fita", "O vídeo que você tirou da filmadora. Coloque no videocassete da sala de música.", _icon("item_fita")]
+	inv_panel = preload("res://scripts/mochila.gd").new()
 	layer.add_child(inv_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	inv_panel.add_child(box)
-	var title := Label.new()
-	title.text = "🎒"
-	title.add_theme_font_size_override("font_size", 22)
-	title.modulate = Color(1, 0.85, 0.45)
-	box.add_child(title)
-	for i in ITEMS.size():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var d := Label.new()
-		var ic := _icon("item_" + str({"": "maos", "instrumentos": "violao"}.get(ITEMS[i][0], ITEMS[i][0])))
-		if ic != null:
-			var tr := TextureRect.new()
-			tr.texture = ic
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(56, 56)
-			row.add_child(tr)
-		d.text = "%d · %s" % [(i + 1) % 10, ITEMS[i][3]]
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(320, 0)
-		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(d)
-		var b := Button.new()
-		b.text = "Segurar"
-		var id: String = ITEMS[i][0]
-		b.pressed.connect(func():
-			_toggle_inventory()
-			_equip(id))
-		row.add_child(b)
-		box.add_child(row)
+	inv_panel.monta(cat, hotbar)
+	inv_panel.pegou.connect(_equip)
 	_update_hotbar()
 
 
 func _toggle_inventory() -> void:
-	inv_panel.visible = not inv_panel.visible
-	inv_panel.reset_size()
-	inv_panel.position = -inv_panel.size / 2
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if inv_panel.visible else Input.MOUSE_MODE_CAPTURED
+	inv_panel.alterna(not inv_panel.visible)
 
 
 func _update_hotbar() -> void:
-	for i in hotbar.get_child_count():
-		var on: bool = ITEMS[i][0] == item or ITEMS[i][0] == "instrumentos" and RodaInstr.tem(item)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.35, 0.22, 0.08, 0.85) if on else Color(0, 0, 0, 0.45)
-		sb.border_color = Color(1, 0.8, 0.35) if on else Color(1, 1, 1, 0.25)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		(hotbar.get_child(i) as PanelContainer).add_theme_stylebox_override("panel", sb)
+	inv_panel.na_mao = item
+	inv_panel._pinta()
 
 
 func _equip(id: String) -> void:
@@ -2429,6 +2464,8 @@ func _equip(id: String) -> void:
 	instr.guarda(0)
 	instr.pega(0, id)
 	cel.mostra(id == "celular")
+	filma.mostra(id == "filmadora")
+	fita.mostra(id == "fita")
 	if arma != null:
 		arma.queue_free()
 		arma = null
@@ -2453,7 +2490,9 @@ func _anim_gun(delta: float) -> void:
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
 	_passo_t += delta * (4.0 + v * 2.4)
 	_passo_a = lerpf(_passo_a, clampf(v / 5.0, 0.0, 1.0), clampf(delta * 8.0, 0.0, 1.0))
-	if cel != null and cel.foto.selfie:   # selfie: olha para a lente
+	if filma.selfie:
+		toon.mira_olhos(toon.olhos_mundo(), (filma.cam.global_position - toon.olhos_mundo()).normalized())
+	elif cel != null and cel.foto.selfie:   # selfie: olha para a lente
 		toon.mira_olhos(toon.olhos_mundo(), (cel.foto.cam.global_position - toon.olhos_mundo()).normalized())
 	else:
 		toon.mira_olhos(camera.global_position if not third else toon.olhos_mundo(), -camera.global_basis.z)

@@ -257,14 +257,14 @@ func _tela() -> void:
 	_escolha("Limite de quadros", "menos quadros esquenta menos o PC", Settings.LIMITES_FPS, Settings.limite_fps, func(i): Settings.limite_fps = i)
 	_liga("Nome em cima da cabeça", "tecla N liga e desliga na hora", Settings.mostra_nomes, Settings.nomes)
 	_liga("Mostrar quadros por segundo", "", Settings.mostra_fps, func(on): Settings.mostra_fps = on)
-	var r := _linha("Pasta das fotos", Settings.fotos.pasta())
+	var r := _linha("Pasta das fotos e vídeos", Settings.fotos.pasta())
 	var escolher := T.botao("Escolher", "house", T.BLUE, 15)
 	escolher.pressed.connect(func(): Settings.fotos.escolhe_pasta(func(): abre(3)))
 	r.add_child(escolher)
 	var abrir := T.botao("Abrir", "eye", Color(0.36, 0.34, 0.39), 15)
 	abrir.pressed.connect(func(): Settings.fotos.abre_pasta())
 	r.add_child(abrir)
-	_nota("F9 tira uma foto em qualquer tela. No salão, o celular (tecla 4) tem câmera com zoom, selfie e galeria.")
+	_nota("F9 tira uma foto em qualquer tela. No salão, o celular tem câmera com zoom, selfie e galeria.")
 	_nota("Placa de vídeo em uso: %s" % RenderingServer.get_video_adapter_name())
 
 
@@ -375,7 +375,7 @@ func _pega_tecla(e: InputEvent) -> bool:
 		return false
 	var k := int(e.keycode)
 	if k != KEY_ESCAPE:
-		if (k >= KEY_1 and k <= KEY_9) or k in [KEY_F9, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_TAB, KEY_META, 0]:
+		if (k >= KEY_1 and k <= KEY_9) or k in [KEY_F9, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_META, 0]:
 			Net.toast("Essa tecla já tem dono fixo. Escolha outra.", 2.5)
 			return true
 		Teclas.muda(_espera[0], k, _espera[1])

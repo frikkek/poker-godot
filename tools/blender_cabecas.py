@@ -461,7 +461,7 @@ def riso(o):
     return o
 
 
-def finish(name, solid):
+def finish(name, solid, esc=1.0, sobe=0.0):
     risos = [o for o in solid if o.get("riso")]
     if risos:
         solid = [o for o in solid if not o.get("riso")]
@@ -475,6 +475,14 @@ def finish(name, solid):
         k = o.shape_key_add(name="abre")
         for v, d in zip(o.data.vertices, mov):
             k.data[v.index].co = v.co + d
+    if esc != 1.0 or sobe:   # a mesma cabeça em outro tamanho
+        for q in bpy.context.scene.objects:
+            if q.type == "MESH":
+                q.data.transform(Matrix.Scale(esc, 4), shape_keys=True)
+            q.location = q.location * esc
+            q.matrix_parent_inverse.translation = q.matrix_parent_inverse.translation * esc
+            if q.parent is None:
+                q.location.z += sobe
     path = os.path.join(OUT, "cabeca_%s.glb" % name)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=False, export_yup=True)
     n = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
@@ -1122,9 +1130,9 @@ def macaco():
     finish("macaco", S)
 
 
-def maca():
-    """Dealer do blackjack: maçã de topo largo, olhos amendoados de tédio e boca comprida bem embaixo (a casca é pintada pelo jogo)."""
-    sk, lab, cabo = mat("maca", (0.5, 0.03, 0.06)), mat("labio", (0.5, 0.05, 0.1)), mat("cabo", (0.2, 0.1, 0.06))
+def maca(dealer=False):
+    """Seu Maçã, dealer do blackjack (maior, em cima do caixote) e personagem (do tamanho dos outros): maçã de topo largo, olhos amendoados de tédio e boca comprida bem embaixo (a casca é pintada pelo jogo)."""
+    sk, lab, cabo = mat("maca", (0.5, 0.03, 0.06)), mat("pele_labio", (0.5, 0.05, 0.1)), mat("cabo", (0.2, 0.1, 0.06))
     pts = [(0, 0.4), (0.02, 0.403), (0.045, 0.425), (0.08, 0.455), (0.13, 0.472), (0.19, 0.458), (0.238, 0.41), (0.26, 0.34), (0.258, 0.26), (0.24, 0.17), (0.208, 0.08), (0.17, 0.005), (0.128, -0.04), (0.085, -0.056), (0.045, -0.045), (0, -0.03)]
 
     def gomo(v):
@@ -1169,11 +1177,18 @@ def maca():
     S += [cima, baixo]
     for s in (-1, 1):
         ex, ez = 0.134 * s, 0.24
-        o = eye(s, (ex, de_frente(arv, ex, ez)[0].y - 0.012, ez), 0.034, iris=mat("iris", (0.02, 0.27, 0.11)), sc=(1.62, 0.66, 0.86), lid=sk, lid_c=0.38, pupil=0.3, ir=0.7, low=True, gordo=1.2)
+        o = eye(s, (ex, de_frente(arv, ex, ez)[0].y - 0.012, ez), 0.034 if dealer else 0.047, iris=mat("iris", (0.02, 0.27, 0.11)), sc=(1.62, 0.66, 0.86) if dealer else (1.35, 0.6, 0.95), lid=sk, lid_c=0.38, pupil=0.3, ir=0.7, low=True, gordo=1.2)
         o.rotation_euler = (math.radians(-6), math.radians(-7 * s), math.radians(-30 * s))   # canto de fora mais alto; acompanha a curva da casca
     S = mandibula(S, 0.165, 0.112, 0.02, 0.118, corta=S[:1], inteiras=[baixo], lingua=(0.182, 0.05, 0.026), ang=30, macio=0.035)
     mouth((0, 0.22, 0.11), 1.2)
-    finish("maca", S)
+    if dealer:
+        finish("maca_dealer", S)
+    else:
+        finish("maca", S, 0.8, 0.055)
+
+
+def maca_dealer():
+    maca(True)
 
 
 def coelho():
@@ -1259,7 +1274,7 @@ def pato():
     finish("pato", S)
 
 
-ALL = [coelho, pato, tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca]
+ALL = [coelho, pato, tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca, maca_dealer]
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else []
     for f in ALL:

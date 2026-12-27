@@ -1062,7 +1062,7 @@ func _next_view() -> void:
 		use_top = false
 		use_orbit = true
 	elif use_orbit:
-		use_orbit = false
+		use_orbit = orbit.passa()   # em volta → livre → mira
 	else:
 		use_top = true
 

@@ -62,6 +62,6 @@ const NOMES := {
 	"jacare": ["valdir", "gator", "alligator", "crocodile"], "capivara": ["master capy", "master", "capy", "capybara"], "caramelo": ["caramelo", "caramel", "doggy", "dog", "puppy"],
 	"burro": ["doctor donkey", "doctor", "donkey", "jackass"], "preguica": ["lindalva", "sloth", "lazy"], "tucano": ["commander bill", "commander", "bill", "toucan", "captain", "bird"],
 	"ovelha": ["mary wool", "mary", "sheep", "lamb"], "chihuahua": ["tiny", "chihuahua", "little dog", "dog"], "macaco": ["zeke bigears", "zeke", "big ears", "monkey"],
-	"coelho": ["hatley hopper", "hatley", "hopper", "rabbit", "bunny"], "pato": ["mister lagoon", "lagoon", "duck", "ducky", "bird"], "bruna": ["bruna", "sausage", "sausage dog", "wiener", "dachshund"]}
+	"coelho": ["hatley hopper", "hatley", "hopper", "rabbit", "bunny"], "pato": ["mister lagoon", "lagoon", "duck", "ducky", "bird"], "maca": ["mister apple", "apple", "dealer", "fruit"], "bruna": ["bruna", "sausage", "sausage dog", "wiener", "dachshund"]}
 const XINGA_BICHO := ["jackass", "donkey", "pig", "chicken", "fatty", "lazy"]
 const COMUNS := ["professor", "doctor", "master", "king", "madame", "commander", "captain", "bill", "dj", "mary", "tiny", "dog", "puppy", "bird", "sausage", "bacon"]

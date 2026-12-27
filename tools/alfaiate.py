@@ -774,4 +774,29 @@ def duck(c):   # Seu Lagoa: capa de chuva amarela aberta no peito, blusa listrad
     c.depois(f)
 
 
-ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, chihuahua, monkey, dachshund, rabbit, duck)}
+def apple(c):   # Seu Maçã: crupiê de colete verde, camisa branca, elástico na manga e borboleta
+    br, ver, esc, pr = cor("branco", BRANCO), cor("colete_ver", (0.06, 0.3, 0.17)), cor("colete_ver_esc", (0.04, 0.2, 0.12)), cor("preto", PRETO)
+    c.calca(cor("calca_crupie", (0.1, 0.1, 0.13)))
+    c.pinta(br, c.tronco(0.07), 0.005)
+    c.pinta(br, c.manga(0.262), 0.0085)
+    c.pinta(cor("punho", (0.88, 0.88, 0.9)), lambda p: min(c.manga(0.262)(p), c.desce(p) - 0.244), 0.0105)
+    c.pinta(ver, lambda p: min(c.tronco(0.05)(p), 0.034 - c.desce(p) if p.z > 0.2 and c.dbraco(p) < 0.03 else 1), 0.0095)
+    c.pinta(esc, lambda p: min(c.tronco(0.05)(p), 0.068 - p.z), 0.0115)
+    abertura(c, br, 0.0, 0.06, 0.18)
+    cinto(c, pr, None, 0.03, 0.052)
+
+    def f(s):
+        ouro = cor("ouro_fosco", OURO)
+        for x in (-1, 1):
+            s.fio(esc, [(0.0, 0.178), (0.03 * x, 0.25), (0.058 * x, 0.33)], 0.005, sobe=0.8)
+            s.forma(esc, [(-0.024, -0.005), (0.024, -0.005), (0.024, 0.006), (-0.024, 0.006)], 0.078 * x, 0.115, e=0.006)
+        for z in (0.16, 0.128, 0.096):
+            s.botao(ouro, 0.0, z, 0.0075)
+        s.forma(cor("carta", (0.98, 0.98, 0.96)), [(-0.011, 0.0), (0.011, 0.0), (0.011, 0.026), (-0.011, 0.026)], 0.078, 0.117, e=0.005)   # uma carta saindo do bolso
+        s.pulso(pr, 0.075, 0.006)   # elástico de crupiê no braço
+        s.forma(pr, [(-0.052, 0.022), (-0.008, 0.006), (0.008, 0.006), (0.052, 0.022), (0.052, -0.022), (0.008, -0.006), (-0.008, -0.006), (-0.052, -0.022)], 0, 0.312, e=0.014)
+        s.botao(pr, 0.0, 0.312, 0.011, 0.012)
+    c.depois(f)
+
+
+ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, chihuahua, monkey, dachshund, rabbit, duck, apple)}

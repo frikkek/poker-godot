@@ -58,6 +58,7 @@ const BEBADO_LINES := ["Eu... hic... eu te amo, cara.", "Quem tá girando esse s
 const BAR_LINES := ["Desce mais um chope!", "Põe na conta do Jubisco.", "À nossa, que a deles já foi!", "Esse coquetel tem mais abacaxi que álcool.", "Cachaça da Vó Cida? Essa é braba.", "Brinde a quem ainda tem ficha!"]
 const CANECA := 10
 const SPEED := 1.5
+const Dialogos := preload("res://scripts/dialogos.gd")
 const CHAT_GAP := 0.9            # distância entre os dois na conversa
 
 var toon: Node3D
@@ -74,6 +75,8 @@ var _stay := 0.0                 # quanto tempo fica fazendo a intenção depois
 var _arrived := false
 var _stuck := 0.0
 var _talk_t := 0.0               # próxima fala na conversa
+var _dlg: Array = []             # conversa escrita que estou conduzindo: [qual, próxima fala]
+var _conta := 0.0
 var talking := false
 var _greet_cd := 0.0
 var _tag: Label3D
@@ -210,7 +213,7 @@ func _choose_intent() -> void:
 	talking = false
 	var tables: Array = pois.get("tables", [])
 	# vontades: quem anda muito quer sentar, quem está com sede vai ao bar, quem ficou sozinho procura conversa
-	var pesos := {"sentar": 0.35 + cansaco * 1.8, "mesa": 0.28, "bar": 0.2 + sede * 1.6, "conversa": 0.3 + solidao * 1.8, "casa": 0.8, "visita": 0.45, "passear": 0.25}
+	var pesos := {"sentar": 0.35 + cansaco * 1.8, "mesa": 0.28, "bar": 0.2 + sede * 1.6, "conversa": 0.45 + solidao * 1.8, "casa": 0.8, "visita": 0.45, "passear": 0.25}
 	if _antes in pesos:   # não repete o que acabou de fazer
 		pesos[_antes] *= 0.2
 	while not pesos.is_empty():
@@ -578,6 +581,16 @@ func _start_chat() -> bool:
 	if free.is_empty():
 		return false
 	var o: Node3D = free.pick_random()
+	# quem tem conversa escrita com você vem primeiro (scripts/dialogos.gd); as que ainda não tocaram, antes de todas
+	_dlg = []
+	for repetida in [false, true]:
+		var com := free.filter(func(x):
+			var d := Dialogos.escolhe(look, x.look)
+			return not d.is_empty() and d[1] == repetida)
+		if not com.is_empty() and (not repetida or randf() < 0.35):
+			o = com.pick_random()
+			_dlg = [int(Dialogos.escolhe(look, o.look)[0]), 0]
+			break
 	var mid := (global_position + o.global_position) / 2.0
 	mid.y = 0
 	var axis := (o.global_position - global_position)
@@ -587,7 +600,41 @@ func _start_chat() -> bool:
 	join_chat(o, mid - axis * CHAT_GAP / 2.0, mid, stay)
 	o.join_chat(self, mid + axis * CHAT_GAP / 2.0, mid, stay)
 	_talk_t = 0.0   # quem chamou fala primeiro
+	o._dlg = []
+	if not _dlg.is_empty():
+		_stay = 45.0
+		o._stay = 45.0
+		_conta = 0.6
 	return true
+
+
+## Conversa escrita: quem chamou conduz, cada um fala a sua vez e o outro escuta e reage.
+func _dialogo(delta: float) -> void:
+	_conta -= delta
+	if _conta > 0.0:
+		return
+	var d: Array = Dialogos.LISTA[_dlg[0]]
+	var k: int = _dlg[1]
+	if k >= d[2].size():
+		_dlg = []
+		talking = false
+		partner.talking = false
+		_stay = 1.2
+		partner._stay = 0.8
+		if randf() < 0.6:
+			(self if randf() < 0.5 else partner).toon.play_emote(["rir", "acenar", "joinha"].pick_random())
+		return
+	if k == 0:
+		Dialogos.usou(_dlg[0])
+	var quem: Node3D = self if d[k % 2] == look else partner
+	var ouve: Node3D = partner if quem == self else self
+	var secs: float = salao.fala_dialogo(quem, _dlg[0], k)
+	quem.talking = true
+	ouve.talking = false
+	if randf() < 0.4:
+		ouve.toon.react(["call", "raise"].pick_random())
+	_dlg[1] = k + 1
+	_conta = secs + randf_range(0.25, 0.6)
 
 
 func join_chat(other: Node3D, spot: Vector3, mid: Vector3, stay: float) -> void:
@@ -604,6 +651,7 @@ func join_chat(other: Node3D, spot: Vector3, mid: Vector3, stay: float) -> void:
 
 func _end_intent() -> void:
 	_leave_seat()
+	_dlg = []
 	if intent == "conversa" and is_instance_valid(partner) and partner.partner == self:
 		partner.partner = null
 		partner._stay = minf(partner._stay, 0.3)
@@ -774,6 +822,10 @@ func _do_intent(delta: float) -> void:
 		"conversa":
 			if not is_instance_valid(partner) or partner.partner != self:
 				_stay = minf(_stay, 0.0)
+			elif not partner._dlg.is_empty():
+				pass   # o outro conduz a conversa
+			elif partner._arrived and not _dlg.is_empty():
+				_dialogo(delta)
 			elif partner._arrived:
 				_talk_t -= delta
 				if _talk_t <= 0.0:   # minha vez de falar; o outro escuta

@@ -72,7 +72,6 @@ var musica := {}                 # {npc, nome, t (ms), i, ev, soltar: [[ms, nota
 var _fila: Array = []
 var painel: Control
 var _teclado: Control
-var _titulo: Label
 var _efs: Control
 var _minhas := {}                # tecla física → nota
 var _amostras := {}
@@ -1195,12 +1194,15 @@ func monta_tela(camada: CanvasLayer) -> void:
 			Settings.save_settings()
 			avisa_efeito())
 		linha.add_child(s)
-	_titulo = Label.new()
-	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_titulo.add_theme_font_size_override("font_size", 15)
-	_titulo.add_theme_constant_override("outline_size", 6)
-	_titulo.modulate = Color(1, 0.9, 0.65)
-	painel.add_child(_titulo)
+	var moldura := PanelContainer.new()
+	moldura.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.add_theme_stylebox_override("panel", _caixinha(Color(0.09, 0.07, 0.09, 0.9), 17, 12, 5, Color(1, 0.8, 0.4, 0.35)))
+	painel.add_child(moldura)
+	_barra = HBoxContainer.new()
+	_barra.add_theme_constant_override("separation", 7)
+	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.add_child(_barra)
 	_teclado = Control.new()
 	_teclado.custom_minimum_size = Vector2(17 * 34, 84)
 	_teclado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1224,14 +1226,73 @@ func _interface() -> void:
 			avisa_efeito()
 	if on:
 		var id := meu()
+		var oit := ["Rodinha", "%s %+d" % [tr("oitava"), oitava]]
 		if id == "bateria":
-			_titulo.text = "Bateria   ·   1 a 4: timbre (%s)   ·   Tab: efeitos   ·   T: câmera   ·   F: guardar" % tr(KIT_NOME[kit])
+			_monta_barra(id, [["1 a 4", tr(KIT_NOME[kit])], ["Tab", "efeitos"], ["T", "câmera"], ["F", "guardar"]])
 		elif id == "keytar":
-			_titulo.text = "Keytar   ·   F1 a F5: som (%s)   ·   oitava %+d (rodinha)   ·   Tab: efeitos   ·   A: câmera   ·   F: guardar" % [tr(SONS_KEYTAR[som_keytar][0]), oitava]
+			_monta_barra(id, [["F1 a F5", tr(SONS_KEYTAR[som_keytar][0])], oit, ["Tab", "efeitos"], ["A", "câmera"], ["F", "guardar"]])
 		else:
-			_titulo.text = "%s   ·   oitava %+d (rodinha)   ·   Espaço: pedal%s   ·   Tab: efeitos   ·   A: câmera   ·   F: %s" % [LISTA[id].nome, oitava, " ●" if _pedais.get(0, false) else "", "levantar" if id == "piano" else "guardar"]
+			_monta_barra(id, [oit, ["Espaço", "pedal" + (" ●" if _pedais.get(0, false) else "")], ["Tab", "efeitos"], ["A", "câmera"], ["F", "levantar" if id == "piano" else "guardar"]])
 		_teclado.custom_minimum_size = Vector2(380, 218 if lobby.third else 30) if id == "bateria" else Vector2(17 * 34, 84)
 		_teclado.queue_redraw()
+
+
+static func _caixinha(cor: Color, raio: int, mx: int, my: int, borda := Color.TRANSPARENT, baixo := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = cor
+	s.border_color = borda
+	s.set_border_width_all(2 if borda.a > 0.0 else 0)
+	s.border_width_bottom += baixo
+	s.set_corner_radius_all(raio)
+	s.content_margin_left = mx
+	s.content_margin_right = mx
+	s.content_margin_top = my
+	s.content_margin_bottom = my
+	return s
+
+
+var _barra: HBoxContainer
+var _barra_tem := ""
+
+
+## Figura e nome do instrumento e, ao lado, cada tecla com o que ela faz. Só refaz quando muda.
+func _monta_barra(id: String, teclas: Array) -> void:
+	var cara := id + str(teclas) + TranslationServer.get_locale()
+	if cara == _barra_tem:
+		return
+	_barra_tem = cara
+	for f in _barra.get_children():
+		f.queue_free()
+	var arq := "res://assets/icons/item_%s.png" % id
+	if ResourceLoader.exists(arq):
+		var t := TextureRect.new()
+		t.texture = load(arq)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(34, 26)
+		_barra.add_child(t)
+	var n := Label.new()
+	n.text = "Bateria" if id == "bateria" else ("Keytar" if id == "keytar" else str(LISTA[id].nome))
+	n.add_theme_font_override("font", preload("res://scripts/ui/ui_theme.gd").title_font())
+	n.add_theme_font_size_override("font_size", 18)
+	n.add_theme_color_override("font_color", Color(1, 0.84, 0.45))
+	_barra.add_child(n)
+	for q in teclas:
+		var vao := Control.new()
+		vao.custom_minimum_size.x = 3
+		_barra.add_child(vao)
+		var k := Label.new()
+		k.text = q[0]
+		k.add_theme_font_size_override("font_size", 12)
+		k.add_theme_color_override("font_color", Color(0.14, 0.12, 0.15))
+		k.add_theme_constant_override("outline_size", 0)
+		k.add_theme_stylebox_override("normal", _caixinha(Color(0.95, 0.93, 0.88), 6, 7, 1, Color(0.62, 0.58, 0.55), 2))
+		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_barra.add_child(k)
+		var l := Label.new()
+		l.text = q[1]
+		l.add_theme_font_size_override("font_size", 14)
+		_barra.add_child(l)
 
 
 ## Duas oitavas e pouco, com a letra de cada tecla.
@@ -1271,23 +1332,28 @@ func _desenha() -> void:
 	var baixo := {}
 	for k in _minhas:
 		baixo[DO[k]] = true
-	var fund := StyleBoxFlat.new()
-	fund.bg_color = Color(0.04, 0.03, 0.04, 0.75)
-	fund.set_corner_radius_all(8)
-	_teclado.draw_style_box(fund, Rect2(-6, -6, 17 * w + 12, 96))
+	_teclado.draw_style_box(_caixinha(Color(0.09, 0.07, 0.09, 0.95), 12, 0, 0, Color(1, 0.8, 0.4, 0.35)), Rect2(-10, -9, 17 * w + 20, 101))
+	_teclado.draw_rect(Rect2(0, -5, 17 * w, 4), Color(0.75, 0.13, 0.13))   # o feltro vermelho dos pianos
+	var branca := _caixinha(Color(0.97, 0.95, 0.91), 5, 0, 0, Color(0.7, 0.67, 0.63), 3)
+	var branca2 := _caixinha(Color(1, 0.8, 0.35), 5, 0, 0, Color(0.85, 0.55, 0.15))
+	var preta := _caixinha(Color(0.13, 0.12, 0.15), 4, 0, 0, Color(0.03, 0.03, 0.04), 4)
+	var preta2 := _caixinha(Color(0.95, 0.55, 0.12), 4, 0, 0, Color(0.55, 0.25, 0.03))
+	for q in [branca, branca2, preta, preta2]:
+		q.corner_radius_top_left = 0
+		q.corner_radius_top_right = 0
 	var b := 0
 	var pretas: Array = []
 	for n in 29:
 		if n % 12 in [1, 3, 6, 8, 10]:
 			pretas.append([n, b * w - w * 0.3])
 			continue
-		_teclado.draw_rect(Rect2(b * w + 1, 0, w - 2, 82), Color(1, 0.8, 0.35) if baixo.has(n) else Color(0.95, 0.94, 0.9))
+		_teclado.draw_style_box(branca2 if baixo.has(n) else branca, Rect2(b * w + 1, 0, w - 2, 84.0 if baixo.has(n) else 82.0))
 		var t: Array = letras.get(n, [])
 		for q in t.size():
 			_teclado.draw_string(f, Vector2(b * w, 76 - (t.size() - 1 - q) * 14), t[q], HORIZONTAL_ALIGNMENT_CENTER, w, 14, Color(0.15, 0.12, 0.15))
 		b += 1
 	for p in pretas:
-		_teclado.draw_rect(Rect2(p[1], 0, w * 0.6, 50), Color(0.95, 0.6, 0.15) if baixo.has(p[0]) else Color(0.08, 0.07, 0.09))
+		_teclado.draw_style_box(preta2 if baixo.has(p[0]) else preta, Rect2(p[1], 0, w * 0.6, 50))
 		var t: Array = letras.get(p[0], [])
 		for q in t.size():
 			_teclado.draw_string(f, Vector2(p[1], 44 - (t.size() - 1 - q) * 13), t[q], HORIZONTAL_ALIGNMENT_CENTER, w * 0.6, 12, Color(1, 1, 1, 0.85))

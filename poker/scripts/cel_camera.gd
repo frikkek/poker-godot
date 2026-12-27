@@ -127,18 +127,21 @@ func pose() -> void:
 
 func le_galeria() -> void:
 	arquivos.clear()
-	var dir: String = Settings.fotos.pasta()
-	for a in DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) else PackedStringArray():
-		if a.begins_with("por-caria_") and a.ends_with(".png"):
-			arquivos.append(dir.path_join(a))
-	arquivos.sort()
-	arquivos.reverse()
+	var dirs := [Settings.fotos.pasta(), Settings.fotos.pasta_de("Fotos"), Settings.fotos.pasta_de("Recebidos"), OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("POR-CARIA")]
+	for k in dirs.size():
+		if dirs.find(dirs[k]) != k or not DirAccess.dir_exists_absolute(dirs[k]) or (k == 3 and Settings.teste()):
+			continue
+		for a in DirAccess.get_files_at(dirs[k]):
+			if a.ends_with(".png") and (a.begins_with("por-caria_") or a.begins_with("foto_")):
+				arquivos.append(dirs[k].path_join(a))
+	arquivos.sort_custom(func(a, b): return a.get_file().substr(a.get_file().find("_")) > b.get_file().substr(b.get_file().find("_")))
 
 
 func figura(k: int) -> Texture2D:
-	if k < 0 or k >= arquivos.size():
-		return null
-	var a: String = arquivos[k]
+	return figura_de(arquivos[k]) if k >= 0 and k < arquivos.size() else null
+
+
+func figura_de(a: String) -> Texture2D:
 	if not _lidas.has(a):
 		var img := Image.load_from_file(a)
 		if img == null or img.is_empty():

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://6eyj6sf8g0tv"
+path="res://.godot/imported/Taken Lightly.ogg-1b107b65865f27ee1de24311aeafee5d.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/sala/Taken Lightly.ogg"
+dest_files=["res://.godot/imported/Taken Lightly.ogg-1b107b65865f27ee1de24311aeafee5d.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

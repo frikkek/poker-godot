@@ -6,7 +6,6 @@ extends Node
 const Casa := preload("res://scripts/casa.gd")
 const VAGAS := 16
 const LIMPO := 20000.0
-const JUKEBOX := Vector3(0, 1.3, -8.0)
 const PORTA_FECHADA := [-13.0, 2.9]    # [dB, quanto abafa]: 20000·e^-peso Hz
 const PORTA_ABERTA := [-1.2, 0.3]
 const PAREDE := [-21.0, 3.9]
@@ -90,7 +89,7 @@ func _process(delta: float) -> void:
 	if lobby == null or lobby.player == null:
 		return
 	var orelha := ouvido()
-	canal("Music", JUKEBOX, delta)
+	canal("Music", preload("res://scripts/musica.gd").pega().origem(), delta)
 	for v in _vagas:
 		if v.p == null:
 			continue

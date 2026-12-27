@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cbxuma8hwkafs"
+path="res://.godot/imported/George Street Shuffle.ogg-961c37f53a9e9d3ea4b71dd2497d69b3.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/George Street Shuffle.ogg"
+dest_files=["res://.godot/imported/George Street Shuffle.ogg-961c37f53a9e9d3ea4b71dd2497d69b3.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

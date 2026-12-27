@@ -9,7 +9,15 @@ Todos os sons gravados de `poker/assets/sons` são CC0 (domínio público: uso l
   - Dominó: 329098 e 538524 · campainha: 685111 · palmas: 858309 · garrafa: 407431
 - **Sons de desenho do salão:** [100 CC0 SFX, de rubberduck](https://opengameart.org/content/100-cc0-sfx)
 
-## Músicas da jukebox (`poker/assets/musicas`), todas CC0, do OpenGameArt
+## Músicas do cassino (`poker/assets/musicas`)
+Todas de **Kevin MacLeod** (https://incompetech.com), licença Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/). Convertidas para OGG, sem outra mudança:
+"Airport Lounge", "Backbay Lounge", "Bass Walker", "Cool Vibes", "Deuces", "George Street Shuffle", "Hep Cats", "I Knew a Guy", "Just As Soon", "Lobby Time", "Night on the Docks - Sax", "Too Cool".
+O nome dele também aparece na tela da jukebox enquanto a música toca.
+
+## Videocassete e balanço
+Gravações do **BigSoundBank** (https://bigsoundbank.com), de Joseph Sardin, CC0: 2690, 2694 e 2693 (fita entrando, saindo e rebobinando), 1817, 1094 e 1093 (balanço). Cortadas por `tools/cortar_sons_fita.py`.
+
+## Músicas da sala de música (`poker/assets/musicas/sala`), todas CC0, do OpenGameArt
 
 - [Little Cafe Jazz (Coffee House Bump)](https://opengameart.org/content/coffee-house-bump), de Mjorlaja
 - [Mocha Frapp](https://opengameart.org/content/mocha-frapp), de Umplix

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://0q7vbesd038f"
+path="res://.godot/imported/Mocha Frapp.ogg-b8baf6d12075f59ea678788a6f81a4f0.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/sala/Mocha Frapp.ogg"
+dest_files=["res://.godot/imported/Mocha Frapp.ogg-b8baf6d12075f59ea678788a6f81a4f0.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

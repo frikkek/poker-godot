@@ -781,6 +781,8 @@ func _process(delta: float) -> void:
 
 
 func _toggle_view() -> void:
+	if third_person and orbit.passa():   # em volta da mesa → livre → olhos do boneco
+		return
 	third_person = not third_person
 	if third_person:
 		orbit.camera.current = true
@@ -1054,7 +1056,7 @@ func _build_hud() -> void:
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	right.add_child(info_btn)
 	Hud.ao_passar(layer, info_btn, [info], 60)
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
 	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(Viva.botao())

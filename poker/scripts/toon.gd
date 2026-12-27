@@ -233,7 +233,7 @@ const PERNA := 0.16
 ## Largura e fundura do peito de cada corpo: os enfeites por cima acompanham.
 const PEITO := {"human": [0.98, 1.0], "tortoise": [1.05, 1.2], "raccoon": [0.98, 1.08], "owl": [1.2, 1.3], "bulldog": [1.12, 1.16], "cat": [0.86, 0.9],
 	"lion": [1.1, 1.1], "hippo": [1.5, 1.85], "critter": [0.9, 0.94], "frog": [1.08, 1.22], "pig": [1.3, 1.52], "chicken": [1.12, 1.32],
-	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14], "sheep": [1.16, 1.28], "chihuahua": [0.92, 0.96], "monkey": [0.96, 1.06], "dachshund": [0.98, 1.08], "rabbit": [0.98, 1.02], "duck": [1.12, 1.32]}
+	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14], "sheep": [1.16, 1.28], "chihuahua": [0.92, 0.96], "monkey": [0.96, 1.06], "dachshund": [0.98, 1.08], "rabbit": [0.98, 1.02], "duck": [1.12, 1.32], "apple": [0.94, 1.02]}
 
 
 ## Monta a malha com ossos e pinta com as cores do personagem.
@@ -849,7 +849,7 @@ const FOCINHO := {
 	"burro": [Vector3(0, 0.11, -0.14), Vector3(0.115, 0.1, 0.125)], "preguica": [Vector3(0, 0.14, -0.11), Vector3(0.09, 0.08, 0.1)],
 	"tucano": [Vector3(0, 0.19, -0.24), Vector3(0.055, 0.085, 0.19)], "ovelha": [Vector3(0, 0.13, -0.12), Vector3(0.085, 0.07, 0.09)],
 	"chihuahua": [Vector3(0, 0.15, -0.15), Vector3(0.06, 0.05, 0.095)], "macaco": [Vector3(0, 0.12, -0.12), Vector3(0.13, 0.09, 0.11)], "bruna": [Vector3(0, 0.13, -0.16), Vector3(0.1, 0.075, 0.11)],
-	"coelho": [Vector3(0, 0.14, -0.12), Vector3(0.09, 0.07, 0.085)], "pato": [Vector3(0, 0.185, -0.19), Vector3(0.078, 0.045, 0.11)]}
+	"coelho": [Vector3(0, 0.14, -0.12), Vector3(0.09, 0.07, 0.085)], "pato": [Vector3(0, 0.185, -0.19), Vector3(0.078, 0.045, 0.11)], "maca": [Vector3(0, 0.18, 0), Vector3(0.21, 0.18, 0.205)]}
 
 
 ## Tira o ponto (com raio r) de dentro do tronco, da cabeça e do focinho. Espaço do corpo.
@@ -1012,7 +1012,7 @@ const HEAD_FIT := {
 	"tartaruga": [0.4, 0.95], "guaxinim": [0.385, 1.0], "coruja": [0.385, 1.08], "buldogue": [0.365, 1.02], "gata": [0.385, 1.0],
 	"ziriguidum": [0.375, 1.0], "jonento": [0.4, 0.85], "jubisco": [0.385, 0.95], "coaxo": [0.45, 0.85, 0.02], "porco": [0.385, 1.05],
 	"galinha": [0.385, 0.82], "jacare": [0.44, 0.8, 0.05], "capivara": [0.37, 0.85], "caramelo": [0.39, 0.95], "burro": [0.4, 0.8],
-	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0], "coelho": [0.39, 1.0], "pato": [0.395, 0.95]}
+	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0], "coelho": [0.39, 1.0], "pato": [0.395, 0.95], "maca": [0.4, 1.1]}
 
 
 static func _head_scene(id: String) -> PackedScene:
@@ -1047,13 +1047,22 @@ func _head_model() -> bool:
 			var sm := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			var key := sm.resource_name if sm != null else ""
 			var hc := sm.albedo_color if sm != null else Color.WHITE
-			if key.begins_with("pele") and look.has("pele"):   # outra cor de pele/pelo: os tons acompanham
+			if (key.begins_with("pele") or key == "maca") and look.has("pele"):   # outra cor de pele/pelo: os tons acompanham
 				hc = Color.from_hsv((look.skin as Color).h, (look.skin as Color).s, clampf((look.skin as Color).v * hc.v / maxf((look.skin0 as Color).v, 0.1), 0.0, 1.0))
+			if key == "maca":
+				hc = look.skin
+			elif key == "pele_labio":
+				hc = (look.skin as Color).darkened(0.42)
 			var mt := _mat(hc, not small and key not in ["preto", "olho"])
 			if na_boca != "" and species() == "critter" and key in ["filtro", "papel", "brasa"]:   # trocou o cigarro por outra coisa
 				mt = StandardMaterial3D.new()
 				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				mt.albedo_color.a = 0.0
+			if key == "maca":   # casca riscada (a cor continua sendo a da pele: dá para fazer maçã verde)
+				mt.albedo_texture = _casca()
+				mt.uv1_triplanar = true
+				mt.uv1_scale = Vector3.ONE * 2.2
+				mt.roughness = 0.35
 			mt.set_meta("olho", small or key in ["olho", "preto"])
 			if key in ["ouro", "joia", "joia2"]:
 				mt.metallic = 0.4
@@ -1104,6 +1113,26 @@ func _head_model() -> bool:
 	Roupas.rosto(self, str(look.get("rosto", "")), [eyes[0].position, eyes[1].position], er, b.position, fit[1], root.find_child("Cabeca", true, false) as MeshInstance3D)
 	Roupas.na_boca(self, na_boca, root.find_child("Cabeca", true, false) as MeshInstance3D, b.position, _meia_boca(b))
 	return true
+
+
+static var _riscos: ImageTexture
+
+## Riscos claros e escuros da casca da maçã.
+static func _casca() -> ImageTexture:
+	if _riscos == null:
+		var n := FastNoiseLite.new()
+		n.seed = 7
+		n.frequency = 0.05
+		var im := Image.create(128, 128, true, Image.FORMAT_RGB8)
+		for y in 128:
+			for x in 128:
+				var a := minf(x, 128 - x) / 14.0   # emenda sem marca
+				var v := lerpf(0.0, n.get_noise_2d(x * 5.0, y * 0.45) + 0.6 * n.get_noise_2d(x * 11.0 + 300.0, y * 0.9), clampf(a, 0.0, 1.0))
+				var k := clampf(0.9 + v * 0.4, 0.6, 1.0)
+				im.set_pixel(x, y, Color(k, k, k))
+		im.generate_mipmaps()
+		_riscos = ImageTexture.create_from_image(im)
+	return _riscos
 
 
 ## Metade da largura do sorriso (ou da boca, se o bicho não tem um desenhado).
@@ -1264,7 +1293,7 @@ const FORMA := {
 	"cat": ["fina", "pata", "pata"], "lion": ["forte", "pata", "pata"], "hippo": ["gordo", "pata", "pata"], "critter": ["fina", "pata", "pata"],
 	"frog": ["pera", "ra", "ra"], "pig": ["redondo", "casco", "casco"], "chicken": ["pera", "pena", "ave"], "gator": ["forte", "escama", "garra"],
 	"capybara": ["redondo", "pata", "pata"], "dog": ["normal", "pata", "pata"], "donkey": ["fina", "casco", "casco"], "sloth": ["pera", "garra", "garra"],
-	"toucan": ["fina", "pena", "ave"], "sheep": ["redondo", "casco", "casco"], "chihuahua": ["fina", "pata", "pata"], "monkey": ["normal", "pata", "pata"], "dachshund": ["normal", "pata", "pata"], "rabbit": ["fina", "pata", "pata"], "duck": ["pera", "pena", "ave"]}
+	"toucan": ["fina", "pena", "ave"], "sheep": ["redondo", "casco", "casco"], "chihuahua": ["fina", "pata", "pata"], "monkey": ["normal", "pata", "pata"], "dachshund": ["normal", "pata", "pata"], "rabbit": ["fina", "pata", "pata"], "duck": ["pera", "pena", "ave"], "apple": ["normal", "", ""]}
 ## Formato → [escala da roupa por cima, largura dos ombros, grossura dos braços e pernas]
 const MEDIDA := {"gordo": [Vector3(1.5, 1, 1.62), 1.34, 1.42], "redondo": [Vector3(1.22, 1, 1.36), 1.14, 1.16], "pera": [Vector3(1.08, 1, 1.08), 0.98, 1.0], "forte": [Vector3(1.14, 1, 1.18), 1.16, 1.24],
 	"fina": [Vector3(0.94, 1, 0.95), 0.95, 0.9], "normal": [Vector3(1.03, 1, 1.05), 1.0, 1.04]}

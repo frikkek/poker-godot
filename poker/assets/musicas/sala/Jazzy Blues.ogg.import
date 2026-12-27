@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://d4e1afvcqcxhw"
+path="res://.godot/imported/Jazzy Blues.ogg-e535874741f31fdbce4ada1b7f4de2ed.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/sala/Jazzy Blues.ogg"
+dest_files=["res://.godot/imported/Jazzy Blues.ogg-e535874741f31fdbce4ada1b7f4de2ed.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

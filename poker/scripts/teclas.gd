@@ -6,7 +6,7 @@ extends RefCounted
 const ACOES := {
 	"salao": [[KEY_W, "andar para a frente"], [KEY_S, "andar para trás"], [KEY_A, "andar para a esquerda"], [KEY_D, "andar para a direita"],
 		[KEY_SHIFT, "correr"], [KEY_SPACE, "pular"], [KEY_F, "mexer no que está perto"], [KEY_C, "sentar e levantar"], [KEY_V, "1ª ou 3ª pessoa"],
-		[KEY_B, "roda de emotes (segurar)"], [KEY_Q, "levantar a mão esquerda"], [KEY_E, "levantar a mão direita"], [KEY_I, "mochila"],
+		[KEY_B, "roda de emotes (segurar)"], [KEY_Q, "levantar a mão esquerda"], [KEY_E, "levantar a mão direita"], [KEY_TAB, "mochila"],
 		[KEY_M, "ir direto para um lugar"], [KEY_R, "recarregar"], [KEY_J, "próxima música"], [KEY_N, "mostrar ou esconder os nomes"]],
 	"mesa": [[KEY_Q, "gestos com a mão (segurar)"], [KEY_B, "emotes (segurar)"], [KEY_V, "trocar a câmera"], [KEY_F, "Poker: desistir"], [KEY_C, "Poker: pagar  ·  Cartada: comprar"],
 		[KEY_R, "Poker: aumentar"], [KEY_A, "Poker: all-in"], [KEY_H, "Blackjack: pedir carta"], [KEY_S, "Blackjack: parar"], [KEY_D, "Blackjack: dobrar"],
@@ -38,7 +38,7 @@ static func segura(k: int, g := "salao") -> bool:
 
 static func nome(k: int, g := "salao") -> String:
 	var a := atual(k, g)
-	return {KEY_SPACE: "Espaço", KEY_CTRL: "Ctrl", KEY_ALT: "Alt"}.get(a, OS.get_keycode_string(a as Key))
+	return {KEY_SPACE: "Espaço", KEY_CTRL: "Ctrl", KEY_ALT: "Alt", KEY_TAB: "Tab"}.get(a, OS.get_keycode_string(a as Key))
 
 
 ## Dá uma tecla nova à ação; quem estava usando essa tecla fica com a antiga.

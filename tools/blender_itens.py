@@ -607,7 +607,89 @@ def camera():
     tube(c, [(-0.079, 0, 0.078), (-0.088, -0.02, 0.02), (-0.05, -0.034, -0.035), (0.05, -0.034, -0.035), (0.088, -0.02, 0.02), (0.079, 0, 0.078)], 0.0035)
 
 
-TODOS = [camera, sapato, luvas_juntas, luva, celular, sax, flauta, ocarina, escaleta, keytar, violao, bateria]
+def _de_lado(o, c):
+    """Vira uma placa (feita de frente, no zero) para o lado: a espessura passa a ser em X."""
+    from mathutils import Matrix
+    o.data.transform(Matrix.Translation(c) @ Matrix.Rotation(math.radians(90), 4, "Z"))
+    return o
+
+
+def filmadora():
+    """Filmadora de fita dos anos 90 (frente para +Y): corpo gordinho, lente com para-sol, alça em cima, visor e a telinha que abre para a esquerda."""
+    c, e, p, t = mat("cor_filma", (0.62, 0.64, 0.7)), mat("painel", (0.05, 0.05, 0.065)), mat("prata", PRATA), mat("laranja", (0.95, 0.42, 0.12))
+    b, v, k = mat("borracha", (0.09, 0.09, 0.1)), mat("vidro_lente", (0.12, 0.2, 0.42)), mat("tecla", (0.32, 0.33, 0.37))
+    lado = lambda m, w, h, esp, raio, x, y, z, b2: _de_lado(placa(m, w, h, esp, raio, (0, 0, 0), b2), (x, y, z))
+    lado(c, 0.185, 0.088, 0.074, 0.02, 0, 0, 0.05, 0.007)
+    caixa(t, (0.0755, 0.15, 0.007), (0, -0.005, 0.03), 0.002, 2)          # faixa colorida
+    lado(mat("cor_filma2", (0.3, 0.31, 0.36)), 0.115, 0.062, 0.012, 0.012, 0.039, -0.018, 0.052, 0.003)       # porta da fita
+    lado(e, 0.062, 0.022, 0.0035, 0.006, 0.0452, -0.018, 0.062, 0.001)    # janelinha da fita
+    for s in (-1, 1):
+        disco(p, (0.0468, -0.018 + 0.016 * s, 0.062), (1, 0, 0), [(0, 0), (0.0062, 0), (0.0058, 0.0008), (0, 0.0008)], 20)
+    # lente
+    lathe(c, [(0, 0), (0.037, 0), (0.037, 0.02), (0.034, 0.024)], (0, 0.085, 0.052), (-90, 0, 0), steps=48)
+    lathe(b, [(0.034, 0.02), (0.034, 0.05), (0.0325, 0.052)], (0, 0.085, 0.052), (-90, 0, 0), steps=48)
+    for i in range(24):   # anel de foco serrilhado
+        a = math.tau * i / 24
+        caixa(b, (0.0035, 0.016, 0.0035), (math.cos(a) * 0.0343, 0.119, 0.052 + math.sin(a) * 0.0343), 0.001, 1)
+    lathe(p, [(0.0325, 0.05), (0.0345, 0.052), (0.0345, 0.056), (0.031, 0.057)], (0, 0.085, 0.052), (-90, 0, 0), steps=48)
+    lathe(e, [(0.0325, 0.056), (0.039, 0.074), (0.0365, 0.074), (0.0305, 0.057), (0.024, 0.052), (0.02, 0.046)], (0, 0.085, 0.052), (-90, 0, 0), steps=48)
+    lathe(v, [(0.0245, 0.048), (0.016, 0.0545), (0, 0.0575)], (0, 0.085, 0.052), (-90, 0, 0), steps=40)
+    # alça de cima com microfone
+    tube(b, [(0, -0.062, 0.092), (0, -0.06, 0.118), (0, -0.035, 0.128), (0, 0.03, 0.128), (0, 0.058, 0.12), (0, 0.064, 0.092)], 0.0085)
+    tube(e, [(0.0, 0.052, 0.14), (0.0, 0.105, 0.14)], 0.0115)
+    for i in range(5):
+        ring(k, (0, 0.06 + i * 0.01, 0.14), 0.0116, 0.0011, (90, 0, 0))
+    caixa(e, (0.012, 0.02, 0.014), (0, 0.058, 0.129), 0.003, 2)
+    # visor de trás e bateria
+    placa(c, 0.034, 0.032, 0.05, 0.01, (0.014, -0.098, 0.08), 0.003)
+    lathe(b, [(0, 0), (0.013, 0), (0.0175, 0.016), (0.0165, 0.02), (0.012, 0.018), (0, 0.012)], (0.014, -0.12, 0.082), (90, 0, 0), steps=32)
+    placa(e, 0.06, 0.058, 0.026, 0.01, (0, -0.1, 0.036), 0.004)
+    # botão vermelho, luz de gravando e chaves
+    disco(p, (0.024, -0.094, 0.0635), (0, -1, 0.35), [(0, 0), (0.0105, 0), (0.0105, 0.002), (0, 0.002)], 28)
+    disco(mat("rec", (0.9, 0.08, 0.07)), (0.024, -0.0955, 0.0642), (0, -1, 0.35), [(0, 0), (0.0082, 0), (0.0076, 0.003), (0.004, 0.0042), (0, 0.0045)], 28)
+    for i in range(3):
+        caixa(k, (0.009, 0.014, 0.004), (-0.022 + i * 0.014, -0.052, 0.0955), 0.0015, 2)
+    antes = list(bpy.context.scene.objects)
+    ball(mat("luz_rec", (0.35, 0.03, 0.03)), (-0.022, 0.094, 0.088), 0.0062, seg=18)
+    join("X_Luz", novos(antes), (0, 0, 0))
+    # tira de couro para a mão direita
+    fita = [(0.05, 0.062, 0.05), (0.066, 0.03, 0.05), (0.07, -0.015, 0.05), (0.066, -0.058, 0.05), (0.046, -0.082, 0.05)]
+    for dz in (-0.012, -0.004, 0.004, 0.012):
+        tube(b, [(x, y, z + dz) for x, y, z in fita], 0.0045)
+    texto(p, "8mm", 0.013, (0.0392, 0.056, 0.073), (90, 0, 90))
+    # telinha: abre para a esquerda, virada para quem filma
+    antes = list(bpy.context.scene.objects)
+    placa(c, 0.158, 0.094, 0.011, 0.008, (-0.122, -0.044, 0.056), 0.003)
+    placa(e, 0.149, 0.0855, 0.002, 0.004, (-0.122, -0.0498, 0.056), 0.0006)
+    tube(e, [(-0.041, -0.044, 0.018), (-0.041, -0.044, 0.094)], 0.0075)
+    for i in range(4):
+        disco(k, (-0.09 - i * 0.022, -0.044, 0.1034), (0, 0, 1), [(0, 0), (0.0045, 0), (0.004, 0.0015), (0, 0.0016)], 14)
+    join("X_Painel", novos(antes), (-0.041, -0.044, 0.056))
+    q = quadro(mat("tela", (0.6, 0.8, 0.6)), -0.1925, -0.0515, 0.0165, 0.0958, -0.0512)
+    for w in q.data.vertices:
+        w.co.x += 0.041; w.co.y += 0.044; w.co.z -= 0.056
+    q.parent = bpy.data.objects["X_Painel"]
+
+
+def fita():
+    """Fitinha da filmadora: deitada em pé, etiqueta para quem segura (-Y)."""
+    e, k, p, b = mat("fita_corpo", (0.13, 0.13, 0.16)), mat("fita_escura", (0.03, 0.03, 0.04)), mat("prata", PRATA), mat("fita_etiqueta", (0.95, 0.92, 0.82))
+    placa(e, 0.13, 0.078, 0.021, 0.007, (0, 0, 0), 0.0025)
+    placa(k, 0.074, 0.026, 0.001, 0.005, (0, -0.0108, -0.017), 0.0003)          # janelinha
+    for s in (-1, 1):
+        disco(p, (0.021 * s, -0.0112, -0.017), (0, -1, 0), [(0, 0), (0.0095, 0), (0.0088, 0.0012), (0.005, 0.0012), (0.0045, 0.0004), (0, 0.0004)], 28)
+        for i in range(6):
+            a = math.tau * i / 6
+            caixa(k, (0.0022, 0.0012, 0.0022), (0.021 * s + math.cos(a) * 0.0045, -0.0122, -0.017 + math.sin(a) * 0.0045), 0.0003, 1)
+        disco(k, (0.056 * s, -0.0106, -0.031), (0, -1, 0), [(0, 0), (0.003, 0), (0.0024, 0.0008), (0, 0.0009)], 14)
+    placa(b, 0.112, 0.03, 0.001, 0.003, (0, -0.0108, 0.019), 0.0003)            # etiqueta
+    placa(mat("laranja", (0.95, 0.42, 0.12)), 0.112, 0.006, 0.0012, 0.002, (0, -0.0111, 0.0305), 0.0002)
+    placa(b, 0.112, 0.03, 0.001, 0.003, (0, 0.0108, 0.004), 0.0003)
+    for i in range(5):                                                          # ranhuras de segurar
+        caixa(k, (0.0015, 0.0216, 0.02), (0.0585 + i * 0.0016 - 0.003, 0, -0.012), 0.0004, 1)
+
+
+TODOS = [fita, filmadora, camera, sapato, luvas_juntas, luva, celular, sax, flauta, ocarina, escaleta, keytar, violao, bateria]
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for f in TODOS:

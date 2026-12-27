@@ -441,13 +441,17 @@ func _musica() -> void:
 	var s := "musica"
 	_tapete(s, Vector3(14.4, 0, 6.8), Vector2(3.0, 2.4), Color(0.5, 0.12, 0.14), Color(0.86, 0.68, 0.34))
 	_tapete(s, Vector3(15.6, 0, 2.3), Vector2(2.8, 2.2), Color(0.15, 0.32, 0.3), Color(0.86, 0.75, 0.5))
-	var tv := movel(s, "casa_tv", Vector3(15.6, 0, 0.5))
-	_tela_tv(tv)
-	ponto(s, Vector3(15.6, 0, 0.9), 1.0, func() -> String: return ["[F] Ligar a televisão", "[F] Mudar de canal", "[F] Mudar de canal", "[F] Mudar de canal", "[F] Desligar a televisão"][int(estado.get("tv", 0))],
-		func(): muda("tv", (int(estado.get("tv", 0)) + 1) % 5))
+	var tv := movel(s, "casa_tv_grande", Vector3(15.4, 0, 0.42))
+	_tela_tv(tv, movel(s, "casa_video", Vector3(17.25, 0, 0.29)))
+	ponto(s, Vector3(15.4, 0, 1.0), 1.5, func(): return tv_clipes.dica_tv(), func(): tv_clipes.usa(true))
+	ponto(s, Vector3(17.25, 0, 0.75), 1.15, func(): return tv_clipes.dica(), func(): tv_clipes.usa())
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
 	for x in [-0.54, 0.0, 0.54]:
 		assento(Vector3(15.6 + x, 0, 2.94), PI, 0.448)
+	movel(s, "casa_criado_mudo", Vector3(12.45, 0, 5.6), PI / 2)
+	movel(s, "casa_radio", Vector3(12.45, 0.5, 5.6), PI / 2, 1.15, false)
+	ponto(s, Vector3(12.9, 0, 5.6), 1.2, "[F] Rádio", func(): lobby.juke_tela.abre())
+	ponto("cassino", Vector3(0, 0, -6.9), 1.4, "[F] Jukebox", func(): lobby.juke_tela.abre())
 	movel(s, "casa_lareira", Vector3(17.7, 0, 8.32), PI)
 	_fogo(s, Vector3(17.7, 0.16, 8.3), 0.24, 1.5)
 	for x in [-1.05, 1.05]:
@@ -546,7 +550,7 @@ func _laco(pai: Node3D, nome: String, em: Vector3, db: float) -> AudioStreamPlay
 	return a
 
 
-func _tela_tv(tv: Node3D) -> void:
+func _tela_tv(tv: Node3D, rack: Node3D) -> void:
 	var t := tv.find_child("Tela*", true, false) as MeshInstance3D
 	if t == null:
 		return
@@ -554,6 +558,7 @@ func _tela_tv(tv: Node3D) -> void:
 	sh.code = """shader_type spatial;
 render_mode unshaded;
 uniform int canal = 0;
+uniform sampler2D clipe : source_color, filter_linear;
 float r(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); }
 void fragment() {
 	vec2 u = UV; vec3 c = vec3(0.03, 0.04, 0.05) + 0.05 * smoothstep(0.5, 0.0, distance(u, vec2(0.3, 0.25)));
@@ -575,13 +580,27 @@ void fragment() {
 		c = mix(c, vec3(1.0), step(abs(u.x - 0.5), 0.006)); c = mix(c, vec3(1.0), smoothstep(0.012, 0.0, abs(length((u - 0.5) * vec2(1.3, 1.0)) - 0.16)));
 		c = mix(c, vec3(1.0, 0.95, 0.9), step(length(q * vec2(1.3, 1.0)), 0.035));
 	}
-	if (canal > 0) { c *= 0.85 + 0.15 * sin(u.y * 240.0); }
+	if (canal == 5) { c = texture(clipe, u).rgb; }
+	if (canal > 0 && canal < 5) { c *= 0.85 + 0.15 * sin(u.y * 240.0); }
 	ALBEDO = c;
 }"""
 	_tv_mat = ShaderMaterial.new()
 	_tv_mat.shader = sh
 	t.material_override = _tv_mat
-	_luzes["tv"] = _luzinha(salas["musica"], Vector3(15.6, 0.9, 1.2), Color(0.6, 0.8, 1.0), 0.0, 3.0)
+	_luzes["tv"] = _luzinha(salas["musica"], Vector3(15.3, 1.0, 1.3), Color(0.6, 0.8, 1.0), 0.0, 3.6)
+	tv_clipes = preload("res://scripts/tv_clipes.gd").new()
+	add_child(tv_clipes)
+	tv_clipes.setup(lobby, self, t, Vector3(15.2, 1.0, 0.7), rack)
+
+
+var tv_clipes: Node
+var balancos: Node
+
+
+## O clipe da filmadora toma a tela; quando acaba, volta o canal que estava.
+func clipe_na_tv(on: bool) -> void:
+	_tv_mat.set_shader_parameter("canal", 5 if on else clampi(int(estado.get("tv", 0)), 0, 4))
+	_luzes["tv"].light_energy = 1.0 if on or int(estado.get("tv", 0)) > 0 else 0.0
 
 
 func _corredor() -> void:
@@ -859,10 +878,10 @@ func _aplica(nome: String, v: int, calado := false) -> void:
 		return
 	estado[nome] = v
 	if nome == "tv" and _tv_mat != null:
-		_tv_mat.set_shader_parameter("canal", clampi(v, 0, 4))
-		_luzes["tv"].light_energy = 0.8 if v > 0 else 0.0
+		if not tv_clipes.ocupada():
+			clipe_na_tv(false)
 		if not calado:
-			lobby._play_at(Sfx.get_sound("tv"), Vector3(15.6, 0.9, 0.7), 0.0, -8.0)
+			lobby._play_at(Sfx.get_sound("tv"), Vector3(15.2, 1.0, 0.7), 0.0, -8.0)
 	elif nome.begins_with("abajur") and _luzes.has(nome):
 		_luzes[nome].visible = v == 1
 		if not calado:

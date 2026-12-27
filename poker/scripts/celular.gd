@@ -39,6 +39,8 @@ var _bichos_no_tel := {}        # índice do bicho → true
 var _toque: AudioStreamPlayer
 var _bip: AudioStreamPlayer
 var _calado := 0.0
+var foto_ir := ""                # foto escolhida na galeria para mandar
+var _indo := {}                  # chave do correio → [contato, linha da conversa]
 var _escreve := {}              # contato → até quando mostra "digitando..."
 var _fonte: Font
 var _titulo: Font
@@ -47,6 +49,8 @@ static var _lados := {}
 
 func setup(l: Node3D) -> void:
 	lobby = l
+	Net.hook(self, Net.correio.enviado, _foto_foi)
+	Net.hook(self, Net.correio.chegou, _foto_chegou)
 	set_meta("canal", "Telefone")
 	if AudioServer.get_bus_index("Telefone") == -1:   # voz fininha de telefone
 		AudioServer.add_bus()
@@ -233,6 +237,41 @@ func _bicho_ouve(t: String) -> void:
 					desliga()))
 
 
+# ---------------------------------------------------------------- fotos por mensagem
+
+func manda_foto(c: String, arq: String) -> void:
+	var linha := [true, "", arq, 0.0]   # [minha, texto, foto, quanto já foi]
+	mensagens.get_or_add(c, []).append(linha)
+	_som(_bip, "cel_tecla")
+	if _peer(c) != 0:
+		var k: String = Net.correio.manda(arq, [_peer(c)], "foto", [])
+		if k == "":
+			linha[3] = -1.0
+		else:
+			_indo[k] = linha
+		return
+	linha[3] = 1.0
+	var r := Conversa.resposta(c, "foto")
+	var espera := randf_range(1.8, 3.0) + r.length() * 0.035
+	_escreve[c] = Time.get_ticks_msec() + int(espera * 1000.0)
+	Net.after(self, espera, func(): chega(c, r))
+
+
+func _foto_foi(k: String, _para: int, q: float) -> void:
+	if _indo.has(k):
+		_indo[k][3] = q
+
+
+func _foto_chegou(_k: String, arq: String, autor: int, tipo: String, _d: Array) -> void:
+	if tipo != "foto" or not lobby.remotes.has(autor):
+		return
+	var img := Image.load_from_file(arq)
+	if img == null or img.is_empty():
+		DirAccess.remove_absolute(arq)
+		return
+	chega("p%d" % autor, "", arq)
+
+
 # ---------------------------------------------------------------- mensagens
 
 func escreve(c: String, t: String) -> void:
@@ -252,15 +291,15 @@ func escreve(c: String, t: String) -> void:
 	Net.after(self, espera, func(): chega(c, r))
 
 
-func chega(c: String, t: String) -> void:
+func chega(c: String, t: String, arq := "") -> void:
 	var l: Array = mensagens.get_or_add(c, [])
-	l.append([false, t])
+	l.append([false, t] if arq == "" else [false, "", arq, 1.0])
 	while l.size() > 60:
 		l.pop_front()
 	_som(_bip, "cel_sms", -6.0)
 	if pagina != "conversa" or com != c or vista == null:
 		nao_lidas[c] = int(nao_lidas.get(c, 0)) + 1
-		Net.toast("%s: %s" % [_nome(c), t])
+		Net.toast("%s: %s" % [_nome(c), t if arq == "" else Idioma.t("mandou uma foto (salva em Recebidos)")])
 
 
 func evento(d: Array, de: int) -> void:
@@ -636,13 +675,20 @@ func _tecla(k: String) -> void:
 			else: foto.tecla(k)
 		"fotos":
 			if k == "volta": _vai("inicio")
+			elif k == "ok" and not foto.arquivos.is_empty():   # manda esta foto para alguém
+				foto_ir = foto.arquivos[sel]
+				_vai("mandar")
 			elif not foto.arquivos.is_empty():
 				sel = clampi(sel + (1 if k in ["dir", "baixo"] else -1 if k in ["esq", "cima"] else 0), 0, foto.arquivos.size() - 1)
-		"ligar", "sms":
+		"ligar", "sms", "mandar":
 			var l := contatos()
 			if k == "cima": sel = posmod(sel - 1, l.size())
 			elif k == "baixo": sel = posmod(sel + 1, l.size())
-			elif k == "volta" or k == "esq": _vai("inicio")
+			elif k == "volta" or k == "esq": _vai("fotos" if pagina == "mandar" else "inicio")
+			elif k == "ok" and sel < l.size() and pagina == "mandar":
+				com = l[sel][0]
+				manda_foto(com, foto_ir)
+				_vai("conversa")
 			elif k == "ok" and sel < l.size():
 				if pagina == "ligar":
 					liga(l[sel][0])
@@ -887,7 +933,7 @@ func _desenha() -> void:
 		tela.draw_rect(Rect2(0, A - 90 + k * 12, L, 12), cor.lerp(esc, 0.96 - k * 0.05))
 	match pagina:
 		"inicio": _d_inicio(cor)
-		"ligar", "sms": _d_contatos(cor)
+		"ligar", "sms", "mandar": _d_contatos(cor)
 		"conversa": _d_conversa(cor)
 		"chamada": _d_chamada(cor)
 		"cor": _d_cor()
@@ -992,13 +1038,14 @@ func _d_fotos() -> void:
 		var e := minf(area.x / f.get_width(), area.y / f.get_height())
 		var tam := f.get_size() * e
 		tela.draw_texture_rect(f, Rect2(Vector2(L / 2 - tam.x / 2, TOPO + 4 + (area.y - tam.y) / 2), tam), false)
-	_t(0, A - 10, "%d / %d" % [sel + 1, foto.arquivos.size()], 14, Color(1, 1, 1, 0.8), L, HORIZONTAL_ALIGNMENT_CENTER)
+	_t(8, A - 10, "%d / %d" % [sel + 1, foto.arquivos.size()], 14, Color(1, 1, 1, 0.8), 70)
+	_t(80, A - 10, "Clique: mandar", 14, Color(1, 0.85, 0.4), L - 88, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _d_contatos(cor: Color) -> void:
 	var l := contatos()
 	sel = clampi(sel, 0, l.size() - 1)
-	_t(10, TOPO + 14, "Ligar para" if pagina == "ligar" else "Mensagens", 15, Color(1, 1, 1, 0.7))
+	_t(10, TOPO + 14, {"ligar": "Ligar para", "mandar": "Mandar a foto para"}.get(pagina, "Mensagens"), 15, Color(1, 1, 1, 0.7))
 	var de := clampi(sel - 2, 0, maxi(0, l.size() - 6))
 	for k in range(de, mini(l.size(), de + 6)):
 		var y := TOPO + 22 + (k - de) * 40.0
@@ -1044,6 +1091,21 @@ func _d_conversa(cor: Color) -> void:
 		y -= 26
 	var l: Array = mensagens.get(com, [])
 	for k in range(l.size() - 1 - sel, -1, -1):
+		if l[k].size() > 2:
+			var f: Texture2D = foto.figura_de(l[k][2])
+			var tam := Vector2(118, 131) if f == null else f.get_size() * minf(130.0 / f.get_width(), 140.0 / f.get_height())
+			y -= tam.y + 13
+			if y < -160:
+				break
+			var fx := L - tam.x - 16 if l[k][0] else 8.0
+			_caixa(Rect2(fx, y, tam.x + 8, tam.y + 8), cor.lerp(Color.BLACK, 0.25) if l[k][0] else Color(1, 1, 1, 0.2), 9)
+			if f != null:
+				tela.draw_texture_rect(f, Rect2(Vector2(fx + 4, y + 4), tam), false, Color(1, 1, 1, 1.0 if l[k][3] >= 1.0 else 0.45))
+			if l[k][3] < 0.0:
+				_t(fx, y + tam.y / 2 + 8, "Não foi", 15, Color(1, 0.6, 0.5), tam.x + 8, HORIZONTAL_ALIGNMENT_CENTER)
+			elif l[k][3] < 1.0:
+				_t(fx, y + tam.y / 2 + 8, "%d%%" % int(l[k][3] * 100), 17, Color.WHITE, tam.x + 8, HORIZONTAL_ALIGNMENT_CENTER)
+			continue
 		var ls := _linhas(l[k][1] if l[k][0] else Idioma.t(l[k][1]), 15, 160)
 		var w := 0.0
 		for s in ls:

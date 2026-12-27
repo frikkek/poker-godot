@@ -195,12 +195,19 @@ func _quintal() -> void:
 	casa.parede_fis(pai, Vector3(0.2, 2, 0.2), Vector3(-33.6, 1, -14.5))
 	# balanço
 	var bal := Vector3(-34.0, 0, -5.5)
-	casa._peca(pai, "casa_balanco", bal, PI / 2)
+	var arma: Node3D = casa._peca(pai, "casa_balanco", bal, PI / 2)
+	var embalo := preload("res://scripts/balancos.gd").new()
+	casa.balancos = embalo
+	pai.add_child(embalo)
 	for z in [-1.15, 1.15]:
 		for x in [-0.7, 0.7]:
 			casa.parede_fis(pai, Vector3(0.12, 1.2, 0.12), bal + Vector3(x, 0.6, z))
 	for z in [-0.5, 0.5]:
 		casa.assento(bal + Vector3(0, 0, z), PI / 2, 0.44)
+		for q in 2:
+			var no := arma.find_child("Assento%d" % q, true, false) as Node3D
+			if absf((arma.transform * no.transform).origin.z - (bal.z + z)) < 0.1:
+				embalo.poe(casa.lobby, casa.lobby.seats[-1], no, bal + Vector3(0, 2.08, z))
 	# bancos, postes, árvores e arbustos
 	for q in [[Vector3(-22.0, 0, -5.2), PI], [Vector3(-26.5, 0, 0.6), PI], [Vector3(-36.6, 0, -9.6), PI / 2]]:
 		casa.movel(s, "casa_banco_praca", q[0], q[1])

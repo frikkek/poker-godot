@@ -153,6 +153,7 @@ const RESPOSTAS := {
 	"folga": ["Sextou! Aqui todo dia sexta.", "Domingo é dia de perder em família.", "Feriado é quando a gente joga sem culpa.", "Segunda? Essa palavra não entra aqui.", "Fim de semana foi feito pra revanche.", "Férias! O meu prejuízo não tira férias.", "Hoje é dia de quê? De mais uma!", "Sábado à noite e a gente aqui. Que chique.", "Folga boa é folga que não acaba."],
 	"viagem": ["Praia! Eu entro de roupa e tudo.", "Viajo muito. Na maionese.", "Passagem só de ida pro prejuízo.", "Las Vegas? Essa sala aqui é mais barata.", "O mar tava uma delícia. No papel de parede.", "Leva protetor e leva a gente!", "Meu passaporte tá em branco e chorando.", "Cachoeira é bom, mas não tem roleta.", "Mala pronta! Falta o dinheiro, o tempo e o lugar."],
 	"carro": ["Carro eu vendi pra pagar uma trinca.", "Gasolina nesse preço? Eu vou é a pé.", "Trânsito é fila de gente que perdeu no poker.", "Dirijo bem. Quem bate são os postes.", "De ônibus eu venho sentado: no degrau.", "Tomei uma multa por blefe em alta velocidade.", "Minha moto é econômica. Não anda.", "Bicicleta não gasta gasolina, gasta joelho.", "Estaciona direito, que a vaga é minha!"],
+	"foto": ["Que foto linda! Quem é o feio do lado?", "Saí de olho fechado, né? Apaga isso!", "Vou botar de papel de parede.", "Essa aí eu emolduro.", "Manda outra, que nessa eu tô gordo.", "Hahaha! Mandei pro grupo da família.", "Ficou boa! Ficou não, mas o que vale é a intenção.", "Isso é foto ou é prova de crime?", "Que luz bonita! A cara é que não ajuda."],
 	"internet": ["Internet caiu? Ah não, foi só a minha moral.", "Tira foto do meu lado bom. Que é nenhum.", "Me segue! Mas não até em casa.", "Celular na mesa dá azar. E distrai do blefe.", "Posta aí: apanhando de um bicho.", "Bateria um por cento, igual as minhas fichas.", "Se viralizar, eu quero cachê.", "Mandei zap pra sorte. Ficou no azul.", "Meu Wi-Fi é igual meu jogo: cai toda hora."],
 	"lag": ["Travou? Desliga e liga. Funciona com gente também.", "Não é lag, é suspense.", "Bugou nada, isso é talento.", "Culpa do lag! Eu também uso essa.", "Meu cérebro tá com ping alto hoje.", "Reinicia a sorte que resolve.", "Se travou na minha vitória, valeu!", "Tá lento? Eu sou assim de fábrica.", "Assopra o cartucho!"],
 	"doente": ["Melhoras! Mas pode jogar deitado.", "Dor de cabeça? É peso de pensar.", "Médico me proibiu de perder. Não obedeci.", "Toma um chazinho e uma ficha a cada oito horas.", "Saúde! E distância, por favor.", "Isso é vírus ou é ressaca de derrota?", "Remédio pra azar ainda não inventaram.", "Repousa. Eu cuido das suas cartas.", "Febre de jogo não tem termômetro."],
@@ -211,6 +212,7 @@ const PROPRIAS := {
 	"bruna": {"chamou": ["Eu? Não fui eu. O que foi?", "Bruna sou eu. Depende de quem pergunta.", "Me chamou por quê? Quem contou?", "Oi. Fala baixo que tão ouvindo."], "tudobem": ["Tudo ótimo. Por quê? O que você sabe?"], "xinga": ["Capaz! Vou anotar seu nome."], "elogio": ["Obrigada. O bigode é natural."], "fome": ["Fome? Tem vina? Digo, eu não como parente."], "musica": ["Põe uma música de suspense. Combina comigo."], "piada": ["Sabe o que a salsicha falou no banho? Nada. Salsicha tem medo de banho."]},
 	"coelho": {"chamou": ["Quem me chamou? Se for o mágico, eu sumi, véi!", "Tcharam! Apareci!", "Fala! Só não me puxa pela orelha!", "Cartolino, ao seu dispor. Cartola, não."], "tudobem": ["De boa! Livre da cartola há dois anos!"], "xinga": ["Cuidado, que eu te transformo em pombo."], "elogio": ["Obrigado! Fico aqui a semana inteira!"], "fome": ["Pastel com caldo de cana lá da rodoviária. Cenoura não!"], "musica": ["Rock de Brasília, véi! E um rufar de tambor pro final!"], "piada": ["Qual é o coelho que mais paga conta? O que cai na mesa de poker."]},
 	"pato": {"chamou": ["Quá? Quem chamou o pescador?", "Diz! Mas diz devagar!", "Ô, istepô, tô aqui! Quase cochilei.", "Seu Lagoa, às ordens. Quer comprar tainha?"], "tudobem": ["Tudo dez! Mar calmo e pirão na panela!"], "xinga": ["Tá doido? Te jogo na Lagoa com roupa e tudo!"], "elogio": ["Ah, para, que eu fico todo arrepiado nas penas!"], "fome": ["Tainha na telha com pirão! Não tem coisa melhor!"], "musica": ["Bota um boi de mamão que eu danço de bota!"], "piada": ["Por que o pato não pega resfriado? Porque a conta quem paga é ele."]},
+	"maca": {"chamou": ["Pois não. Mesa cinco, sete dias por semana.", "Chamou a maçã? Só não me morda.", "Estou ouvindo. É de graça, aproveite.", "Diga. Eu não ia fazer nada mesmo."], "tudobem": ["Tudo. Não caí de nenhum lugar hoje."], "xinga": ["Já fui chamado de coisa pior por gente com menos fichas."], "elogio": ["Obrigado. Passei cera hoje."], "fome": ["Você perguntou de comida para uma fruta. Pense nisso."], "musica": ["Eu gosto do silêncio entre uma música e outra."], "piada": ["O que é pior que achar um bicho na maçã? Ser a maçã."]},
 }
 
 ## Como cada um se apresenta.
@@ -223,7 +225,7 @@ const QUEM := {
 	"galinha": "Dona Cocota! E não me fala em canja!", "jacare": "Valdir. Do Pantanal. Pode chegar mais perto.",
 	"capivara": "Mestre Capi. Eu sou só uma parte do rio.", "caramelo": "Caramelo! Eu sou o Caramelo! Cê tem petisco?",
 	"burro": "Doutor Jumêncio! Doutor em quê? Em tudo!", "preguica": "Lindalva... Preguiça... é nome e... profissão...",
-	"coelho": "Cartolino! De Brasília! Ex-coelho de mágico!", "pato": "Seu Lagoa! Pescador lá da Ilha!",
+	"coelho": "Cartolino! De Brasília! Ex-coelho de mágico!", "pato": "Seu Lagoa! Pescador lá da Ilha!", "maca": "Seu Maçã. Dealer. Sim, uma maçã. Próxima pergunta.",
 	"tucano": "Comandante Bicudo. Aperte o cinto.", "ovelha": "Méri Lã! De Goiânia! Cê também não dorme, não?", "chihuahua": "Pitoco! O pitbull mais perigoso do Espírito Santo!", "macaco": "Zeca Orelhão! O apelido eu não sei de onde veio.", "bruna": "Bruna. De Curitiba. E eu tava em casa nesse horário."}
 
 ## Jeitos de chamar cada um: nome, apelido e o bicho que ele é (sem acento). A mesma palavra pode chamar vários.
@@ -250,6 +252,7 @@ const NOMES := {
 	"macaco": ["zeca", "zeca orelhao", "orelhao", "orelhudo", "macaco", "macaquinho", "macacos", "macacada", "mico", "chimpanze", "gorila"],
 	"coelho": ["cartolino", "coelho", "coelhinho", "orelhas", "magico"],
 	"pato": ["seu lagoa", "lagoa", "pato", "patinho", "marreco", "pescador", "manezinho", "passaro", "ave"],
+	"maca": ["seu maca", "maca", "macazinha", "dealer", "crupie", "fruta"],
 	"bruna": ["bruna", "bruninha", "salsicha", "salsichinha", "linguica", "vina", "bigoduda", "cachorra", "cachorrinha", "dachshund"]}
 
 ## Palavras que são bicho e também xingamento: sem o bicho na mesa, valem como xingo.
@@ -282,4 +285,5 @@ const REVIDES := {
 	"macaco": ["Vai tomar no cu você, seu orelha pequena!", "Se ferra você! Vou jogar uma banana na tua cara!", "Vai se foder, mané! E ouvi tudo, tá? Tudo!", "Seu merda! Desce do galho antes de falar comigo!"],
 	"bruna": ["Vai se foder! Quem mandou você falar isso?", "Vai tomar no cu, piá! Anotei a hora e o lugar.", "Se ferra! Eu sei onde você senta.", "Seu bosta! Isso vai pro dossiê."],
 	"coelho": ["Vai tomar no cu, véi! Abracadabra!", "Vai se foder! Quer ver eu sumir com os seus dentes?", "Se ferra aí! Meu próximo truque é te ignorar.", "Seu merda! Vou te serrar no meio, e sem caixa!"],
-	"pato": ["Vai tomar no cu, ô istepô!", "Vai se foder, tás tolo? Quá!", "Se ferra aí, boca de siri! Isca de tainha!", "Ô seu merda, vou te amarrar no trapiche!"]}
+	"pato": ["Vai tomar no cu, ô istepô!", "Vai se foder, tás tolo? Quá!", "Se ferra aí, boca de siri! Isca de tainha!", "Ô seu merda, vou te amarrar no trapiche!"],
+	"maca": ["Vá se foder. Próximo jogador.", "Vai tomar no cu. A casa agradece.", "Se ferra aí. Eu já nasci pendurado, nada me abala.", "Seu merda. Nem adubo você daria."]}

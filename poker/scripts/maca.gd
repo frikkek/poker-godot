@@ -60,7 +60,7 @@ var _juntas: Node3D
 
 
 func _ready() -> void:
-	cab = (load("res://assets/models/cabeca_maca.glb") as PackedScene).instantiate()
+	cab = (load("res://assets/models/cabeca_maca_dealer.glb") as PackedScene).instantiate()
 	cab.scale = Vector3.ONE * ESC
 	cab.position.y = ALTO
 	add_child(cab)

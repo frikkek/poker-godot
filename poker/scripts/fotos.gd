@@ -29,16 +29,44 @@ func _ready() -> void:
 	l.add_child(_mini)
 
 
-## Pasta escolhida ou, sem escolha, Imagens/POR-CARIA.
+## Pasta dos arquivos do jogo: "PorCaria - arquivos", criada ao lado do PorCaria.exe, com Fotos, Videos, Audios e Recebidos.
+## Se ali não dá para escrever (Arquivos de Programas, por exemplo), vai para Imagens/POR-CARIA.
+static var _base := ""
+
+
+static func base() -> String:
+	if _base != "":
+		return _base
+	var antiga := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("POR-CARIA")
+	if Settings.teste():
+		_base = ProjectSettings.globalize_path("user://teste_arquivos")
+	elif OS.has_feature("template"):
+		_base = OS.get_executable_path().get_base_dir().path_join("PorCaria - arquivos")
+		DirAccess.make_dir_recursive_absolute(_base)
+		var prova := FileAccess.open(_base.path_join(".prova"), FileAccess.WRITE)
+		if prova == null:
+			_base = antiga
+		else:
+			prova.close()
+			DirAccess.remove_absolute(_base.path_join(".prova"))
+	else:
+		_base = antiga
+	for d in ["Fotos", "Videos", "Audios", "Recebidos"]:
+		DirAccess.make_dir_recursive_absolute(_base.path_join(d))
+	return _base
+
+
+static func pasta_de(qual: String) -> String:
+	return base().path_join(qual)
+
+
+## Onde as fotos ficam: a pasta escolhida nas Configurações ou "Fotos".
 static func pasta() -> String:
-	if Settings.pasta_fotos != "":
-		return Settings.pasta_fotos
-	return OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("POR-CARIA")
+	return Settings.pasta_fotos if Settings.pasta_fotos != "" else pasta_de("Fotos")
 
 
 static func abre_pasta() -> void:
-	DirAccess.make_dir_recursive_absolute(pasta())
-	OS.shell_open(pasta())
+	OS.shell_open(base())
 
 
 ## Janela do próprio Windows para escolher a pasta.

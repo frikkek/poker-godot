@@ -218,7 +218,7 @@ func _add_bot() -> void:
 	if s == -1 or game != null:
 		return
 	for c in Chars.LIST:
-		if not looks.has(c.id):
+		if not looks.has(c.id) and c.id != "maca":   # ela é a dealer
 			kinds[s] = "bot"
 			names[s] = c.name
 			looks[s] = c.id
@@ -430,7 +430,7 @@ func _on_peer_left(id: int) -> void:
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id):
+			if not looks.has(c.id) and c.id != "maca":   # ela é a dealer
 				looks[s] = c.id
 				break
 	_after_change()
@@ -896,6 +896,8 @@ func _process(delta: float) -> void:
 
 
 func _toggle_view() -> void:
+	if third_person and orbit.passa():   # em volta da mesa → livre → olhos do boneco
+		return
 	third_person = not third_person
 	if third_person:
 		orbit.camera.current = true
@@ -1128,7 +1130,7 @@ func _build_hud() -> void:
 	right_col.position = Vector2(-14, 72)
 	right_col.add_theme_constant_override("separation", 6)
 	layer.add_child(right_col)
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_cam, info_btn,
 			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave)]:

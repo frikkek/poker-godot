@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dm42f1ofptphw"
+path="res://.godot/imported/I Knew a Guy.ogg-2c5f030c721e7779081b9b132c82d69c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/I Knew a Guy.ogg"
+dest_files=["res://.godot/imported/I Knew a Guy.ogg-2c5f030c721e7779081b9b132c82d69c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -14,11 +14,13 @@ var cor_celular := "d93542"
 var recordes := {}          # joguinhos do celular
 var instr_reverb := 0.3    # eco dos instrumentos (0 a 1)
 var instr_delay := 0.0
+var barra: Array = ["", "pistola", "escopeta", "celular", "instrumentos", "filmadora", "-", "-"]   # o que mora em cada número (mochila.gd)
+var bolsa: Array = []
 var jukebox_fonte := 0     # 0 = as da pasta da pessoa, se tiver alguma
 const LIMITES_FPS := ["Do monitor", "60", "120", "Sem limite"]
 var limite_fps := 0
 var mostra_fps := false
-var pasta_fotos := ""      # vazio = Imagens/POR-CARIA
+var pasta_fotos := ""      # vazio = "PorCaria - arquivos/Fotos", ao lado do jogo
 var fotos: Node            # fotos.gd (F9 e a câmera do salão)
 var _fps: Label
 var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
@@ -159,6 +161,7 @@ var _voz_agora := false
 const PRE_ROLL := 2880     # 0,12 s a 24 kHz
 const OUVE_ANTES := 9600   # 0,4 s antes de a voz passar do chiado: para o reconhecedor não perder o começo do nome
 var _antes := PackedFloat32Array()
+var mic_clipe: Variant = null   # filmadora.gd põe aqui uma lista vazia para gravar também a minha voz
 var _talk_hold := 0.0
 var _falava := false
 var mic_level := 0.0       # 0..1, volume atual do microfone (lido a cada quadro)
@@ -356,6 +359,10 @@ func load_settings() -> void:
 	instr_reverb = clampf(float(cfg.get_value("audio", "instr_reverb", instr_reverb)), 0.0, 1.0)
 	instr_delay = clampf(float(cfg.get_value("audio", "instr_delay", instr_delay)), 0.0, 1.0)
 	pasta_fotos = str(cfg.get_value("game", "pasta_fotos", pasta_fotos))
+	for q in ["barra", "bolsa"]:
+		var l: Variant = cfg.get_value("game", q, "")
+		if l is Array and l.all(func(x): return x is String):
+			set(q, l)
 	jukebox_fonte = clampi(int(cfg.get_value("audio", "jukebox_fonte", jukebox_fonte)), 0, 1)
 	sinuca_guias = clampi(int(cfg.get_value("game", "sinuca_guias", sinuca_guias)), 0, GUIAS_SINUCA.size() - 1)
 	wins = cfg.get_value("club", "wins", wins)
@@ -410,6 +417,8 @@ func save_settings() -> void:
 	cfg.set_value("game", "felt_color", felt_color)
 	cfg.set_value("game", "sinuca_guias", sinuca_guias)
 	cfg.set_value("audio", "jukebox_fonte", jukebox_fonte)
+	cfg.set_value("game", "barra", barra)
+	cfg.set_value("game", "bolsa", bolsa)
 	cfg.set_value("game", "pasta_fotos", pasta_fotos)
 	cfg.set_value("game", "cor_celular", cor_celular)
 	cfg.set_value("game", "recordes", recordes)
@@ -629,6 +638,13 @@ func _process(delta: float) -> void:
 	var target := volume_da_voz(rms) if _voz_agora else 0.0
 	mic_level = lerpf(mic_level, target, 0.6 if target > mic_level else 0.3) if mic_mouth or voice_chat else 0.0
 	_collect_voice(buf, delta)
+	if mic_clipe != null:
+		var v := PackedFloat32Array()
+		v.resize(buf.size())
+		if talking:
+			for i in buf.size():
+				v[i] = macio((buf[i].x + buf[i].y) * 0.5 * mic_gain)
+		mic_clipe.append_array(v)
 
 
 ## Ganho alto não estoura: perto do teto a onda dobra em vez de ser cortada reta.

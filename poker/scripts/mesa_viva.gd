@@ -118,7 +118,7 @@ static func entre_rodadas(m: Node, com_bichos := true) -> void:
 
 
 static func senta_bicho(m: Node, s: int) -> bool:
-	var livres: Array = Chars.LIST.filter(func(c): return not m.looks.has(c.id))
+	var livres: Array = Chars.LIST.filter(func(c): return not m.looks.has(c.id) and c.id != "maca")
 	if livres.is_empty() or m.kinds[s] != "empty":
 		return false
 	var c: Dictionary = livres.pick_random()

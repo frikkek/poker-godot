@@ -510,6 +510,28 @@ const LIST := [
 			"xingo": ["Puta que pariu!", "Caralho, espantou os peixes!", "Vai te catar no mangue, porra!"],
 		},
 	},
+	{
+		"id": "maca", "name": "Seu Maçã", "species": "apple", "classico": false,
+		"skin": Color(0.78, 0.08, 0.1), "shirt": Color(0.06, 0.3, 0.17), "pata": Color(0.97, 0.97, 0.95),
+		"pitch": 0.9, "item": "o baralho que sobrou do expediente",
+		"style": {"skill": 0.68, "tight": 0.07, "aggr": 0.34, "bluff": 0.3, "loose": -0.03},
+		"lines": {
+			"greet": ["Hoje é minha folga. E eu vim pro cassino. Pois é.", "Boa noite. Finjam que eu não trabalho aqui."],
+			"check": ["Passo. Já passei a semana inteira.", "Mesa. Estou acostumado com ela."],
+			"call": ["Pago. O salário caiu hoje. Caiu e se machucou.", "Vou. Não tenho nada em casa mesmo."],
+			"raise": ["Aumento. Coisa que o meu chefe não conhece.", "Mais fichas. Que emoção. Viram a minha emoção?"],
+			"allin": ["Tudo. Se eu perder, viro suco.", "Tudo. Já caí de uma árvore, isso aqui não é nada."],
+			"fold": ["Largo. Igual aquele galho me largou.", "Fora. Vou ali amadurecer."],
+			"win": ["Ganhei. Agora eu sou a casa e o inquilino.", "Olha só. O fruto do meu trabalho."],
+			"lose": ["Perdi. Podem me descascar.", "Fui mordido. De novo."],
+			"bust": ["Só sobrou o caroço."],
+			"shock": ["Nossa. Quase levantei a sobrancelha.", "Isso eu nunca vi. E eu embaralho isso há vinte anos."],
+			"taunt": ["Eu dou carta o dia inteiro. Eu conheço essa cara.", "Você está suando. Eu também, mas eu fico na geladeira."],
+			"idle": ["Uma de nós foi parar numa torta. A gente não comenta.", "Tem um bicho em mim. Chama ansiedade."],
+			"tiro": ["Errou o filho. O filho é que põe a maçã na cabeça.", "Ótimo. Agora eu sou purê."],
+			"xingo": ["Puta que pariu, minha casca!", "Caralho, que dia podre.", "Merda. Bati do lado que já estava amassado."],
+		},
+	},
 ]
 
 ## Seu boneco e o dos amigos: bonequinho cartoon com o rosto que a pessoa desenhou.
@@ -622,8 +644,9 @@ static func todas() -> Dictionary:
 		for lista in [npc.CHAT_LINES + Falas.CONVERSA, npc.SEAT_LINES + Falas.CADEIRA, npc.BAR_LINES + Falas.BAR, npc.BEBADO_LINES + Falas.BEBADO, Falas.PIANO_LICENCA, Falas.ALO, Falas.LINHA, Falas.RUSSA_VEZ, Falas.RUSSA_ALIVIO, Falas.RUSSA_GANHOU, Falas.ALVO_GANHOU, Falas.ULTIMA] + Falas.GESTO.values() + Falas.GESTO_DIZ.values() + Falas.EVENTOS:
 			l.append_array(Falas.parte(c.id, lista))
 		l.append_array(load("res://scripts/conversa.gd").todas(c.id))
+		l.append_array(load("res://scripts/dialogos.gd").falas(c.id))
 		out[c.id] = l
-	var dealer: Array = []
+	var dealer: Array = out["maca"]   # as da mesa de blackjack também
 	for ev in load("res://scripts/maca.gd").FALAS.values():
 		dealer.append_array(ev)
 	out["maca"] = dealer

@@ -342,3 +342,14 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Conversa** (`conversa.gd`): chama uma vez e continua 16 s sem repetir o nome; o bicho para, vira e olha (`lobby_npc.atende`); xinga de volta (`REVIDES`); "para", "toca piano" etc. por voz; comandos e nomes em inglês (`banco_en.gd`).
 - **Som:** `tools/nivelar_sons.py` põe os efeitos na mesma régua; canal "Bichos" com volume próprio nas Opções; compressor nos efeitos e limitador na saída. FMOD: decidido não usar.
 - **Decisões:** só português e inglês; o tamanho do jogo pode crescer se valer a pena. Lista do que falta: memória `o-que-falta`.
+
+## v0.21.0 — filmadora, mochila e bichos que conversam
+- **Filmadora** (`filmadora.gd`, `clipe.gd`): 854x480, 30 fps, som, até 1 minuto. [G] tira a fita (`fita.gd`), que entra no videocassete da sala de música (`tv_clipes.gd`); todos assistem juntos (`correio.gd` manda o arquivo aos poucos).
+- **Pasta "PorCaria - arquivos"** ao lado do exe: Fotos, Videos, Audios, Recebidos. Fotos vão por mensagem no celular.
+- **Mochila** no Tab (`mochila.gd`): guardar, tirar e escolher o número de cada item.
+- **Bichos conversam** (`dialogos.gd`): 48 conversas de 6 falas, cada uma para uma dupla, gravadas e com legenda em inglês. O anfitrião conduz e avisa os amigos (evento "papo").
+- **Seu Maçã jogável** (espécie `apple`): cabeça menor que a do dealer (`cabeca_maca_dealer.glb` é a da mesa), roupa de crupiê, falas próprias. Não aparece como bot no blackjack nem andando no salão.
+- **Câmera livre** nas mesas (`orbit_cam.gd`): V passa por olhos → em volta → livre (W A S D, Q e E, botão direito olha).
+- **Música por área** (`musica.gd`): cassino com Kevin MacLeod (CC BY 4.0), as antigas só na sala de música; tela nova da jukebox e do rádio. Balanços do quintal funcionam.
+- **Ferramentas de 3D** que o usuário mandou: avaliadas em `referencias/ferramentas_3d.md`; nada instalado.
+- **Próximo (0.22):** itens e cenário interagíveis, giz no taco, esquilo e leopardo-das-neves.

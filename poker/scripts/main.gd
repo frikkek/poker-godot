@@ -1446,6 +1446,8 @@ func _set_layer(n: Node, layer: int) -> void:
 
 ## V: alterna entre os olhos do boneco e a câmera em terceira pessoa (gira em volta da mesa).
 func _toggle_view() -> void:
+	if third_person and orbit.passa():   # em volta da mesa → livre → olhos do boneco
+		return
 	third_person = not third_person
 	if third_person:
 		orbit.camera.current = true
@@ -1492,7 +1494,7 @@ func _build_hud() -> void:
 		_add_bot()
 		_after_change())
 	btn_add_bot.visible = false
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)", _toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)", _toggle_view)
 	log_btn = UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_open_room, btn_copy_ip, btn_add_bot, UITheme.botao_icone("cards", "Combinações do poker (H)", _toggle_cheat), log_btn, btn_cam,
 			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:

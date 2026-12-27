@@ -1,6 +1,6 @@
 ## Jukebox de vinil gigante (estilo anos 50, desenho próprio). As luzes pulsam com a batida.
 ## Aqui é só o móvel: o disco, as luzes e o nome. Quem toca é musica.gd, que não morre ao trocar de cena.
-## Tecla J = próxima música (só para quem apertou).
+## Tecla J = próxima música (só para quem apertou). F na frente dela abre a tela de escolher (ui/jukebox_tela.gd).
 extends Node3D
 const Teclas := preload("res://scripts/teclas.gd")
 
@@ -21,13 +21,14 @@ func _ready() -> void:
 	_build()
 	_setup_spectrum()
 	player = Musica.pega()
+	player.vai_para("cassino")
 	Net.hook(self, player.trocou, _set_title)
 	if player.titulo != "":
 		_set_title(player.titulo)
 
 
 func _set_title(t: String) -> void:
-	label.text = "♪ " + (t if t.length() < 30 else t.left(28).strip_edges() + "…")
+	label.text = "" if t == "" else "♪ " + (t if t.length() < 30 else t.left(28).strip_edges() + "…")
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -56,7 +57,7 @@ func _process(delta: float) -> void:
 		var m := _spectrum.get_magnitude_for_frequency_range(30, 180)
 		level = clampf((linear_to_db(maxf(m.x, m.y)) + 42.0) / 30.0, 0.0, 1.0)
 	_beat = maxf(level, _beat - delta * 3.0)
-	if player.playing:
+	if player.playing and player.lugar == "cassino":
 		record.rotate_object_local(Vector3.UP, -delta * 3.5)   # 33 rpm, mais ou menos
 	for i in tubes.size():
 		var c: Color = TUBE_COLORS[(i + int(_t * 1.5)) % TUBE_COLORS.size()]
