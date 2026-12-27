@@ -184,31 +184,6 @@ def mesa_domino():
     export("mesa_domino")
 
 
-def cadeira():
-    clear()
-    box((0.48, 0.46, 0.1), (0, 0, 0.47), VELVET, 0.045, 6)       # assento estofado
-    box((0.5, 0.48, 0.05), (0, 0, 0.41), WOOD, 0.02)
-    box((0.52, 0.5, 0.012), (0, 0, 0.385), BRASS, 0.004)          # filete de latão
-    # encosto curvado com capitonê (botões)
-    back = box((0.46, 0.08, 0.52), (0, 0.22, 0.8), VELVET, 0.035, 5)
-    bend = back.modifiers.new("curva", "SIMPLE_DEFORM")
-    bend.deform_method = "BEND"
-    bend.angle = math.radians(35)
-    bend.deform_axis = "Z"
-    for row in range(2):
-        for col in range(3):
-            ball(0.012, (-0.12 + col * 0.12 + (0.06 if row else 0) - (0.03 if row else 0), 0.175, 0.72 + row * 0.15), BRASS)
-    torus(0.27, 0.022, (0, 0.25, 0.84), WOOD, rot=(math.pi / 2, 0, 0), scale=(0.95, 1.15, 1))
-    ball(0.03, (0, 0.25, 1.15), BRASS)                              # pinha no topo
-    for x in [-1, 1]:
-        for y in [-1, 1]:
-            # pé torneado (curvinhas) com ponteira de latão
-            lathe([(0.0, 0.0), (0.022, 0.0), (0.026, 0.03), (0.018, 0.08), (0.024, 0.16), (0.016, 0.24),
-                   (0.026, 0.32), (0.03, 0.38), (0.0, 0.39)], (x * 0.2, y * 0.19, 0.0), WOOD, steps=20)
-            ball(0.024, (x * 0.2, y * 0.19, 0.01), BRASS)
-        cyl(0.012, 0.36, (x * 0.2, 0, 0.12), WOOD, rot=(math.pi / 2, 0, 0))   # travessa
-    export("cadeira")
-
 def poltrona():
     clear()
     box((0.9, 0.82, 0.32), (0, 0, 0.3), LEATHER, 0.08, 6)          # base
@@ -583,7 +558,7 @@ def mesinha():
     export("mesinha")
 
 
-ALL = [mesa_poker, mesa_domino, cadeira, poltrona, balcao, banqueta, luminaria, lustre, luminaria_mesa, vaso_planta,
+ALL = [mesa_poker, mesa_domino, poltrona, balcao, banqueta, luminaria, lustre, luminaria_mesa, vaso_planta,
        estatua, cortina, mesa_blackjack, mesa_roleta, mesa_sinuca, mesa_cartada, coluna, sofa, mesinha]
 
 if __name__ == "__main__":

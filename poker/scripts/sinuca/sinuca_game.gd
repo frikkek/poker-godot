@@ -9,6 +9,7 @@
 ## Física (modelo usual de simuladores: cada bola tem velocidade E giro):
 ## - a tacada fora do centro dá giro; a bola DESLIZA no pano até o giro casar com a velocidade, e aí ROLA (freia bem menos);
 ## - na batida entre bolas o giro fica: puxada faz a branca voltar, corrida faz seguir, no centro ela para;
+## - no corte, o atrito entre as bolas puxa um pouco a bola acertada para o lado (mais forte devagar) e passa efeito para ela;
 ## - a tabela devolve menos quando a pancada é forte e, com efeito de lado, muda o ângulo da volta.
 extends RefCounted
 
@@ -18,7 +19,7 @@ const R := 0.028         # raio da bola
 const DT := 1.0 / 240.0
 const G := 9.81
 const MU_SLIDE := 0.2    # atrito da bola deslizando no pano
-const MU_ROLL := 0.022   # atrito da bola rolando (pano de bar, um pouco mais lento que o de torneio)
+const MU_ROLL := 0.016   # atrito da bola rolando (entre o pano de bar e o de torneio)
 const MU_CUSHION := 0.18 # atrito da bola na borracha (o que faz o efeito de lado pegar)
 const SPIN_LOSS := 0.55  # quanto o giro de lado perde por segundo (m/s na borda da bola)
 const CUSHION := 0.82    # quanto a tabela devolve numa batida fraca (forte devolve menos)
@@ -245,6 +246,29 @@ func _cloth(b: int) -> void:
 	side[b] = move_toward(side[b], 0.0, SPIN_LOSS * DT)
 
 
+## Atrito entre duas bolas: agarra mais quando elas escorregam devagar (medidas de resina: 0,1 parado, 0,01 rápido).
+static func mu_bolas(slip: float) -> float:
+	return 0.01 + 0.09 * exp(-1.1 * absf(slip))
+
+
+## Para onde a bola acertada sai de verdade. "d" = direção da branca, "n" = linha entre os centros,
+## "v" = velocidade na batida, "lado" = efeito de lado da branca (m/s).
+static func saida(d: Vector2, n: Vector2, v: float, lado := 0.0) -> Vector2:
+	var t := Vector2(-n.y, n.x)
+	var j := maxf(d.dot(n), 0.0) * v * (1.0 + BALL_E) * 0.5
+	var slip := d.dot(t) * v + lado
+	var m := mu_bolas(slip) * j
+	return (n * j + t * clampf(slip / 7.0, -m, m)).normalized()
+
+
+## Velocidade da branca depois de andar "dist" (desliza um pouco e depois rola).
+static func velocidade_em(v0: float, dist: float) -> float:
+	var desliza := (v0 * v0 * 24.0 / 49.0) / (2.0 * MU_SLIDE * G)   # até perder 2/7 da velocidade
+	if dist < desliza:
+		return sqrt(v0 * v0 - 2.0 * MU_SLIDE * G * dist)
+	return sqrt(maxf(0.04, v0 * v0 * 25.0 / 49.0 - 2.0 * MU_ROLL * G * (dist - desliza)))
+
+
 ## Batida na tabela; "n" aponta para fora da mesa.
 func _cushion_hit(b: int, n: Vector2) -> void:
 	var v: Vector2 = vel[b]
@@ -319,6 +343,14 @@ func step() -> bool:
 				var j := rel * (1.0 + BALL_E) * 0.5
 				vel[a] -= n * j
 				vel[b] += n * j
+				# atrito entre as duas: puxa a bola acertada para o lado e passa efeito para ela
+				var t := Vector2(-n.y, n.x)
+				var slip: float = rv.dot(t) + side[a] + side[b]
+				var jt := clampf(slip / 7.0, -mu_bolas(slip) * j, mu_bolas(slip) * j)
+				vel[a] -= t * jt
+				vel[b] += t * jt
+				side[a] -= 2.5 * jt
+				side[b] -= 2.5 * jt
 				if rel > 0.05:
 					clacks += 1
 					hits.append(["bola", rel, pos[b]])
@@ -516,10 +548,18 @@ func bot_shot(i: int) -> Array:
 				if _seg_dist(pos[0], ghost, pos[o]) < 2.0 * R or _seg_dist(pos[b], pk, pos[o]) < 2.0 * R:
 					blocked = true
 					break
+			# desconta o puxão do atrito: mira um tiquinho mais fino para a bola sair reta para a caçapa
+			var quer := to_pocket.normalized()
+			var n := quer
+			var pw := _bot_power(aim.length(), to_pocket.length(), cut)
+			var vb := velocidade_em(speed_of(pw), aim.length())
+			for k in 3:
+				n = n.rotated(saida(aim.normalized(), n, vb).angle_to(quer))
+				aim = pos[b] - n * 2.0 * R - pos[0]
 			var score := -cut * 2.0 - aim.length() * 0.4 - to_pocket.length() * 0.5 - (3.0 if blocked else 0.0)
 			if score > best_score:
 				best_score = score
-				best = [aim.angle() + randf_range(-0.011, 0.011), _bot_power(aim.length(), to_pocket.length(), cut)]
+				best = [aim.angle() + randf_range(-0.011, 0.011), pw]
 	if best_score == -INF:   # nenhum corte possível: pelo menos acerta uma bola dele
 		for b in targets(team):
 			best = [(pos[b] - pos[0]).angle(), 0.5]

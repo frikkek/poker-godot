@@ -9,6 +9,7 @@ A cor vem do próprio material; "pele" troca se o jogador escolher outra cor.
 """
 import math
 import os
+import random
 import sys
 import bmesh
 import bpy
@@ -231,13 +232,13 @@ def join(name, objs, origin=(0, 0, 0)):
     return o
 
 
-def eye(side, c, r, iris=None, sc=(1, 0.75, 1.15), lid=None, lid_c=0.5, pupil=0.36, look=(0, 0), lash=False, low=False, slit=False):
+def eye(side, c, r, iris=None, sc=(1, 0.75, 1.15), lid=None, lid_c=0.5, pupil=0.36, look=(0, 0), lash=False, low=False, slit=False, ir=0.62, gordo=1.07, deitada=False):
     """Olho com pupila que anda. lid = cor da pálpebra; lid_c = quanto cobre (0..1); look = vesguice."""
     s = "E" if side < 0 else "D"
     white, black = mat("olho", WHITE), mat("preto", BLACK)
     parts = [ball(white, (0, 0, 0), (r * sc[0], r * sc[1], r * sc[2]), seg=28)]
     if lid:
-        k = r * 1.07
+        k = r * gordo
         bm = bmesh.new()
         _sph(bm, (0, 0, 0), (k * sc[0], k * sc[1], k * sc[2]), seg=28)
         cutz = k * sc[2] * (1 - 2 * lid_c)
@@ -259,9 +260,9 @@ def eye(side, c, r, iris=None, sc=(1, 0.75, 1.15), lid=None, lid_c=0.5, pupil=0.
     lx, lz = look[0] * r * 0.4, look[1] * r * 0.4
     pp = []
     if iris:
-        pp.append(ball(iris, (lx, y * 0.72, lz), (r * 0.62, y * 0.36, r * 0.66)))
+        pp.append(ball(iris, (lx, y * 0.72, lz), (r * ir, y * 0.36, r * ir * 1.06)))
         pupil *= 0.95
-    pp.append(ball(black, (lx, y * 0.88, lz), (r * pupil * (0.35 if slit else 1), y * 0.3, r * pupil * 1.15)))
+    pp.append(ball(black, (lx, y * 0.88, lz), (r * pupil * (0.35 if slit else 1.75 if deitada else 1), y * 0.3, r * pupil * (0.95 if deitada else 1.15))))
     pp.append(ball(white, (lx + r * 0.13, y * 1.14, lz + r * 0.17), r * 0.1, seg=10))
     p = join("Pupila_" + s, pp)
     p.parent = o
@@ -296,10 +297,186 @@ def smile(m, c, w, h, r=0.005, bend=0.03, skew=0.0):
     return tube(m, pts, r)
 
 
+def uma_peca(objs, voxel=0.0065, it=3, keep=0.6):
+    """Funde cara e focinho numa malha só, guardando a cor de cada um (peça enfiada na outra dá risco e mancha na borda)."""
+    from mathutils.bvhtree import BVHTree
+    arv = []
+    for o in objs:
+        me = o.data
+        arv.append((BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(q.vertices) for q in me.polygons]), me.materials[0]))
+    base = objs[0]
+    if any(len(o.data.materials) > 1 for o in objs):
+        raise ValueError("pinte depois de fundir")
+    m0 = arv[0][1]
+    j = join("c", list(objs))
+    j.data.materials.clear()
+    j.data.materials.append(m0)
+    for q in j.data.polygons:
+        q.material_index = 0
+    bpy.context.view_layer.objects.active = j
+    j.select_set(True)
+    j.data.remesh_voxel_size = voxel
+    bpy.ops.object.voxel_remesh()
+    a = j.modifiers.new("s", "SMOOTH")
+    a.factor, a.iterations = 0.5, it
+    b = j.modifiers.new("d", "DECIMATE")
+    b.ratio = keep
+    for md in list(j.modifiers):
+        bpy.ops.object.modifier_apply(modifier=md.name)
+    j.select_set(False)
+    for q in j.data.polygons:
+        q.use_smooth = True
+    for t, m in arv[1:]:
+        pintar(j, m, lambda v, t=t: arv[0][0].find_nearest(v)[3] - t.find_nearest(v)[3] - 0.0008)
+    return j
+
+
+def suave(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def arvore(o):
+    from mathutils.bvhtree import BVHTree
+    return BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(q.vertices) for q in o.data.polygons])
+
+
+def de_frente(t, x, z, y=0.6):
+    """Ponto da superfície visto de frente em (x, z) e a normal dele."""
+    c, n, _i, _d = t.ray_cast(Vector((x, y, z)), Vector((0, -1, 0)))
+    return (c, n) if c is not None else (Vector((x, 0.1, z)), Vector((0, 1, 0)))
+
+
+def mandibula(S, hy, z0, h=0.0, w=0.1, incl=0.0, yf=0.2, corta=(), inteiras=(), lingua=None, fora=None, ang=32, sobe=0, macio=0.05, bico=None):
+    """Boca que abre como a de bicho de verdade: a pele não se solta em lugar nenhum. A cara é rasgada na linha da boca só até o canto
+    (y = hy); dali para trás a bochecha e a garganta esticam junto com o queixo. O movimento fica no atributo "abre" (vira a forma "abre").
+    Linha da boca: z0 + h*(x/w)^2 + incl*(y - yf). corta = peças rasgadas; inteiras = peças presas no queixo (dentes, papo).
+    ang = quanto o queixo desce (graus); sobe = quanto o bico de cima levanta (aves); lingua = língua deitada (y, meia largura, meio comprimento);
+    fora = língua para fora (x, meia largura, quanto pende); bico = cor da parte de baixo do bico."""
+    boca = mat("boca", (0.42, 0.05, 0.1))
+
+    def linha(x, y):
+        return h * min((x / w) ** 2, 1.7) + incl * (y - yf)
+    S = list(S)
+    if len(corta) >= 2 and all(len(o.data.materials) == 1 for o in corta):
+        k = S.index(corta[0])
+        S = [o for o in S if o not in corta]
+        corta = [uma_peca(corta)]
+        S.insert(k, corta[0])
+    J = list(inteiras)
+    alvo = arvore(corta[0])
+    pivo = [z0 + linha(0, hy)]
+
+    def gira(co, a):
+        dy, dz = co.y - hy, co.z - pivo[0]
+        c, n = math.cos(a), math.sin(a)
+        return Vector((0, dy * c - dz * n - dy, dy * n + dz * c - dz))
+
+    def desce(co):
+        d, zl = co.y - hy, z0 + linha(co.x, co.y)
+        k = suave((d + macio) / (2 * macio)) * (suave((zl - co.z) / 0.035) * (1 - suave(d / 0.02)) + suave(d / 0.02))
+        return gira(co, -math.radians(ang) * k)
+    for o in corta:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        ly = bm.verts.layers.float_vector.new("abre")   # antes de tudo: criar camada depois invalida os vértices guardados
+        for v in bm.verts:
+            v.co.z -= linha(v.co.x, v.co.y)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=(0, hy, 0), plane_no=(0, 1, 0))
+        f = [q for q in bm.faces if q.calc_center_median().y > hy]
+        g = list({v for q in f for v in q.verts}) + list({e for q in f for e in q.edges}) + f
+        bmesh.ops.bisect_plane(bm, geom=g, dist=1e-6, plane_co=(0, 0, z0), plane_no=(0, 0, 1))
+        na = lambda v: abs(v.co.z - z0) < 2e-5 and v.co.y > hy - 2e-5
+        labio = [e for e in bm.edges if na(e.verts[0]) and na(e.verts[1]) and len(e.link_faces) == 2
+                 and (e.link_faces[0].calc_center_median().z - z0) * (e.link_faces[1].calc_center_median().z - z0) < 0]
+        # contorno fechado pela corda de trás → tampa (céu da boca e assoalho)
+        tb = bmesh.new()
+        mp = {}
+        for e in labio:
+            for v in e.verts:
+                if v not in mp:
+                    mp[v] = tb.verts.new(v.co)
+            tb.edges.new((mp[e.verts[0]], mp[e.verts[1]]))
+        pontas = sorted([v for v in tb.verts if len(v.link_edges) == 1], key=lambda v: v.co.x)
+        if len(pontas) >= 2:
+            pivo[0] = z0 + linha(pontas[-1].co.x, hy)
+        for a, b in zip(pontas[::2], pontas[1::2]):
+            if not tb.edges.get((a, b)):
+                tb.edges.new((a, b))
+        bmesh.ops.triangle_fill(tb, use_beauty=True, use_dissolve=False, edges=tb.edges[:], normal=(0, 0, 1))
+        tampas = [[v.co.copy() for v in q.verts] for q in tb.faces if q.calc_area() > 1e-9]
+        tb.free()
+        bmesh.ops.split_edges(bm, edges=labio)
+        k = len(o.data.materials)
+        o.data.materials.append(boca)
+        baixo = {v for v in bm.verts if v.link_faces and sum(q.calc_center_median().z - z0 for q in v.link_faces) < 0}
+        for t in tampas:
+            cima = (t[1] - t[0]).cross(t[2] - t[0]).z > 0
+            for eh_baixo in (True, False):
+                vs = [bm.verts.new(c) for c in (t if cima == eh_baixo else t[::-1])]
+                q = bm.faces.new(vs)
+                q.material_index, q.smooth = k, False
+                if eh_baixo:
+                    baixo.update(vs)
+        if bico:
+            o.data.materials.append(bico)
+            for q in bm.faces:
+                if q.material_index != k and q.calc_center_median().z < z0:
+                    q.material_index = k + 1
+        for v in bm.verts:
+            v.co.z += linha(v.co.x, v.co.y)
+            if v in baixo:
+                v[ly] = desce(v.co)
+            elif sobe and v.co.y > hy:
+                v[ly] = gira(v.co, math.radians(sobe) * suave((v.co.y - hy) / 0.03))
+        bm.to_mesh(o.data)
+        bm.free()
+    if lingua:
+        y, lw, lc = lingua
+        J.append(ball(mat("lingua", (0.98, 0.42, 0.48)), (0, y, z0 + linha(0, y) - 0.001), (lw, lc, 0.011), (math.degrees(math.atan(incl)), 0, 0)))
+    if fora:   # nasce no fundo da boca, passa por cima do lábio e pende encostada no queixo
+        x, lw, comp = fora
+        c = de_frente(alvo, x, z0 + linha(x, yf))[0]
+        zl = z0 + linha(x, c.y)
+        pts = [(x * 0.3, hy + 0.035, zl - 0.006), (x * 0.8, c.y - 0.03, zl - 0.003), (x, c.y + 0.002, zl - 0.004)]
+        rad = [(lw * 0.85, 0.02, 0.008), (lw, 0.016, 0.009), (lw, 0.01, 0.01)]
+        ly = c.y
+        for t in (0.35, 0.7, 1.0):
+            z = zl - 0.01 - comp * t
+            y = de_frente(alvo, x, z)[0].y
+            ly = max(ly - 0.02, y)
+            pts.append((x * (1 + 0.12 * t), ly + 0.006, z))
+            rad.append((lw * (1.05 if t < 0.9 else 0.72), 0.0095, 0.012))
+        J.append(blob("l", mat("lingua", (0.98, 0.42, 0.48)), chain(pts, rad, 6), voxel=0.005, it=2))
+    for o in J:   # peças duras: giram inteiras
+        at = o.data.attributes.new("abre", "FLOAT_VECTOR", "POINT")
+        for v in o.data.vertices:
+            at.data[v.index].vector = gira(v.co, -math.radians(ang))
+    return [o for o in S if o not in inteiras] + J
+
+
+def riso(o):
+    """Traço do sorriso: peça separada, que o jogo esconde enquanto a boca está aberta."""
+    o["riso"] = 1
+    return o
+
+
 def finish(name, solid):
-    join("Cabeca", solid)
+    risos = [o for o in solid if o.get("riso")]
+    if risos:
+        solid = [o for o in solid if not o.get("riso")]
+        join("Sorriso", risos)
+    o = join("Cabeca", solid)
+    at = o.data.attributes.get("abre")
+    if at:
+        mov = [Vector(d.vector) for d in at.data]
+        o.data.attributes.remove(at)
+        o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name="abre")
+        for v, d in zip(o.data.vertices, mov):
+            k.data[v.index].co = v.co + d
     path = os.path.join(OUT, "cabeca_%s.glb" % name)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=False, export_yup=True)
     n = sum(len(o.data.polygons) for o in bpy.context.scene.objects if o.type == "MESH")
     print("ok", name, n, "faces", os.path.getsize(path) // 1024, "KB")
 
@@ -329,19 +506,18 @@ def tartaruga():
     bk, gold = mat("preto", BLACK), mat("ouro", (1, 0.78, 0.2))
     S = [blob("c", sk, [((0, 0, 0.23), (0.165, 0.165, 0.17)), ((0, 0.07, 0.12), (0.15, 0.13, 0.085)), ((0, -0.03, 0.02), (0.075, 0.075, 0.09)), ((0, 0.17, 0.155), (0.05, 0.05, 0.035))])]
     S += two(lambda s: ball(dk, (0.02 * s, 0.215, 0.165), (0.007, 0.006, 0.01)))
-    S.append(smile(bk, (0, 0.195, 0.09), 0.095, 0.035, bend=0.07))
-    S.append(tooth(gold, (0.03, 0.193, 0.106), 0.024, 0.03))
-    for k in range(3):   # pescoço enrugado
-        S.append(ring(dk, (0, -0.02, 0.0 + k * 0.022), 0.078 - k * 0.002, 0.006, (0, 0, 0)))
+    S.append(riso(smile(bk, (0, 0.196, 0.088), 0.062, 0.026, bend=0.03)))
+    pintar(S[0], mat("bochecha", (0.86, 0.72, 0.42)), uniao(*[elipse(0.108 * s, 0.145, 0.024, 0.017) for s in (-1, 1)]))
     H = [blob("h", gr, [((0, -0.05, 0.33), (0.165, 0.14, 0.09)), ((0, -0.09, 0.43), 0.075)] + chain([(-0.15, 0.05, 0.31), (-0.05, 0.13, 0.36), (0.06, 0.13, 0.37), (0.15, 0.05, 0.31)], [0.03, 0.035, 0.035, 0.03], 4))]
     H += two(lambda s: tube(mat("agulha", (0.85, 0.3, 0.45)), [(-0.13 * s, -0.09, 0.38), (0, -0.09, 0.43), (0.14 * s, -0.09, 0.49)], 0.007))
     H += two(lambda s: ball(mat("agulha", (0.85, 0.3, 0.45)), (0.145 * s, -0.09, 0.492), 0.014))
     join("Chapeu", H, (0, 0, 0.33))
     for s in (-1, 1):
-        eye(s, (0.074 * s, 0.13, 0.245), 0.058, lid=sk, lid_c=0.28)
+        eye(s, (0.074 * s, 0.13, 0.245), 0.058, lid=sk, lid_c=0.14)
         S.append(ring(mat("armacao", (0.62, 0.2, 0.42)), (0.076 * s, 0.185, 0.243), 0.071, 0.008))
-        brow(s, (0.085 * s, 0.15, 0.335), 0.04, 0.02, gr, 12)
+        brow(s, (0.085 * s, 0.15, 0.335), 0.036, 0.018, gr, 20)
     S.append(tube(mat("armacao", (0.62, 0.2, 0.42)), [(-0.012, 0.19, 0.25), (0, 0.2, 0.26), (0.012, 0.19, 0.25)], 0.007))
+    S = mandibula(S, 0.112, 0.088, 0.02, 0.062, corta=S[:1], lingua=(0.155, 0.042, 0.034), ang=24)
     mouth((0, 0.185, 0.09), 1.5)
     finish("tartaruga", S)
 
@@ -360,19 +536,19 @@ def guaxinim():
     pintar(c, sk, lambda v: 0.016 - abs(v.x) if 0.15 < v.z < 0.2 and v.y > 0.12 else -1)
     S = [c, ball(bk, (0, 0.262, 0.148), (0.032, 0.022, 0.023))]
     S.append(ball(wh, (-0.01, 0.28, 0.157), (0.007, 0.004, 0.005)))
-    S.append(smile(bk, (0.012, 0.243, 0.1), 0.052, 0.024, bend=0.055, skew=0.012))
-    S.append(ball(mat("lingua", (0.95, 0.4, 0.45)), (0.04, 0.225, 0.086), (0.018, 0.01, 0.024), (20, 0, -12)))
+    S.append(riso(smile(bk, (0.012, 0.243, 0.1), 0.052, 0.024, bend=0.055, skew=0.012)))
     for s in (-1, 1):   # orelhas redondas com miolo escuro e borda branca
         o = blob("o", sk, chain([(0.115 * s, -0.01, 0.31), (0.165 * s, -0.015, 0.405)], [(0.062, 0.034, 0.05), (0.044, 0.026, 0.044)], 6), voxel=0.007, it=3)
         pintar(o, wh, lambda v, s=s: 1 - math.hypot((v.x - 0.158 * s) / 0.041, (v.z - 0.395) / 0.05) if v.y > -0.004 else -1)
         pintar(o, dk, lambda v, s=s: 1 - math.hypot((v.x - 0.156 * s) / 0.029, (v.z - 0.388) / 0.037) if v.y > -0.004 else -1)
         ear(s, [o], (0.115 * s, -0.01, 0.31))
-        eye(s, (0.079 * s, 0.112, 0.222), 0.058, look=(-0.14 * s, 0))
+        eye(s, (0.08 * s, 0.121, 0.222), 0.058, sc=(1, 0.85, 1.15), look=(-0.14 * s, 0))
         brow(s, (0.085 * s, 0.158, 0.312 if s < 0 else 0.3), 0.036, 0.018, dk, -12)
     H = [blob("h", red, [((0, -0.025, 0.325), (0.182, 0.162, 0.105)), ((0, -0.03, 0.365), (0.15, 0.14, 0.09))], voxel=0.008, it=4)]
     pintar(H[0], sk, lambda v: min(1 - math.hypot(v.x / 0.06, (v.z - 0.335) / 0.042), (v.z - 0.335) * 20) if v.y > 0 else -1)   # abertura do boné virado
     H += [blob("h2", red, [((0, -0.2, 0.3), (0.105, 0.09, 0.012), (-16, 0, 0))], voxel=0.006, it=2), ball(wh, (0, -0.03, 0.458), 0.016)]
     join("Chapeu", H, (0, 0, 0.33))
+    S = mandibula(S, 0.09, 0.1, 0.022, 0.055, corta=S[:1], fora=(0.036, 0.019, 0.03), ang=32)
     mouth((0, 0.235, 0.098), 1.1)
     finish("guaxinim", S)
 
@@ -410,9 +586,10 @@ def buldogue():
     S = [blob("c", sk, [((0, 0, 0.21), (0.2, 0.165, 0.155)), ((0, 0.05, 0.1), (0.19, 0.13, 0.09)), ((0, 0.13, 0.285), (0.09, 0.045, 0.03))])]
     S.append(blob("f", lt, two_l(lambda s: [((0.085 * s, 0.13, 0.125), (0.095, 0.085, 0.07)), ((0.135 * s, 0.11, 0.06), (0.06, 0.06, 0.06))]) + [((0, 0.13, 0.055), (0.09, 0.08, 0.04))]))   # bochechonas caídas
     S.append(ball(bk, (0, 0.215, 0.185), (0.046, 0.03, 0.03)))
-    S.append(tube(bk, [(0, 0.225, 0.155), (0, 0.222, 0.12), (-0.05, 0.215, 0.085), (-0.12, 0.17, 0.06), (-0.17, 0.1, 0.075)], 0.005))
-    S.append(tube(bk, [(0, 0.225, 0.155), (0, 0.222, 0.12), (0.05, 0.215, 0.085), (0.12, 0.17, 0.06), (0.17, 0.1, 0.075)], 0.005))
-    S += two(lambda s: tooth(mat("dente", (1, 1, 0.94)), (0.055 * s, 0.215, 0.098), 0.026, 0.045))   # dentões de baixo para cima
+    S.append(riso(tube(bk, [(0, 0.225, 0.155), (0, 0.222, 0.12), (-0.05, 0.215, 0.085), (-0.12, 0.17, 0.06), (-0.17, 0.1, 0.075)], 0.005)))
+    S.append(riso(tube(bk, [(0, 0.225, 0.155), (0, 0.222, 0.12), (0.05, 0.215, 0.085), (0.12, 0.17, 0.06), (0.17, 0.1, 0.075)], 0.005)))
+    D = two(lambda s: tooth(mat("dente", (1, 1, 0.94)), (0.055 * s, 0.215, 0.098), 0.026, 0.045))   # dentões de baixo para cima
+    S += D
     S.append(ball(dk, (0.1, 0.09, 0.27), (0.075, 0.07, 0.07)))
     for k in range(6):   # pintinhas da barba
         S.append(ball(dk, ((0.07 + (k % 3) * 0.022) * (1 if k < 3 else -1), 0.208 - (k % 3) * 0.008, 0.135 + (k % 2) * 0.016), 0.005, seg=8))
@@ -435,6 +612,7 @@ def buldogue():
          lathe(mat("fita", (0.7, 0.12, 0.1)), [(0.168, 0.334), (0.1685, 0.342), (0.166, 0.366), (0.162, 0.368)], (0, -0.012, 0.006), (5, 0, 0), steps=48),
          ball(mat("ouro", (1, 0.78, 0.2)), (0, 0.128, 0.372), (0.022, 0.008, 0.02))]
     join("Chapeu", H, (0, 0, 0.345))
+    S = mandibula(S, 0.05, 0.1, -0.022, 0.1, corta=S[:2], inteiras=D, lingua=(0.13, 0.05, 0.05), ang=28)
     mouth((0, 0.2, 0.07), 1.3)
     finish("buldogue", S)
 
@@ -445,7 +623,7 @@ def gata():
     S = [blob("c", sk, [((0, 0, 0.22), (0.19, 0.16, 0.165)), ((0, 0.05, 0.12), (0.12, 0.12, 0.08))] + two_l(lambda s: chain([(0.12 * s, 0.03, 0.15), (0.235 * s, 0.01, 0.17)], [0.07, 0.015], 6)))]
     S.append(blob("f", mat("focinho", (0.8, 0.72, 0.88)), two_l(lambda s: [((0.035 * s, 0.155, 0.125), (0.046, 0.045, 0.036))]) + [((0, 0.14, 0.09), (0.035, 0.04, 0.03))], voxel=0.006, it=3))
     S.append(ball(pk, (0, 0.2, 0.152), (0.02, 0.014, 0.014)))
-    S.append(tube(bk, [(-0.06, 0.188, 0.115), (-0.03, 0.2, 0.1), (0, 0.202, 0.125), (0.03, 0.2, 0.1), (0.06, 0.188, 0.115)], 0.004))
+    S.append(riso(tube(bk, [(-0.06, 0.188, 0.115), (-0.03, 0.2, 0.1), (0, 0.202, 0.125), (0.03, 0.2, 0.1), (0.06, 0.188, 0.115)], 0.004)))
     for s in (-1, 1):
         for k in range(3):
             S.append(tube(mat("branco", (0.95, 0.94, 0.95)), [(0.06 * s, 0.18, 0.13 - k * 0.008), (0.16 * s, 0.17, 0.15 - k * 0.03), (0.27 * s, 0.12, 0.165 - k * 0.045)], 0.0025))
@@ -492,6 +670,7 @@ def ziriguidum():
         H.append(blob("t", gold, chain([(p[0], p[1], p[2] - 0.01), (p[0] + math.cos(a) * 0.012, p[1] + math.sin(a) * 0.012, p[2] + 0.07)], [(0.036, 0.036, 0.02), 0.006], 6), voxel=0.007, it=1))
         H.append(ball(mat("joia", (0.9, 0.1, 0.22)) if k % 2 else mat("joia2", (0.2, 0.4, 1)), (p[0] + math.cos(a) * 0.016, p[1] + math.sin(a) * 0.016, p[2] + 0.078), 0.015))
     join("Chapeu", H, (0, 0, 0.36))
+    S = mandibula(S, 0.06, 0.084, 0.012, 0.06, corta=[o for o in S if o.data.materials[0].name in ("pele", "focinho")][:2], lingua=(0.13, 0.036, 0.05), ang=38)
     mouth((0, 0.185, 0.075), 1.3)
     finish("ziriguidum", S)
 
@@ -502,7 +681,7 @@ def jonento():
     S = [blob("c", sk, [((0, -0.02, 0.27), (0.155, 0.145, 0.13)), ((0, 0.0, 0.17), (0.18, 0.15, 0.12)), ((0, 0.1, 0.2), (0.12, 0.12, 0.08))])]
     S.append(blob("f", lt, [((0, 0.15, 0.13), (0.2, 0.12, 0.085)), ((0, 0.13, 0.04), (0.155, 0.1, 0.05))] + two_l(lambda s: [((0.1 * s, 0.17, 0.145), (0.105, 0.11, 0.085)), ((0.085 * s, 0.215, 0.215), (0.042, 0.04, 0.03))])))   # focinhão maior que a cabeça
     S += two(lambda s: ball(dk, (0.088 * s, 0.25, 0.222), (0.02, 0.012, 0.014)))
-    S.append(smile(bk, (0, 0.272, 0.075), 0.175, 0.035, r=0.006, bend=0.13))
+    S.append(riso(smile(bk, (0, 0.272, 0.075), 0.175, 0.035, r=0.006, bend=0.13)))
     S += two(lambda s: tooth(mat("dente", (1, 0.98, 0.88)), (0.075 * s, 0.262, 0.05), 0.042, 0.05, 0.02))
     S += two(lambda s: ball(pk, (0.17 * s, 0.16, 0.17), (0.028, 0.03, 0.02)))
     for s in (-1, 1):
@@ -514,6 +693,7 @@ def jonento():
     H = [blob("h", w, [((0, -0.04, 0.4), (0.105, 0.1, 0.045))] + chain([(0, -0.04, 0.42), (0.03, -0.07, 0.53), (0.13, -0.1, 0.56), (0.2, -0.11, 0.48)], [0.085, 0.05, 0.032, 0.016], 6)),
          ring(mat("branco", WHITE), (0, -0.04, 0.385), 0.108, 0.02, (0, 0, 0)), ball(mat("branco", WHITE), (0.205, -0.11, 0.455), 0.03)]
     join("Chapeu", H, (0, 0, 0.385))
+    S = mandibula(S, 0.04, 0.075, 0.035, 0.175, corta=S[:2], lingua=(0.15, 0.08, 0.085), ang=46)
     mouth((0, 0.262, 0.05), 2.0)
     finish("jonento", S)
 
@@ -524,9 +704,11 @@ def jubisco():
     S = [blob("c", sk, [((0, 0, 0.22), (0.165, 0.155, 0.165)), ((0, 0.12, 0.165), (0.06, 0.12, 0.045)), ((0, 0.22, 0.165), (0.03, 0.06, 0.026))] + two_l(lambda s: chain([(0.11 * s, 0.02, 0.13), (0.235 * s, -0.02, 0.1)], [0.075, 0.012], 7)))]
     S.append(blob("f", lt, [((0, 0.13, 0.12), (0.07, 0.13, 0.042)), ((0, 0.03, 0.08), (0.12, 0.11, 0.05))] + two_l(lambda s: [((0.115 * s, 0.055, 0.115), (0.062, 0.06, 0.045))])))
     S.append(ball(bk, (0, 0.285, 0.178), (0.03, 0.024, 0.024)))
-    S.append(tube(bk, [(-0.035, 0.235, 0.128), (0.01, 0.255, 0.122), (0.05, 0.215, 0.128), (0.1, 0.13, 0.17)], 0.0045))   # sorriso torto
+    S.append(riso(tube(bk, [(-0.035, 0.235, 0.128), (0.01, 0.255, 0.122), (0.05, 0.215, 0.128), (0.1, 0.13, 0.17)], 0.0045)))   # sorriso torto
     S.append(tooth(mat("ouro", (1, 0.78, 0.2)), (0.05, 0.21, 0.117), 0.014, 0.022))
-    S.append(tube(mat("palito", (0.93, 0.8, 0.55)), [(-0.03, 0.235, 0.125), (-0.09, 0.29, 0.14), (-0.13, 0.32, 0.15)], 0.0035))   # palito de dente
+    S.append(tube(mat("filtro", (0.93, 0.6, 0.28)), [(-0.03, 0.235, 0.125), (-0.062, 0.264, 0.1325)], 0.0095))   # cigarro no canto da boca
+    S.append(tube(mat("papel", (0.97, 0.96, 0.93)), [(-0.06, 0.2622, 0.132), (-0.125, 0.3205, 0.147)], 0.0092))
+    S.append(tube(mat("brasa", (1, 0.35, 0.08)), [(-0.1245, 0.32, 0.1469), (-0.134, 0.3285, 0.149)], 0.0088))
     for s in (-1, 1):
         ear(s, [blob("o", sk, chain([(0.12 * s, -0.02, 0.3), (0.235 * s, -0.04, 0.45)], [(0.07, 0.03, 0.055), (0.008, 0.008, 0.01)], 7), it=2), ball(dk, (0.215 * s, -0.036, 0.424), (0.022, 0.014, 0.035), (0, 38 * s, 0)), ball(lt, (0.165 * s, -0.008, 0.352), (0.026, 0.014, 0.05), (0, 38 * s, 0))], (0.12 * s, -0.02, 0.3))
         eye(s, (0.075 * s, 0.105, 0.245), 0.062, iris=mat("iris", (0.25, 0.75, 0.3)), lid=sk, lid_c=0.42, sc=(0.95, 0.75, 1.15))
@@ -534,6 +716,7 @@ def jubisco():
     H = [lathe(gy, [(0, 0.36), (0.12, 0.36), (0.235, 0.35), (0.24, 0.357), (0.235, 0.364), (0.135, 0.372), (0.13, 0.42), (0.115, 0.49), (0.08, 0.505), (0, 0.47)], (0.02, 0, 0), (-10, 8, 0), hat_brim(0.24, 0.35, 0.8)),
          lathe(bk, [(0.138, 0.372), (0.135, 0.408), (0.128, 0.408)], (0.02, 0, 0), (-10, 8, 0)), blob("pn", mat("pena", (0.95, 0.25, 0.2)), chain([(0.16, 0.0, 0.37), (0.2, -0.05, 0.5)], [(0.01, 0.02, 0.02), 0.006], 6), voxel=0.005, it=1)]
     join("Chapeu", H, (0, 0, 0.36))
+    S = mandibula(S, 0.05, 0.126, incl=-0.2, yf=0.235, corta=S[:2], lingua=(0.16, 0.026, 0.06), ang=32)
     mouth((0.02, 0.225, 0.118), 1.0)
     finish("jubisco", S)
 
@@ -541,20 +724,22 @@ def jubisco():
 def coaxo():
     sk, lt, dk = mat("pele", (0.52, 0.82, 0.16)), mat("focinho", (0.93, 0.96, 0.6)), mat("pele2", (0.34, 0.6, 0.1))
     bk, gold = mat("preto", BLACK), mat("ouro", (1, 0.78, 0.2))
-    S = [blob("c", sk, [((0, 0, 0.17), (0.25, 0.18, 0.125)), ((0, 0.05, 0.12), (0.225, 0.16, 0.085))] + two_l(lambda s: [((0.115 * s, 0.03, 0.27), (0.085, 0.08, 0.075))]))]
-    S.append(blob("f", lt, [((0, 0.05, 0.075), (0.21, 0.152, 0.075)), ((0, 0.06, 0.015), (0.12, 0.1, 0.06))]))
-    S.append(smile(bk, (0, 0.215, 0.112), 0.21, 0.055, r=0.007, bend=0.14))
-    S += two(lambda s: ball(dk, (0.022 * s, 0.19, 0.205), (0.007, 0.005, 0.005), seg=8))
-    for k in range(7):
-        a = k * 0.9 - 2.7
-        S.append(ball(dk, (math.sin(a) * 0.2, -0.05 - math.cos(a) * 0.1, 0.24 + 0.02 * math.cos(k * 2)), 0.016))
-    S.append(ball(mat("lingua", (0.98, 0.42, 0.48)), (0.07, 0.205, 0.085), (0.035, 0.014, 0.045), (15, 0, -10)))
-    for s in (-1, 1):   # olhos saltados, um para cada lado
-        eye(s, (0.12 * s, 0.045, 0.335), 0.095, iris=mat("iris", (1, 0.36, 0.05)), sc=(1, 0.9, 1), lid=sk, lid_c=0.3 if s < 0 else 0.16, look=(0.3 * s, 0.1 if s > 0 else -0.1), pupil=0.3)
+    # testa baixa, focinho largo e redondo, bochecha cheia e dois calombos que abraçam os olhos
+    S = [blob("c", sk, [((0, -0.015, 0.165), (0.225, 0.175, 0.125)), ((0, 0.075, 0.15), (0.185, 0.14, 0.085)), ((0, 0.02, 0.11), (0.235, 0.165, 0.07))]
+              + two_l(lambda s: [((0.112 * s, 0.015, 0.275), (0.094, 0.082, 0.088)), ((0.175 * s, 0.065, 0.125), (0.078, 0.085, 0.066)), ((0.105 * s, 0.0, 0.225), (0.09, 0.09, 0.07))]), voxel=0.0075, it=12, keep=0.6)]
+    S.append(blob("f", lt, [((0, 0.04, 0.072), (0.222, 0.158, 0.068)), ((0, 0.075, 0.055), (0.165, 0.13, 0.055)), ((0, 0.04, 0.01), (0.14, 0.11, 0.06))], voxel=0.0075, it=12, keep=0.6))
+    S.append(riso(smile(bk, (0, 0.217, 0.106), 0.215, 0.066, r=0.0075, bend=0.15)))
+    S += two(lambda s: ball(sk, (0.03 * s, 0.194, 0.19), (0.019, 0.016, 0.014)))   # narinas em relevo
+    S += two(lambda s: ball(dk, (0.031 * s, 0.207, 0.193), (0.0075, 0.005, 0.006), seg=10))
+    for x, y, z, t in [(0, -0.02, 0.289, 0.026), (0.035, -0.085, 0.27, 0.021), (-0.045, -0.095, 0.262, 0.024), (0.15, -0.12, 0.2, 0.024), (-0.16, -0.105, 0.2, 0.02), (0.02, -0.165, 0.2, 0.027), (-0.09, -0.155, 0.17, 0.02)]:
+        S.append(ball(dk, (x, y, z), (t, t, t * 0.8)))   # manchas do couro
+    for s in (-1, 1):   # olhos saltados, com a pupila deitada de sapo
+        eye(s, (0.113 * s, 0.045, 0.295), 0.09, iris=mat("iris", (1, 0.55, 0.08)), sc=(1, 0.88, 1), lid=sk, lid_c=0.34 if s < 0 else 0.2, look=(0.12 * s, 0.05), pupil=0.27, ir=0.68, low=True, deitada=True)
     H = [tube(mat("fone", (0.12, 0.12, 0.14)), [(-0.255, -0.02, 0.2), (-0.27, -0.05, 0.36), (-0.12, -0.08, 0.475), (0.12, -0.08, 0.475), (0.27, -0.05, 0.36), (0.255, -0.02, 0.2)], 0.016)]
     H += two(lambda s: lathe(gold, [(0, 0.035), (0.05, 0.035), (0.075, 0.02), (0.08, -0.02), (0, -0.02)], (0.265 * s, -0.01, 0.18), (0, 90 * s, 0)))
     H += two(lambda s: lathe(mat("fone", (0.12, 0.12, 0.14)), [(0, 0.045), (0.035, 0.043), (0.04, 0.03)], (0.265 * s, -0.01, 0.18), (0, 90 * s, 0)))
     join("Chapeu", H, (0, 0, 0.3))
+    S = mandibula(S, 0.01, 0.106, 0.066, 0.215, corta=S[:2], fora=(0.07, 0.034, 0.055), ang=36)
     mouth((0, 0.2, 0.095), 2.4)
     finish("coaxo", S)
 
@@ -565,7 +750,7 @@ def porco():
     S = [blob("c", sk, [((0, 0, 0.21), (0.2, 0.175, 0.175)), ((0, 0.05, 0.12), (0.19, 0.15, 0.1))] + two_l(lambda s: [((0.12 * s, 0.08, 0.13), (0.085, 0.075, 0.07))]))]
     S.append(lathe(lt, [(0, 0.075), (0.065, 0.075), (0.082, 0.065), (0.086, 0.045), (0.078, 0.0), (0.075, -0.05)], (0, 0.17, 0.175), (-90, 0, 0), lambda v: Vector((v.x * 1.1, v.y * 0.85, v.z))))
     S += two(lambda s: ball(dk, (0.032 * s, 0.243, 0.178), (0.015, 0.008, 0.023)))
-    S.append(smile(bk, (0, 0.19, 0.068), 0.1, 0.03, bend=0.06))
+    S.append(riso(smile(bk, (0, 0.19, 0.068), 0.1, 0.03, bend=0.06)))
     S += two(lambda s: blob("d", mat("dente", (1, 1, 0.92)), chain([(0.085 * s, 0.17, 0.075), (0.1 * s, 0.19, 0.115)], [0.014, 0.004], 4), voxel=0.004, it=1))
     # bigodão enrolado
     S += two(lambda s: tube(mat("bigode", (0.4, 0.2, 0.1)), [(0.01 * s, 0.215, 0.108), (0.07 * s, 0.23, 0.095), (0.14 * s, 0.2, 0.105), (0.185 * s, 0.17, 0.15), (0.155 * s, 0.18, 0.17), (0.135 * s, 0.185, 0.145)], 0.013))
@@ -578,6 +763,7 @@ def porco():
     H = [lathe(mat("cartola", (0.1, 0.1, 0.13)), [(0, 0.37), (0.13, 0.37), (0.17, 0.375), (0.172, 0.385), (0.115, 0.388), (0.108, 0.42), (0.12, 0.53), (0.115, 0.54), (0, 0.54)], (-0.05, -0.02, 0.0), (0, -10, 0)),
          lathe(mat("fita", (0.8, 0.1, 0.15)), [(0.112, 0.388), (0.11, 0.42), (0.1, 0.42)], (-0.05, -0.02, 0.0), (0, -10, 0))]
     join("Chapeu", H, (0, 0, 0.37))
+    S = mandibula(S, 0.05, 0.068, 0.028, 0.1, corta=S[:1], inteiras=[o for o in S if o.data.materials[0].name == "dente"], lingua=(0.12, 0.045, 0.055), ang=28)
     mouth((0, 0.185, 0.055), 1.4)
     finish("porco", S)
 
@@ -586,14 +772,15 @@ def galinha():
     sk, red, yl = mat("pele", (0.98, 0.96, 0.92)), mat("crista", (0.92, 0.12, 0.14)), mat("bico", (1, 0.72, 0.1))
     bk = mat("preto", BLACK)
     S = [blob("c", sk, [((0, 0, 0.24), (0.145, 0.145, 0.145)), ((0, -0.01, 0.12), (0.115, 0.11, 0.11)), ((0, 0, 0.03), (0.16, 0.13, 0.055))] + [((math.cos(k * 1.05) * 0.13, math.sin(k * 1.05) * 0.11, 0.0), (0.05, 0.05, 0.05)) for k in range(6)])]
-    S.append(blob("b", yl, chain([(0, 0.12, 0.215), (0, 0.24, 0.2)], [(0.06, 0.05, 0.04), (0.008, 0.02, 0.008)], 8), voxel=0.006, it=2))
-    S.append(blob("b2", mat("bico2", (0.9, 0.55, 0.05)), chain([(0, 0.11, 0.175), (0, 0.195, 0.165)], [(0.045, 0.04, 0.024), (0.01, 0.01, 0.008)], 6), voxel=0.006, it=2))
+    B = blob("b", yl, chain([(0, 0.1, 0.212), (0, 0.17, 0.205), (0, 0.245, 0.186)], [(0.058, 0.05, 0.036), (0.046, 0.04, 0.028), (0.008, 0.014, 0.008)], 8) + chain([(0, 0.1, 0.175), (0, 0.2, 0.172)], [(0.046, 0.04, 0.024), (0.014, 0.02, 0.01)], 6), voxel=0.006, it=3, keep=0.7)
+    S.append(B)
     S.append(blob("pa", red, two_l(lambda s: [((0.022 * s, 0.135, 0.12), (0.024, 0.02, 0.042))]), voxel=0.006, it=2))
     for s in (-1, 1):   # olhos esbugalhados, cada um para um lado
         eye(s, (0.085 * s, 0.09, 0.285), 0.072, look=(0.35 * s, 0.25 * s), pupil=0.24, sc=(1, 0.85, 1.05))
         brow(s, (0.09 * s, 0.115, 0.385), 0.035, 0.014, mat("pele2", (0.6, 0.5, 0.42)), 24)
     H = [blob("h", red, [((0, 0.08, 0.41), (0.024, 0.045, 0.05)), ((0, 0.02, 0.44), (0.026, 0.05, 0.065)), ((0, -0.05, 0.43), (0.024, 0.045, 0.055)), ((0, -0.1, 0.39), (0.02, 0.04, 0.04))], voxel=0.007, it=3)]
     join("Chapeu", H, (0, 0, 0.38))
+    S = mandibula(S, 0.115, 0.185, corta=[B], inteiras=[o for o in S if o.data.materials[0].name == "crista"], lingua=(0.155, 0.02, 0.035), ang=20, sobe=9, macio=0.02, bico=mat("bico2", (0.9, 0.55, 0.05)))
     mouth((0, 0.17, 0.183), 0.8)
     finish("galinha", S)
 
@@ -601,16 +788,20 @@ def galinha():
 def jacare():
     sk, lt, dk = mat("pele", (0.2, 0.52, 0.25)), mat("focinho", (0.85, 0.9, 0.55)), mat("pele2", (0.12, 0.36, 0.17))
     bk, th = mat("preto", BLACK), mat("dente", (1, 1, 0.93))
-    S = [blob("c", sk, [((0, -0.03, 0.2), (0.165, 0.15, 0.14)), ((0, 0.1, 0.175), (0.125, 0.14, 0.065)), ((0, 0.24, 0.165), (0.1, 0.12, 0.05)), ((0, 0.33, 0.185), (0.085, 0.05, 0.045))] + two_l(lambda s: [((0.085 * s, 0.02, 0.31), (0.066, 0.066, 0.06)), ((0.04 * s, 0.345, 0.22), (0.026, 0.026, 0.02))]))]
-    S.append(blob("q", lt, [((0, 0.08, 0.08), (0.12, 0.15, 0.04)), ((0, 0.23, 0.08), (0.095, 0.11, 0.032)), ((0, -0.03, 0.06), (0.13, 0.1, 0.06))]))
-    S += two(lambda s: ball(bk, (0.04 * s, 0.366, 0.225), (0.009, 0.006, 0.007), seg=8))
+    c = blob("c", sk, [((0, -0.03, 0.2), (0.165, 0.15, 0.14)), ((0, -0.02, 0.09), (0.14, 0.12, 0.08)), ((0, 0.08, 0.165), (0.13, 0.14, 0.07)), ((0, 0.08, 0.1), (0.125, 0.14, 0.05))]
+             + chain([(0, 0.14, 0.168), (0, 0.33, 0.17)], [(0.112, 0.08, 0.052), (0.088, 0.06, 0.05)], 6) + chain([(0, 0.14, 0.1), (0, 0.32, 0.105)], [(0.108, 0.08, 0.036), (0.084, 0.06, 0.03)], 6)
+             + two_l(lambda s: [((0.086 * s, 0.012, 0.312), (0.062, 0.062, 0.058)), ((0.04 * s, 0.345, 0.212), (0.028, 0.028, 0.022))]), voxel=0.0075, it=4, keep=0.6)
+    pintar(c, lt, lambda v: 0.112 - v.z + 0.012 * math.sin(v.y * 20) if v.y > -0.1 else -1)   # queixo e papo claros
+    S = [c]
+    J = []
+    S += two(lambda s: ball(bk, (0.04 * s, 0.368, 0.218), (0.01, 0.006, 0.008), seg=8))
     for s in (-1, 1):
-        S.append(tube(bk, [(0.0, 0.375, 0.125), (0.075 * s, 0.35, 0.122), (0.1 * s, 0.23, 0.115), (0.125 * s, 0.08, 0.12), (0.165 * s, 0.0, 0.16)], 0.006))
-        for k in range(6):   # dentes em zigue-zague
-            y = 0.07 + k * 0.05
-            x = 0.121 - k * 0.0068
-            S.append(blob("t", th, chain([(x * s, y, 0.125 if k % 2 else 0.108), (x * 1.04 * s, y, 0.09 if k % 2 else 0.148)], [0.012, 0.003], 4), voxel=0.004, it=0, keep=0.5))
-        eye(s, (0.088 * s, 0.045, 0.328), 0.058, iris=mat("iris", (0.98, 0.85, 0.15)), lid=sk, lid_c=0.34, slit=True, pupil=0.5, look=(-0.1 * s, 0))
+        S.append(riso(tube(bk, [(0.0, 0.392, 0.129), (0.05 * s, 0.382, 0.129), (0.088 * s, 0.33, 0.129), (0.108 * s, 0.22, 0.129), (0.122 * s, 0.12, 0.129), (0.135 * s, 0.05, 0.14), (0.14 * s, 0.03, 0.16)], 0.0055)))
+        for k in range(5):   # dentes em zigue-zague: uns presos em cima, outros no queixo
+            y = 0.13 + k * 0.05
+            x = 0.111 - k * 0.0065 - (0.012 if k == 4 else 0)
+            (S if k % 2 == 0 else J).append(blob("t", th, chain([(x * s, y, 0.14 if k % 2 == 0 else 0.118), (x * 1.03 * s, y + 0.003, 0.098 if k % 2 == 0 else 0.158)], [0.013, 0.004], 4), voxel=0.004, it=0, keep=0.5))
+        eye(s, (0.088 * s, 0.05, 0.33), 0.06, iris=mat("iris", (0.98, 0.85, 0.15)), lid=sk, lid_c=0.34, slit=True, pupil=0.5, look=(-0.1 * s, 0))
         brow(s, (0.09 * s, 0.075, 0.405), 0.042, 0.02, dk, -20)
     for k in range(4):
         S.append(blob("e", dk, chain([(0, -0.09 - k * 0.022, 0.32 - k * 0.055), (0, -0.14 - k * 0.022, 0.36 - k * 0.055)], [0.028, 0.006], 4), voxel=0.007, it=1))
@@ -618,6 +809,7 @@ def jacare():
     H = [lathe(st, [(0, 0.385), (0.12, 0.385), (0.27, 0.365), (0.275, 0.372), (0.27, 0.38), (0.13, 0.397), (0.12, 0.46), (0.09, 0.485), (0, 0.49)], (0, -0.06, 0.0), (10, 0, 0), hat_brim(0.27, 0.6)),
          lathe(mat("fita", (0.75, 0.15, 0.12)), [(0.133, 0.397), (0.128, 0.425), (0.12, 0.425)], (0, -0.06, 0.0), (10, 0, 0))]
     join("Chapeu", H, (0, 0, 0.38))
+    S = mandibula(S, 0.05, 0.129, corta=[c], inteiras=J, lingua=(0.21, 0.055, 0.13), ang=34)
     mouth((0, 0.33, 0.105), 1.2)
     finish("jacare", S)
 
@@ -628,7 +820,7 @@ def capivara():
     S = [blob("c", sk, [((0, -0.03, 0.24), (0.145, 0.14, 0.13)), ((0, 0.08, 0.17), (0.125, 0.13, 0.115)), ((0, 0.17, 0.14), (0.115, 0.075, 0.1)), ((0, 0.0, 0.1), (0.14, 0.13, 0.09))], it=8)]
     S.append(blob("n", nz, [((0, 0.225, 0.205), (0.075, 0.028, 0.035)), ((0, 0.24, 0.17), (0.02, 0.012, 0.03))], voxel=0.006, it=3))
     S += two(lambda s: ball(bk, (0.034 * s, 0.25, 0.212), (0.014, 0.006, 0.008)))
-    S.append(smile(bk, (0, 0.238, 0.115), 0.055, 0.012, bend=0.03))
+    S.append(riso(smile(bk, (0, 0.238, 0.115), 0.055, 0.012, bend=0.03)))
     S.append(tube(mat("capim", (0.4, 0.75, 0.25)), [(0.03, 0.235, 0.115), (0.08, 0.27, 0.1), (0.13, 0.29, 0.13)], 0.004))   # mascando um capim
     S.append(ball(mat("capim", (0.4, 0.75, 0.25)), (0.14, 0.292, 0.14), (0.022, 0.006, 0.012), (0, -35, 0)))
     for s in (-1, 1):
@@ -639,6 +831,7 @@ def capivara():
     H = [ball(mat("laranja", (1, 0.56, 0.06)), (0, -0.03, 0.425), (0.068, 0.068, 0.062)), ball(mat("folha", (0.25, 0.6, 0.2)), (0.035, -0.03, 0.492), (0.035, 0.015, 0.006), (0, -20, 0)),
          tube(dk, [(0, -0.03, 0.48), (0.003, -0.03, 0.5)], 0.006)]
     join("Chapeu", H, (0, 0, 0.37))
+    S = mandibula(S, 0.07, 0.115, 0.012, 0.055, corta=S[:1], lingua=(0.15, 0.045, 0.055), ang=22)
     mouth((0, 0.232, 0.1), 1.0)
     finish("capivara", S)
 
@@ -649,16 +842,14 @@ def caramelo():
     S = [blob("c", sk, [((0, 0, 0.23), (0.17, 0.16, 0.16)), ((0, 0.06, 0.13), (0.125, 0.12, 0.08))])]
     S.append(blob("f", lt, [((0, 0.16, 0.155), (0.075, 0.1, 0.055)), ((0, 0.13, 0.095), (0.065, 0.085, 0.035)), ((0, 0.1, 0.27), (0.02, 0.07, 0.07))]))
     S.append(ball(bk, (0, 0.258, 0.188), (0.034, 0.025, 0.026)))
-    S.append(smile(bk, (0, 0.235, 0.117), 0.075, 0.03, bend=0.1))
-    S.append(blob("l", pk, chain([(0.03, 0.2, 0.108), (0.045, 0.235, 0.075), (0.05, 0.235, 0.015)], [(0.03, 0.02, 0.012), (0.032, 0.014, 0.02), (0.026, 0.01, 0.02)], 5), voxel=0.006, it=2))   # linguão de fora
+    S.append(riso(smile(bk, (0, 0.235, 0.117), 0.075, 0.03, bend=0.1)))
     S.append(tooth(mat("dente", (1, 1, 0.93)), (-0.03, 0.232, 0.103), 0.016, 0.022))
     up = ear(-1, [blob("o", dk, chain([(-0.12, -0.01, 0.34), (-0.19, 0.0, 0.45), (-0.2, 0.04, 0.5)], [(0.05, 0.026, 0.045), (0.038, 0.022, 0.04), 0.008], 6), it=3)], (-0.12, 0, 0.34))   # uma em pé...
     ear(1, [blob("o", dk, chain([(0.13, 0.0, 0.34), (0.22, 0.03, 0.33), (0.245, 0.06, 0.2)], [(0.045, 0.03, 0.035), (0.035, 0.04, 0.045), (0.018, 0.03, 0.025)], 6), it=3)], (0.13, 0, 0.34))      # ...outra caída
     for s in (-1, 1):   # vesgo de felicidade
         eye(s, (0.066 * s, 0.125, 0.262), 0.062 if s > 0 else 0.055, look=(-0.42 * s, 0.05), pupil=0.4)
         brow(s, (0.075 * s, 0.145, 0.352), 0.035, 0.018, dk, 14)
-    H = [ring(mat("coleira", (0.85, 0.12, 0.15)), (0, -0.005, 0.025), 0.112, 0.018, (0, 0, 0)), ball(mat("ouro", (1, 0.78, 0.2)), (0, 0.115, 0.0), (0.024, 0.01, 0.026))]
-    S += H
+    S = mandibula(S, 0.06, 0.117, 0.028, 0.075, corta=S[:2], fora=(0.035, 0.03, 0.085), ang=34)
     mouth((0, 0.215, 0.1), 1.2)
     finish("caramelo", S)
 
@@ -669,7 +860,7 @@ def burro():
     S = [blob("c", sk, [((0, -0.02, 0.26), (0.135, 0.14, 0.14)), ((0, 0.06, 0.18), (0.11, 0.13, 0.12)), ((0, 0.0, 0.1), (0.12, 0.12, 0.09))])]
     S.append(blob("f", lt, [((0, 0.17, 0.12), (0.115, 0.095, 0.08)), ((0, 0.14, 0.05), (0.085, 0.08, 0.035))]))
     S += two(lambda s: ball(bk, (0.048 * s, 0.25, 0.155), (0.016, 0.01, 0.02), (0, 20 * s, 0)))
-    S.append(smile(bk, (0, 0.255, 0.092), 0.09, 0.025, r=0.006, bend=0.07))
+    S.append(riso(smile(bk, (0, 0.255, 0.092), 0.09, 0.025, r=0.006, bend=0.07)))
     S += two(lambda s: tooth(th, (0.0225 * s, 0.252, 0.062), 0.042, 0.062, 0.018, (0, 3 * s, 0)))   # dentões
     for s in (-1, 1):
         ear(s, [blob("o", sk, chain([(0.09 * s, -0.04, 0.36), (0.17 * s, -0.06, 0.5), (0.215 * s if s > 0 else -0.29, -0.04, 0.62 if s > 0 else 0.55)], [(0.04, 0.03, 0.05), (0.052, 0.03, 0.06), (0.012, 0.012, 0.016)], 7), it=3),
@@ -677,51 +868,311 @@ def burro():
         eye(s, (0.068 * s, 0.115, 0.29), 0.062 if s < 0 else 0.054, look=(-0.35 * s, -0.15 * s), pupil=0.32)
         brow(s, (0.075 * s, 0.13, 0.382), 0.038, 0.02, dk, 18)
     S.append(blob("cr", dk, chain([(0, 0.1, 0.4), (0, 0.02, 0.43), (0, -0.1, 0.41), (0, -0.16, 0.28), (0, -0.15, 0.12)], [0.022, 0.035, 0.038, 0.035, 0.026], 6) + chain([(0.0, 0.08, 0.4), (0.04, 0.14, 0.36)], [0.022, 0.006], 5), it=3))
+    S = mandibula(S, 0.05, 0.092, 0.025, 0.09, corta=S[:2], lingua=(0.15, 0.05, 0.06), ang=22)
     mouth((0, 0.235, 0.07), 1.3)
     finish("burro", S)
 
 
 def preguica():
-    sk, lt, dk = mat("pele", (0.6, 0.5, 0.38)), mat("focinho", (0.95, 0.87, 0.72)), mat("mascara", (0.3, 0.22, 0.17))
-    bk = mat("preto", BLACK)
-    S = [blob("c", sk, [((0, 0, 0.21), (0.195, 0.165, 0.175)), ((0, 0.0, 0.09), (0.16, 0.13, 0.08))])]
-    S.append(blob("f", lt, [((0, 0.075, 0.2), (0.15, 0.1, 0.13)), ((0, 0.13, 0.145), (0.075, 0.06, 0.05))]))
-    S.append(blob("m", dk, two_l(lambda s: chain([(0.05 * s, 0.165, 0.22), (0.12 * s, 0.13, 0.195), (0.165 * s, 0.07, 0.15)], [(0.045, 0.02, 0.045), (0.045, 0.03, 0.035), (0.03, 0.03, 0.02)], 5)), voxel=0.007, it=3))   # olheiras compridas
-    S.append(ball(mat("nariz", (0.2, 0.13, 0.12)), (0, 0.193, 0.175), (0.036, 0.022, 0.024)))
-    S.append(smile(bk, (0, 0.188, 0.118), 0.09, 0.03, bend=0.055))
+    sk, lt, dk = mat("pele", (0.62, 0.5, 0.37)), mat("focinho", (0.96, 0.88, 0.73)), mat("mascara", (0.34, 0.24, 0.18))
+    hr, bk = mat("cabelo", (0.42, 0.31, 0.22)), mat("preto", BLACK)
+    # cara inteira numa peça só (bochecha fofa e focinho curto); o claro e as olheiras são pintados nela
+    c = blob("c", sk, [((0, -0.01, 0.215), (0.188, 0.165, 0.17)), ((0, 0.0, 0.09), (0.15, 0.125, 0.075))]
+             + two_l(lambda s: [((0.085 * s, 0.07, 0.135), (0.095, 0.085, 0.075))])
+             + chain([(0, 0.09, 0.15), (0, 0.165, 0.148)], [(0.085, 0.07, 0.06), (0.058, 0.045, 0.04)], 6), voxel=0.007, it=8, keep=0.7)
+    pintar(c, lt, uniao(elipse(0, 0.205, 0.158, 0.118), elipse(0, 0.14, 0.12, 0.075)))
+    pintar(c, dk, uniao(*[elipse(0.1 * s, 0.207, 0.088, 0.05, 30 * s) for s in (-1, 1)]))
+    S = [c, blob("n", mat("nariz", (0.2, 0.13, 0.12)), [((0, 0.205, 0.178), (0.036, 0.02, 0.022)), ((0, 0.203, 0.166), (0.02, 0.016, 0.016))], voxel=0.004, it=2)]
+    S.append(ball(mat("dente", WHITE), (-0.012, 0.222, 0.186), (0.008, 0.004, 0.005), seg=10))
+    S.append(riso(smile(bk, (0, 0.2, 0.108), 0.075, 0.032, r=0.0045, bend=0.05)))
     for s in (-1, 1):
-        eye(s, (0.07 * s, 0.15, 0.225), 0.042, lid=lt, lid_c=0.6, low=False, sc=(1, 0.75, 1))
-        brow(s, (0.075 * s, 0.165, 0.285), 0.032, 0.013, dk, 20)
-    # franjinha escorrida
-    F = []
-    for k in range(7):
-        x = (k - 3) * 0.045
-        F += chain([(x * 0.6, 0.0, 0.39), (x, 0.13 - abs(k - 3) * 0.018, 0.35), (x * 1.15, 0.165 - abs(k - 3) * 0.022, 0.29 - (k % 2) * 0.02)], [0.035, 0.028, 0.008], 5)
-    H = [blob("h", dk, F + [((0, -0.04, 0.33), (0.17, 0.14, 0.09))], it=2)]
-    H += [ball(mat("flor", (1, 0.45, 0.65)), (0.15 + math.cos(a) * 0.026, 0.09, 0.34 + math.sin(a) * 0.026), (0.018, 0.01, 0.018)) for a in [k * 2 * math.pi / 5 for k in range(5)]] + [ball(mat("ouro", (1, 0.8, 0.2)), (0.15, 0.1, 0.34), 0.013)]
-    S += H
-    mouth((0, 0.18, 0.105), 1.3)
+        S.append(ball(mat("bochecha", (0.98, 0.66, 0.55)), (0.118 * s, 0.128, 0.138), (0.026, 0.01, 0.018), (0, 0, -40 * s)))
+        eye(s, (0.073 * s, 0.135, 0.222), 0.05, lid=dk, lid_c=0.4, sc=(1, 0.75, 1.05), pupil=0.42)
+        brow(s, (0.076 * s, 0.165, 0.292), 0.034, 0.017, hr, 18)
+    # cabelo macio com franja curta, que não encosta nos olhos
+    F = [((0, -0.035, 0.31), (0.182, 0.155, 0.105)), ((0, -0.07, 0.24), (0.185, 0.13, 0.12))]
+    for k in range(5):
+        x = (k - 2) * 0.058
+        F += chain([(x * 0.55, 0.02, 0.4), (x * 0.95, 0.115 - abs(k - 2) * 0.02, 0.365), (x * 1.15, 0.148 - abs(k - 2) * 0.026, 0.318 - (0.012 if k == 2 else 0.0) + abs(k - 2) * 0.003)], [0.045, 0.036, 0.012], 6)
+    F += chain([(0.0, -0.05, 0.41), (0.03, -0.07, 0.455)], [0.035, 0.008], 5)
+    S.append(blob("h", hr, F, voxel=0.0075, it=5, keep=0.6))
+    fl = mat("flor", (1, 0.45, 0.65))
+    cx, cy, cz = -0.142, 0.115, 0.365
+    S += [ball(fl, (cx + math.cos(a) * 0.027, cy + 0.004 * math.sin(a), cz + math.sin(a) * 0.027), (0.019, 0.011, 0.019)) for a in [k * 2 * math.pi / 5 + 0.3 for k in range(5)]]
+    S.append(ball(mat("ouro", (1, 0.8, 0.2)), (cx, cy + 0.01, cz), (0.014, 0.011, 0.014)))
+    mouth((0, 0.196, 0.098), 1.15)
     finish("preguica", S)
 
 
 def tucano():
     sk, wh, og = mat("pele", (0.1, 0.1, 0.14)), mat("focinho", (1, 0.97, 0.85)), mat("bico", (1, 0.55, 0.06))
     bk, bl = mat("preto", BLACK), mat("azul", (0.15, 0.55, 0.95))
-    S = [blob("c", sk, [((0, -0.03, 0.22), (0.145, 0.15, 0.15)), ((0, -0.02, 0.1), (0.13, 0.12, 0.09))] + chain([(0, -0.02, 0.35), (-0.02, -0.1, 0.42)], [0.04, 0.006], 5) + chain([(0.02, -0.04, 0.35), (0.03, -0.13, 0.39)], [0.035, 0.006], 5))]
-    S.append(blob("p", wh, [((0, 0.05, 0.1), (0.115, 0.085, 0.085)), ((0, 0.08, 0.19), (0.08, 0.05, 0.05))]))
-    S.append(blob("b", og, chain([(0, 0.09, 0.205), (0, 0.22, 0.225), (0, 0.35, 0.2), (0, 0.41, 0.13)], [(0.05, 0.05, 0.062), (0.046, 0.05, 0.062), (0.036, 0.045, 0.045), (0.008, 0.012, 0.012)], 8)))   # bicão
-    S.append(blob("b2", mat("bico2", (0.9, 0.25, 0.08)), chain([(0, 0.1, 0.135), (0, 0.24, 0.145), (0, 0.345, 0.135)], [(0.04, 0.04, 0.03), (0.034, 0.04, 0.025), (0.008, 0.012, 0.008)], 7)))
-    S.append(ball(bk, (0, 0.392, 0.155), (0.024, 0.034, 0.034), (35, 0, 0)))
-    S += two(lambda s: tube(bk, [(0.045 * s, 0.11, 0.163), (0.04 * s, 0.24, 0.172), (0.02 * s, 0.36, 0.155)], 0.004))
+    S = [blob("c", sk, [((0, -0.03, 0.22), (0.145, 0.15, 0.15)), ((0, -0.02, 0.1), (0.13, 0.12, 0.09))])]
+    S = [uma_peca([S[0], blob("p", wh, [((0, 0.05, 0.1), (0.115, 0.085, 0.085)), ((0, 0.075, 0.19), (0.085, 0.05, 0.06))])])]
+    B = blob("b", og, chain([(0, 0.08, 0.215), (0, 0.2, 0.226), (0, 0.32, 0.205), (0, 0.395, 0.148)], [(0.05, 0.05, 0.055), (0.046, 0.05, 0.056), (0.036, 0.045, 0.042), (0.011, 0.016, 0.018)], 9)
+             + chain([(0, 0.08, 0.16), (0, 0.22, 0.158), (0, 0.345, 0.148)], [(0.044, 0.04, 0.034), (0.037, 0.04, 0.028), (0.012, 0.02, 0.012)], 8), voxel=0.007, it=4, keep=0.8)   # bicão: uma peça só
+    pintar(B, bk, lambda v: v.y - 0.352 - (v.z - 0.17) * 0.25)
+    S.append(B)
     for s in (-1, 1):
         S.append(ball(bl, (0.085 * s, 0.062, 0.26), (0.07, 0.055, 0.075), (0, 0, -25 * s)))
         eye(s, (0.092 * s, 0.092, 0.265), 0.054, look=(0.15 * s, 0.1), pupil=0.34)
-        brow(s, (0.095 * s, 0.11, 0.345), 0.034, 0.016, bl, 14 if s < 0 else -14)
+        brow(s, (0.095 * s, 0.108, 0.322), 0.032, 0.012, bl, 14 if s < 0 else -14)
+    S = mandibula(S, 0.13, 0.17, incl=-0.06, corta=[B], lingua=(0.22, 0.02, 0.07), ang=17, sobe=9, macio=0.02, bico=mat("bico2", (0.93, 0.32, 0.08)))
+    # quepe de general: assenta no alto da cabeça (não cobre os olhos), copa que sobe na frente, faixa, pala com friso e estrelas
+    vd, fx, gd = mat("quepe", (0.27, 0.33, 0.2)), mat("faixa", (0.62, 0.1, 0.12)), mat("ouro", (1, 0.78, 0.2))
+    cc, rt = (0, -0.03, 0), (7, 0, 0)
+    sobe = lambda v: Vector((v.x, v.y * 0.98, v.z + max(0, v.z - 0.392) * max(-0.2, 0.9 * v.y / 0.15)))
+    faixa = lathe(fx, [(0, 0.342), (0.11, 0.342), (0.122, 0.346), (0.124, 0.386), (0.122, 0.394)], cc, rt, sobe, steps=56)
+    copa = lathe(vd, [(0.121, 0.388), (0.128, 0.396), (0.15, 0.416), (0.157, 0.428), (0.153, 0.438), (0.125, 0.447), (0.06, 0.452), (0, 0.452)], cc, rt, sobe, steps=56)
+    H = [faixa, copa] + [lathe(gd, [(a - 0.001, z - 0.004), (a + 0.004, z), (a - 0.001, z + 0.004)], cc, rt, sobe, steps=56) for a, z in ((0.123, 0.35), (0.1235, 0.389), (0.1555, 0.428))]
+    t = arvore(faixa)
+    bm = bmesh.new()   # pala curva por cima do bico
+    fil, beira = [], []
+    for a in range(-12, 13):
+        g = math.radians(a * 5.6)
+        k2 = max(0.0, math.cos(math.radians(a * 7.5))) ** 0.7
+        d = Vector((math.sin(g), math.cos(g), 0))
+        b0 = Vector((0, cc[1] + 0.042, 0)) + Vector((d.x * 0.121, d.y * 0.118, 0.336 - 0.012 * abs(math.sin(g))))
+        fil.append([bm.verts.new(b0 + d * q * k2 + Vector((0, 0, z - q * 0.5 * k2))) for q, z in ((0.0, 0.014), (0.03, 0.013), (0.06, 0.008), (0.062, 0.002), (0.03, 0.006), (0.0, 0.006))])
+        beira.append(tuple(b0 + d * 0.0615 * k2 + Vector((0, 0, 0.006 - 0.031 * k2))))
+    for a, b in zip(fil, fil[1:]):
+        for n in range(6):
+            bm.faces.new((a[n], b[n], b[(n + 1) % 6], a[(n + 1) % 6]))
+    bm.faces.new(fil[0])
+    bm.faces.new(fil[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    H += [link("pala", bm, mat("pala", (0.05, 0.05, 0.07))), tube(gd, beira, 0.0035)]
+
+    def estrela(t, x, z, r):
+        """Estrela dourada assentada na superfície do quepe."""
+        c, n = de_frente(t, x, z)
+        b2 = bmesh.new()
+        c0 = b2.verts.new((0, 0.009, 0))
+        an = [b2.verts.new((math.sin(math.pi * q / 5) * (r if q % 2 == 0 else r * 0.45), 0.003, math.cos(math.pi * q / 5) * (r if q % 2 == 0 else r * 0.45))) for q in range(10)]
+        fu = [b2.verts.new((v.co.x, -0.006, v.co.z)) for v in an]
+        for q in range(10):
+            b2.faces.new((c0, an[q], an[(q + 1) % 10]))
+            b2.faces.new((an[q], fu[q], fu[(q + 1) % 10], an[(q + 1) % 10]))
+        bmesh.ops.recalc_face_normals(b2, faces=b2.faces[:])
+        b2.transform(Matrix.Translation(c) @ Vector((0, 1, 0)).rotation_difference(n).to_matrix().to_4x4())
+        return link("e", b2, gd, False)
+    H += [estrela(arvore(copa), 0, 0.445, 0.026), estrela(t, -0.042, 0.383, 0.013), estrela(t, 0, 0.385, 0.013), estrela(t, 0.042, 0.383, 0.013)]
+    join("Chapeu", H, (0, 0, 0.35))
     mouth((0, 0.2, 0.17), 0.8)
     finish("tucano", S)
 
 
-ALL = [tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano]
+def ovelha():
+    """Méri Lã: cara escura e macia, touca de lã encaracolada, orelhas caídas, olheiras e máscara de dormir na testa."""
+    sk, sk2, la = mat("pele", (0.42, 0.33, 0.35)), mat("pele2", (0.3, 0.22, 0.25)), mat("la", (0.99, 0.95, 0.88))
+    bk, pk = mat("preto", BLACK), mat("rosa", (0.98, 0.62, 0.68))
+    c = blob("c", sk, [((0, 0.0, 0.225), (0.15, 0.145, 0.155)), ((0, 0.05, 0.12), (0.115, 0.115, 0.08)), ((0, 0.115, 0.135), (0.082, 0.085, 0.062))], voxel=0.007, it=7, keep=0.7)
+    pintar(c, mat("focinho", (0.93, 0.78, 0.74)), elipse(0, 0.118, 0.07, 0.05))
+    S = [c, blob("n", pk, [((0.014 * s, 0.196, 0.16), (0.02, 0.012, 0.013)) for s in (-1, 1)] + [((0, 0.197, 0.151), (0.012, 0.01, 0.014))], voxel=0.004, it=2)]
+    S.append(riso(smile(bk, (0, 0.196, 0.103), 0.05, 0.02, r=0.004, bend=0.03)))
+    S.append(tube(bk, [(0, 0.202, 0.142), (0, 0.2, 0.105)], 0.003))
+    # lã: bolinhas em volta da cara (coroa), topete no alto e nuca
+    F = [((0, -0.05, 0.25), (0.175, 0.14, 0.165)), ((0, -0.03, 0.345), (0.15, 0.13, 0.085))]
+    for k in range(13):
+        a = math.radians(-32 + k * 244 / 12)
+        F.append(((math.cos(a) * 0.168, 0.035 + 0.02 * math.sin(a), 0.235 + math.sin(a) * 0.158), 0.047 if k % 2 else 0.055))
+    for x, y, z, r in ((-0.085, 0.075, 0.385, 0.05), (0.0, 0.095, 0.405, 0.058), (0.085, 0.075, 0.385, 0.05), (-0.05, 0.0, 0.435, 0.056), (0.055, 0.0, 0.435, 0.056), (0.0, 0.03, 0.465, 0.046),
+                       (-0.13, -0.08, 0.37, 0.055), (0.13, -0.08, 0.37, 0.055), (0.0, -0.1, 0.42, 0.06), (-0.16, -0.1, 0.27, 0.055), (0.16, -0.1, 0.27, 0.055), (-0.13, -0.12, 0.16, 0.055), (0.13, -0.12, 0.16, 0.055),
+                       (0.0, -0.17, 0.33, 0.055), (-0.08, -0.17, 0.24, 0.055), (0.08, -0.17, 0.24, 0.055), (0.0, -0.17, 0.15, 0.055)):
+        F.append(((x, y, z), r))
+    S.append(blob("la", la, F, voxel=0.0075, it=2, keep=0.55))
+    for s in (-1, 1):
+        ear(s, [blob("o", sk, chain([(0.15 * s, 0.0, 0.262), (0.235 * s, 0.02, 0.25), (0.285 * s, 0.045, 0.185)], [(0.03, 0.025, 0.03), (0.042, 0.026, 0.046), (0.014, 0.014, 0.02)], 7), voxel=0.006, it=3),
+                ball(pk, (0.24 * s, 0.042, 0.232), (0.034, 0.01, 0.022), (0, 38 * s, 0))], (0.15 * s, 0, 0.262))
+        S.append(ball(sk2, (0.068 * s, 0.121, 0.213), (0.052, 0.03, 0.05), (0, 0, -22 * s)))   # olheiras de quem não dorme
+        eye(s, (0.066 * s, 0.132, 0.235), 0.054, lid=mat("sombra", (0.62, 0.47, 0.5)), lid_c=0.34 if s < 0 else 0.42, sc=(1, 0.75, 1.1), lash=True, pupil=0.42)
+        brow(s, (0.07 * s, 0.152, 0.312), 0.03, 0.013, la, 16)
+        S.append(ball(mat("bochecha", (0.93, 0.5, 0.52)), (0.098 * s, 0.13, 0.16), (0.024, 0.01, 0.016), (0, 0, -38 * s)))
+    # máscara de dormir empurrada para a testa, com olhinhos fechados
+    ms, gd = mat("mascara", (0.55, 0.42, 0.85)), mat("ouro", (1, 0.82, 0.3))
+    H = [blob("m", ms, two_l(lambda s: [((0.052 * s, 0.142, 0.372), (0.056, 0.02, 0.038), (-24, 0, -14 * s))]) + [((0, 0.152, 0.378), (0.03, 0.016, 0.022))], voxel=0.005, it=3),
+         tube(ms, [(math.sin(a) * 0.192, -0.03 + math.cos(a) * 0.17, 0.365 - 0.03 * (1 - math.cos(a)) / 2) for a in [math.radians(28 + k * 304 / 20) for k in range(21)]], 0.011)]
+    H += two(lambda s: tube(gd, [((0.052 + math.cos(a) * 0.026) * s, 0.166 - 0.006 * abs(math.cos(a)), 0.37 + math.sin(a) * 0.014) for a in [math.radians(180 + k * 180 / 8) for k in range(9)]], 0.0035))
+    join("Chapeu", H, (0, 0, 0.36))
+    S = mandibula(S, 0.07, 0.103, 0.02, 0.05, corta=S[:1], lingua=(0.13, 0.03, 0.04), ang=20)
+    mouth((0, 0.192, 0.095), 0.85)
+    finish("ovelha", S)
+
+
+def chihuahua():
+    """Pitoco: filhote peludo cor de chocolate, manchas caramelo, focinho branco, olhão molhado e orelhas de franja."""
+    sk, tn, wh = mat("pele", (0.4, 0.25, 0.18)), mat("caramelo", (0.9, 0.67, 0.42)), mat("focinho", (0.99, 0.95, 0.89))
+    bk, pk = mat("preto", BLACK), mat("rosa", (0.96, 0.7, 0.66))
+    c = blob("c", sk, [((0, -0.015, 0.255), (0.178, 0.165, 0.158)), ((0, 0.02, 0.135), (0.135, 0.125, 0.09))] + two_l(lambda s: [((0.085 * s, 0.055, 0.15), (0.075, 0.075, 0.06))])
+             + chain([(0, 0.1, 0.168), (0, 0.19, 0.162)], [(0.075, 0.07, 0.055), (0.047, 0.045, 0.038)], 6)
+             + two_l(lambda s: chain([(0.13 * s, 0.0, 0.12), (0.185 * s, 0.01, 0.075)], [0.045, 0.008], 5)), voxel=0.007, it=7, keep=0.7)   # tufos na bochecha
+    pintar(c, tn, uniao(*[elipse(0.095 * s, 0.128, 0.075, 0.058, -24 * s) for s in (-1, 1)]))   # bochechas
+    pintar(c, wh, uniao(elipse(0, 0.14, 0.066, 0.062), elipse(0, 0.075, 0.088, 0.06), elipse(0, 0.235, 0.017, 0.085)))   # focinho, queixo e risco na testa
+    S = [c, blob("n", mat("nariz", (0.36, 0.2, 0.17)), [((0, 0.235, 0.186), (0.027, 0.017, 0.017)), ((0, 0.234, 0.176), (0.015, 0.014, 0.014))], voxel=0.004, it=2),
+         ball(mat("dente", WHITE), (-0.009, 0.25, 0.193), (0.006, 0.003, 0.004), seg=10)]
+    S.append(riso(tube(bk, [(-0.042, 0.196, 0.137), (-0.022, 0.222, 0.127), (0, 0.232, 0.143), (0.022, 0.222, 0.127), (0.042, 0.196, 0.137)], 0.0038)))
+    iris = mat("iris", (0.42, 0.24, 0.13))
+    for s in (-1, 1):
+        # orelha grande em pé com franja comprida caindo para fora
+        o = [blob("o", sk, chain([(0.105 * s, -0.02, 0.345), (0.185 * s, -0.02, 0.44), (0.235 * s, -0.01, 0.52)], [(0.062, 0.028, 0.05), (0.06, 0.024, 0.055), (0.01, 0.01, 0.014)], 8)
+                  + sum([chain([(0.14 * s + 0.016 * k * s, -0.022, 0.37 + 0.022 * k), (0.225 * s + 0.011 * k * s, -0.02 + 0.008 * (k % 2), 0.362 + 0.021 * k), (0.272 * s + 0.008 * k * s - 0.012 * (k % 2) * s, -0.012 + 0.012 * (k % 2), 0.3 + 0.026 * k)], [0.034, 0.028, 0.006], 7) for k in range(6)], []), voxel=0.0065, it=6),
+             blob("i", pk, [((0.17 * s, 0.006, 0.42), (0.03, 0.012, 0.055), (0, 38 * s, 0))], voxel=0.005, it=2),
+             blob("t", wh, sum([chain([(0.12 * s + 0.012 * k * s, 0.005, 0.36 + 0.016 * k), (0.16 * s + 0.014 * k * s, 0.022, 0.375 + 0.026 * k)], [0.014, 0.004], 5) for k in range(4)], []), voxel=0.0045, it=1)]
+        ear(s, o, (0.105 * s, -0.02, 0.345))
+        eye(s, (0.082 * s, 0.112, 0.248), 0.067, iris=iris, sc=(1, 0.75, 1.05), lid=sk, lid_c=0.16, pupil=0.52, ir=0.78)
+        brow(s, (0.078 * s, 0.142, 0.345), 0.024, 0.014, tn, 20)
+    S.append(blob("top", sk, chain([(0, 0.07, 0.395), (0.02, 0.03, 0.44), (0.05, 0.0, 0.455)], [0.03, 0.022, 0.005], 5) + chain([(0, 0.05, 0.4), (-0.025, 0.02, 0.44), (-0.05, -0.01, 0.445)], [0.03, 0.02, 0.005], 5), voxel=0.006, it=2))
+    S = mandibula(S, 0.08, 0.124, corta=S[:1], fora=(0.012, 0.013, 0.022), ang=26)
+    mouth((0, 0.222, 0.118), 0.85)
+    finish("chihuahua", S)
+
+
+def numero(txt, m, tam, c):
+    """Número em relevo, de frente (para a pupila)."""
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.size, cu.align_x, cu.align_y, cu.extrude, cu.offset, cu.resolution_u = txt, tam, "CENTER", "CENTER", 0.0025, tam * 0.028, 3
+    o = bpy.data.objects.new("t", cu)
+    bpy.context.collection.objects.link(o)
+    o.rotation_euler = (math.radians(90), 0, math.radians(180))
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me.transform(o.matrix_world)
+    bpy.data.objects.remove(o)
+    p = bpy.data.objects.new("p", me)
+    bpy.context.collection.objects.link(p)
+    p.location = c
+    me.materials.clear()
+    me.materials.append(m)
+    return p
+
+
+def bruna():
+    """Bruna: salsicha de pelo arrepiado, bigodão e barba cor de mel, orelhas caídas e aquele olhar de lado de quem aprontou."""
+    sk, mel, claro = mat("pele", (0.2, 0.165, 0.16)), mat("caramelo", (0.72, 0.5, 0.31)), mat("focinho", (0.86, 0.68, 0.48))
+    bk, cz = mat("preto", BLACK), mat("pelo2", (0.36, 0.3, 0.28))
+    c = blob("c", sk, [((0, -0.015, 0.245), (0.162, 0.158, 0.155)), ((0, 0.02, 0.14), (0.128, 0.125, 0.09))] + chain([(0, 0.09, 0.19), (0, 0.17, 0.175), (0, 0.222, 0.165)], [(0.078, 0.07, 0.068), (0.06, 0.05, 0.05), (0.045, 0.034, 0.036)], 6)
+             # bigode: tufos que abrem para os lados e para baixo
+             + two_l(lambda s: sum([chain([(0.03 * s, 0.17 - 0.012 * k, 0.15 + 0.008 * k), (0.085 * s, 0.155 - 0.016 * k, 0.128 + 0.018 * k), ((0.142 + 0.012 * (k % 2)) * s, 0.118 - 0.018 * k, 0.082 + 0.029 * k)], [0.046, 0.036, 0.006], 7) for k in range(4)], []))
+             # barba
+             + sum([chain([(x * 0.6, 0.17, 0.115), (x, 0.158, 0.085), (x * 1.25, 0.14, 0.045 + abs(x) * 0.35)], [0.034, 0.026, 0.005], 6) for x in (-0.07, -0.035, 0.0, 0.035, 0.07)], []), voxel=0.0065, it=5, keep=0.8)
+    pintar(c, mel, uniao(*[elipse(0.095 * s, 0.135, 0.092, 0.075, -18 * s) for s in (-1, 1)], elipse(0, 0.07, 0.1, 0.055)))
+    pintar(c, claro, uniao(*[elipse(0.066 * s, 0.128, 0.05, 0.036, -22 * s) for s in (-1, 1)], elipse(0, 0.085, 0.045, 0.034)))
+    S = [c, blob("n", bk, [((0, 0.25, 0.192), (0.036, 0.022, 0.022)), ((0, 0.25, 0.178), (0.021, 0.018, 0.016))], voxel=0.004, it=2)]
+    S.append(ball(mat("brilho", (0.62, 0.62, 0.68)), (-0.012, 0.271, 0.202), (0.009, 0.003, 0.004), (0, 10, 0), seg=10))
+    S.append(riso(tube(bk, [(-0.044, 0.21, 0.13), (-0.02, 0.238, 0.133), (0, 0.243, 0.136), (0.024, 0.238, 0.133), (0.05, 0.205, 0.136)], 0.0038)))
+    iris = mat("iris", (0.2, 0.11, 0.07))
+    for s in (-1, 1):
+        o = [blob("o", sk, chain([(0.125 * s, -0.02, 0.315), (0.185 * s, 0.0, 0.265), (0.2 * s, 0.015, 0.17), (0.2 * s, 0.022, 0.085)], [(0.036, 0.04, 0.03), (0.027, 0.058, 0.045), (0.024, 0.062, 0.05), (0.018, 0.042, 0.03)], 8)
+                  + sum([chain([(0.2 * s, 0.02 + 0.03 * k, 0.1), (0.212 * s, 0.024 + 0.036 * k, 0.045 + 0.01 * abs(k))], [0.022, 0.004], 5) for k in (-1, 0, 1)], []), voxel=0.0065, it=4)]
+        ear(s, o, (0.125 * s, -0.02, 0.315))
+        # os dois olhos espiando para o mesmo lado; um arregalado, o outro meio escondido na franja
+        eye(s, (0.07 * s, 0.112, 0.268), 0.044 if s > 0 else 0.041, iris=iris, sc=(1.05, 0.8, 1.0), lid=sk, lid_c=0.12 if s > 0 else 0.3, pupil=0.5, ir=0.74, look=(0.62, 0.05))
+        S.append(blob("sb", mel, chain([(0.034 * s, 0.128, 0.345 + 0.004 * s), (0.068 * s, 0.13, 0.336 + 0.004 * s), (0.104 * s, 0.108, 0.316 + 0.002 * s)], [0.017, 0.019, 0.007], 6) + sum([chain([((0.035 + 0.02 * k) * s, 0.132, 0.342), ((0.03 + 0.028 * k) * s, 0.148, 0.372 - 0.012 * k)], [0.013, 0.003], 4) for k in range(3)], []), voxel=0.0048, it=2))
+    # pelo da cabeça todo bagunçado, cada tufo para um lado, com fios grisalhos
+    random.seed(11)
+    for m, n, r0 in ((sk, 17, 0.036), (cz, 9, 0.02)):
+        fios = []
+        for k in range(n):
+            a, q = k * 2.4 + (0.9 if m is cz else 0), 0.105 * math.sqrt((k + 0.4) / n)
+            x, y = math.cos(a) * q, math.sin(a) * q * 0.9 + (0.03 if m is cz else 0.0)
+            z = 0.395 - (x * x + y * y) * 2.6
+            dx, dy = x * 0.55 + random.uniform(-0.03, 0.03), y * 0.35 + random.uniform(-0.02, 0.035)
+            h = random.uniform(0.03, 0.062)
+            fios += chain([(x, y, z - 0.03), (x + dx * 0.5, y + dy * 0.5, z + h * 0.55), (x + dx * 1.5, y + dy * 1.5, z + h * 0.85)], [r0, r0 * 0.66, 0.004], 6)
+        S.append(blob("t", m, fios, voxel=0.006, it=3))
+    S = mandibula(S, 0.085, 0.133, corta=S[:1], lingua=(0.165, 0.034, 0.05), ang=28)
+    mouth((0, 0.235, 0.128), 0.95)
+    finish("bruna", S)
+
+
+def macaco():
+    """Zeca Orelhão: macaquinho de cara clara em forma de coração, focinho redondo e orelhas do tamanho de um pires."""
+    sk, lt, dk = mat("pele", (0.45, 0.27, 0.15)), mat("focinho", (0.96, 0.78, 0.58)), mat("pele2", (0.3, 0.17, 0.09))
+    bk, rosa = mat("preto", BLACK), mat("rosa", (0.93, 0.62, 0.52))
+    c = blob("c", sk, [((0, -0.015, 0.245), (0.178, 0.165, 0.168)), ((0, 0.01, 0.12), (0.15, 0.13, 0.085)), ((0, 0.105, 0.125), (0.128, 0.095, 0.078)), ((0, 0.13, 0.17), (0.075, 0.07, 0.05))], voxel=0.007, it=6, keep=0.75)
+    pintar(c, lt, uniao(elipse(0, 0.12, 0.142, 0.092), *[elipse(0.066 * s, 0.258, 0.082, 0.088, 10 * s) for s in (-1, 1)]))
+    pintar(c, rosa, uniao(*[elipse(0.108 * s, 0.158, 0.021, 0.014) for s in (-1, 1)]))
+    S = [c, riso(smile(bk, (0, 0.196, 0.108), 0.088, 0.03, r=0.0055, bend=0.045))]
+    S += two(lambda s: ball(dk, (0.017 * s, 0.203, 0.178), (0.0085, 0.006, 0.0065), (0, 24 * s, 0), seg=12))
+    for s in (-1, 1):
+        cx, cz = 0.268 * s, 0.258   # orelhão: disco em concha com beirada grossa e miolo claro
+        an = [(cx + math.cos(a) * 0.098, 0.004 + 0.012 * math.cos(a) * s, cz + math.sin(a) * 0.112) for a in [k * math.pi / 14 for k in range(29)]]
+        o = blob("o", sk, [((cx, -0.012, cz), (0.104, 0.02, 0.118)), ((0.17 * s, -0.012, 0.24), (0.05, 0.026, 0.06))] + chain(an, [0.02] * 29, 1), voxel=0.0065, it=4, keep=0.6)
+        pintar(o, lt, lambda v, cx=cx, cz=cz: 1 - math.hypot((v.x - cx) / 0.076, (v.z - cz) / 0.089) if v.y > -0.012 else -1)
+        pintar(o, rosa, lambda v, cx=cx, cz=cz: 1 - math.hypot((v.x - cx + 0.01 * (1 if cx > 0 else -1)) / 0.047, (v.z - cz) / 0.06) if v.y > -0.012 else -1)
+        ear(s, [o], (0.16 * s, -0.01, 0.245))
+        eye(s, (0.066 * s, 0.118, 0.262), 0.055, sc=(1, 0.8, 1.15), lid=lt, lid_c=0.1, pupil=0.4, look=(-0.12 * s, 0.05))
+        brow(s, (0.072 * s, 0.143, 0.345 if s > 0 else 0.337), 0.036, 0.017, dk, 12)
+    # tufo de cabelo e fez vermelho torto
+    S.append(blob("t", sk, sum([chain([(x, 0.05, 0.395), (x * 1.5, 0.095, 0.41), (x * 2.2 + 0.012, 0.112, 0.388)], [0.026, 0.018, 0.005], 5) for x in (-0.03, 0.0, 0.03)], []), voxel=0.006, it=2))
+    vm, gd = mat("fez", (0.8, 0.12, 0.14)), mat("ouro", (1, 0.78, 0.2))
+    cc, rt = (0.045, -0.045, 0.385), (6, 14, 0)
+    H = [lathe(vm, [(0, 0.0), (0.082, 0.0), (0.086, 0.006), (0.064, 0.112), (0.059, 0.119), (0, 0.121)], cc, rt, steps=40),
+         lathe(gd, [(0.084, 0.008), (0.0885, 0.013), (0.0835, 0.024)], cc, rt, steps=40)]
+    topo = Vector(cc) + Euler([math.radians(a) for a in rt]).to_matrix() @ Vector((0, 0, 0.122))
+    H += [ball(gd, tuple(topo), 0.01, seg=12), tube(gd, [tuple(topo), tuple(topo + Vector((0.045, 0.02, 0.008))), tuple(topo + Vector((0.082, 0.028, -0.03)))], 0.004),
+          lathe(gd, [(0, 0.0), (0.008, 0), (0.014, -0.045), (0, -0.045)], tuple(topo + Vector((0.083, 0.028, -0.028))), steps=12)]
+    join("Chapeu", H, (0.02, -0.04, 0.38))
+    S = mandibula(S, 0.065, 0.108, 0.03, 0.088, corta=S[:1], lingua=(0.135, 0.048, 0.055), ang=34)
+    mouth((0, 0.18, 0.1), 1.3)
+    finish("macaco", S)
+
+
+def maca():
+    """Dealer do blackjack: maçã de topo largo, olhos amendoados de tédio e boca comprida bem embaixo (a casca é pintada pelo jogo)."""
+    sk, lab, cabo = mat("maca", (0.5, 0.03, 0.06)), mat("labio", (0.5, 0.05, 0.1)), mat("cabo", (0.2, 0.1, 0.06))
+    pts = [(0, 0.4), (0.02, 0.403), (0.045, 0.425), (0.08, 0.455), (0.13, 0.472), (0.19, 0.458), (0.238, 0.41), (0.26, 0.34), (0.258, 0.26), (0.24, 0.17), (0.208, 0.08), (0.17, 0.005), (0.128, -0.04), (0.085, -0.056), (0.045, -0.045), (0, -0.03)]
+
+    def gomo(v):
+        a = math.atan2(v.y, v.x)
+        k = 1 + 0.022 * math.cos(5 * a + 0.6) * (0.3 + abs(v.z - 0.2) * 2.0)
+        return Vector((v.x * k, v.y * k * 0.96, v.z + 0.012 * math.cos(5 * a + 0.6) * (1 if v.z > 0.4 else 0)))
+    q, fino = [pts[0]] + pts + [pts[-1]], []
+    for i in range(1, len(q) - 2):   # perfil bem fino, para os lábios e as pálpebras terem relevo
+        n = 14 if 7 < i < 13 else 4
+        for t in [k / n for k in range(n)]:
+            fino.append(tuple(max(0, 0.5 * (2 * q[i][m] + (q[i + 1][m] - q[i - 1][m]) * t + (2 * q[i - 1][m] - 5 * q[i][m] + 4 * q[i + 1][m] - q[i + 2][m]) * t * t + (3 * q[i][m] - q[i - 1][m] - 3 * q[i + 1][m] + q[i + 2][m]) * t ** 3)) if m == 0 else
+                              0.5 * (2 * q[i][m] + (q[i + 1][m] - q[i - 1][m]) * t + (2 * q[i - 1][m] - 5 * q[i][m] + 4 * q[i + 1][m] - q[i + 2][m]) * t * t + (3 * q[i][m] - q[i - 1][m] - 3 * q[i + 1][m] + q[i + 2][m]) * t ** 3) for m in range(2)))
+    fino.append(pts[-1])
+    c = lathe(sk, fino[::-1], (0, 0, 0), (0, 0, 0), gomo, steps=144)
+    bm = bmesh.new()
+    bm.from_mesh(c.data)
+    # órbitas afundadas na própria casca
+    for v in bm.verts:
+        if v.co.y < 0.02:
+            continue
+        x, z = v.co.x, v.co.z
+        f = 0.0
+        for s in (-1, 1):
+            d = ((x - 0.134 * s) / 0.075) ** 2 + ((z - 0.24) / 0.05) ** 2
+            f -= 0.011 * math.exp(-d * 1.5)                                                      # cavidade do olho
+            f += 0.008 * math.exp(-(((x - 0.13 * s) / 0.075) ** 2 + ((z - 0.282) / 0.02) ** 2))     # arcada
+        n = Vector((x, v.co.y, 0)).normalized()
+        v.co += n * f
+    bm.to_mesh(c.data)
+    bm.free()
+    S = [c, tube(cabo, [(0, 0, 0.39), (0.006, 0, 0.44), (0.022, 0.004, 0.49), (0.042, 0.006, 0.525)], 0.0105), ball(cabo, (0.043, 0.006, 0.526), (0.0155, 0.013, 0.008), (0, 35, 0), seg=14)]
+    arv = arvore(c)
+    def boca(dz, r, m):
+        p = []
+        for k in range(13):
+            x = (k / 6 - 1) * 0.118
+            z = 0.112 + 0.02 * (x / 0.118) ** 2 + dz * (1 - (x / 0.118) ** 2) * (1 if abs(x) > 0.02 or dz < 0 else 0.8)
+            y = de_frente(arv, x, z)[0].y
+            p.append((x, y - r * 0.35, z))
+        return blob("l", m, chain(p, [(0.009 + 0.004 * (1 - abs(k / 6 - 1)), r, (0.004 + r * 0.62 * (1 - abs(k / 6 - 1) ** 2))) for k in range(13)], 4), voxel=0.0042, it=3)
+    cima, baixo = boca(0.0105, 0.0125, lab), boca(-0.0125, 0.0145, lab)
+    S += [cima, baixo]
+    for s in (-1, 1):
+        ex, ez = 0.134 * s, 0.24
+        o = eye(s, (ex, de_frente(arv, ex, ez)[0].y - 0.012, ez), 0.034, iris=mat("iris", (0.02, 0.27, 0.11)), sc=(1.62, 0.66, 0.86), lid=sk, lid_c=0.38, pupil=0.3, ir=0.7, low=True, gordo=1.2)
+        o.rotation_euler = (math.radians(-6), math.radians(-7 * s), math.radians(-30 * s))   # canto de fora mais alto; acompanha a curva da casca
+    S = mandibula(S, 0.165, 0.112, 0.02, 0.118, corta=S[:1], inteiras=[baixo], lingua=(0.182, 0.05, 0.026), ang=30, macio=0.035)
+    mouth((0, 0.22, 0.11), 1.2)
+    finish("maca", S)
+
+
+ALL = [tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca]
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else []
     for f in ALL:

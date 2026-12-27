@@ -12,6 +12,7 @@ const Art := preload("res://scripts/domino/domino_art.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -68,7 +69,7 @@ var hands_root: Node3D
 
 # --- interface
 var info_title: Label
-var info_scores: Label
+var faixa: HBoxContainer      # jogadores no alto
 var log_label: Label
 var status_label: Label
 var hand_box: HFlowContainer
@@ -76,7 +77,7 @@ var btn_draw: Button
 var btn_pass: Button
 var side_row: HBoxContainer
 var lobby_panel: PanelContainer
-var lobby_list: Label
+var lobby_list: GridContainer
 var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
@@ -147,6 +148,8 @@ func _ready() -> void:
 	_build_hud()
 	Net.hook(self, Settings.changed, func(): refresh())
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
 		Net.state_received.connect(_on_state)
@@ -158,7 +161,7 @@ func _ready() -> void:
 		Net.hook(self, Net.disconnected, func(reason):
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
-			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+			Net.vai("res://scenes/menu.tscn"))
 		if not Net.last_faces.is_empty():
 			faces = Net.last_faces
 		if not Net.last_state.is_empty():
@@ -421,7 +424,7 @@ func _leave() -> void:
 		return
 	Net.world = false
 	Net.leave()
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 
 # ---------------------------------------------------------------- cliente
@@ -472,6 +475,8 @@ func _set_look(v: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if v == 0 else 1)
+	t.mesa = {"y": TABLE_Y, "a": HALF, "b": HALF, "fora": 0.08, "topo": 0.03, "quadrada": true, "abre": 0.17}
+	t.auto_olhos = v == 0   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[v].add_child(t)
 	toons[v] = t
@@ -482,18 +487,7 @@ func _apply_faces() -> void:
 		var t: Node3D = toons[_v(s)]
 		if t == null or t.face_quad == null:
 			continue
-		var img: Image = Settings.default_face()
-		if s == my_seat:
-			img = Settings.load_face()
-		elif faces.has(s):
-			var im := Image.new()
-			if im.load_png_from_buffer(faces[s]) == OK:
-				img = im
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.roughness = 1.0
-		t.face_quad.material_override = m
+		t.face_quad.material_override = Settings.rosto_mat(null if s == my_seat else faces.get(s, PackedByteArray()))
 
 
 ## Peças na mesa: a primeira no centro; cada lado cresce e vira em zigue-zague perto da borda.
@@ -530,12 +524,12 @@ func _draw_tiles() -> void:
 		var xf: Transform3D = xfs[i][0]
 		xf.origin += Vector3(0, TABLE_Y + TILE_H / 2, 0)
 		if i == new_idx:
-			node.transform = xf.translated(Vector3(0, 0.25, 0))
-			node.rotation.z += 0.6
-			var tw := create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-			tw.tween_property(node, "transform", xf, 0.4)
-			sfx.stream = Sfx.domino()
-			sfx.play()
+			# vem de fora da mesa, na mão de quem jogou, e bate no lugar: o som sai na batida
+			node.transform = xf.translated(Vector3(0, 0.2, 0.3))
+			node.rotation.x += 0.7
+			preload("res://scripts/voo.gd").arremessa(node, xf, 0.26, 0.05, 0.0, 0.0, func():
+				sfx.stream = Sfx.domino()
+				sfx.play())
 		else:
 			node.transform = xf
 
@@ -595,33 +589,40 @@ func _tile_node(a: int, b: int) -> Node3D:
 	return root
 
 
-## Peças em pé na frente de cada jogador (de costas: ninguém vê as dos outros).
+## Peças em pé no suporte de madeira de cada um: números para o dono, costas para a mesa.
 func _draw_hands() -> void:
 	for c in hands_root.get_children():
 		c.queue_free()
 	var ps: Array = state.get("players", [])
 	for gi in ps.size():
-		var seat: int = order[gi]
-		var v := _v(seat)
-		if v == 0:
-			continue
+		var v := _v(order[gi])
 		var n: int = ps[gi].count
 		var hand: Array = ps[gi].hand
+		var sup := Moveis.model("suporte_domino")
+		if sup == null:
+			sup = Node3D.new()
+		hands_root.add_child(sup)
+		sup.transform = seat_nodes[v].transform * Transform3D(Basis(), Vector3(0, TABLE_Y, -0.49))
+		var e := minf(0.8, 0.5 / (maxi(n, 1) * (TILE_W + 0.003)))   # comprou muitas: encolhem um pouco para caber
+		var mostra: bool = state.round_over and v != 0   # fim da rodada: vira os números para a mesa
 		for k in n:
-			var root := Node3D.new()
-			hands_root.add_child(root)
-			var local := Vector3((k - (n - 1) / 2.0) * (TILE_W + 0.008), TABLE_Y + TILE_L / 2, -0.36)
-			root.transform = seat_nodes[v].transform * Transform3D(Basis.from_euler(Vector3(PI / 2 - 0.25, 0, PI / 2)), local)
-			if state.round_over and k < hand.size():
-				root.add_child(_tile_node(int(hand[k][0]), int(hand[k][1])))   # fim da rodada: mostra
-				root.rotation.x -= 0.9
-			else:
-				var box := BoxMesh.new()
-				box.size = Vector3(TILE_L, TILE_H, TILE_W)
-				var bm := MeshInstance3D.new()
-				bm.mesh = box
-				bm.material_override = _mat(Color(0.12, 0.1, 0.1))
-				root.add_child(bm)
+			var root := _tile_node(int(hand[k][0]), int(hand[k][1])) if k < hand.size() else _peca_de_costas()
+			sup.add_child(root)
+			var b := Basis(Vector3.RIGHT, -0.2) * (Basis(Vector3.UP, PI) if mostra else Basis()) * Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT)
+			var pe := Vector3((k - (n - 1) / 2.0) * (TILE_W + 0.003) * e, 0.008, 0.007)
+			root.transform = Transform3D(b.scaled(Vector3.ONE * e), pe + b.x * TILE_L * 0.5 * e)
+
+
+## Só a peça lisa: de costas ninguém sabe qual é.
+func _peca_de_costas() -> Node3D:
+	var root := Node3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(TILE_L, TILE_H, TILE_W)
+	var bm := MeshInstance3D.new()
+	bm.mesh = box
+	bm.material_override = _mat(Art.IVORY.darkened(0.08))
+	root.add_child(bm)
+	return root
 
 
 func _update_hud() -> void:
@@ -630,44 +631,39 @@ func _update_hud() -> void:
 	bandeja.visible = not lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	var lines: Array[String] = []
-	for s in SEATS:
-		var who: String = "— vazio —"
-		match kinds[s]:
-			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
-			"peer": who = names[s]
-			"bot": who = names[s] + "  (bicho)"
-		if s == my_seat and kinds[s] != "empty":
-			who += "  ← você"
-		lines.append("Cadeira %d:  %s" % [s + 1, who])
-	lobby_list.text = "\n".join(lines)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
 
 	for s in SEATS:
 		var tag: Label3D = tags[_v(s)]
 		tag.text = names[s] if kinds[s] != "empty" else ""
 	if lobby:
 		info_title.text = "Dominó  •  esperando jogadores"
-		info_scores.text = "Partida até %d pontos" % TARGET
+		info_title.get_parent().visible = false
+		log_label.get_parent().visible = false
+		Hud.limpa(faixa)
 		log_label.text = ""
 		status_label.text = "Chame os amigos ou bichos e clique em Começar" if hosting else "Esperando o host começar..."
 		_fill_hand([], {})
 		btn_draw.visible = false
 		btn_pass.visible = false
 		side_row.visible = false
+		Hud.aviso(status_label, false)
 		return
 
 	var ps: Array = state.players
 	var my_gi := order.find(my_seat)
-	info_title.text = "Rodada %d  •  Monte: %d  •  até %d" % [state.round_number, state.boneyard, state.target]
-	var sl: Array[String] = []
-	for gi in ps.size():
-		var seat: int = order[gi]
-		sl.append("%s%s  %d" % ["▶ " if gi == state.to_act else "", "Você" if seat == my_seat else str(ps[gi].name), int(ps[gi].score)])
-		var tag: Label3D = tags[_v(seat)]
-		tag.text = "%s\n%d peças • %d pts" % [ps[gi].name, int(ps[gi].count), int(ps[gi].score)]
-		tag.modulate = UITheme.GOLD if gi == state.to_act else Color.WHITE
-	info_scores.text = "\n".join(sl)
-	log_label.text = "\n".join(state.history)
+	info_title.get_parent().visible = true
+	info_title.text = "RODADA %d  •  Monte: %d  •  até %d pontos" % [state.round_number, state.boneyard, state.target]
+	Hud.limpa(faixa)
+	for k in ps.size():   # você primeiro, depois na ordem da mesa
+		var gi := (maxi(my_gi, 0) + k) % ps.size()
+		var n := int(ps[gi].count)
+		Hud.jogador(faixa, order[gi], str(ps[gi].name), "%d peça%s" % [n, "" if n == 1 else "s"],
+			Color(0.9, 0.55, 0.05) if n == 1 else Color(0.3, 0.28, 0.34, 0.9), str(int(ps[gi].score)), gi == state.to_act and not state.round_over)
+		tags[_v(order[gi])].text = ""   # nome, peças e pontos ficam na faixa do alto
+	var hist: Array = state.history
+	log_label.text = "\n".join(hist.slice(maxi(0, hist.size() - 3)))
+	log_label.get_parent().visible = log_label.text != ""
 
 	var la: Dictionary = state.legal
 	var my_turn: bool = my_gi != -1 and state.to_act == my_gi and not state.round_over
@@ -702,6 +698,7 @@ func _update_hud() -> void:
 	else:
 		var who: String = str(ps[state.to_act].name) if state.to_act >= 0 else ""
 		status_label.text = "Vez de %s..." % who
+	Hud.aviso(status_label, my_turn)
 
 
 ## Suas peças na bandeja: as que encaixam ficam acesas e sobem um pouco.
@@ -722,9 +719,9 @@ func _fill_hand(hand: Array, la: Dictionary) -> void:
 		b.custom_minimum_size = Vector2(112, 56)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		if la.is_empty():
-			b.modulate = Color(0.85, 0.85, 0.85)
+			b.modulate = Color(0.92, 0.92, 0.92)
 		elif sides.is_empty():
-			b.modulate = Color(0.4, 0.4, 0.4)
+			b.modulate = Color(0.58, 0.57, 0.6)
 			b.disabled = true
 		else:
 			b.modulate = Color(1.1, 1.05, 0.85)
@@ -754,6 +751,7 @@ func _pick(k: int, sides: Array) -> void:
 		side_row.add_child(b)
 	side_row.visible = true
 	status_label.text = "Essa peça encaixa nas duas pontas. Em qual?"
+	Hud.aviso(status_label, true)
 
 
 func _show_banner(text: String, won: bool) -> void:
@@ -856,7 +854,7 @@ func _process(delta: float) -> void:
 	var rostos := [camera.global_position]
 	for t in toons:
 		if t != null and t.head != null and t != toons[0]:
-			rostos.append(t.head.global_position)
+			rostos.append(t.olhos_mundo())
 	for s in SEATS:
 		var v := _v(s)
 		var t: Node3D = toons[v]
@@ -872,6 +870,7 @@ func _process(delta: float) -> void:
 			tt.mic_level = Settings.mic_level if v == 0 else voices[v].level
 		if tags[v] != null:
 			tags[v].modulate = Color(0.55, 1, 0.6) if v != 0 and voices[v].talking() else Color.WHITE
+		Hud.falando(faixa, posmod(v + my_seat, SEATS), v != 0 and voices[v].talking())
 
 
 func _toggle_view() -> void:
@@ -987,76 +986,52 @@ func _build_hud() -> void:
 	sfx.volume_db = -7.0
 	add_child(sfx)
 
+	faixa = Hud.faixa(layer)
 	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _panel_box(0.94))
-	info.position = Vector2(12, 12)
-	layer.add_child(info)
-	var ib := VBoxContainer.new()
-	info.add_child(ib)
-	info_title = _label("", 15)
-	info_title.add_theme_color_override("font_color", UITheme.MUTED)
-	info_scores = _label("", 19)
-	ib.add_child(info_title)
-	ib.add_child(info_scores)
+	info.add_theme_stylebox_override("panel", _panel_box(0.55))
+	info.position = Vector2(14, 112)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_title = _label("", 16)
+	info_title.add_theme_color_override("font_color", UITheme.GOLD)
+	info.add_child(info_title)
 
 	var right := VBoxContainer.new()
 	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	right.position = Vector2(-12, 12)
-	right.add_theme_constant_override("separation", 8)
+	right.add_theme_constant_override("separation", 58)   # deixa a faixa dos nomes livre
 	layer.add_child(right)
 	var menu_row := HBoxContainer.new()
 	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	menu_row.add_theme_constant_override("separation", 6)
 	right.add_child(menu_row)
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, Q e E, ou o mouse na lateral", _toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	menu_row.add_child(btn_cam)
+	var info_btn := UITheme.botao_icone("info", "", func(): pass)
+	menu_row.add_child(info_btn)
+	menu_row.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	menu_row.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 	var log_panel := PanelContainer.new()
-	log_panel.add_theme_stylebox_override("panel", _panel_box(0.85))
+	log_panel.add_theme_stylebox_override("panel", _panel_box(0.45))
+	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	right.add_child(log_panel)
+	Hud.ao_passar(layer, info_btn, [info, log_panel], 60)
 	log_label = _label("", 14)
-	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	log_panel.add_child(log_label)
 
 	# bandeja de baixo: suas peças | status e botões
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tray.offset_top = -150
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.05, 0.06)
-	sb.border_color = UITheme.GOLD.darkened(0.35)
-	sb.border_width_top = 3
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	tray.add_theme_stylebox_override("panel", sb)
+	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tray.add_theme_stylebox_override("panel", Hud.fundo_bandeja())
 	layer.add_child(tray)
 	bandeja = tray
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	tray.add_child(row)
-	var hb := VBoxContainer.new()
-	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(hb)
-	var cap := _label("SUAS PEÇAS", 13)
-	cap.add_theme_color_override("font_color", UITheme.MUTED)
-	hb.add_child(cap)
-	hand_box = HFlowContainer.new()
-	hand_box.add_theme_constant_override("h_separation", 8)
-	hand_box.add_theme_constant_override("v_separation", 6)
-	hb.add_child(hand_box)
 	var act := VBoxContainer.new()
-	act.custom_minimum_size = Vector2(380, 0)
-	act.alignment = BoxContainer.ALIGNMENT_CENTER
-	act.add_theme_constant_override("separation", 8)
-	row.add_child(act)
-	status_label = _label("", 20)
-	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	act.add_theme_constant_override("separation", 10)
+	tray.add_child(act)
+	status_label = _label("", 18)
+	status_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	act.add_child(status_label)
 	side_row = HBoxContainer.new()
 	side_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1066,6 +1041,12 @@ func _build_hud() -> void:
 	br.alignment = BoxContainer.ALIGNMENT_CENTER
 	br.add_theme_constant_override("separation", 8)
 	act.add_child(br)
+	hand_box = HFlowContainer.new()
+	hand_box.alignment = FlowContainer.ALIGNMENT_CENTER
+	hand_box.custom_minimum_size = Vector2(0, 62)
+	hand_box.add_theme_constant_override("h_separation", 8)
+	hand_box.add_theme_constant_override("v_separation", 6)
+	act.add_child(hand_box)
 	btn_draw = _button("Comprar do monte", UITheme.GREEN)
 	btn_draw.pressed.connect(func(): _mine("draw"))
 	btn_pass = _button("Passar a vez", Color(0.4, 0.38, 0.42))
@@ -1074,58 +1055,24 @@ func _build_hud() -> void:
 	br.add_child(btn_pass)
 
 	# saguão: quem está na mesa, chamar bichos, começar
-	lobby_panel = PanelContainer.new()
-	var lsb := _panel_box(0.95)
-	lsb.border_color = UITheme.GOLD.darkened(0.3)
-	lsb.set_border_width_all(2)
-	lsb.content_margin_left = 30
-	lsb.content_margin_right = 30
-	lsb.content_margin_top = 18
-	lsb.content_margin_bottom = 18
-	lobby_panel.add_theme_stylebox_override("panel", lsb)
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	lobby_panel.position.y -= 70
-	layer.add_child(lobby_panel)
-	var lb := VBoxContainer.new()
-	lb.add_theme_constant_override("separation", 12)
-	lobby_panel.add_child(lb)
-	var lt := _label("Mesa de dominó (2 a 4)", 30)
-	lt.add_theme_font_override("font", UITheme.title_font())
-	lt.add_theme_color_override("font_color", UITheme.GOLD)
-	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_child(lt)
+	var sg := Hud.saguao(layer, "Dominó", "dice-five", "Encaixe as peças pelas pontas iguais. Quem acabar primeiro marca os pontos que sobraram na mão dos outros.",
+		[func():
+			_add_bot()
+			_after_change(),
+		func():
+			_remove_bot()
+			_after_change(),
+		_start_match])
+	lobby_panel = sg.painel
+	lobby_list = sg.vagas
+	lobby_buttons = sg.botoes
 	if Net.is_host():
 		var ips: Array = Net.local_addresses()
 		var ip: String = ips[0] if not ips.is_empty() else "127.0.0.1"
-		var il := _label("Sala aberta! Amigos acham na lista do menu ou pelo IP %s" % ip, 15)
-		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lb.add_child(il)
-	lobby_list = _label("", 18)
-	lb.add_child(lobby_list)
-	lobby_buttons = HBoxContainer.new()
-	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	lobby_buttons.add_theme_constant_override("separation", 8)
-	lb.add_child(lobby_buttons)
-	var add := _button("+ Bicho", UITheme.BLUE)
-	add.pressed.connect(func():
-		_add_bot()
-		_after_change())
-	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
-	rem.pressed.connect(func():
-		_remove_bot()
-		_after_change())
-	var start := _button("Começar ▶", UITheme.GREEN)
-	start.custom_minimum_size = Vector2(170, 48)
-	start.pressed.connect(_start_match)
-	for b in [add, rem, start]:
-		lobby_buttons.add_child(b)
-	if Net.is_host():
-		var ipb := _button("Copiar IP", Color(0.3, 0.28, 0.32))
+		var ipb := UITheme.botao("Copiar IP", "plug", Color(0.36, 0.34, 0.39), 19)
+		ipb.tooltip_text = "Sala aberta! Os amigos acham na lista do menu ou pelo IP %s" % ip
 		ipb.pressed.connect(func():
-			var ips2: Array = Net.local_addresses()
-			DisplayServer.clipboard_set(ips2[0] if not ips2.is_empty() else "127.0.0.1")
+			DisplayServer.clipboard_set(ip)
 			ipb.text = "IP copiado!")
 		lobby_buttons.add_child(ipb)
 

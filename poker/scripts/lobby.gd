@@ -13,17 +13,35 @@ const Npc := preload("res://scripts/lobby_npc.gd")
 const Mat := preload("res://scripts/materiais.gd")
 const Fala := preload("res://scripts/fala.gd")
 const Pistola := preload("res://scripts/pistola.gd")
+const ArmaMao := preload("res://scripts/arma_mao.gd")
+const ARMAS := ["pistola", "escopeta"]
 const Bebida := preload("res://scripts/bebida.gd")
 const Brinquedos := preload("res://scripts/brinquedos.gd")
+const Casa := preload("res://scripts/casa.gd")
 ## Inventário: o que dá para segurar na mão (tecla 1, 2... ou I para abrir a mochila).
 const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
-	["pistola", "🔫", "Pistola de pólvora", "Pinta o alvo de pólvora: ele cai e levanta em 3 s."]]
+	["pistola", "🔫", "Pistola de pólvora", "Pinta o alvo de pólvora: ele cai e levanta em 3 s."],
+	["escopeta", "💥", "Espingarda de 2 canos", "Dois tiros de pólvora que se espalham; recarrega sozinha (ou R)."],
+	["celular", "📱", "Celular", "Liga e escreve para amigos e bichos. Tem Blocos e Cobrinha."],
+	["sax", "🎷", "Saxofone", "Toque com as letras do teclado."], ["flauta", "🎵", "Flauta", "Toque com as letras do teclado."],
+	["ocarina", "🏺", "Ocarina", "Toque com as letras do teclado."], ["escaleta", "🎹", "Escaleta", "Teclado de sopro: aceita acordes."],
+	["keytar", "🎸", "Keytar", "Teclado de pendurar: aceita acordes."]]
+const Celular := preload("res://scripts/celular.gd")
+const Instrumentos := preload("res://scripts/instrumentos.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou 1/2/3 trocam a aba).
+## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou os números trocam a aba).
 const EMOTE_TABS := [
-	["Gestos", [["mortal", "🤸 Mortal"], ["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"]]],
-	["Danças", [["samba", "🪘 Samba"], ["forro", "🪗 Forró"], ["frevo", "☂ Frevo"], ["passinho", "👟 Passinho"], ["ginga", "🥋 Ginga"], ["disco", "🕺 Discoteca"], ["robo", "🤖 Robô"], ["deslize", "🌙 Deslize"], ["galinha", "🐔 Galinha"], ["sapateado", "👞 Sapateado"], ["onda", "🌊 Onda"], ["agachadinho", "🍑 Agachadinho"]]],
-	["Zoeira", [["rir", "😂 Rir"], ["facepalm", "🤦 Facepalm"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"]]],
+	["Gestos", [["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"],
+		["magia", "🔮 Magia"], ["empurrar", "🧱 Parede invisível"]]],
+	["Brasil", [["samba", "🪘 Samba"], ["forro", "🪗 Forró"], ["frevo", "☂ Frevo"], ["passinho", "👟 Passinho"], ["ginga", "🥋 Ginga"], ["lambada", "💃 Lambada"], ["agachadinho", "🍑 Agachadinho"],
+		["onda", "🌊 Onda"], ["requebra", "🔥 Requebra"], ["passarinho", "🐤 Passarinho"]]],
+	["Clássicos", [["disco", "🕺 Discoteca"], ["twist", "🌪 Twist"], ["macarena", "🙆 Macarena"], ["charleston", "🎩 Charleston"], ["salsa", "🌶 Salsa"], ["cossaco", "🪆 Dança russa"], ["egipcio", "🐫 Egípcio"],
+		["sapateado", "👞 Sapateado"], ["deslize", "🌙 Deslize"], ["robo", "🤖 Robô"]]],
+	["Festa", [["galinha", "🐔 Galinha"], ["caldeirao", "🍲 Caldeirão"], ["mergulho", "🤿 Mergulho"], ["charme", "😎 Charme"], ["corda", "🧸 Boneco de corda"], ["balanco", "🎵 Balanço"], ["patinete", "🛴 Patinete"],
+		["breque", "🧢 Breque"], ["chao", "🌀 Pé no chão"]]],
+	["Acrobacia", [["mortal", "🤸 Mortal"], ["estrela", "⭐ Estrela"], ["cambalhota", "🥎 Cambalhota"], ["moinho", "🌬 Moinho"], ["chute", "🦵 Voadora"], ["aviao", "✈ Aviãozinho"], ["boxe", "🥊 Boxe"]]],
+	["Zoeira", [["gargalhada", "🤣 Gargalhada"], ["rir", "😂 Rir"], ["facepalm", "🤦 Não acredito"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"], ["nadar", "🏊 Nadar no seco"],
+		["sorrateiro", "🥷 Sorrateiro"], ["esteira", "🏃 Esteira"]]],
 ]
 const GAME_SCENE := "res://scenes/main.tscn"
 const DOMINO_SCENE := "res://scenes/domino.tscn"
@@ -53,6 +71,13 @@ var npcs: Array = []
 var held: Node3D = null            # garrafa/copo (meta "tipo", "goles") ou dardo (tipo -1) na mão direita
 var bottles: Array = []            # garrafas da estante e copos do balcão (bebida.gd)
 var toys: Node3D                   # brinquedos.gd
+var armario: Control = null        # personalização aberta pelo guarda-roupa
+var casa: Node3D                   # casa.gd: as outras salas
+var cel: Node                      # celular.gd
+var russa: Node3D                # roleta_russa.gd
+var estande: Node3D              # tiro_alvo.gd
+var som: Node                    # acustica.gd: voz e barulho abafados por distância, porta e parede
+var instr: Node3D                  # instrumentos.gd: piano e instrumentos
 var _drink_cd := 0.0
 var _reach := [0.62, 0.62]         # até onde cada mão livre está esticada (rodinha do mouse)
 var _hand_l := Vector3.ZERO        # mãos livres suavizadas (posição a partir dos pés)
@@ -61,14 +86,8 @@ var _clap_cd := 0.0
 var _hic_t := 9.0
 var _drunk_v := Vector3.ZERO
 var item := ""                     # item na mão (ITEMS): "" = mãos livres
-var gun_view: Node3D               # pistola na tela (1ª pessoa)
-var gun_toon: Node3D               # pistola na mão do meu boneco (3ª pessoa / os outros veem)
+var arma: Node3D                   # pistola ou escopeta nas mãos do meu boneco (arma_mao.gd)
 var _gun_cd := 0.0
-var _gun_t := 0.0          # tempo desde que sacou (animação de giro ao sacar)
-var _gun_recoil := 0.0     # coice (1 = acabou de atirar, some sozinho)
-var _gun_sway := Vector2.ZERO   # a arma atrasa um pouco atrás do mouse
-var _gun_bob := 0.0
-const GUN_BASE := Vector3(0.21, -0.2, -0.5)
 var hotbar: HBoxContainer
 var inv_panel: PanelContainer
 var wheel: Control                 # roda de emotes (segurar B)
@@ -77,6 +96,7 @@ var wheel_vec := Vector2.ZERO
 var wheel_labels: Array[Control] = []
 var wheel_tab := 0
 var wheel_tabs_label: Label
+var wheel_nome: Label              # nome do emote no meio da roda
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
 var roster := {}          # host: {peer_id: [nome, visual]}
@@ -108,9 +128,32 @@ func _ready() -> void:
 	toys = Brinquedos.new()
 	add_child(toys)
 	toys.setup(self)
+	casa = Casa.new()
+	casa.name = "Casa"
+	add_child(casa)
 	_player()
+	casa.setup(self)
+	som = preload("res://scripts/acustica.gd").new()
+	add_child(som)
+	som.setup(self)
+	instr = Instrumentos.new()
+	instr.process_priority = -10   # as mãos são decididas antes de os bonecos se mexerem
+	add_child(instr)
+	instr.setup(self)
+	russa = preload("res://scripts/roleta_russa.gd").new()
+	russa.process_priority = -8
+	add_child(russa)
+	russa.setup(self)
+	estande = preload("res://scripts/tiro_alvo.gd").new()
+	add_child(estande)
+	estande.setup(self)
+	cel = Celular.new()
+	cel.process_priority = -9
+	add_child(cel)
+	cel.setup(self)
 	_hud()
 	_net_setup()
+	Net.after(self, 2.0, Net.adianta_cenas)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--ask-table") and Net.is_client():   # teste: pede a mesa de poker
 		await get_tree().create_timer(3.0).timeout
@@ -136,11 +179,36 @@ func _ready() -> void:
 			cam_pivot.rotation = Vector3(pitch, yaw, 0)
 		if args.has("--emote"):   # teste: dança/emote antes da foto
 			toon.play_emote(args[args.find("--emote") + 1])
+		if args.has("--item"):
+			_equip(args[args.find("--item") + 1])
+		if args.has("--cel"):   # teste: abre uma página do celular
+			_equip("celular")
+			await get_tree().create_timer(0.6).timeout
+			match args[args.find("--cel") + 1]:
+				"blocos": cel._novo_blocos()
+				"cobrinha": cel._nova_cobra()
+				"liga": cel.liga("capivara")
+				"conversa":
+					cel._vai("conversa")
+					cel.com = "capivara"
+					cel.escreve("capivara", "Oi, tudo bem?")
+				var pg: cel._vai(pg)
+		if args.has("--toca"):   # teste: notas apertadas (ex.: 48,60,64,67)
+			for nt in args[args.find("--toca") + 1].split(","):
+				instr.toca(0, instr.meu(), int(nt), 0.7)
+		if args.has("--bicho-piano"):
+			for g in casa.programas:
+				if g.tipo == "piano":
+					npcs[0].prog = g
+					g["quem"] = npcs[0]
+					npcs[0].intent = "casa"
+					npcs[0]._arrived = true
+					npcs[0]._usa_programa()
 		if args.has("--wheel"):   # teste: roda aberta numa aba
 			wheel_tab = int(args[args.find("--wheel") + 1])
 			_fill_wheel()
 			_open_wheel()
-		print("TTS voz: '", Fala.voice_id(), "'")
+		print("TTS voz: '", "gravada", "'")
 		if args.has("--fxtest"):
 			if args.has("--fx1"): _gun_fx(player.global_position + Vector3(0, 1, -1), player.global_position + Vector3(0, 1, -4), false)
 			if args.has("--fx2"): npcs[0].toon.scorch(3.6)
@@ -417,19 +485,34 @@ func _room() -> void:
 	var wall := _mat(Color(0.12, 0.06, 0.06))
 	var h := 4.2
 	_box(Vector3(ROOM.x, h, 0.2), Vector3(0, h / 2, -ROOM.y / 2), wall, true)
-	_box(Vector3(ROOM.x, h, 0.2), Vector3(0, h / 2, ROOM.y / 2), wall, true)
+	var vao := Casa.PORTA_H / SET   # vãos das portas para as outras salas
+	var de := -ROOM.x / 2
+	for v in [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]:   # parede da frente: faroeste e sala dos fundos
+		var ate := minf((v[0] - v[1] / 2.0) / SET, ROOM.x / 2)
+		_box(Vector3(ate - de, h, 0.2), Vector3((de + ate) / 2, h / 2, ROOM.y / 2), wall, true)
+		if v[1] > 0.0:
+			_box(Vector3(v[1] / SET, h - vao, 0.2), Vector3(v[0] / SET, (h + vao) / 2, ROOM.y / 2), wall)
+		de = (v[0] + v[1] / 2.0) / SET
 	_box(Vector3(0.2, h, ROOM.y), Vector3(-ROOM.x / 2, h / 2, 0), wall, true)
-	_box(Vector3(0.2, h, ROOM.y), Vector3(ROOM.x / 2, h / 2, 0), wall, true)
+	var z0 := (3.52 - 0.75) / SET   # parede da direita: sala de música
+	var z1 := (3.52 + 0.75) / SET
+	_box(Vector3(0.2, h, z0 + ROOM.y / 2), Vector3(ROOM.x / 2, h / 2, (z0 - ROOM.y / 2) / 2), wall, true)
+	_box(Vector3(0.2, h, ROOM.y / 2 - z1), Vector3(ROOM.x / 2, h / 2, (z1 + ROOM.y / 2) / 2), wall, true)
+	_box(Vector3(0.2, h - vao, z1 - z0), Vector3(ROOM.x / 2, (h + vao) / 2, (z0 + z1) / 2), wall)
 	_box(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, h, 0), _mat(Color(0.06, 0.03, 0.03)))
 	# cortinas de veludo (modelo do Blender com dobras de pano), viradas para dentro do salão
 	var nx := int(ROOM.x / 3.7)
 	for k in nx:   # parede do fundo e da frente
 		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
 		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
+		if k in [1, nx - 2]:   # aqui ficam as portas
+			continue
 		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 	var nz := int(ROOM.y / 4.0)
 	for k in nz:   # parede da direita
 		var z := -ROOM.y / 2 + ROOM.y / nz * (k + 0.5)
+		if k == 3:
+			continue
 		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2).scale = Vector3(ROOM.y / nz / 4.0 * 1.06, 1, 1)
 	# parede do bar (esquerda): lambri de madeira com filete de latão, em vez de cortina
 	var panel := Mat.wood(Color(0.26, 0.11, 0.05))
@@ -452,7 +535,7 @@ func _room() -> void:
 		_box(Vector3(ROOM.x, 0.2, 0.25), Vector3(0, h - 0.11, -ROOM.y / 2 + k * ROOM.y / (int(ROOM.y / 5.0) + 1)), beam)	# rodapé dourado
 	var gold := _mat(Color(0.75, 0.55, 0.2), 0.35, 0.8)
 	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
-	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
+	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
 
 
 ## Modelo feito no Blender (tools/blender_modelos.py), com sombra.
@@ -766,7 +849,7 @@ func _decor() -> void:
 		add_child(ol)
 	# plantas nos cantos
 	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 2.2), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8),
-			Vector3(-ROOM.x / 2 + 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(ROOM.x / 2 - 0.8, 0, 3.2), Vector3(ROOM.x / 2 - 0.8, 0, -2.2), Vector3(-6.0, 0, ROOM.y / 2 - 0.8), Vector3(6.0, 0, ROOM.y / 2 - 0.8)]:
+			Vector3(-ROOM.x / 2 + 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(ROOM.x / 2 - 0.8, 0, 6.6), Vector3(ROOM.x / 2 - 0.8, 0, -2.2), Vector3(-6.0, 0, ROOM.y / 2 - 0.8), Vector3(6.0, 0, ROOM.y / 2 - 0.8)]:
 		_model("vaso_planta", p, randf() * TAU, 1.3)
 	# estátua de leão de mármore com luz de baixo
 	var sp := Vector3(ROOM.x / 2 - 1.6, 0, ROOM.y / 2 - 1.6)
@@ -837,11 +920,11 @@ func _toggle_view() -> void:
 	camera.cull_mask = 0xFFFFF if third else (0xFFFFF & ~2)
 	spring.spring_length = 3.2 if third else 0.0
 	spring.position = Vector3(0.45, 0.25, 0) if third else Vector3.ZERO
-	if gun_view != null:
-		gun_view.visible = not third
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if armario != null:
+		return
 	if pause_panel != null and (pause_panel.visible or options.visible):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and pause_panel.visible:
 			_close_pause()
@@ -860,14 +943,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.button_index == MOUSE_BUTTON_WHEEL_UP: nt -= 1
 		elif event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode == KEY_TAB: nt += 1
-			elif event.keycode >= KEY_1 and event.keycode <= KEY_3: nt = event.keycode - KEY_1
+			elif event.keycode >= KEY_1 and event.keycode < KEY_1 + EMOTE_TABS.size(): nt = event.keycode - KEY_1
 		if nt != wheel_tab:
 			wheel_tab = posmod(nt, EMOTE_TABS.size())
 			_fill_wheel()
 			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
-		_gun_sway = (_gun_sway + event.relative * 0.0012).limit_length(0.12)
+		if arma != null:
+			arma.tremida = (arma.tremida + event.relative * 0.0012).limit_length(0.12)
 		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 1.0)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -886,20 +970,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			_throw_bottle()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and held != null and not Input.is_key_pressed(KEY_E):
 			_drink()
-		elif event.button_index == MOUSE_BUTTON_LEFT and item == "pistola" and held == null:
+		elif event.button_index == MOUSE_BUTTON_LEFT and item in ARMAS and held == null:
 			_fire()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_V: _toggle_view()
 			KEY_SPACE: _jump()
 			KEY_C: _toggle_sit()
+			KEY_R:
+				if russa.minha_vez():
+					russa.pede("gira")
+				elif item == "escopeta" and arma != null:
+					arma.recarrega()
+				elif item == "pistola":
+					estande.recarrega()
 			KEY_F:   # interagir: mesa ou garrafa
 				var op := _option()
 				if op.has("act"):
 					op.act.call()
 			KEY_B: _open_wheel()
-			KEY_1: _equip("")
-			KEY_2: _equip("pistola")
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _equip(str(ITEMS[event.keycode - KEY_1][0]))
 			KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -910,12 +1000,17 @@ func _physics_process(delta: float) -> void:
 	if player == null:
 		return
 	var input := Vector2.ZERO
-	if not stunned and (pause_panel == null or not (pause_panel.visible or options.visible)):
-		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-		if Input.is_key_pressed(KEY_A): input.x -= 1
-		if Input.is_key_pressed(KEY_D): input.x += 1
-		if Input.is_key_pressed(KEY_W): input.y -= 1
-		if Input.is_key_pressed(KEY_S): input.y += 1
+	if not stunned and armario == null and (pause_panel == null or not (pause_panel.visible or options.visible)):
+		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") if item != "celular" else Vector2.ZERO   # no celular, as setas são dele
+		if cel.digitando:
+			input = Vector2.ZERO
+		elif instr.meu() == "":   # tocando, as letras são notas: anda nas setas
+			if Input.is_key_pressed(KEY_A): input.x -= 1
+			if Input.is_key_pressed(KEY_D): input.x += 1
+			if Input.is_key_pressed(KEY_W): input.y -= 1
+			if Input.is_key_pressed(KEY_S): input.y += 1
+		elif my_seat.has("piano"):
+			input = Vector2.ZERO
 		input = input.limit_length(1.0)
 	if not my_seat.is_empty():   # sentado: andar levanta; senão fica parado no assento
 		if input.length() > 0.5:
@@ -967,6 +1062,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _held_hint() -> String:
+	var ru: String = russa.dica()
+	if ru != "":
+		return ru
 	if toys.holding >= 0:
 		return "Clique: jogar"
 	if held == null:
@@ -978,6 +1076,11 @@ func _held_hint() -> String:
 
 ## O que a tecla F faz aqui: {hint, act}.
 func _option() -> Dictionary:
+	var tel: Dictionary = cel.opcao()
+	if not tel.is_empty():
+		return tel
+	if my_seat.has("russa"):
+		return russa.opcao()
 	var near := _near_table()
 	if not near.is_empty():
 		return {"hint": "[F] Jogar %s" % near.name, "act": _enter_table}
@@ -986,7 +1089,11 @@ func _option() -> Dictionary:
 		return {"hint": "[F] %s" % Bebida.TIPOS[b.tipo][0], "act": _grab_bottle}
 	if held != null and int(held.get_meta("tipo")) < 0:
 		return {}
-	return toys.option(player.position)
+	var ta: Dictionary = estande.opcao()
+	if not ta.is_empty():
+		return ta
+	var o: Dictionary = toys.option(player.position)
+	return o if not o.is_empty() else casa.opcao(player.position)
 
 
 func _jump() -> void:
@@ -1030,9 +1137,19 @@ func hand_point(i: int, reach := -1.0) -> Vector3:
 func _hands(delta: float) -> void:
 	_drink_cd -= delta
 	_clap_cd -= delta
+	if instr.meu() != "":   # as mãos estão no instrumento
+		if not third and my_seat.is_empty():
+			toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
+		toon.arm_pose = [0, 0]
+		return
 	var keys := [KEY_Q, KEY_E]
 	var busy: bool = stunned or (pause_panel != null and (pause_panel.visible or options.visible))
 	for i in 2:
+		if item == "celular":
+			toon.arm_pose[i] = 0
+			if not third and my_seat.is_empty():
+				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
+			continue
 		var up: bool = Input.is_key_pressed(keys[i]) and not busy
 		var goal := Vector3.INF
 		if i == 1 and toys.holding >= 0:
@@ -1044,7 +1161,7 @@ func _hands(delta: float) -> void:
 			goal = player.global_position + Vector3(0, EYE - 0.3 + minf(pitch, 0.3) * 0.25, 0) + by * Vector3(0.24, 0, -0.5)
 		if goal == Vector3.INF:
 			toon.hold[i] = null
-			toon.arm_pose[i] = 4 if i == 1 and item == "pistola" else 0
+			toon.arm_pose[i] = 0
 			if i == 0: _hand_l = Vector3.ZERO
 			else: _hand_r = Vector3.ZERO
 			continue
@@ -1122,7 +1239,7 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 	for t in tables:
 		centers.append(Vector3(t.pos.x, 0, t.pos.z) * SET)
 	for n in npcs:
-		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET, "seats": seats, "taken": _seat_taken}
+		n.pois = {"tables": centers, "bar": Vector3(BAR_AT.x + 1.6, 0.05, BAR_AT.z) * SET, "seats": seats, "taken": _seat_taken, "casa": casa}
 		n.others = npcs
 
 
@@ -1308,12 +1425,12 @@ func _spawn_bottle(origin: Vector3, vel: Vector3, kind: int, mine: bool) -> void
 		rb.set_meta("live", false)
 		if other.has_method("knock"):
 			if not Net.is_client():   # quem manda nos bichos é o host
-				other.knock.call_deferred(dir * 9.0)
+				other.knock.call_deferred(dir * 9.0, rb.global_position)
 				var i := npcs.find(other)
 				if Net.is_host() and i != -1:
-					Net.lobby_event_send("knock", [i, dir.x * 9.0, dir.y * 9.0, dir.z * 9.0])
+					Net.lobby_event_send("knock", [i, dir.x * 9.0, dir.y * 9.0, dir.z * 9.0] + _ponto(rb.global_position, other.global_position))
 		elif other == player:   # quem levou a garrafada é quem decide e avisa os outros
-			_knock_me(dir * 6.0)
+			_knock_me(dir * 6.0, rb.global_position)
 		_play_at(Sfx.glass(), rb.global_position)
 		_shatter.call_deferred(rb.global_position, Bebida.caco(kind))
 		rb.queue_free())
@@ -1326,6 +1443,20 @@ func _spawn_bottle(origin: Vector3, vel: Vector3, kind: int, mine: bool) -> void
 
 func _net_setup() -> void:
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").liga(self, func(de: int) -> Array:   # quem falou: eu (0) ou um amigo
+		var onde: Node3D = player if de == 0 else (remotes[de].node if remotes.has(de) else null)
+		var l: Array = []
+		if onde != null:
+			for n in npcs:
+				var d: float = n.global_position.distance_to(onde.global_position)
+				if d < 5.0 and not n.down:
+					l.append([n, n.look, d])
+			l.sort_custom(func(a, b): return a[2] < b[2])
+		return l,
+	func(n: Node3D, reac: String, texto: String):
+		_responde(n, reac, texto)
+		if Net.is_host():
+			Net.lobby_event_send("resposta", [npcs.find(n), reac, texto]))
 	Net.voice_received.connect(_play_voice)
 	if Net.is_client():
 		Net.lobby_states.connect(_on_states)
@@ -1346,7 +1477,7 @@ func _net_setup() -> void:
 	for c in Chars.LIST:
 		ids.append(c.id)
 	ids.shuffle()
-	_spawn_npcs(ids.slice(0, 5))
+	_spawn_npcs(ids.slice(0, 8))
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
 		lobby_faces[1] = Settings.load_face().save_png_to_buffer()
@@ -1380,7 +1511,7 @@ func _net_setup() -> void:
 
 func _send_roster() -> void:
 	Net.room_players = roster.size()
-	var payload := {"players": roster, "npcs": npc_ids}
+	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.estado, "musica": instr.pacote()}
 	Net.lobby_send_roster(payload)
 	_on_roster(payload)
 
@@ -1389,6 +1520,8 @@ func _my_state() -> Array:
 	var it := item
 	if held != null:
 		it = "dardo" if int(held.get_meta("tipo")) < 0 else "g%d" % int(held.get_meta("tipo"))
+	elif item == "celular":
+		it = cel.estado()
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
 		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting, it, Bebida.nivel(),
 		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null]
@@ -1416,6 +1549,8 @@ func _net_tick(delta: float) -> void:
 
 func _on_roster(payload: Dictionary) -> void:
 	var players: Dictionary = payload.get("players", {})
+	if Net.is_client():
+		casa.recebe(payload.get("casa", {}))
 	var me := multiplayer.get_unique_id()
 	for id in remotes.keys():
 		if not players.has(id):
@@ -1435,6 +1570,9 @@ func _on_roster(payload: Dictionary) -> void:
 		remotes[id] = _make_remote(str(players[id][0]), look, pos)
 	if npcs.is_empty() and Net.is_client():
 		_spawn_npcs(payload.get("npcs", []), true)
+		var mus: Array = payload.get("musica", [])
+		if mus.size() == 3:
+			instr.comeca(int(mus[0]), str(mus[1]), int(mus[2]))
 	_apply_remote_faces()
 
 
@@ -1506,7 +1644,10 @@ func _on_states(states: Dictionary) -> void:
 			r["item"] = it
 			if r.get("gun") != null and is_instance_valid(r.gun):
 				r.gun.queue_free()
-			r["gun"] = _gun_on_toon(r.toon) if it == "pistola" else null
+			r["gun"] = _gun_on_toon(r.toon, it) if it in ARMAS else null
+			instr.guarda(id)
+			instr.pega(id, it)
+			cel.recebe_item(id, it)
 			if r.toon.carry != null and is_instance_valid(r.toon.carry):
 				r.toon.carry.queue_free()
 			r.toon.carry = null
@@ -1553,7 +1694,7 @@ func _on_my_voice(data: PackedByteArray) -> void:
 
 
 func _play_voice(id: int, data: PackedByteArray) -> void:
-	if remotes.has(id):
+	if remotes.has(id) and not cel.recebe_voz(id, data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5):
 		remotes[id].voice.push(data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5)   # (o volume geral já está no canal "Voice")
 
 
@@ -1577,10 +1718,13 @@ func _mic_tick(delta: float) -> void:
 		mic_label.modulate = Color(1, 1, 1, 0.6)
 	for r in remotes.values():   # boca do amigo mexe com a voz dele
 		r.toon.mic_level = r.voice.level
+	if cel.em_ligacao() and remotes.has(cel._peer(cel.chamada.com)):
+		var am: Dictionary = remotes[cel._peer(cel.chamada.com)]
+		am.toon.mic_level = maxf(am.toon.mic_level, cel.voz.level)
 
 
 ## Eu levei uma garrafada: caio, mostro em 3ª pessoa e aviso os amigos.
-func _knock_me(impulse: Vector3) -> void:
+func _knock_me(impulse: Vector3, onde := Vector3.INF) -> void:
 	if stunned:
 		return
 	_stand_up()
@@ -1591,56 +1735,70 @@ func _knock_me(impulse: Vector3) -> void:
 	if not third:
 		_toggle_view()
 	if Net.is_host() or Net.is_client():
-		Net.lobby_event_send("pknock", [impulse.x, impulse.y, impulse.z])
-	_ragdoll(toon, player, impulse, func():
+		Net.lobby_event_send("pknock", [impulse.x, impulse.y, impulse.z] + _ponto(onde, player.global_position))
+	_ragdoll(toon, player, impulse, onde, func():
 		stunned = false
 		if not was_third and third:
 			_toggle_view())
 
 
-## Ragdoll de qualquer boneco: o boneco sai do corpo, vira um RigidBody, cai, se debate e volta.
-func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, done: Callable) -> void:
-	var rag := RigidBody3D.new()
-	rag.mass = 3.0
-	rag.collision_layer = 0
-	rag.collision_mask = 1
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.28
-	cap.height = 1.1
-	cs.shape = cap
-	cs.position = Vector3(0, 0.55, 0)
-	rag.add_child(cs)
-	add_child(rag)
-	rag.global_transform = holder.global_transform
-	var yaw0: float = t.rotation.y
-	t.reparent(rag)
-	rag.apply_central_impulse(impulse + Vector3(0, 2.0, 0))
-	rag.apply_torque_impulse(Vector3(impulse.z, randf_range(-1, 1), -impulse.x) * 0.5)
-	t.react("shock")
-	if impulse.length() > 3.0:
+## O ponto do golpe viaja como distância até os pés (cada tela tem o boneco um pouquinho fora do lugar).
+func _ponto(onde: Vector3, pes: Vector3) -> Array:
+	var d := onde - pes if onde.is_finite() else Vector3(0, -99, 0)
+	return [d.x, d.y, d.z]
+
+
+func _do_ponto(data: Array, i: int, pes: Vector3) -> Vector3:
+	var d := Vector3(data[i], data[i + 1], data[i + 2])
+	return pes + d.limit_length(3.0) if d.y > -50.0 else Vector3.INF
+
+
+## Corpo mole de qualquer boneco (toon.amolece): cai, rola, fica largado e levanta onde parou.
+func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, onde: Vector3, done: Callable) -> void:
+	var fora: Array[RID] = []
+	if holder is CollisionObject3D:
+		fora.append(holder.get_rid())
+	cai_mole(t, impulse, onde, fora, holder.global_position.y)
+	if impulse.length() > 3.0 and not onde.is_finite():
 		_play_at(Sfx.glass(), holder.global_position + Vector3(0, 1, 0))
-	else:
-		_play_at(Sfx.cartoon("queda"), holder.global_position, 0.8, -4.0)
-	var tw := t.create_tween().set_trans(Tween.TRANS_SINE)
-	for k in 12:
-		tw.tween_property(t.head_fx, "rotation:z", 0.5 if k % 2 == 0 else -0.5, 0.09)
-	tw.tween_property(t.head_fx, "rotation:z", 0.0, 0.2)
-	Net.after(self, 2.6, func():
-		if not is_instance_valid(rag):
+	Net.after(t, 2.6, func():
+		if not is_instance_valid(holder):   # o amigo saiu enquanto estava no chão
 			return
-		if not is_instance_valid(t) or not is_instance_valid(holder):   # o amigo saiu enquanto estava no chão
-			rag.queue_free()
-			return
-		rag.freeze = true
-		var up := t.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		up.tween_property(rag, "global_transform", holder.global_transform, 0.9)
-		up.tween_callback(func():
-			t.reparent(holder)
-			t.position = Vector3.ZERO
-			t.rotation = Vector3(0, yaw0, 0)
-			rag.queue_free()
-			done.call()))
+		if holder == player:
+			holder.global_position = lugar_livre(t.onde_caiu(), holder.global_position, fora)
+		t.levanta()
+		Net.after(t, Toon.LEVANTA, done))
+
+
+## Impulso → velocidade, com o som de cada parte batendo no chão. Os bichos (lobby_npc) usam também.
+func cai_mole(t: Node3D, impulse: Vector3, onde: Vector3, fora: Array[RID], piso: float) -> void:
+	t.amolece(impulse / 3.0 + Vector3(0, 1.1, 0), piso, Callable(), fora, onde)
+	var ult := [0]
+	var som := func(forca: float) -> void:
+		var agora := Time.get_ticks_msec()
+		if agora - int(ult[0]) > 170 and is_instance_valid(t):
+			ult[0] = agora
+			_play_at(Sfx.cartoon("bonk"), t.onde_caiu() + Vector3(0, 0.2, 0), 0.25, clampf(-26.0 + forca * 3.0, -26.0, -10.0))
+	t.pancada.connect(som)
+	Net.after(t, 2.5, func(): t.pancada.disconnect(som))
+
+
+## Ponto livre para ficar em pé mais perto de "ate" (se caiu embaixo da mesa, volta um pouco na direção de onde estava).
+func lugar_livre(ate: Vector3, de: Vector3, fora: Array[RID]) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.27
+	cap.height = 1.0
+	q.shape = cap
+	q.exclude = fora
+	q.collision_mask = 1
+	for k in 11:
+		var p := ate.lerp(de, k / 10.0)
+		p.y = de.y
+		q.transform = Transform3D(Basis.IDENTITY, p + Vector3(0, 0.62, 0))
+		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return p
+	return de
 
 
 func _move_remotes(delta: float) -> void:
@@ -1653,8 +1811,12 @@ func _move_remotes(delta: float) -> void:
 			continue
 		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
 		r.toon.walk_speed = r.walk
+		if instr.ocupado(r):
+			continue
 		var hands: Array = r.get("hands", [null, null])
 		for i in 2:
+			if cel.ocupa(remotes.find_key(r)) or (r.get("gun") != null and (i == 1 or str(r.get("item", "")) == "escopeta")):
+				continue
 			if hands[i] == null:
 				r.toon.hold[i] = null
 				continue
@@ -1671,36 +1833,51 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if data.size() == 7:
 				_spawn_bottle(Vector3(data[0], data[1], data[2]), Vector3(data[3], data[4], data[5]), int(data[6]), false)
 		"knock":
-			var i := int(data[0]) if data.size() == 4 else -1
+			var i := int(data[0]) if data.size() == 7 else -1
 			if Net.is_client() and i >= 0 and i < npcs.size():
-				npcs[i].knock(Vector3(data[1], data[2], data[3]))
+				npcs[i].knock(Vector3(data[1], data[2], data[3]), _do_ponto(data, 4, npcs[i].global_position))
 		"pknock":   # um amigo levou garrafada: o boneco dele cai na minha tela também
-			if remotes.has(_from) and data.size() == 3 and not remotes[_from].get("down", false):
+			if remotes.has(_from) and data.size() == 6 and not remotes[_from].get("down", false):
 				var r: Dictionary = remotes[_from]
 				r["down"] = true
-				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]), func(): r["down"] = false)
+				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]).limit_length(12.0), _do_ponto(data, 3, r.node.global_position), func(): r["down"] = false)
 		"gun":   # alguém atirou (os dados vêm de quem atirou)
-			if data.size() == 8:
+			if data.size() == 9:   # [de, até, quem, qual, extra]: extra = outro bago do mesmo tiro (sem som)
 				var from_pos := Vector3(data[0], data[1], data[2])
 				var r: Dictionary = remotes.get(_from, {})
-				if r.get("gun") != null and is_instance_valid(r.gun):
-					from_pos = (r.gun as Node3D).get_node("Boca").global_position
 				var hit := Vector3(data[3], data[4], data[5])
-				_gun_fx(from_pos, hit, true)
-				if r.has("toon"):
-					r.toon.arm_kick = 0.4
-					if r.get("gun") != null and is_instance_valid(r.gun):
-						_squash_bell(r.gun)
-				_gun_hit(int(data[6]), int(data[7]), (hit - from_pos).normalized())
+				var g: Variant = r.get("gun")
+				if int(data[8]) == 0:
+					if g != null and is_instance_valid(g):
+						from_pos = g.boca()
+						g.dispara(hit)
+					_gun_fx(from_pos, hit, true, str(r.get("item", "pistola")))
+				_gun_hit(int(data[6]), int(data[7]), (hit - from_pos).normalized(), hit, str(r.get("item", "")) == "escopeta")
 		"gole":
 			if data.size() == 1 and remotes.has(_from):
 				_sip(remotes[_from].toon, clampi(int(data[0]), 0, Bebida.TIPOS.size() - 1))
 		"bicho_gole":   # host avisa: um bicho bebeu
 			if data.size() == 2 and int(data[0]) >= 0 and int(data[0]) < npcs.size():
 				_sip(npcs[int(data[0])].toon, clampi(int(data[1]), 0, Bebida.TIPOS.size() - 1))
+		"resposta":   # host avisa: um bicho respondeu a alguém
+			if Net.is_client() and data.size() == 3 and int(data[0]) >= 0 and int(data[0]) < npcs.size():
+				_responde(npcs[int(data[0])], str(data[1]).left(20), str(data[2]).left(160))
 		"toca":
 			if data.size() == 3:
 				_clap_fx(Vector3(data[0], data[1], data[2]))
+		"casa":
+			casa.evento(data)
+		"cel":
+			cel.evento(data, _from)
+		"cel_bicho":
+			if data.size() == 2:
+				cel._bicho_segura(int(data[0]), bool(data[1]))
+		"rr":
+			russa.evento(data, _from)
+		"ta":
+			estande.evento(data, _from)
+		"nota", "pedal", "efeito", "musica", "licenca":
+			instr.evento(kind, data, _from)
 		"pega", "solta", "caca", "botao", "dardo":
 			toys.event(kind, data, _from)
 		"ready":
@@ -1709,6 +1886,15 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"table":
 			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca"]:
 				_start_table(str(data[0]))
+
+
+## O bicho vira para quem está mais perto, faz a cara e fala.
+func _responde(n: Node3D, reac: String, texto: String) -> void:
+	if not is_instance_valid(n) or n.down:
+		return
+	if reac != "":
+		n.toon.react(reac)
+	n.say(texto, 3.2)
 
 
 func _start_table(game: String) -> void:
@@ -1722,25 +1908,10 @@ func _back_to_menu() -> void:
 	Net.leave()
 	Net.world = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 func _play_at(stream: AudioStream, at: Vector3, max_secs := 0.0, vol_db := 0.0) -> void:
-	if stream == null:
-		return
-	var p := AudioStreamPlayer3D.new()
-	p.volume_db = vol_db
-	p.stream = stream
-	p.bus = "SFX"
-	p.unit_size = 6.0
-	add_child(p)
-	p.global_position = at
-	p.play()
-	p.finished.connect(p.queue_free)
-	if max_secs > 0.0 and stream.get_length() > max_secs:   # corta sons compridos com fade
-		var tw := p.create_tween()
-		tw.tween_interval(maxf(0.0, max_secs - 0.25))
-		tw.tween_property(p, "volume_db", -50.0, 0.25)
-		tw.tween_callback(p.queue_free)
+	Pistola.toca(self, stream, at, max_secs, vol_db)
 
 
 # ---------------------------------------------------------------- roda de emotes (segurar B)
@@ -1780,12 +1951,18 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	wheel.add_child(tip)
 	_fill_wheel()
 	var c := Label.new()
-	c.text = ""
-	c.modulate = Color(1, 1, 1, 0.6)
-	c.size = Vector2(100, 24)
-	c.position = Vector2(-50, -12)
+	c.size = Vector2(170, 90)
+	c.position = Vector2(-85, -45)
 	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.add_theme_font_size_override("font_size", 24)
+	c.add_theme_constant_override("outline_size", 8)
+	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.04))
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wheel.add_child(c)
+	wheel_nome = c
+	_update_wheel()
 
 
 ## Põe os emotes da aba atual em volta da roda.
@@ -1814,7 +1991,7 @@ func _fill_wheel() -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.size = Vector2(62, 62)
 		l.pivot_offset = l.size / 2
-		l.position = Vector2(cos(a), sin(a)) * 132.0 - l.size / 2
+		l.position = Vector2(cos(a), sin(a)) * 140.0 - l.size / 2
 		wheel.add_child(l)
 		wheel_labels.append(l)
 	var parts: Array = []
@@ -1840,6 +2017,10 @@ func _update_wheel() -> void:
 	for i in wheel_labels.size():
 		wheel_labels[i].scale = Vector2.ONE * (1.25 if i == wheel_pick else 1.0)
 		wheel_labels[i].modulate = Color(1, 0.85, 0.4) if i == wheel_pick else Color(1, 1, 1, 0.85)
+	if wheel_nome != null:
+		var nome := str(EMOTE_TABS[wheel_tab][1][wheel_pick][1]) if wheel_pick != -1 else ""
+		wheel_nome.text = nome.substr(nome.find(" ") + 1) if nome != "" else str(EMOTE_TABS[wheel_tab][0])
+		wheel_nome.modulate = Color(1, 0.88, 0.5) if nome != "" else Color(1, 1, 1, 0.55)
 
 
 func _close_wheel() -> void:
@@ -1906,8 +2087,10 @@ func _make_icons() -> void:
 	vp.add_child(t)
 	cam.position = Vector3(0.35, 0.85, 2.7)
 	cam.look_at(Vector3(0, 0.75, 0))
-	var moments := {"mortal": 0.36, "desmaiar": 1.6, "acenar": 0.55, "robo": 1.5, "agachadinho": 2.2, "samba": 0.8, "forro": 1.0,
-		"frevo": 0.85, "passinho": 0.7, "ginga": 1.0, "disco": 1.4, "deslize": 0.9, "galinha": 0.7, "onda": 0.9, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.8}
+	var moments := {"desmaiar": 1.6, "acenar": 0.55, "robo": 1.5, "agachadinho": 2.2, "samba": 0.8, "forro": 1.0,
+		"frevo": 0.85, "passinho": 0.7, "ginga": 1.0, "disco": 1.4, "deslize": 0.9, "galinha": 0.7, "onda": 0.9, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.8, "twist": 1.4, "caldeirao": 1.0, "egipcio": 1.6,
+		"mergulho": 1.0, "patinete": 1.2, "charme": 1.3, "corda": 1.0, "requebra": 1.0, "passarinho": 1.6, "macarena": 1.6, "lambada": 1.2, "salsa": 1.0, "cossaco": 1.0, "charleston": 0.9, "breque": 1.0,
+		"chao": 1.2, "boxe": 1.7, "nadar": 0.9, "moinho": 1.8, "mortal": 0.62, "estrela": 1.4, "gargalhada": 2.2, "aviao": 1.2, "cambalhota": 0.7, "chute": 0.9}
 	var ids: Array = ["acenar"]
 	for tab in EMOTE_TABS:
 		for e in tab[1]:
@@ -2061,241 +2244,100 @@ func _equip(id: String) -> void:
 		held = null
 		toon.carry = null
 	item = id
-	if gun_view != null:   # guarda: a arma desce e some
-		var old := gun_view
-		gun_view = null
-		var tw := old.create_tween().set_parallel()
-		tw.tween_property(old, "position", GUN_BASE + Vector3(0.05, -0.35, 0.1), 0.18).set_ease(Tween.EASE_IN)
-		tw.tween_property(old, "rotation:x", -0.9, 0.18)
-		tw.chain().tween_callback(old.queue_free)
+	instr.guarda(0)
+	instr.pega(0, id)
+	cel.mostra(id == "celular")
+	if arma != null:
+		arma.queue_free()
+		arma = null
 		_play_at(Sfx.cartoon("guardar"), player.global_position + Vector3(0, 1, 0), 0.6, -6.0)
-	if gun_toon != null:
-		gun_toon.queue_free()
-		gun_toon = null
-	_set_layer(toon.arm_pivots[1], 1)
-	toon.sem_braco = false
-	if id == "pistola":
-		gun_view = Node3D.new()   # suporte que balança/coiça; a arma vai dentro (canto direito da tela)
-		gun_view.position = GUN_BASE
-		var g := Pistola.make()
-		g.rotation_degrees = Vector3(2, 6, 0)
-		g.scale = Vector3.ONE * 0.85
-		gun_view.add_child(g)
-		camera.add_child(gun_view)
-		gun_view.visible = not third
-		_gun_t = 0.0
-		gun_toon = _gun_on_toon(toon)
-		_set_layer(toon.arm_pivots[1], 2)   # o braço da tela (com a arma) substitui o do boneco
-		_view_arm(gun_view)
+	if id in ARMAS:
+		arma = ArmaMao.nova(toon, id, camera)
 		_play_at(Sfx.cartoon("sacar"), player.global_position + Vector3(0, 1, 0), 0.7, -4.0)
 	_update_hotbar()
 
 
-## Animação da pistola na tela: ao sacar sobe girando (giro de pistoleiro), balança ao andar,
-## atrasa atrás do mouse, coiça para trás e para cima no tiro e volta com molinha.
+## A minha arma segue a câmera (1ª pessoa) ou o corpo (3ª).
 func _anim_gun(delta: float) -> void:
-	toon.sem_braco = gun_view != null and not third
 	toon.pose_idle = third
-	if gun_view == null:
+	toon.olhos(not third)
+	if arma == null:
 		return
-	_gun_t += delta
-	_gun_recoil = move_toward(_gun_recoil, 0.0, delta * 3.2)
-	_gun_sway = _gun_sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
-	var spd := Vector2(player.velocity.x, player.velocity.z).length()
-	_gun_bob += delta * (4.0 + spd * 2.4)
-	var walk := clampf(spd / RUN, 0.0, 1.0)
-	var e := clampf(_gun_t / 0.5, 0.0, 1.0)
-	var draw := 1.0 - pow(1.0 - e, 3.0)          # ease-out
-	var r := _gun_recoil
-	var kick := sin(r * PI) * 0.4 + r * r        # sobe rápido e volta com um balancinho
-	var pos := GUN_BASE
-	pos += Vector3(cos(_gun_bob * 0.5) * 0.012, -absf(sin(_gun_bob * 0.5)) * 0.016, 0) * walk
-	pos.y += sin(_gun_t * 1.7) * 0.003                    # respiração
-	pos += Vector3(-_gun_sway.x * 0.25, _gun_sway.y * 0.25, 0)
-	pos.z += r * 0.09
-	pos.y += (1.0 - draw) * -0.3
-	gun_view.position = pos
-	gun_view.rotation = Vector3(kick * 0.7, -_gun_sway.x * 0.8, _gun_sway.x * 0.6 - r * 0.15)
-	var gp := gun_view.get_node_or_null("Pistola") as Node3D
-	if gp != null:   # só a arma gira no saque (o braço não)
-		gp.rotation.x = deg_to_rad(2.0) + (1.0 - draw) * TAU
+	arma.olhos = not third
+	arma.veloc = Vector2(player.velocity.x, player.velocity.z).length()
+	if third:
+		arma.mira = -camera.global_transform.basis.z
+		arma._mira_t = 0.2
+	if not russa.ocupa(0):
+		arma.passo(delta)
 
 
-## Põe a pistola na mão direita de um boneco em pé (no pivô do cotovelo).
-func _gun_on_toon(t: Node3D) -> Node3D:
-	if t.elbow_pivots.size() < 2:
-		return null
-	var g := Pistola.make()
-	g.position = Vector3(0.01, -0.15, -0.03)
-	g.rotation.x = -PI / 2   # cano saindo da mão, no rumo do antebraço; com o braço erguido o cabo fica para baixo
-	t.elbow_pivots[1].add_child(g)
-	return g
+## Arma na mão de outro boneco (amigo ou bicho).
+func _gun_on_toon(t: Node3D, qual := "pistola") -> Node3D:
+	return ArmaMao.nova(t, qual)
 
 
-## Braço na tela segurando a arma (1ª pessoa): manga da camisa + mão, com as cores do seu boneco.
-func _view_arm(rig: Node3D) -> void:
-	var look: Dictionary = Chars.by_id(Settings.look_key())
-	var shirt: Color = look.get("shirt", Color(0.9, 0.75, 0.2))
-	var skin: Color = look.get("skin", Color(0.98, 0.9, 0.78))
-	var hand := MeshInstance3D.new()
-	var hs := SphereMesh.new()
-	hs.radius = 0.042
-	hs.height = 0.08
-	hand.mesh = hs
-	hand.material_override = toon._mat(skin)   # mesmo material do boneco (com contorno)
-	hand.position = Vector3(0, -0.055, 0.075)
-	rig.add_child(hand)
-	var sleeve := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.042
-	cm.bottom_radius = 0.05
-	cm.height = 0.5
-	sleeve.mesh = cm
-	sleeve.material_override = toon._mat(shirt)
-	sleeve.position = Vector3(0.04, -0.22, 0.28)
-	sleeve.rotation = Vector3(-0.88, 0.0, -0.15)   # sai da mão para baixo/trás, em direção ao ombro
-	rig.add_child(sleeve)
-
-
-## Atira: raio do centro da tela; acerta bicho (host decide a queda) ou amigo (ele mesmo cai).
+## Atira: raio do centro da tela (a escopeta solta sete, espalhados). Bicho: o host decide a queda; amigo: ele mesmo cai.
 func _fire() -> void:
-	if _gun_cd > 0.0 or stunned or not my_seat.is_empty():
+	if _gun_cd > 0.0 or stunned or not my_seat.is_empty() or arma == null or not arma.pronta():
 		return
-	_gun_cd = 0.9
-	var gnode: Node3D = (gun_view if (gun_view != null and gun_view.visible) else gun_toon)
-	var from: Vector3 = (gnode.find_child("Boca", true, false) as Node3D).global_position
+	var duas := item == "escopeta"
+	if not duas and not estande.pode_atirar():
+		return
+	_gun_cd = 0.4 if duas else (0.32 if estande.jogando() else 0.9)
+	var from: Vector3 = arma.boca()
 	var o := camera.global_position
-	var dir := -camera.global_transform.basis.z
-	var q := PhysicsRayQueryParameters3D.create(o, o + dir * 30.0, 1 | 8, [player.get_rid()])
-	var res := get_world_3d().direct_space_state.intersect_ray(q)
-	var hit: Vector3 = res.position if not res.is_empty() else o + dir * 30.0
-	var kind := 0
-	var idx := -1
-	if not res.is_empty():
-		var c: Object = res.collider
-		if npcs.has(c):
-			kind = 1
-			idx = npcs.find(c)
-		else:
-			for id in remotes:
-				if remotes[id].node == c:
-					kind = 2
-					idx = id
-	_gun_fx(from, hit, false)
-	if kind == 0 and not res.is_empty():
-		_play_at(Sfx.cartoon(["ricochete", "ricochete2"].pick_random()), hit, 1.0, -4.0)
-	_gun_recoil = 1.0
-	toon.arm_kick = 0.4
-	for g in [gun_view, gun_toon]:
-		if g != null:
-			_squash_bell(g)
-	_gun_hit(kind, idx, (hit - from).normalized())
-	if Net.is_host() or Net.is_client():
-		Net.lobby_event_send("gun", [from.x, from.y, from.z, hit.x, hit.y, hit.z, kind, idx])
+	var cb := camera.global_transform.basis
+	var feitos := {}
+	var primeiro := true
+	for k in (7 if duas else 1):
+		var dir := -cb.z
+		if k > 0:
+			var an := k * TAU / 6.0 + randf() * 0.6
+			dir = (dir + (cb.x * cos(an) + cb.y * sin(an)) * randf_range(0.03, 0.085)).normalized()
+		var res := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dir * 30.0, 1 | 8, [player.get_rid()]))
+		var hit: Vector3 = res.position if not res.is_empty() else o + dir * 30.0
+		var kind := 0
+		var idx := -1
+		if not res.is_empty():
+			if npcs.has(res.collider):
+				kind = 1
+				idx = npcs.find(res.collider)
+			else:
+				for id in remotes:
+					if remotes[id].node == res.collider:
+						kind = 2
+						idx = id
+		if primeiro:
+			_gun_fx(from, hit, false, item)
+		elif not res.is_empty():
+			_smoke(hit, 0.03, Color(0.2, 0.2, 0.2, 0.8), Vector3(0, 0.15, 0))
+		if kind == 0 and not estande.tiro(o, dir, hit, primeiro and not duas) and primeiro and not res.is_empty():
+			_play_at(Sfx.cartoon(["ricochete", "ricochete2"].pick_random()), hit, 1.0, -4.0)
+		if primeiro or (kind != 0 and not feitos.has([kind, idx])):   # cada um cai uma vez só
+			_gun_hit(kind, idx, (hit - from).normalized(), hit, duas)
+			if Net.is_host() or Net.is_client():
+				Net.lobby_event_send("gun", [from.x, from.y, from.z, hit.x, hit.y, hit.z, kind, idx, 0 if primeiro else 1])
+		feitos[[kind, idx]] = true
+		primeiro = false
+	arma.dispara()
+	if duas:   # empurra quem atirou
+		player.velocity += cb.z * Vector3(1, 0, 1) * 2.4
 
 
 ## Efeito do tiro: clarão, BANG!, fumaça na boca do cano e um POF onde acertou.
-func _squash_bell(g: Node3D) -> void:
-	Pistola.fire_anim(g)   # tambor gira, cão bate
-
-
-func _gun_fx(from: Vector3, hit: Vector3, remote: bool) -> void:
-	var cork := Sfx.cartoon("tiro")
-	_play_at(Sfx.bang(), from, 0.0, -8.0 if cork != null else 0.0)
-	if cork != null:
-		_play_at(cork, from, 0.8, 2.0)
-	# estrela amarela do clarão (cresce e some)
-	var star := MeshInstance3D.new()
-	var star_mesh := SphereMesh.new()
-	star_mesh.radius = 0.07
-	star_mesh.height = 0.14
-	star_mesh.radial_segments = 6
-	star_mesh.rings = 2
-	star.mesh = star_mesh
-	var stm := StandardMaterial3D.new()
-	stm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stm.albedo_color = Color(1, 0.9, 0.3)
-	star.material_override = stm
-	add_child(star)
-	star.global_position = from
-	star.scale = Vector3.ONE * 0.2
-	var stw := star.create_tween()
-	stw.tween_property(star, "scale", Vector3(1.8, 1.8, 0.6), 0.05)
-	stw.tween_property(star, "scale", Vector3.ZERO, 0.1)
-	stw.tween_callback(star.queue_free)
-	for k in 6:   # fiozinho de fumaça saindo do cano depois do tiro
-		Net.after(self, 0.12 + k * 0.12, func():
-			var g: Node3D = gun_view if (not remote and gun_view != null and gun_view.visible) else (gun_toon if not remote else null)
-			var p: Vector3 = (g.find_child("Boca", true, false) as Node3D).global_position if g != null else from
-			_smoke(p, 0.025, Color(0.9, 0.9, 0.88, 0.6), Vector3(randf_range(-0.03, 0.03), 0.25, 0)))
-	var flash := OmniLight3D.new()
-	flash.light_color = Color(1, 0.75, 0.3)
-	flash.light_energy = 4.0
-	flash.omni_range = 3.0
-	add_child(flash)
-	flash.global_position = from
-	Net.after(flash, 0.08, flash.queue_free)
-	for spot in [from, hit]:
-		for k in 5:
-			var mi := MeshInstance3D.new()
-			var sm := SphereMesh.new()
-			var small: bool = spot == from and not remote
-			sm.radius = 0.018 if small else 0.05
-			sm.height = sm.radius * 2
-			mi.mesh = sm
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color(0.85, 0.85, 0.8, 0.85) if spot == from else Color(0.15, 0.15, 0.15, 0.85)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mi.material_override = m
-			add_child(mi)
-			mi.global_position = spot
-			var tw := mi.create_tween().set_parallel()
-			tw.tween_property(mi, "global_position", spot + Vector3(randf_range(-0.3, 0.3), randf_range(0.1, 0.5), randf_range(-0.3, 0.3)), 0.7)
-			tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.7)
-			tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
-			tw.chain().tween_callback(mi.queue_free)
-	var word := Label3D.new()
-	word.text = "BANG!"
-	word.font_size = 64
-	word.pixel_size = 0.0016 if not remote else 0.004
-	word.outline_size = 14
-	word.modulate = Color(1, 0.85, 0.2)
-	word.outline_modulate = Color(0.6, 0.1, 0.05)
-	word.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	word.no_depth_test = not remote
-	add_child(word)
-	word.global_position = from + (Vector3(0, 0.25, 0) if remote else Vector3(0, 0.1, 0) - camera.global_transform.basis.x * 0.05)
-	word.scale = Vector3.ONE * 0.3
-	var tw2 := word.create_tween()
-	tw2.tween_property(word, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw2.tween_interval(0.35)
-	tw2.tween_property(word, "modulate:a", 0.0, 0.3)
-	tw2.tween_callback(word.queue_free)
+func _gun_fx(from: Vector3, hit: Vector3, remote: bool, qual := "pistola") -> void:
+	Pistola.efeito(self, from, hit, remote, camera, func() -> Variant:
+		return null if remote or arma == null else arma.boca(), qual)
 
 
 func _smoke(at: Vector3, r: float, c: Color, drift: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = r * 2
-	mi.mesh = sm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = m
-	add_child(mi)
-	mi.global_position = at
-	var tw := mi.create_tween().set_parallel()
-	tw.tween_property(mi, "global_position", at + drift, 0.8)
-	tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.8)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.8)
-	tw.chain().tween_callback(mi.queue_free)
+	Pistola.fumaca(self, at, r, c, drift)
 
 
 ## Acertou: fica preto de pólvora e cai estabanado. Bicho: o host derruba e avisa. Amigo: só ele se derruba.
-func _gun_hit(kind: int, idx: int, dir: Vector3) -> void:
-	var push := Vector3(dir.x, 0.15, dir.z).normalized() * 5.0
+func _gun_hit(kind: int, idx: int, dir: Vector3, onde := Vector3.INF, forte := false) -> void:
+	var push := Vector3(dir.x, dir.y * 0.5 + 0.12, dir.z).normalized() * (11.9 if forte else 9.0)
 	var target: Node3D = null
 	if kind == 1 and idx >= 0 and idx < npcs.size() and not npcs[idx].down:
 		target = npcs[idx]
@@ -2320,14 +2362,14 @@ func _gun_hit(kind: int, idx: int, dir: Vector3) -> void:
 		n.toon.scorch(3.6)
 		Net.after(n, 0.5, func(): n.say(Chars.line(n.look, "tiro"), 1.8))
 		if not Net.is_client():
-			n.knock(push)
+			n.knock(push, onde)
 			if Net.is_host():
-				Net.lobby_event_send("knock", [idx, push.x, push.y, push.z])
+				Net.lobby_event_send("knock", [idx, push.x, push.y, push.z] + _ponto(onde, n.global_position))
 	elif kind == 2:
 		if Net.mode != Net.Mode.SOLO and idx == multiplayer.get_unique_id():
 			print("LEVEI TIRO DE POLVORA")
 			toon.scorch(3.6)
-			_knock_me(push)
+			_knock_me(push, onde)
 		elif remotes.has(idx):
 			remotes[idx].toon.scorch(3.6)
 
@@ -2358,20 +2400,28 @@ func _free_seat() -> Dictionary:
 	return best
 
 
-func _toggle_sit() -> void:
+func _toggle_sit(s := {}) -> void:
 	if not my_seat.is_empty():
 		_stand_up()
 		return
-	var s := _free_seat()
-	if s.is_empty() or held != null or stunned:
+	if s.is_empty():
+		s = _free_seat()
+	if s.is_empty() or held != null or stunned or toys.holding >= 0:
 		return
+	if s.has("piano"):
+		_equip("")
 	s.who = player
 	my_seat = s
 	player.get_node("Corpo").disabled = true   # sem colisão enquanto sentado (encaixa na cadeira)
 	player.velocity = Vector3.ZERO
 	player.global_position = s.pos
 	toon.rotation.y = s.yaw
-	toon.sitting = true
+	if s.has("deita"):
+		toon.play_emote("dormir")
+		cam_pivot.position = Vector3(0, 0.3, 0) + Basis(Vector3.UP, s.yaw) * Vector3(0, 0, 1.2)
+		pitch = 0.6
+	else:
+		toon.sitting = true
 	yaw = s.yaw
 
 
@@ -2382,6 +2432,9 @@ func _stand_up() -> void:
 	my_seat.who = null
 	my_seat = {}
 	toon.sitting = false
+	if toon.emote == "dormir":
+		toon.stop_emote()
+	cam_pivot.position = Vector3(0, EYE, 0)
 	player.get_node("Corpo").disabled = false
 
 
@@ -2456,6 +2509,7 @@ func _hud() -> void:
 	cart.add_child(fic)
 	_build_wheel(layer)
 	_build_inventory(layer)
+	instr.monta_tela(layer)
 	# Esc: pausa com os controles, Opções e Voltar ao menu (nada fica escrito na tela durante o jogo)
 	pause_panel = PanelContainer.new()
 	pause_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -2474,7 +2528,7 @@ func _hud() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var keys := Label.new()
-	keys.text = "WASD — andar     Shift — correr     Espaço — pular\nMouse — olhar     V — 1ª / 3ª pessoa\nF — mexer no que está perto (mesa, garrafa, bola, dardo, caça-níquel...)\nCom algo na mão: clique joga  ·  direito bebe\nQ / E (segurar) — mão esquerda / direita vai para onde você olha\n   rodinha estica  ·  clique aponta  ·  direito faz joinha\n   encoste na mão de alguém: toca aqui!\nB (segurar) — roda de emotes (rodinha troca a aba)\nI — mochila   ·   1 mãos   ·   2 pistola de pólvora\nC — sentar / levantar     J — próxima música"
+	keys.text = "WASD — andar     Shift — correr     Espaço — pular\nMouse — olhar     V — 1ª / 3ª pessoa\nF — mexer no que está perto (mesa, garrafa, bola, dardo, caça-níquel...)\nCom algo na mão: clique joga  ·  direito bebe\nQ / E (segurar) — mão esquerda / direita vai para onde você olha\n   rodinha estica  ·  clique aponta  ·  direito faz joinha\n   encoste na mão de alguém: toca aqui!\nB (segurar) — roda de emotes (rodinha troca a aba)\nI — mochila   ·   1 mãos   ·   2 pistola   ·   3 espingarda   (R recarrega)\nC — sentar / levantar     J — próxima música"
 	keys.add_theme_font_size_override("font_size", 16)
 	box.add_child(keys)
 	for spec in [["Continuar", "check", UITema.GREEN, _close_pause], ["Opções", "gear", UITema.BTN, func():
@@ -2489,6 +2543,17 @@ func _hud() -> void:
 	options.visible = false
 	options.closed.connect(func(): pause_panel.visible = true)
 	layer.add_child(options)
+
+
+## Guarda-roupa dos quartos: abre a personalização ali mesmo.
+func abre_armario() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var ed: Control = preload("res://scripts/ui/customize.gd").new()
+	armario = ed
+	ed.closed.connect(func():
+		armario = null
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	hint.get_parent().add_child(ed)
 
 
 func _close_pause() -> void:

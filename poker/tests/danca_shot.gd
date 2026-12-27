@@ -1,5 +1,5 @@
 ## Folha de fotos das danças: cada linha é uma dança, cada coluna um momento da batida.
-## Uso: Godot --path poker res://tests/danca_shot.tscn -- <arquivo.png> [primeira]
+## Uso: Godot --path poker res://tests/danca_shot.tscn -- <arquivo.png> [primeira | nomes,separados,por,vírgula (até 6)]
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -14,10 +14,12 @@ func _ready() -> void:
 	we.environment.ambient_light_color = Color.WHITE
 	add_child(we)
 	var args := OS.get_cmdline_user_args()
-	var first := int(args[1]) if args.size() > 1 else 0
+	var nomes: Array = Toon.DANCES.slice(int(args[1]) if args.size() > 1 and args[1].is_valid_int() else 0)
+	if args.size() > 1 and not args[1].is_valid_int():
+		nomes = Array(args[1].split(","))
 	var all: Array = []
-	for r in 6:
-		var nm: String = Toon.DANCES[first + r]
+	for r in mini(6, nomes.size()):
+		var nm: String = nomes[r]
 		for c in 8:
 			var t := Toon.new()
 			t.standing = true
@@ -28,7 +30,8 @@ func _ready() -> void:
 			t.play_emote(nm)
 			t._beat0 = 0.0
 			t.set_process(false)
-			for f in int((3.0 + c * 0.5) * 60.0 / t.Dancas.BPM[nm] * 60.0):
+			var seg: float = (3.0 + c * 0.5) * 60.0 / t.Dancas.BPM[nm] if t.Dancas.BPM.has(nm) else (c + 0.5) / 8.0 * t.Mov.duracao(nm) + (minf(t.Mov.duracao(nm), 3.0) if t.Mov.repete(nm) else 0.0)
+			for f in int(seg * 60.0):
 				t._process(1.0 / 60.0)
 			all.append(t)
 		var l := Label3D.new()

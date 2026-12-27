@@ -359,7 +359,7 @@ const LIST := [
 	{
 		"id": "tucano", "name": "Comandante Bicudo", "species": "toucan", "classico": false,
 		"skin": Color(0.1, 0.1, 0.14), "shirt": Color(0.96, 0.96, 0.96),
-		"pitch": 1.3, "item": "o quepe de piloto",
+		"pitch": 1.3, "item": "o quepe de general",
 		"style": {"skill": 0.55, "tight": -0.02, "aggr": 0.6, "bluff": 0.28, "loose": 0.03},
 		"lines": {
 			"greet": ["Égua, mano! Aqui quem fala é o comandante!", "Senhores passageiros, apertem as fichas!"],
@@ -376,6 +376,94 @@ const LIST := [
 			"idle": ["Servem açaí com peixe nesse voo?", "Bico grande? É de família, mano."],
 			"tiro": ["Égua! Fogo no motor!", "Mayday! Tostaram minhas penas!"],
 			"xingo": ["Égua, porra!", "Caralho, mano, caí!", "Filho da puta, isso é espaço aéreo!"],
+		},
+	},
+	{
+		"id": "ovelha", "name": "Méri Lã", "species": "sheep", "classico": false,
+		"skin": Color(0.42, 0.33, 0.35), "shirt": Color(0.95, 0.6, 0.72),
+		"pitch": 1.35, "item": "o cachecol tricotado de si mesma",
+		"style": {"skill": 0.5, "tight": 0.05, "aggr": 0.35, "bluff": 0.3, "loose": 0.04},
+		"lines": {
+			"greet": ["Mééé noite, gente! Tô três dias sem dormir!", "Uai, cheguei. Alguém conta carneirinho comigo?"],
+			"check": ["Passo. Tô contando ainda.", "Mé... pode ir, uai."],
+			"call": ["Pago, sô. Vai que dá sono.", "Vou atrás. Ovelha vai atrás, né?"],
+			"raise": ["Aumento! O café bateu agora!", "Sobe aí, que hoje eu tô elétrica!"],
+			"allin": ["TUDO! Até a lã das costas!", "All-in! Se eu perder, pelo menos eu durmo!"],
+			"fold": ["Larguei. Essa mão me deu frio.", "Mé... tô fora. Nem lobo eu sou."],
+			"win": ["Mééé-ravilha! Ganhei!", "Trem bão demais! Vou tricotar um troféu!"],
+			"lose": ["Me tosquiaram de novo, gente!", "Nossa, agora que eu não durmo mesmo!"],
+			"bust": ["Fiquei pelada! Levaram até a lã!"],
+			"shock": ["MÉÉÉ! Quase soltei um novelo!", "Credo! Eu tava quase cochilando!"],
+			"taunt": ["Você é lobo em pele de quem? De perdedor?", "Eu te conto igual carneirinho: um a menos."],
+			"idle": ["Contei carneirinho a noite toda. Cheguei em mim e travei.", "Alguém tem um chazinho de camomila?"],
+			"tiro": ["Mééé! Chamuscou meu pelinho!", "Virei churrasco de carneiro, gente!"],
+			"xingo": ["Mé-rda!", "Que porra foi essa, sô?!", "Vai pastar, caralho!"],
+		},
+	},
+	{
+		"id": "chihuahua", "name": "Pitoco", "species": "chihuahua", "classico": false,
+		"skin": Color(0.4, 0.25, 0.18), "shirt": Color(0.88, 0.2, 0.2),
+		"pitch": 1.7, "item": "a coleira de espinhos (de plástico)",
+		"style": {"skill": 0.45, "tight": -0.06, "aggr": 0.8, "bluff": 0.42, "loose": 0.08},
+		"lines": {
+			"greet": ["Quem é o brabo aqui? Achei! Sou eu!", "Iá! Abre espaço que chegou um pitbull!"],
+			"check": ["Passo. Mas passo rosnando!", "Vai, vai, que eu tô de olho, iá!"],
+			"call": ["Pago! Eu não tremo de medo, eu tremo de raiva!", "Vou! E vou latindo!"],
+			"raise": ["AUMENTO! E me segura, me segura!", "Sobe! Pocar essa mesa, moço!"],
+			"allin": ["TUDO! Tamanho não é documento!", "ALL-IN! Late quem pode!"],
+			"fold": ["Larguei. Tive pena de vocês.", "Tô fora. Bateu uma gastura."],
+			"win": ["POCOU! Eu avisei, eu avisei!", "Pequeno é o pote perto de mim!"],
+			"lose": ["Que palha! Eu nem tava olhando!", "Vou morder a canela de alguém!"],
+			"bust": ["Levaram meu osso, meu pote e minha honra!"],
+			"shock": ["Iá! Quase fiz xixi! De raiva!", "AU! Quem mexeu?! Quem mexeu?!"],
+			"taunt": ["Vem! Mas vem devagar, que eu sou forte demais!", "Tu é grande, mas não é dois!"],
+			"idle": ["Eu não tô tremendo. A mesa é que treme.", "O carteiro mudou de rua por minha causa."],
+			"tiro": ["AU! Acertaram um cachorrão!", "Iá! Tostou minha franja!"],
+			"xingo": ["Porra! Me segura que eu mordo!", "Vai à merda, seu grandão!", "Caralho, moço, que palha!"],
+		},
+	},
+	{
+		"id": "macaco", "name": "Zeca Orelhão", "species": "monkey", "classico": false,
+		"skin": Color(0.45, 0.27, 0.15), "shirt": Color(0.98, 0.78, 0.2),
+		"pitch": 1.45, "item": "a última banana do cacho",
+		"style": {"skill": 0.46, "tight": -0.08, "aggr": 0.62, "bluff": 0.4, "loose": 0.12},
+		"lines": {
+			"greet": ["E aí, macacada! Quem trouxe banana?", "Cheguei! Ouvi vocês lá da esquina!"],
+			"check": ["Passo! Tô só escutando.", "Fico na moita, em cima do galho."],
+			"call": ["Pago! Banana eu tenho de sobra!", "Tô dentro! Macaco velho não foge da raia!"],
+			"raise": ["Aumento! Sobe, sobe, igual cipó!", "Mais ficha nesse cacho!"],
+			"allin": ["TUDO! Até a última banana!", "All-in! Pulei do galho sem olhar!"],
+			"fold": ["Largo. Essa banana tá verde.", "Desço da árvore, valeu!"],
+			"win": ["Ganhei! Uh uh ah ah!", "Cacho cheio! Vem pro papai!"],
+			"lose": ["Escorreguei na casca...", "Perdi. Quem mandou eu descer do galho?"],
+			"bust": ["Acabou a banana, acabou a festa!"],
+			"shock": ["Eita! Minha orelha até bateu palma!", "Uh ah! Que carta é essa?!"],
+			"taunt": ["Eu ouvi seu coração batendo daqui, hein!", "Essa sua cara não engana macaco velho!"],
+			"idle": ["Com essa orelha eu pego até rádio.", "Alguém tá falando de mim. Eu escutei."],
+			"tiro": ["Ai, minha orelha! E olha que tem muita!", "Quem atirou?! Eu ouvi o gatilho antes!"],
+			"xingo": ["Porra, pisaram na minha banana!", "Caralho, que macacada é essa?", "Vai catar coquinho, desgraçado!"],
+		},
+	},
+	{
+		"id": "bruna", "name": "Bruna", "species": "dachshund", "classico": false,
+		"skin": Color(0.2, 0.165, 0.16), "shirt": Color(0.1, 0.14, 0.34), "pata": Color(0.72, 0.5, 0.31),
+		"pitch": 1.35, "item": "o chinelo que ninguém achou",
+		"style": {"skill": 0.55, "tight": 0.04, "aggr": 0.45, "bluff": 0.55, "loose": 0.04},
+		"lines": {
+			"greet": ["Oi. Não fui eu.", "Boa noite, daí. Quem falou do sofá? Ninguém? Ótimo."],
+			"check": ["Passo. Tô só olhando de ladinho.", "Passo, daí. Finge que eu nem tô aqui."],
+			"call": ["Pago. Mas tô desconfiada.", "Vou. Não me olha assim, guria."],
+			"raise": ["Aumento. E não pergunta por quê.", "Subi. Foi sem querer. Mentira, foi querendo."],
+			"allin": ["Tudo. Olha bem pra minha cara de inocente.", "All-in. Ai, meu Deus, o que eu fiz?"],
+			"fold": ["Larguei. Vi vulto naquela carta.", "Tô fora. Vou ali me esconder debaixo da mesa."],
+			"win": ["Ganhei? Eu? Juro que não mexi em nada.", "Capaz! Ganhei de novo, daí!"],
+			"lose": ["Eu sabia. Eu vi pela sombra.", "Que piada, piá. Vou roer essa mesa."],
+			"bust": ["Fiquei sem nada. Só me sobrou o bigode."],
+			"shock": ["Eu não vi nada. Eu vi tudo.", "Capaz! Essa carta tava me encarando!"],
+			"taunt": ["Você engoliu em seco. Eu reparei.", "Eu olho torto, mas eu enxergo reto, piá."],
+			"idle": ["Tem alguém atrás de mim? Não olha agora.", "Se sumiu um chinelo, eu tava aqui o tempo todo."],
+			"tiro": ["Ai, meu bigode!", "Eu confesso! O chinelo tá debaixo do sofá!"],
+			"xingo": ["Porra, piá, que susto!", "Caralho, eu sabia que tinha alguém me olhando!", "Vai te catar, seu bocó!"],
 		},
 	},
 ]
@@ -487,7 +575,12 @@ static func todas() -> Dictionary:
 		for ev in SWEAR:
 			l.append_array(geral(c.id, ev, true))
 		l.append_array(geral(c.id, "tiro", false))
-		for lista in [npc.CHAT_LINES + Falas.CONVERSA, npc.SEAT_LINES + Falas.CADEIRA, npc.BAR_LINES + Falas.BAR, npc.BEBADO_LINES + Falas.BEBADO]:
+		for lista in [npc.CHAT_LINES + Falas.CONVERSA, npc.SEAT_LINES + Falas.CADEIRA, npc.BAR_LINES + Falas.BAR, npc.BEBADO_LINES + Falas.BEBADO, Falas.PIANO_LICENCA, Falas.ALO, Falas.LINHA, Falas.RUSSA_VEZ, Falas.RUSSA_ALIVIO, Falas.RUSSA_GANHOU, Falas.ALVO_GANHOU, Falas.ULTIMA] + Falas.GESTO.values() + Falas.GESTO_DIZ.values():
 			l.append_array(Falas.parte(c.id, lista))
+		l.append_array(load("res://scripts/conversa.gd").todas(c.id))
 		out[c.id] = l
+	var dealer: Array = []
+	for ev in load("res://scripts/maca.gd").FALAS.values():
+		dealer.append_array(ev)
+	out["maca"] = dealer
 	return out

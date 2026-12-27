@@ -61,7 +61,8 @@ func _run() -> void:
 func _host() -> void:
 	check(Net.start_group("lobby") == "", "abriu o mundo")
 	check(await until(func(): return Net.members.size() == 2, 25.0), "dois amigos entraram")
-	await pause(3.0)
+	# espera de verdade os amigos carregarem o salão e saírem do lugar (PC ocupado demora mais)
+	await until(func(): return scene().remotes.size() == 2 and scene().remotes.values().all(func(r): return r.target.x > 2.5), 25.0)
 	var walked := 0
 	for r in scene().remotes.values():
 		say("amigo %s em (%.2f, %.2f)" % [r.name, r.target.x, r.target.z])

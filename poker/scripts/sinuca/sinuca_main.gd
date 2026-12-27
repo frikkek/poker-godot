@@ -15,6 +15,8 @@ const SG := preload("res://scripts/sinuca/sinuca_game.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
+const Passeio := preload("res://scripts/sinuca/passeio.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -66,6 +68,7 @@ var _by_key := false             # carregando com o Espaço
 var _stroke_t := -1.0            # tacada em andamento: o taco vai até a bola, bate e segue um pouco
 var _stroke_from := Vector3.ZERO
 var _last_moving := false
+var _antes: Array = []           # posições no passo anterior: a tela desenha entre os dois (sem tranco em monitor de 75/144 Hz)
 var _shooter_cam := false
 var _aim_sent := 0.0
 var guide2: MeshInstance3D       # para onde vai a bola acertada
@@ -86,14 +89,15 @@ var voices: Array = []
 var info_title: Label
 var log_label: Label
 var status_label: Label
-var groups_label: Label
-var power_bar: ProgressBar
+var guias_btn: Button
+var forca: Control            # barra de força em pé, ao lado do efeito
 var lobby_panel: PanelContainer
-var lobby_list: Label
+var lobby_list: GridContainer
 var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
 var sfx: AudioStreamPlayer
+var passeio: Node3D         # andar e atirar enquanto espera a vez
 
 
 const IDLE_SECS := 60.0
@@ -161,8 +165,10 @@ func _ready() -> void:
 	_build_hud()
 	Net.heads_received.connect(_on_heads)
 	Net.head_moved.connect(_on_head_moved)
-	Net.hook(self, Settings.changed, refresh)
+	Net.hook(self, Settings.changed, _on_settings)
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
 		Net.state_received.connect(_set_state)
@@ -204,7 +210,7 @@ func _on_disconnected(reason: String) -> void:
 	status_label.text = "Desconectado: %s" % reason
 	await get_tree().create_timer(2.5).timeout
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		Net.vai("res://scenes/menu.tscn")
 
 
 func _on_peer_voice(id: int, data: PackedByteArray) -> void:
@@ -287,8 +293,24 @@ func _after_change() -> void:
 	_run_bot()
 
 
+## Mudou as opções: quem manda na mesa avisa todo mundo da escolha das guias.
+func _on_settings() -> void:
+	if not Net.is_client() and int(state.get("guias", 0)) != Settings.sinuca_guias:
+		state["guias"] = Settings.sinuca_guias
+		if game == null or game.phase != "moving":   # com as bolas correndo, vai junto com o próximo estado
+			var snap := _snap()
+			for id in peer_seat:
+				Net.send_state(id, snap)
+	refresh()
+
+
+## Linhas de mira: 0 = completas, 1 = só a direção, 2 = nenhuma. Quem cria a mesa escolhe e vale para todos.
+func _guias() -> int:
+	return int(state.get("guias", 0))
+
+
 func _snap() -> Dictionary:
-	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null}
+	var s := {"kinds": kinds, "names": names, "looks": looks, "order": order, "lobby": game == null, "guias": Settings.sinuca_guias}
 	if game != null:
 		s.merge(game.snapshot())
 	return s
@@ -412,13 +434,22 @@ func _on_peer_left(id: int) -> void:
 
 
 ## Mira ao vivo: quem está na vez manda ângulo e força do taco, todo mundo vê ele se mexendo.
-func _on_head_moved(id: int, a: float, pw: float, _m: float) -> void:
+func _on_head_moved(id: int, a: float, pw: float, marca: float) -> void:
+	if marca > Passeio.MARCA / 2:   # quem não está na vez manda onde está andando
+		if peer_seat.has(id):
+			passeio.recebe(int(peer_seat[id]), a, pw, marca - Passeio.MARCA)
+			Net.broadcast_heads({int(peer_seat[id]): [a, pw, marca]})
+		return
 	if game != null and peer_seat.has(id) and game.phase == "aim" and order[game.turn] == int(peer_seat[id]):
 		_show_aim(a, pw)
 		Net.broadcast_heads({int(peer_seat[id]): [a, pw, 0.0]})
 
 
 func _on_heads(h: Dictionary) -> void:
+	for s in h:
+		if h[s].size() == 3 and float(h[s][2]) > Passeio.MARCA / 2:
+			passeio.recebe(int(s), float(h[s][0]), float(h[s][1]), float(h[s][2]) - Passeio.MARCA)
+			return
 	if game != null and game.phase == "aim" and not _my_turn() and h.has(order[game.turn]):
 		_show_aim(float(h[order[game.turn]][0]), float(h[order[game.turn]][1]))
 
@@ -488,7 +519,7 @@ func _leave() -> void:
 		return
 	Net.world = false
 	Net.leave()
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 
 ## Estado novo. No cliente: tacada nova = anima; resultado final = espera a animação acabar.
@@ -547,18 +578,7 @@ func _apply_faces() -> void:
 		var t: Node3D = toons[s]
 		if t == null or t.face_quad == null:
 			continue
-		var img: Image = Settings.default_face()
-		if s == my_seat:
-			img = Settings.load_face()
-		elif faces.has(s):
-			var im := Image.new()
-			if im.load_png_from_buffer(faces[s]) == OK:
-				img = im
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.roughness = 1.0
-		t.face_quad.material_override = m
+		t.face_quad.material_override = Settings.rosto_mat(null if s == my_seat else faces.get(s, PackedByteArray()))
 
 
 func _my_turn() -> bool:
@@ -570,48 +590,29 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	var lines: Array[String] = []
-	for s in SEATS:
-		var who: String = "— vazio —"
-		match kinds[s]:
-			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
-			"peer": who = names[s]
-			"bot": who = names[s] + "  (bicho)"
-		if s == my_seat and kinds[s] != "empty":
-			who += "  ← você"
-		lines.append("Time %s:  %s" % ["A" if s % 2 == 0 else "B", who])
-	lobby_list.text = "\n".join(lines) + "\n\n2 jogadores = 1x1  •  3 ou 4 = 2x2 (times A e B)"
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, range(SEATS).map(func(s): return "Time A" if s % 2 == 0 else "Time B"), range(SEATS).map(func(s): return UITheme.BLUE if s % 2 == 0 else UITheme.RED))
 	for s in SEATS:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 		tags[s].modulate = Color.WHITE
 	if lobby or game == null:
-		info_title.text = "Sinuca  •  esperando jogadores"
-		log_label.text = "Bola 8: encaçape o seu grupo (lisas ou listradas) e depois a 8.\nMouse: mira (Shift = fina). Segure o clique e puxe para trás: força. Solte: taca.\nBotão direito + mouse: efeito na branca. V: câmera. Roda: zoom."
-		groups_label.text = ""
+		log_label.text = "Mouse: mira (Shift = fina)  •  Segure o clique e puxe: força  •  Solte: taca\nBotão direito: efeito na branca  •  V: câmera  •  Roda: zoom"
+		info_title.visible = false
 		balls_row.get_parent().visible = false
+		guias_btn.text = "Guias da mira: " + Settings.GUIAS_SINUCA[_guias()]
+		guias_btn.disabled = not hosting
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
-		power_bar.visible = false
+		Hud.aviso(status_label, false)
 		return
 	var st: Dictionary = state
 	var turn: int = int(st.turn)
 	var team_names := ["A", "B"]
-	info_title.text = "Sinuca bola 8  •  vez do time %s" % team_names[turn % 2 if st.teams.is_empty() else int(st.teams[turn])]
+	info_title.visible = false
 	log_label.text = str(st.log[0]) if not st.log.is_empty() else ""
-	var g: Array = st.group
-	var left := [0, 0]
-	for b in range(1, 16):
-		if b != 8 and not st.potted[b]:
-			for t in 2:
-				if g[t] != "" and SG.group_of(b) == g[t]:
-					left[t] += 1
-	groups_label.text = "Time A: %s%s     Time B: %s%s" % [g[0] if g[0] != "" else "mesa aberta", (" (faltam %d)" % left[0]) if g[0] != "" else "",
-		g[1] if g[1] != "" else "mesa aberta", (" (faltam %d)" % left[1]) if g[1] != "" else ""]
 	for gi in order.size():
 		var seat: int = order[gi]
 		if seat != my_seat:
 			tags[seat].text = "%s  (time %s)" % [names[seat], team_names[gi % 2]]
 			tags[seat].modulate = UITheme.GOLD if gi == turn else Color.WHITE
-	power_bar.visible = _my_turn()
 	balls_row.get_parent().visible = true
 	placing = _my_turn() and bool(st.ball_in_hand) and _placed_for != int(st.shot_id)
 	_fill_balls_row(st)
@@ -628,26 +629,56 @@ func _update_hud() -> void:
 		status_label.text = ""
 	elif _my_turn():
 		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-		status_label.text = "▶ SUA VEZ" + ("  •  B: mudar a branca de lugar" if st.ball_in_hand else "")
+		status_label.text = "SUA VEZ" + ("  •  B: mudar a branca de lugar" if st.ball_in_hand else "")
 		if placing:
-			status_label.text = "▶ Clique onde quer pôr a branca"
+			status_label.text = "SUA VEZ  •  Clique onde quer pôr a branca"
 	else:
-		status_label.text = "Vez de %s..." % st.names[turn]
+		status_label.text = "Vez de %s..." % names[order[turn]]
+	Hud.aviso(status_label, _my_turn() and st.phase != "over")
 
 
 ## Bolinhas no alto: o que cada time ainda precisa derrubar.
 func _fill_balls_row(st: Dictionary) -> void:
 	var g: Array = st.group
-	var key := "%s%s" % [g, st.potted]
+	var key := "%s%s%s%s" % [g, st.potted, st.turn, st.names]
 	if key == _row_key:
 		return
 	_row_key = key
 	for c in balls_row.get_children():
 		c.queue_free()
 	var sets: Array = [["A", range(1, 8) if g[0] != "listradas" else range(9, 16)], ["", [8]], ["B", range(9, 16) if g[0] != "listradas" else range(1, 8)]]
+	var fim: Label = null
 	for s in sets:
-		if s[0] != "":
-			balls_row.add_child(_label(("Time " + s[0]) if g[0] != "" else "?", 15))
+		var ti := 0 if s[0] == "A" else 1
+		if s[0] == "":
+			var esp := Control.new()
+			esp.custom_minimum_size = Vector2(14, 0)
+			balls_row.add_child(esp)
+		else:   # quem é o time; aceso quando é a vez dele
+			var nomes := PackedStringArray()
+			for gi in order.size():
+				if gi % 2 == ti:
+					nomes.append(str(names[order[gi]]).left(14))
+			var tl := _label(" & ".join(nomes), 17)
+			tl.add_theme_color_override("font_color", UITheme.GOLD if int(st.turn) % 2 == ti else UITheme.INK)
+			tl.set_meta("time", ti)
+			if ti == 0:
+				balls_row.add_child(tl)
+			else:
+				fim = tl
+		if g[0] == "" and s[0] != "":   # mesa aberta: ninguém tem grupo ainda
+			for b in 7:
+				var o := Panel.new()
+				o.custom_minimum_size = Vector2(24, 24)
+				var ob := StyleBoxFlat.new()
+				ob.set_corner_radius_all(12)
+				ob.bg_color = Color(1, 1, 1, 0.07)
+				ob.border_color = Color(1, 1, 1, 0.25)
+				ob.set_border_width_all(2)
+				o.add_theme_stylebox_override("panel", ob)
+				o.tooltip_text = "Mesa aberta: a primeira bola que cair decide quem é lisas e quem é listradas"
+				balls_row.add_child(o)
+			continue
 		for b in s[1]:
 			var p := Panel.new()
 			p.custom_minimum_size = Vector2(24, 24)
@@ -666,6 +697,12 @@ func _fill_balls_row(st: Dictionary) -> void:
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			p.add_child(l)
 			balls_row.add_child(p)
+		if s[0] == "":
+			var esp2 := Control.new()
+			esp2.custom_minimum_size = Vector2(14, 0)
+			balls_row.add_child(esp2)
+	if fim != null:
+		balls_row.add_child(fim)
 
 
 func _show_banner(text: String, won: bool) -> void:
@@ -688,6 +725,7 @@ func _physics_process(_delta: float) -> void:
 		_last_moving = false
 		return
 	if not _last_moving:   # tacada nova: primeiro o taco vai até a bola
+		_antes = []
 		_last_moving = true
 		_stroke_t = 0.0
 		aim = game.last_angle
@@ -700,6 +738,7 @@ func _physics_process(_delta: float) -> void:
 			_play3(Sfx.get_sound("taco"), _stroke_from, linear_to_db(0.25 + 0.75 * game.last_power))
 		return
 	var moving := true
+	_antes = game.pos.duplicate()
 	for k in STEPS_PER_FRAME:
 		moving = game.step()
 		if not moving:
@@ -774,12 +813,17 @@ func _process(delta: float) -> void:
 	_update_mouse_mode()
 	tip_pad.visible = _my_turn() and not placing
 	tip_pad.queue_redraw()
-	power_bar.value = power * 100.0
+	forca.visible = tip_pad.visible
+	forca.queue_redraw()
+	# de cima, o seu boneco não tapa a mesa
+	top_cam.cull_mask = (0xFFFFF & ~2) if _my_turn() else 0xFFFFF
 	# bolas
 	if game != null and not state.get("lobby", true):
 		for b in 16:
 			var mi: MeshInstance3D = balls[b]
 			var p: Vector2 = game.pos[b]
+			if game.phase == "moving" and _antes.size() == 16 and (_antes[b] as Vector2).distance_squared_to(p) < 0.04:
+				p = (_antes[b] as Vector2).lerp(p, Engine.get_physics_interpolation_fraction())
 			if game.potted[b]:   # caindo na caçapa: escorrega para o buraco e some
 				if mi.visible and mi.position.y > 0.0:
 					_sink[b] = float(_sink.get(b, 0.0)) + delta
@@ -801,8 +845,12 @@ func _process(delta: float) -> void:
 				if absf(game.side[b]) > 0.01:
 					mi.rotate(Vector3.UP, -game.side[b] * delta / SG.R)
 			mi.position = np
+	passeio.tick(delta)
 	_place_players(delta)
 	_place_cue_and_cameras()
+	for s in SEATS:   # quem passeia na frente da câmera da mira não tapa a visão de quem joga
+		var hp: Vector3 = holders[s].position - aim_cam.position
+		holders[s].visible = kinds[s] != "empty" and (s == my_seat or not aim_cam.current or Vector2(hp.x, hp.z).length() > 0.75)
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t != null:
@@ -822,6 +870,24 @@ func _place_players(delta: float) -> void:
 		var t: Node3D = toons[s]
 		var target: Vector3 = SPOTS[s]
 		var look := Vector3(0, 0, 0)
+		if passeio.caido(s):   # levou tiro: fica no chão (o taco segue no lugar)
+			if t != null:
+				t.hold = [null, null]
+				t.lean = 0.0
+				t.walk_speed = 0.0
+			if s == my_seat and passeio.ativo:
+				passeio.pos = h.position
+			continue
+		if s == my_seat and passeio.ativo or passeio.remoto(s):
+			var giro: float = passeio.yaw if s == my_seat else passeio.outros[s][1]
+			var vai: Vector3 = passeio.pos if s == my_seat else h.position.lerp(passeio.outros[s][0], clampf(delta * 10.0, 0.0, 1.0))
+			if t != null:
+				t.hold = [null, t.hold[1] if passeio.armas.has(s) else null]   # a arma fica na mão
+				t.lean = lerpf(t.lean, 0.0, clampf(delta * 6.0, 0.0, 1.0))
+				t.rotation.y = lerp_angle(t.rotation.y, giro, clampf(delta * 14.0, 0.0, 1.0))
+				t.walk_speed = passeio.vel if s == my_seat else lerpf(t.walk_speed, h.position.distance_to(vai) / maxf(delta, 0.001), 0.2)
+			h.position = vai
+			continue
 		if s == shooter:
 			var back := Vector3(-cos(aim), 0, -sin(aim))
 			var d := 0.4   # anda para trás até sair da mesa
@@ -843,7 +909,7 @@ func _place_players(delta: float) -> void:
 		elif t != null:
 			t.hold = [null, null]
 			t.lean = lerpf(t.lean, 0.0, clampf(delta * 6.0, 0.0, 1.0))
-		h.position = h.position.lerp(target, clampf(delta * 5.0, 0.0, 1.0))
+		h.position = Passeio.passo(h.position, target, delta)   # dá a volta na mesa
 		var to := look - h.position
 		if t != null and to.length() > 0.01:
 			t.rotation.y = lerp_angle(t.rotation.y, atan2(-to.x, -to.z), delta * 8.0)
@@ -864,8 +930,8 @@ func _place_cue_and_cameras() -> void:
 	var playing: bool = game != null and not state.get("lobby", true)
 	var show_cue: bool = playing and ((game.phase == "aim" and not placing) or _stroke_t >= 0.0)
 	cue.visible = show_cue
-	guide.visible = show_cue and _my_turn()
-	ghost.visible = guide.visible
+	guide.visible = show_cue and _my_turn() and _guias() < 2
+	ghost.visible = guide.visible and _guias() == 0
 	guide2.visible = false
 	guide3.visible = false
 	if placing:   # aro na branca: claro = cabe, vermelho = não cabe
@@ -891,13 +957,18 @@ func _place_cue_and_cameras() -> void:
 		# linha-guia até a primeira bola (ou tabela), e para onde a bola acertada e a branca saem
 		var d2 := Vector2(cos(aim), sin(aim))
 		var hit := _first_contact(Vector2(cb.x, cb.z), d2)
+		if _guias() == 1:   # só um risco curto saindo da branca
+			hit = Vector2(cb.x, cb.z) + d2 * minf(0.3, Vector2(cb.x, cb.z).distance_to(hit))
+			_hit_ball = -1
 		_line(guide, Vector2(cb.x, cb.z), hit)
 		ghost.position = Vector3(hit.x, TABLE_Y + SG.R, hit.y)
 		if _hit_ball != -1:
 			var n: Vector2 = (game.pos[_hit_ball] - hit).normalized()
 			var fwd := d2.dot(n)
 			guide2.visible = true
-			_line(guide2, game.pos[_hit_ball] + n * SG.R, game.pos[_hit_ball] + n * (SG.R + 0.05 + 0.3 * fwd))
+			var v0 := SG.speed_of(power if power > 0.05 else 0.5)
+			var sai := SG.saida(d2, n, SG.velocidade_em(v0, Vector2(cb.x, cb.z).distance_to(hit)), -v0 * 2.5 * tip.x * SG.MAX_TIP)   # já com o atrito do corte e o efeito
+			_line(guide2, game.pos[_hit_ball] + sai * SG.R, game.pos[_hit_ball] + sai * (SG.R + 0.05 + 0.3 * fwd))
 			var side_v := d2 - n * fwd
 			if side_v.length() > 0.08:
 				guide3.visible = true
@@ -916,6 +987,8 @@ func _place_cue_and_cameras() -> void:
 		aim_cam.current = true
 	elif use_top or placing or not playing:
 		top_cam.current = true
+	elif passeio.ativo and not use_orbit:
+		passeio.cam.current = true
 	else:
 		orbit.camera.current = true
 
@@ -980,6 +1053,10 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 
 ## Troca a câmera: mira → de cima → em volta da mesa.
 func _next_view() -> void:
+	if passeio.ativo and not use_top and not use_orbit and not passeio.terceira:   # passeando: olhos → atrás do boneco → de cima → em volta
+		passeio.terceira = true
+		return
+	passeio.terceira = false
 	if use_top:
 		use_top = false
 		use_orbit = true
@@ -1020,6 +1097,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_shoot_mine()
 		return
 	if orbit.camera.current and orbit.handle(event):
+		return
+	if passeio.entrada(event):
 		return
 	if not _my_turn():
 		return
@@ -1071,7 +1150,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Mouse preso só quando dá para mirar com ele (sua vez, câmera atrás da branca, sem menu aberto).
 func _update_mouse_mode() -> void:
-	var want := _my_turn() and not use_top and not use_orbit and not placing and not options.visible and not lobby_panel.visible
+	var want: bool = (_my_turn() or passeio.ativo) and not use_top and not use_orbit and not placing and not options.visible and not lobby_panel.visible
 	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
@@ -1083,7 +1162,7 @@ func _build_tip_pad(layer: CanvasLayer) -> void:
 	tip_pad.custom_minimum_size = Vector2(84, 84)
 	tip_pad.size = Vector2(84, 84)
 	tip_pad.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	tip_pad.position += Vector2(-104, -150)
+	tip_pad.position += Vector2(-24, -24)
 	tip_pad.tooltip_text = "Efeito: em cima a branca segue, embaixo ela volta, dos lados muda a volta na tabela (X = centro)"
 	tip_pad.draw.connect(func():
 		var c := tip_pad.size / 2.0
@@ -1099,6 +1178,29 @@ func _build_tip_pad(layer: CanvasLayer) -> void:
 			tip = Vector2(d.x, -d.y).limit_length(1.0)
 			tip_pad.accept_event())
 	layer.add_child(tip_pad)
+	forca = Control.new()
+	forca.size = Vector2(26, 190)
+	forca.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	forca.position += Vector2(-53, -124)
+	forca.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fundo := Hud.caixa(Color(0, 0, 0, 0.55), 13)
+	fundo.border_color = Color(1, 1, 1, 0.25)
+	fundo.set_border_width_all(2)
+	forca.draw.connect(func():
+		var z := forca.size
+		forca.draw_style_box(fundo, Rect2(Vector2.ZERO, z))
+		var h := (z.y - 8.0) * power
+		if h > 1.0:   # verde = fraca, amarela = média, vermelha = forte
+			var c := Color(0.3, 0.8, 0.35).lerp(Color(1, 0.8, 0.2), minf(power * 2.0, 1.0)).lerp(Color(0.95, 0.25, 0.15), clampf(power * 2.0 - 1.0, 0.0, 1.0))
+			forca.draw_style_box(Hud.caixa(c, 9), Rect2(4, z.y - 4 - h, z.x - 8, h))
+		for k in [0.25, 0.5, 0.75]:
+			forca.draw_line(Vector2(5, z.y * (1.0 - k)), Vector2(z.x - 5, z.y * (1.0 - k)), Color(1, 1, 1, 0.3), 1.0)
+		var txt := "%d%%" % roundi(power * 100.0) if power > 0.0 else "Força"
+		var f := font
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		forca.draw_string_outline(f, Vector2(z.x / 2 - w / 2, -8), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color.BLACK)
+		forca.draw_string(f, Vector2(z.x / 2 - w / 2, -8), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UITheme.INK))
+	layer.add_child(forca)
 
 
 ## Ponto do pano embaixo do cursor (ou null).
@@ -1307,13 +1409,17 @@ func _panel_box(alpha := 0.9) -> StyleBoxFlat:
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	passeio = Passeio.new()
+	add_child(passeio)
+	passeio.setup(self, layer)
 	sfx = AudioStreamPlayer.new()
 	sfx.bus = "SFX"
 	sfx.volume_db = -7.0
 	add_child(sfx)
 	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _panel_box(0.9))
-	info.position = Vector2(12, 12)
+	info.add_theme_stylebox_override("panel", _panel_box(0.45))
+	info.position = Vector2(14, 66)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(info)
 	var ib := VBoxContainer.new()
 	info.add_child(ib)
@@ -1329,28 +1435,18 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
-	right.add_child(UITheme.botao_icone("record", "Trocar a câmera (V)", _next_view))
+	right.add_child(UITheme.botao_icone("eye", "Trocar a câmera (V)", _next_view))
+	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
-	var tray := PanelContainer.new()
-	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.06, 0.05, 0.92)
-	sb.border_color = UITheme.GOLD.darkened(0.35)
-	sb.border_width_top = 3
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 10
-	tray.add_theme_stylebox_override("panel", sb)
-	layer.add_child(tray)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	tray.add_child(col)
-	var row := HBoxContainer.new()
-	col.add_child(row)
+	status_label = _label("", 18)
+	status_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	status_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	status_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	status_label.offset_top = -18
+	status_label.offset_bottom = -18
+	layer.add_child(status_label)
 	var bp := PanelContainer.new()   # placar de bolinhas no alto
 	bp.add_theme_stylebox_override("panel", _panel_box(0.8))
 	bp.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1359,67 +1455,28 @@ func _build_hud() -> void:
 	layer.add_child(bp)
 	balls_row = HBoxContainer.new()
 	balls_row.add_theme_constant_override("separation", 4)
+	balls_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	bp.add_child(balls_row)
-	groups_label = _label("", 17)
-	groups_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(groups_label)
-	status_label = _label("", 19)
-	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(status_label)
-	power_bar = ProgressBar.new()
-	power_bar.custom_minimum_size = Vector2(0, 16)
-	power_bar.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.6)
-	bg.set_corner_radius_all(6)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.95, 0.55, 0.15)
-	fill.set_corner_radius_all(6)
-	power_bar.add_theme_stylebox_override("background", bg)
-	power_bar.add_theme_stylebox_override("fill", fill)
-	col.add_child(power_bar)
-
-	lobby_panel = PanelContainer.new()
-	var lsb := _panel_box(0.95)
-	lsb.border_color = UITheme.GOLD.darkened(0.3)
-	lsb.set_border_width_all(2)
-	lsb.content_margin_left = 30
-	lsb.content_margin_right = 30
-	lsb.content_margin_top = 18
-	lsb.content_margin_bottom = 18
-	lobby_panel.add_theme_stylebox_override("panel", lsb)
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	lobby_panel.position.y -= 40
-	layer.add_child(lobby_panel)
-	var lb := VBoxContainer.new()
-	lb.add_theme_constant_override("separation", 12)
-	lobby_panel.add_child(lb)
-	var lt := _label("Sinuca — bola 8 (1x1 ou 2x2)", 30)
-	lt.add_theme_font_override("font", UITheme.title_font())
-	lt.add_theme_color_override("font_color", UITheme.GOLD)
-	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_child(lt)
-	lobby_list = _label("", 17)
-	lb.add_child(lobby_list)
-	lobby_buttons = HBoxContainer.new()
-	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	lobby_buttons.add_theme_constant_override("separation", 8)
-	lb.add_child(lobby_buttons)
-	var add := _button("+ Bicho", UITheme.BLUE)
-	add.pressed.connect(func():
-		_add_bot()
-		_after_change())
-	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
-	rem.pressed.connect(func():
-		_remove_bot()
-		_after_change())
-	var start := _button("Começar ▶", UITheme.GREEN)
-	start.custom_minimum_size = Vector2(170, 48)
-	start.pressed.connect(_start_match)
-	for b in [add, rem, start]:
-		lobby_buttons.add_child(b)
+	var sg := Hud.saguao(layer, "Sinuca — bola 8", "number-circle-eight", "Encaçape o seu grupo (lisas ou listradas) e depois a 8. Com 2 na mesa é 1 contra 1; com 3 ou 4, duplas.",
+		[func():
+			_add_bot()
+			_after_change(),
+		func():
+			_remove_bot()
+			_after_change(),
+		_start_match])
+	lobby_panel = sg.painel
+	lobby_list = sg.vagas
+	lobby_buttons = sg.botoes
+	guias_btn = UITheme.botao("", "target", Color(0.36, 0.34, 0.39), 16)
+	guias_btn.tooltip_text = "Linhas que mostram para onde a bola vai. O dono da mesa escolhe e vale para todos."
+	guias_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	guias_btn.focus_mode = Control.FOCUS_NONE
+	guias_btn.pressed.connect(func():
+		Settings.sinuca_guias = (Settings.sinuca_guias + 1) % Settings.GUIAS_SINUCA.size()
+		Settings.save_settings())
+	(sg.corpo as VBoxContainer).add_child(guias_btn)
+	(sg.corpo as VBoxContainer).move_child(guias_btn, 3)
 
 	_build_tip_pad(layer)
 	banner = _label("", 40)

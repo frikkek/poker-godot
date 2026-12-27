@@ -122,6 +122,34 @@ const EXTRA := {
 		"lose": ["Mayday! Mayday! Caí no igarapé!", "Perdi o motor direito e metade das fichas!"], "shock": ["Égua, mano, bateu um urubu!"],
 		"taunt": ["Você tá voando baixo, mano.", "Torre pra você: seu blefe tá no radar."],
 		"idle": ["Em caso de derrota, máscaras cairão do teto.", "Eu sei voar, mas avião tem lanchinho.", "Bagagem extraviada? Chama-se perder no poker."]},
+	"ovelha": {
+		"greet": ["Oi, gente! Quem tá de lã sou eu, viu? Não cutuca.", "Nossa, que olheira linda a de vocês! Combinou com a minha."],
+		"call": ["Pago. Méé que mal tem?"], "raise": ["Bota mais novelo nessa mesa!", "Aumento, uai, e nem pisquei. Eu não pisco há dias."],
+		"fold": ["Desisto. Vou tentar cochilar ali."], "win": ["Quem é a ovelha negra agora, hein?", "Ganhei e nem foi sonho! Me belisca!"],
+		"lose": ["Me passaram a tesoura, gente!", "Perdi a lã e a esperança."], "shock": ["Lobo?! Cadê?! Ah, é só a carta."],
+		"taunt": ["Blefe seu eu sinto no fio da lã.", "Você treme mais que eu em dia de tosa."],
+		"idle": ["Esse suéter fui eu que fiz. De mim mesma.", "Noventa e oito, noventa e nove... ah não, perdi a conta.", "Meu sonho é ter um sonho."]},
+	"chihuahua": {
+		"greet": ["Au! Au! Pronto, já marquei meu território.", "Boa noite! Quem riu do meu tamanho sai agora!"],
+		"call": ["Pago! Segura minha coleira!"], "raise": ["Mais! Eu como ração de cachorro grande!", "Aumento, iá! Tô com a mulesta hoje!"],
+		"fold": ["Vou ali latir pro portão. Passo."], "win": ["Massa demais! Traz meu osso de ouro!", "Quem é o pequenininho agora, hein? Hein?"],
+		"lose": ["Isso é porque eu sou baixinho! É perseguição!", "Pega essas fichas e enfia no canil!"], "shock": ["Foi um avião? Foi um gato? Foi um gato de avião?!"],
+		"taunt": ["Eu já botei um rottweiler pra correr. Ele tava atrasado.", "Late aí! Não consegue, né?"],
+		"idle": ["Me pega no colo? Digo... sai daqui!", "Meu avô era lobo. O resto da família encolheu na chuva.", "Se eu dormir na bolsa de alguém, me acorda."]},
+	"macaco": {
+		"greet": ["Uh uh! Cheguei pendurado!", "Boa noite! Guardaram meu galho?"],
+		"call": ["Pago e ainda sobra uma banana!"], "raise": ["Subi! Quero ver quem escala!", "Põe mais banana nessa mesa!"],
+		"fold": ["Pulei fora. Galho fraco."], "win": ["Eu escutei a carta chegando!", "Macaco velho não mete a mão em cumbuca. Mete nas fichas!"],
+		"lose": ["Virei vitamina...", "Me deram uma banana. E não foi a boa."], "shock": ["Quase caí do galho!"],
+		"taunt": ["Tá suando? Dá pra ouvir daqui.", "Seu blefe tem cheiro de casca."],
+		"idle": ["Se eu bater a orelha com força, eu voo?", "Banana é a única fruta que já vem com cabo.", "Meu tio é gorila. Mas é gente boa."]},
+	"bruna": {
+		"greet": ["Cheguei de fininho. Bem de fininho. Eu sou uma salsicha.", "Oi, piazada. Alguém viu meu álibi?"],
+		"call": ["Pago, mas meu olho tá em você."], "raise": ["Mais ficha. Sem movimento brusco.", "Aumento. Minha perna é curta, mas meu blefe é comprido."],
+		"fold": ["Não gostei da cara dessa carta."], "win": ["Enterrei todo mundo. Igual osso.", "Deu bom, daí! Disfarça, disfarça."],
+		"lose": ["Foi o gato. Sempre é o gato.", "Me pegaram. De novo."], "shock": ["Barulho! Alguém ouviu? Barulho!"],
+		"taunt": ["Por que você piscou duas vezes?", "Sua mão tá tremendo, guria."],
+		"idle": ["Em Curitiba salsicha é vina. Então eu sou uma vina de bigode.", "Eu não tenho cara de culpada. Eu tenho cara de quem sabe quem foi.", "Me chamaram pra passear ou pro banho? Tem diferença."]},
 }
 
 ## Papo de salão, cadeira, bar e bebedeira: listas grandes, um pedaço para cada bicho.
@@ -153,3 +181,38 @@ static func parte(id: String, lista: Array) -> Array:
 		if i % 3 == n:
 			out.append(lista[i])
 	return out if not out.is_empty() else [lista[n % lista.size()]]
+
+
+## Pediram o piano no meio da música.
+const PIANO_LICENCA := ["Pode sentar, artista. O banco já está quentinho.", "Ih, é a sua vez? Capricha aí!", "Toma o piano. Eu fico na plateia."]
+
+## Roleta-russa de pólvora e tiro ao alvo.
+const RUSSA_VEZ := ["Ai minha nossa, é a minha vez.", "Fecha os olhos e vai!", "Se eu ficar preto, a culpa é de vocês.", "Eu nasci com sorte. Eu acho.", "Alguém segura meu chapéu.", "Coragem, é só pólvora. É só pólvora."]
+const RUSSA_ALIVIO := ["Clique! Que som lindo!", "Ufa! Quase molhei a cadeira.", "Hoje não! Próximo!", "Viu só? Nervos de aço.", "Meu coração parou um pouquinho.", "Passa pra lá, passa pra lá!"]
+const RUSSA_GANHOU := ["O pote é meu! E o focinho tá limpinho!", "Eu sabia! Mentira, eu tava apavorado.", "Quem quer revanche? Eu não!", "Sorte de quem dorme cedo."]
+const ALVO_GANHOU := ["O gatilho mais rápido do salão!", "Pode chamar de xerife.", "Os patos que me perdoem.", "Nem mirei, hein?"]
+
+## Cartada Maluca: ficou com uma carta só, tem que gritar.
+const ULTIMA := ["ÚLTIMA CARTA!", "ÚLTIMA! Só falta uma!", "OLHA A ÚLTIMA AÍ, GENTE!", "ÚLTIMA CARTA! Agora ninguém me segura!"]
+
+## Gestos com a mão: apontaram para o bicho, fizeram joinha, o dedo feio, a degola ou o "pirado".
+const GESTO := {
+	"apontar": ["Eu? O que foi que eu fiz?", "Tá apontando pra mim por quê?", "Fui eu não! Foi aquele ali!", "Aponta esse dedo pra lá, sô!", "Sou eu mesmo. Autógrafo só depois do jogo.", "Quem, eu? Tô só olhando!"],
+	"joinha": ["Tamo junto!", "Joia! É nóis!", "Beleza pura!", "Valeu, parceiro!", "Isso aí, tá bonito!", "Gostei de você. Mas vou ganhar mesmo assim."],
+	"dedo": ["Olha o respeito, rapaz!", "Que isso! Minha mãe tá vendo!", "Guarda esse dedo que ele vai fazer falta!", "Ô, que falta de educação!", "Também te amo, viu?", "Vou contar pro dono do salão!"],
+	"degola": ["Opa! Calma, é só um joguinho!", "Tá me ameaçando? Eu tenho testemunha!", "Meu pescoço tá ótimo onde tá, obrigado.", "Engoli seco agora.", "Vem, então! Mas vem devagar.", "Ui, que medo. Tremi até o rabo."],
+	"pirado": ["Pirado é você!", "Doido, eu? Só às quintas.", "O médico disse que é charme!", "Louco é quem aposta contra mim!", "Fala isso olhando no espelho!", "Eu ouvi vozes. Era você falando besteira."]}
+
+## O que o personagem diz enquanto faz o gesto.
+const GESTO_DIZ := {
+	"apontar": ["Você aí!", "Ei, é contigo mesmo!", "Tô de olho em você!"],
+	"joinha": ["Valeu!", "Joia, hein!", "Boa! Gostei de ver!"],
+	"dedo": ["Aqui pra você, ó!", "Toma essa!", "Olha o que eu acho de você!"],
+	"degola": ["Você já era!", "Tá acabado, hein!", "Vou te depenar!"],
+	"pirado": ["Tá doido, é?", "Esse aí pirou de vez!", "Bateu a cabeça, foi?"]}
+
+## Celular: atendendo a ligação e puxando assunto quando fica silêncio na linha.
+const ALO := ["Alô? Quem fala?", "Fala rápido que eu tô com fichas na mesa!", "Alô! Se for cobrança, é engano.", "Oi! Tava esperando essa ligação faz três dias.", "Alô, alô! Tá me ouvindo?",
+	"Oi, sumido! Achei que tinha perdido meu número.", "Pode falar, eu sou todo ouvidos.", "Alô? Se for meu cunhado, eu não tô.", "Atendi! Milagre, né?"]
+const LINHA := ["Alô? A linha caiu ou você dormiu?", "Tô aqui ainda, viu? Pode falar.", "Esse silêncio tá me saindo caro.", "Você ligou só pra ouvir minha voz? Eu entendo.", "Tô escutando sua respiração. Meio estranho.",
+	"Cadê você? Vem pro salão jogar uma!", "Se não tiver assunto, eu conto do dia que eu quase ganhei.", "Fala mais alto que tem música aqui.", "Será que eu desliguei sem querer?"]

@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 3   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 4   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -27,9 +27,11 @@ var _seq_min := -1
 var _seq_max := -1
 
 func _count_seq(data: PackedByteArray) -> void:
-	if data.size() < 4:
+	if data.is_empty():
 		return
-	var s := data.decode_u32(0)
+	var s := data[0]
+	if _seq_max != -1:   # o número dá a volta em 256: escolhe a volta mais perto do último
+		s += roundi((_seq_max - s) / 256.0) * 256
 	if _seq_min == -1 or s < _seq_min: _seq_min = s
 	_seq_max = maxi(_seq_max, s)
 signal toon_event(seat: int, kind: String, text: String)                   # cliente: bicho reagiu/falou
@@ -481,7 +483,7 @@ func _welcome(seat: int, g: String) -> void:
 		_regroup_game = ""
 		my_seat = seat
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # o salão prende o mouse; a mesa precisa dele solto
-		get_tree().change_scene_to_file(SCENES.get(g, SCENES.lobby))
+		vai(SCENES.get(g, SCENES.lobby))
 		return
 	joined.emit(seat)
 
@@ -665,8 +667,15 @@ func lobby_event_send(kind: String, data: Array) -> void:
 		if _online():
 			_lb_ev_up.rpc_id(1, kind, data)
 		return
+	var so := _so_para(kind, data)
 	for id in members:
-		_lb_ev.rpc_id(id, kind, data, 1)
+		if so == 0 or so == id:
+			_lb_ev.rpc_id(id, kind, data, 1)
+
+
+## Recado de celular: só quem é o dono recebe (0 = todos).
+func _so_para(kind: String, data: Array) -> int:
+	return int(data[0]) if kind == "cel" and data.size() == 3 and data[0] is int else 0
 
 
 @rpc("any_peer", "reliable")
@@ -676,11 +685,13 @@ func _lb_ev_up(kind: String, data: Array) -> void:
 	var from := multiplayer.get_remote_sender_id()
 	if not members.has(from):
 		return
-	lobby_event.emit(kind, data, from)
+	var so := _so_para(kind, data)
+	if so == 0 or so == 1:
+		lobby_event.emit(kind, data, from)
 	if kind == "ready" or kind == "table":   # pedidos só para o host
 		return
 	for id in members:
-		if id != from:
+		if id != from and (so == 0 or so == id):
 			_lb_ev.rpc_id(id, kind, data, from)
 
 
@@ -707,8 +718,28 @@ func start_group(g: String) -> String:
 	_away.clear()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_call_friends(g)
-	get_tree().change_scene_to_file(SCENES[g])
+	vai(SCENES[g])
 	return ""
+
+
+## Troca de tela com cortina e carregamento em segundo plano.
+var porta: CanvasLayer
+
+
+func vai(cena: String) -> void:
+	_porta().vai(cena)
+
+
+## No salão: vai lendo os outros jogos aos poucos, para entrar neles ser na hora.
+func adianta_cenas() -> void:
+	_porta().adianta(SCENES.values().filter(func(c): return ResourceLoader.exists(c)))
+
+
+func _porta() -> CanvasLayer:
+	if porta == null:
+		porta = preload("res://scripts/ui/porta.gd").new()
+		get_tree().root.add_child(porta)
+	return porta
 
 
 func _call_friends(g: String) -> void:

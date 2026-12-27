@@ -1,28 +1,51 @@
 ## Alto-falante da voz de um jogador: fica na cabeça do boneco (som 3D vindo do lado certo da mesa).
 ## Também mede o volume para mexer a boca do boneco e mostrar o "🔊" de quem está falando.
+## A internet entrega os pedaços fora de ritmo: por isso guarda um respiro antes de tocar. Se faltou som no meio
+## da fala, o respiro aumenta; com a conexão boa ele diminui de novo.
 extends Node3D
 
 const VoiceCodec := preload("res://scripts/voice_codec.gd")
+const VOZ := preload("res://scripts/settings.gd")
+const FOLGA_MIN := 0.07
+const FOLGA_MAX := 0.28
+const GUARDA := 1.0        # segundos que cabem na fila
 
-var player: AudioStreamPlayer3D
-var level := 0.0        # 0..1, cai sozinho quando a pessoa para de falar
-var last_heard := -10.0 # segundos (Time) do último pedaço recebido
+var plano := false         # sem 3D (telefone e teste do microfone)
+var player: Node           # AudioStreamPlayer3D (ou AudioStreamPlayer, se plano)
+var level := 0.0           # 0..1, cai sozinho quando a pessoa para de falar
+var last_heard := -10.0    # segundos (Time) do último pedaço recebido
+var folga := FOLGA_MIN     # respiro atual, em segundos
+var falhas := 0            # vezes que faltou som no meio da fala (diagnóstico)
+var _fim := PackedFloat32Array()      # sobra do pedaço anterior, para emendar
+var _ultimo := PackedFloat32Array()
+var _num := -1
+var _total := 0            # quantas amostras cabem na fila
+var _alvo := 0.0
 
 
 func _ready() -> void:
-	player = AudioStreamPlayer3D.new()
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = VoiceCodec.RATE
-	gen.buffer_length = 0.5
+	gen.buffer_length = GUARDA
+	if plano:
+		player = AudioStreamPlayer.new()
+	else:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 3.2
+		p.add_to_group("abafa")   # acustica.gd: distância, portas e paredes
+		p.max_db = 6.0
+		p.attenuation_filter_cutoff_hz = 20500.0   # sem abafar a voz com a distância
+		player = p
 	player.stream = gen
 	player.bus = "Voice"
-	player.unit_size = 4.0
-	player.max_db = 6.0
 	add_child(player)
 
 
 func push(data: PackedByteArray, volume: float) -> void:
 	if volume <= 0.001:
+		return
+	var x := VoiceCodec.decode(data)
+	if x.is_empty():
 		return
 	player.volume_db = linear_to_db(volume)
 	if not player.playing:
@@ -30,22 +53,70 @@ func push(data: PackedByteArray, volume: float) -> void:
 	var pb := player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if pb == null:
 		return
-	var samples := VoiceCodec.decode(data)
-	var peak := 0.0
-	for s in samples:
-		peak = maxf(peak, absf(s))
-	level = maxf(level, clampf(peak * 3.0, 0.0, 1.0))
-	last_heard = Time.get_ticks_msec() / 1000.0
-	if pb.get_frames_available() < samples.size():
-		return   # atrasou demais: descarta este pedaço em vez de acumular (clear_buffer dá erro tocando)
-	for s in samples:
-		pb.push_frame(Vector2(s, s))
+	var agora := Time.get_ticks_msec() / 1000.0
+	if _total == 0:
+		_total = pb.get_frames_available()
+	var na_fila := float(_total - pb.get_frames_available()) / VoiceCodec.RATE
+	var seguida := agora - last_heard < 0.4
+	var n := VoiceCodec.numero(data)
+	var pulou := (n - _num - 1) & 255 if _num >= 0 and seguida else 0
+	if na_fila < 0.004:   # fila vazia: começou a falar agora, ou a internet atrasou
+		if seguida:
+			falhas += 1
+			folga = minf(folga * 1.5 + 0.02, FOLGA_MAX)
+		else:
+			folga = maxf(folga * 0.92, FOLGA_MIN)
+		_silencio(pb, folga)
+		_fim = PackedFloat32Array()
+	elif na_fila > folga + 0.35:   # acumulou demais (a internet engasgou e soltou tudo): joga fora para não ficar atrasado
+		_num = n
+		return
+	if pulou == 1 and _ultimo.size() == VoiceCodec.TOTAL and not _fim.is_empty():   # perdeu um pedaço: repete o anterior sumindo
+		var r := _ultimo.duplicate()
+		for i in r.size():
+			r[i] *= 0.7 * (1.0 - float(i) / r.size())
+		_toca(pb, r)
+	_num = n
+	_ultimo = x
+	_toca(pb, x)
+	var soma := 0.0
+	for v in x:
+		soma += v * v
+	_alvo = VOZ.volume_da_voz(sqrt(soma / x.size()))
+	last_heard = agora
+
+
+func _silencio(pb: AudioStreamGeneratorPlayback, s: float) -> void:
+	var z := PackedVector2Array()
+	z.resize(int(s * VoiceCodec.RATE))
+	pb.push_buffer(z)
+
+
+func _toca(pb: AudioStreamGeneratorPlayback, x: PackedFloat32Array) -> void:
+	var f := PackedVector2Array()
+	f.resize(VoiceCodec.PEDACO)
+	for i in VoiceCodec.PEDACO:
+		f[i] = Vector2(x[i], x[i])
+	if _fim.is_empty():   # primeiro pedaço: entra suave
+		for i in VoiceCodec.EMENDA:
+			f[i] *= float(i) / VoiceCodec.EMENDA
+	else:
+		for i in VoiceCodec.EMENDA:
+			var k := float(i) / VoiceCodec.EMENDA
+			var v := lerpf(_fim[i], x[i], k)
+			f[i] = Vector2(v, v)
+	_fim = x.slice(VoiceCodec.PEDACO)
+	if pb.can_push_buffer(f.size()):
+		pb.push_buffer(f)
 
 
 ## Voz enrolada quando a pessoa está bêbada (canal "Bebado": tom mais grave, arrastado e tremido).
 func drunk(on: bool) -> void:
 	var bus := "Bebado" if on else "Voice"
-	if player != null and player.bus != bus:
+	if player == null:
+		return
+	player.set_meta("canal", bus)
+	if not player.has_meta("abafo") and player.bus != bus:
 		player.bus = bus
 
 
@@ -54,4 +125,6 @@ func talking() -> bool:
 
 
 func _process(delta: float) -> void:
-	level = move_toward(level, 0.0, delta * 3.0)
+	if not talking():
+		_alvo = 0.0
+	level = lerpf(level, _alvo, clampf(delta * (22.0 if _alvo > level else 10.0), 0.0, 1.0))

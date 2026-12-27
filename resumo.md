@@ -1,6 +1,6 @@
 # Resumo do projeto — Poker (Godot)
 
-_Última atualização: 2026-12-26_
+_Última atualização: 2026-12-27_
 
 ## Estado atual
 Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
@@ -52,8 +52,8 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 
 ## GitHub e .exe (2026-12-13)
 - Repositório privado: https://github.com/frikkek/poker-godot (branch main).
-- Gerar o .exe: `Godot_v4.8-stable_win64_console.exe --headless --path poker --export-release "Windows" G:/jogos/GODOT/build/PokerDosAmigos.exe` (template em build/templates, fora do git).
-- Publicar versão: `gh release create vX.Y build\PokerDosAmigos.exe` — amigos precisam ser convidados (repo privado).
+- Gerar o .exe: `Godot_v4.8-stable_win64_console.exe --headless --path poker --export-release "Windows" G:/jogos/GODOT/build/novo/PorCaria.exe` (template em build/templates, fora do git).
+- Publicar versão: `tools\publicar_versao.ps1 X.Y.Z "notas"` — só `PorCaria.exe` + `SHA256SUMS.txt` (desde 26/12 sem a cópia PokerDosAmigos.exe; quem tem a 0.12.0 ou anterior baixa pelo navegador).
 
 ## 2026-12-14 — Mesa jogável de novo (interface nova)
 - **Bandeja embaixo da tela** com as cartas grandes em 2D: "Sua mão" (2 cartas + nome da jogada), "Mesa" (5 espaços) e a área de jogadas.
@@ -265,3 +265,21 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 ## v0.16.1 (2026-12-26) — atualizador consertado
 - O download era cortado aos 30 s (parava em ~75%). Agora só desiste se a internet parar por 30 s, baixa ~3x mais rápido e mostra os MB. Quem tem a 0.16.0 ou anterior precisa baixar a 0.16.1 pelo navegador uma vez.
 - Publicada: https://github.com/frikkek/poker-godot/releases/tag/v0.16.1
+
+## v0.17.0 (2026-12-27): casa, instrumentos, gestos e roupas
+- **Salão maior:** quartos, banheiro, cozinha, sala do faroeste, portas que abafam o som (`acustica.gd`, `ui/porta.gd`, `casa.gd`), sofás e cadeiras modelados onde dá para sentar.
+- **Coisas para fazer:** piano e instrumentos tocáveis (sax, flauta, ocarina, escaleta, keytar; teclas no padrão do FL Studio), celular flip (ligar, mensagens, Blocos, Cobrinha), roleta-russa de brincadeira, tiro ao alvo, pistola e espingarda de 2 canos. Mochila: 1 mãos, 2 pistola, 3 espingarda, 4 celular, 5 a 9 instrumentos.
+- **Bichos:** ovelha, chihuahua, macaco, Bruna (salsicha) e a maçã dealer do blackjack; 22 bichos com mãos novas, ombro que não rasga, boca que abre conforme a anatomia, boneco mole ao cair, 30 emotes novos.
+- **Roupas padrão modeladas** (`tools/alfaiate.py` + `tools/tecidos.py` → `roupa_<espécie>.glb`): cada bicho tem um traje próprio; mexeu na roupa no armário, volta ao corpo comum. Porco = terno de mafioso preto (`Roupas.mafioso`), tucano = farda. O cigarro do Jubisco é aceso e solta fumaça.
+- **Conversa:** os bichos entendem o que se fala no microfone (Vosk, offline, só Windows) e respondem com voz gravada (~7100 falas).
+- **Mesas:** segurar Q (ou a mãozinha) abre os gestos com a mão; cartas e peças seguradas direito; suporte de dominó; mesa nova da Cartada; botão ÚLTIMA! (U); quadro de informações só ao passar o mouse no "i"; na sinuca quem espera anda pela sala; guias da mira nas Opções.
+- **Baralho comum:** figuras tradicionais inglesas (CC0, Dmitry Fomin) recoloridas em `tools/gerar_cartas.py`; ás de espadas e naipes redesenhados.
+- **Q e E não giram mais a câmera nas mesas** (setas, botão direito ou mouse na lateral).
+- Protocolo de rede 4: todo mundo precisa atualizar junto.
+
+## Lista da 0.18.0
+1. Jogo novo e original de espingarda por turnos, 2 a 4 jogadores (inspirado na ideia do Buckshot Roulette, sem copiar nada).
+2. Espectador: entrar só para assistir, andar no salão e tocar piano; bichos entrando nas mesas no meio do jogo.
+3. Configurações redesenhadas, com volume de cada jogador.
+4. Apontar no salão: a pessoa ou o bicho apontado sabe e responde.
+5. Personagens novos: coelho e pato.

@@ -9,10 +9,14 @@ const CG := preload("res://scripts/cartada/cartada_game.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 8
+const Falas := preload("res://scripts/falas.gd")
+const MexeCartas := preload("res://scripts/mexe_cartas.gd")
+const Embaralha := preload("res://scripts/embaralha.gd")
 const TABLE_Y := 0.76
 const TABLE_R := 1.65
 const OWN_LAYER := 2
@@ -23,6 +27,9 @@ const CARD_COLORS := {"r": Color(0.87, 0.15, 0.16), "y": Color(0.98, 0.75, 0.04)
 const CARD_ORDER := "rygbw"
 const IDLE_SECS := 45.0   # online: quem some por tanto tempo tem a vez jogada sozinha
 static var _tex := {}
+var _leques := {}          # cadeira → {no, n, vira}: o leque desenhado agora
+var _mexe := {}            # cadeira → mexe_cartas.gd
+var _embaralhou := -1
 var _pile: Array = []      # últimas cartas do monte de descarte: [código, giro]
 var _pile_round := -1
 var _idle := 0
@@ -70,14 +77,17 @@ var color_ring: MeshInstance3D
 var info_title: Label
 var log_label: Label
 var status_label: Label
-var score_label: Label
+var faixa: HBoxContainer      # jogadores no alto
+var vale_box: PanelContainer  # cor que está valendo
+var vale_label: Label
+var sentido: TextureRect
 var hand_box: HBoxContainer
 var btn_draw: Button
 var btn_pass: Button
 var pick_panel: PanelContainer
 var _pending_wild := ""
 var lobby_panel: PanelContainer
-var lobby_list: Label
+var lobby_list: GridContainer
 var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
@@ -140,6 +150,8 @@ func _ready() -> void:
 	_build_hud()
 	Net.hook(self, Settings.changed, refresh)
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
 		Net.state_received.connect(_set_state)
@@ -182,7 +194,7 @@ func _on_disconnected(reason: String) -> void:
 	status_label.text = "Desconectado: %s" % reason
 	await get_tree().create_timer(2.5).timeout
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		Net.vai("res://scenes/menu.tscn")
 
 
 func _on_peer_voice(id: int, data: PackedByteArray) -> void:
@@ -292,7 +304,11 @@ func _bot_catches() -> void:
 		return
 	_catch_for = v
 	await get_tree().create_timer(randf_range(1.5, 2.4)).timeout
-	if game == null or game.vulnerable != v or randf() > 0.6:
+	if game == null or game.vulnerable != v:
+		return
+	if randf() > 0.6:   # ninguém percebeu: o bicho esquecido lembra e grita atrasado
+		if kinds[order[v]] == "bot" and _do(v, "call") == "":
+			_after_change()
 		return
 	for gi in order.size():
 		if gi != v and kinds[order[gi]] == "bot":
@@ -357,6 +373,11 @@ func _do(gi: int, action: String, code := "", pick := "") -> String:
 		_: err = "ação desconhecida"
 	if err != "":
 		return err
+	if action == "call":   # a regra manda gritar: o bicho grita, e todo mundo ouve
+		var berro := str(Falas.parte(str(looks[seat]), Falas.ULTIMA).pick_random())
+		_toon_event(seat, "ultima", berro)
+		Net.broadcast_toon(seat, "ultima", berro)
+		return ""
 	if action == "play":
 		var v := CG.card_value(code)
 		if v == "+" or (v == "4" and CG.card_color(code) == "w"):
@@ -464,7 +485,7 @@ func _leave() -> void:
 		return
 	Net.world = false
 	Net.leave()
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 
 func _set_state(snap: Dictionary) -> void:
@@ -504,6 +525,8 @@ func _set_look(s: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
+	t.mesa = {"y": TABLE_Y, "a": TABLE_R, "b": TABLE_R, "dentro": 0.0, "fora": 0.15, "topo": 0.05}
+	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[s].add_child(t)
 	toons[s] = t
@@ -514,18 +537,7 @@ func _apply_faces() -> void:
 		var t: Node3D = toons[s]
 		if t == null or t.face_quad == null:
 			continue
-		var img: Image = Settings.default_face()
-		if s == my_seat:
-			img = Settings.load_face()
-		elif faces.has(s):
-			var im := Image.new()
-			if im.load_png_from_buffer(faces[s]) == OK:
-				img = im
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.roughness = 1.0
-		t.face_quad.material_override = m
+		t.face_quad.material_override = Settings.rosto_mat(null if s == my_seat else faces.get(s, PackedByteArray()))
 
 
 static func card_tex(code: String) -> Texture2D:
@@ -575,12 +587,9 @@ func _draw_center() -> void:
 			var seat: int = order[int(state.last_by)]
 			holder.position = seat_nodes[seat].transform * Vector3(0, TABLE_Y + 0.25, -0.5)
 			holder.rotation.y += 2.5
-			var tw := holder.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(holder, "position", to + Vector3(0, 0.12, 0), 0.22)
-			tw.parallel().tween_property(holder, "rotation:y", float(_pile[k][1]), 0.28)
-			tw.tween_property(holder, "position", to, 0.09)
-			sfx.stream = Sfx.card_down()
-			sfx.play()
+			preload("res://scripts/voo.gd").arremessa(holder, Transform3D(Basis(Vector3.UP, float(_pile[k][1])), to), 0.34, 0.1, 6.0, 0.0, func():
+				sfx.stream = Sfx.card_down()
+				sfx.play())
 	var layers := clampi(int(state.deck) / 7, 1, 12)
 	for k in layers:   # baralho de compra
 		var dk := _card3d("", center)
@@ -594,19 +603,51 @@ func _draw_center() -> void:
 	var ps: Array = state.players
 	for gi in ps.size():
 		var seat: int = order[gi]
-		if seat == my_seat:
-			continue
 		var n: int = mini(int(ps[gi].count), 14)
 		var fan := Node3D.new()
 		center.add_child(fan)
-		fan.transform = seat_nodes[seat].transform * Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0, TABLE_Y + 0.07, -0.44))
-		var spread := minf(0.16, 1.5 / maxf(n, 1))
 		var show: Array = ps[gi].hand   # fim da rodada: mostra as cartas viradas para a mesa
 		for k in n:
-			var a := (k - (n - 1) / 2.0) * spread
-			var c := _card3d(str(show[k]) if k < show.size() else "", fan, Vector2(0.09, 0.135), false)
-			c.position = Vector3(sin(a) * 0.17, cos(a) * 0.17 - 0.09, -k * 0.0012)
-			c.rotation = Vector3(0, PI, a)
+			_card3d(str(show[k]) if k < show.size() else "", fan, Vector2(0.09, 0.135), false)
+		_leques[seat] = {"no": fan, "n": n, "vira": seat != my_seat}
+	_anda_leques(0.0)
+	if state.phase != "play" and _embaralhou != int(state.round_number):   # quem ganhou embaralha para a próxima
+		var rn := int(state.round_number)
+		_embaralhou = rn
+		if state.phase != "match_over":
+			Net.after(self, NEXT_ROUND - 3.2, _embaralha.bind(rn))
+
+
+func _embaralha(rn: int) -> void:
+	if state.get("lobby", true) or int(state.round_number) != rn or state.phase == "play":
+		return
+	for gi in order.size():
+		var seat: int = order[gi]
+		if int(state.players[gi].count) == 0 and toons[seat] != null:
+			var e := Embaralha.faz(world, toons[seat], seat_nodes[seat].global_transform * Transform3D(Basis(), Vector3(0, TABLE_Y + 0.002, -0.62)), Vector2(0.12, 0.18), card_tex(""), Vector3(-0.17, TABLE_Y + 0.02, 0))
+			e.vale = func() -> bool: return int(state.get("round_number", -1)) == rn
+			e.pronto = func():
+				sfx.stream = Sfx.card_down()
+				sfx.play()
+			return
+
+
+## As mãos mexem nas cartas o tempo todo: scripts/mexe_cartas.gd.
+func _anda_leques(delta: float) -> void:
+	for seat in _leques:
+		var l: Dictionary = _leques[seat]
+		if not is_instance_valid(l.no) or l.no.is_queued_for_deletion() or toons[seat] == null:
+			continue
+		if not _mexe.has(seat) or _mexe[seat].t != toons[seat]:
+			_mexe[seat] = MexeCartas.new(toons[seat])
+		var m: MexeCartas = _mexe[seat]
+		var base: Transform3D = seat_nodes[seat].global_transform * Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(-0.08, TABLE_Y + 0.19, -0.36))
+		var pe: Transform3D = m.passo(delta, base, int(l.n))
+		toons[seat].cartas = pe if int(l.n) > 0 else null
+		l.no.global_transform = pe
+		for k in l.no.get_child_count():
+			var x := m.carta(k)
+			(l.no.get_child(k) as Node3D).transform = x * Transform3D(Basis(Vector3.UP, PI) if l.vira else Basis(), Vector3.ZERO)
 
 
 func _update_hud() -> void:
@@ -614,17 +655,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	var lines: Array[String] = []
-	for s in SEATS:
-		var who: String = "— vazio —"
-		match kinds[s]:
-			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
-			"peer": who = names[s]
-			"bot": who = names[s] + "  (bicho)"
-		if s == my_seat and kinds[s] != "empty":
-			who += "  ← você"
-		lines.append("Lugar %d:  %s" % [s + 1, who])
-	lobby_list.text = "\n".join(lines)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
 	for s in SEATS:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 		tags[s].modulate = Color.WHITE
@@ -633,30 +664,39 @@ func _update_hud() -> void:
 	pick_panel.visible = false
 	if lobby:
 		info_title.text = "Cartada Maluca  •  esperando jogadores"
-		log_label.text = "Jogue uma carta da mesma cor, do mesmo número ou do mesmo símbolo.\nFicou com 1 carta? Avise ÚLTIMA! ou alguém te pega (+2).\n+4 só vale sem carta da cor da mesa: desconfiou, duvide!"
-		score_label.text = ""
+		log_label.text = ""
+		Hud.limpa(faixa)
+		vale_box.visible = false
+		info_title.get_parent().get_parent().visible = false
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
 		for b in [btn_draw, btn_pass, btn_call, btn_catch, btn_accept, btn_doubt]:
 			b.visible = false
+		Hud.aviso(status_label, false)
 		return
 
 	var ps: Array = state.players
 	var my_gi := order.find(my_seat)
 	var phase: String = state.phase
 	var turn: int = int(state.turn)
-	info_title.text = "Rodada %d  •  vale: %s  •  sentido %s" % [int(state.round_number), CG.COLOR_NAMES.get(str(state.color), "?"), "⟳" if int(state.direction) == 1 else "⟲"]
-	log_label.text = "\n".join(state.log.slice(0, 6))
-	var sc: Array[String] = []
-	for gi in ps.size():
-		sc.append("%s %d" % [ps[gi].name, int(ps[gi].score)])
-	score_label.text = "Pontos (até %d):  " % int(state.target) + "   ".join(sc)
-	for gi in ps.size():
-		var seat: int = order[gi]
-		if seat == my_seat:
-			continue
+	info_title.get_parent().get_parent().visible = true
+	info_title.text = "RODADA %d  •  até %d pontos" % [int(state.round_number), int(state.target)]
+	log_label.text = "\n".join(state.log.slice(0, 2))
+	vale_box.visible = phase == "play"
+	var vc: Color = CARD_COLORS.get(str(state.color), Color(0.3, 0.3, 0.3))
+	vale_box.add_theme_stylebox_override("panel", Hud.caixa(vc, 16, 16, 5))
+	vale_label.text = "VALE " + str(CG.COLOR_NAMES.get(str(state.color), "?")).to_upper()
+	sentido.flip_h = int(state.direction) != 1
+	Hud.limpa(faixa)
+	for k in ps.size():   # você primeiro, depois na ordem da mesa
+		var gi := (maxi(my_gi, 0) + k) % ps.size()
 		var n := int(ps[gi].count)
-		tags[seat].text = "%s  •  %d carta%s%s" % [ps[gi].name, n, "" if n == 1 else "s", ("\nNÃO AVISOU!" if int(state.vulnerable) == gi else "\nÚLTIMA!") if n == 1 and phase == "play" else ""]
-		tags[seat].modulate = UITheme.GOLD if gi == turn and phase == "play" else Color.WHITE
+		var et := "%d cartas" % n
+		var cor := Color(0.3, 0.28, 0.34, 0.9)
+		if n == 1 and phase == "play":
+			et = "NÃO AVISOU!" if int(state.vulnerable) == gi else "ÚLTIMA!"
+			cor = UITheme.RED if int(state.vulnerable) == gi else Color(0.9, 0.55, 0.05)
+		tags[order[gi]].text = ""   # nome e cartas ficam na faixa do alto
+		Hud.jogador(faixa, order[gi], str(ps[gi].name), et, cor, str(int(ps[gi].score)), gi == turn and phase == "play")
 	if my_gi == -1:
 		return
 	var me: Dictionary = ps[my_gi]
@@ -699,6 +739,7 @@ func _update_hud() -> void:
 			sfx.play()
 	else:
 		status_label.text = "Vez de %s..." % ps[turn].name
+	Hud.aviso(status_label, my_turn)
 	_last_turn = turn if my_turn else -1
 
 
@@ -727,7 +768,7 @@ func _card_button(code: String, enabled: bool, dim: bool) -> Button:
 	tr.position.y = 0.0 if enabled else 14.0
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if dim and not enabled:
-		tr.modulate = Color(0.45, 0.43, 0.48)
+		tr.modulate = Color(0.62, 0.6, 0.66)
 	b.add_child(tr)
 	b.tooltip_text = CG.full_label(code)
 	b.disabled = not enabled
@@ -765,6 +806,8 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 	var t: Node3D = toons[seat]
 	if t != null and kind != "":
 		t.react(kind)
+	if kind == "ultima":
+		Net.toast("ÚLTIMA CARTA!  %s só tem mais uma" % names[seat])
 	if t != null and text != "":
 		BichoFala.show(self, t, str(looks[seat]), text)
 
@@ -787,6 +830,7 @@ func _process(delta: float) -> void:
 	head_yaw = olhar.yaw
 	head_pitch = olhar.pitch
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
+	_anda_leques(delta)
 	if color_ring.visible:
 		var dir := 1.0 if int(state.get("direction", 1)) == 1 else -1.0
 		color_ring.rotation.y -= delta * 0.6 * dir
@@ -799,7 +843,7 @@ func _process(delta: float) -> void:
 	var rostos := [camera.global_position]
 	for t in toons:
 		if t != null and t.head != null and t != toons[my_seat]:
-			rostos.append(t.head.global_position)
+			rostos.append(t.olhos_mundo())
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t == null:
@@ -812,6 +856,7 @@ func _process(delta: float) -> void:
 		t.mic_level = Settings.mic_level if s == my_seat else voices[s].level
 		if tags[s] != null and s != my_seat and voices[s].talking():
 			tags[s].modulate = Color(0.55, 1, 0.6)
+		Hud.falando(faixa, s, s != my_seat and voices[s].talking())
 
 
 func _toggle_view() -> void:
@@ -879,18 +924,9 @@ func _build_table() -> void:
 	felt.material_override = Moveis.Mat.felt(Color(0.1, 0.13, 0.26))   # feltro azul-escuro
 	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
 	world.add_child(felt)
-	var rail := TorusMesh.new()
-	rail.inner_radius = TABLE_R - 0.04
-	rail.outer_radius = TABLE_R + 0.08
-	rail.rings = 64
-	var rm := MeshInstance3D.new()
-	rm.mesh = rail
-	rm.material_override = _mat(Color(0.2, 0.09, 0.05), 0.4)
-	rm.scale = Vector3(1, 1.4, 1)
-	rm.position = Vector3(0, TABLE_Y, 0)
-	world.add_child(rm)
-	Moveis.leather(rm)
-	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
+	var movel := Moveis.model("jogo_mesa_cartada")   # borda, saia, pés e enfeites: tools/blender_jogos.py
+	if movel != null:
+		world.add_child(movel)
 	# anel em volta do monte: mostra a cor que vale e gira no sentido do jogo
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.4
@@ -983,10 +1019,11 @@ func _build_hud() -> void:
 	sfx.volume_db = -7.0
 	add_child(sfx)
 
+	faixa = Hud.faixa(layer)
 	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _panel_box(0.9))
-	info.position = Vector2(12, 12)
-	layer.add_child(info)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_theme_stylebox_override("panel", _panel_box(0.55))
+	info.position = Vector2(14, 112)
 	var ib := VBoxContainer.new()
 	info.add_child(ib)
 	info_title = _label("", 17)
@@ -994,6 +1031,16 @@ func _build_hud() -> void:
 	ib.add_child(info_title)
 	log_label = _label("", 14)
 	ib.add_child(log_label)
+	vale_box = PanelContainer.new()
+	vale_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vale_box.visible = false
+	var vr := HBoxContainer.new()
+	vr.add_theme_constant_override("separation", 8)
+	vale_box.add_child(vr)
+	sentido = UITheme.figura("arrow-clockwise", 22)
+	vr.add_child(sentido)
+	vale_label = _label("", 18)
+	vr.add_child(vale_label)
 
 	var right := HBoxContainer.new()
 	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -1001,36 +1048,32 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, Q e E, ou o mouse na lateral", _toggle_view)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
+	var info_btn := UITheme.botao_icone("info", "", func(): pass)
+	right.add_child(info_btn)
+	Hud.ao_passar(layer, info_btn, [info], 60)
+	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.04, 0.08, 0.95)
-	sb.border_color = UITheme.GOLD.darkened(0.35)
-	sb.border_width_top = 3
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 10
-	tray.add_theme_stylebox_override("panel", sb)
+	tray.add_theme_stylebox_override("panel", Hud.fundo_bandeja())
 	layer.add_child(tray)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	tray.add_child(col)
-	var top_row := HBoxContainer.new()
-	col.add_child(top_row)
-	score_label = _label("", 15)
-	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	score_label.add_theme_color_override("font_color", UITheme.MUTED)
-	top_row.add_child(score_label)
-	status_label = _label("", 20)
-	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top_row.add_child(status_label)
+	status_label = _label("", 18)
+	status_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var linha := HBoxContainer.new()   # a cor que vale fica aqui embaixo, junto do aviso (em cima tapava quem senta na frente)
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha.add_theme_constant_override("separation", 10)
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_child(vale_box)
+	linha.add_child(status_label)
+	col.add_child(linha)
 	var hand_row := HBoxContainer.new()
 	hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hand_row.add_theme_constant_override("separation", 14)
@@ -1103,47 +1146,17 @@ func _build_hud() -> void:
 				_pending_wild = "")
 		prow.add_child(cb)
 
-	lobby_panel = PanelContainer.new()
-	var lsb := _panel_box(0.95)
-	lsb.border_color = UITheme.GOLD.darkened(0.3)
-	lsb.set_border_width_all(2)
-	lsb.content_margin_left = 30
-	lsb.content_margin_right = 30
-	lsb.content_margin_top = 18
-	lsb.content_margin_bottom = 18
-	lobby_panel.add_theme_stylebox_override("panel", lsb)
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	lobby_panel.position.y -= 60
-	layer.add_child(lobby_panel)
-	var lb := VBoxContainer.new()
-	lb.add_theme_constant_override("separation", 12)
-	lobby_panel.add_child(lb)
-	var lt := _label("Cartada Maluca (2 a 8)", 30)
-	lt.add_theme_font_override("font", UITheme.title_font())
-	lt.add_theme_color_override("font_color", UITheme.GOLD)
-	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_child(lt)
-	lobby_list = _label("", 17)
-	lb.add_child(lobby_list)
-	lobby_buttons = HBoxContainer.new()
-	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	lobby_buttons.add_theme_constant_override("separation", 8)
-	lb.add_child(lobby_buttons)
-	var add := _button("+ Bicho", UITheme.BLUE)
-	add.pressed.connect(func():
-		_add_bot()
-		_after_change())
-	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
-	rem.pressed.connect(func():
-		_remove_bot()
-		_after_change())
-	var start := _button("Começar ▶", UITheme.GREEN)
-	start.custom_minimum_size = Vector2(170, 48)
-	start.pressed.connect(_start_match)
-	for b in [add, rem, start]:
-		lobby_buttons.add_child(b)
+	var sg := Hud.saguao(layer, "Cartada Maluca", "cards", "Jogue uma carta da mesma cor, número ou símbolo. Ficou com 1 carta? Avise ÚLTIMA! ou alguém te pega (+2). O +4 só vale sem carta da cor da mesa: desconfiou, duvide!",
+		[func():
+			_add_bot()
+			_after_change(),
+		func():
+			_remove_bot()
+			_after_change(),
+		_start_match])
+	lobby_panel = sg.painel
+	lobby_list = sg.vagas
+	lobby_buttons = sg.botoes
 
 	banner = _label("", 44)
 	banner.add_theme_font_override("font", UITheme.title_font())

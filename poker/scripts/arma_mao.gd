@@ -1,0 +1,251 @@
+## Arma de pólvora na mão de um boneco: revólver (uma mão) ou escopeta de dois canos (duas mãos).
+## O boneco segura de verdade (toon.agarra), nos olhos de quem joga (cam) ou visto de fora. A escopeta dá dois tiros,
+## abre, cospe os cartuchos e recarrega sozinha.
+extends Node3D
+
+const Sfx := preload("res://scripts/sfx.gd")
+const RECARGA := 1.55
+
+var t: Node3D                     # o boneco que segura
+var tipo := "pistola"
+var cam: Camera3D                 # só na minha arma: nos meus olhos quando "olhos"
+var olhos := false
+var manual := false               # quem chama passo() é a cena (na mesma hora em que a câmera mexe)
+var mira := Vector3.ZERO          # direção no mundo (ZERO = para a frente do boneco)
+var tremida := Vector2.ZERO       # atraso atrás do mouse
+var veloc := 0.0                  # velocidade de quem anda (balanço)
+var modelo: Node3D
+var tiros := 2
+var _pp: GDScript = load("res://scripts/pistola.gd")
+var _saque := 0.0
+var _coice := 0.0
+var _anda := 0.0
+var _t := 0.0
+var _rec := -1.0                  # tempo da recarga (-1 = pronta)
+var _passos := 0                  # sons e cartuchos já soltos nesta recarga
+var _mira_t := 0.0
+var _canos: Node3D
+var _caes: Array = []
+var _cart: Array = []
+var _cart0: Array = []
+
+
+static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3D:
+	var a: Node3D = load("res://scripts/arma_mao.gd").new()
+	a.t = boneco
+	a.tipo = qual
+	a.cam = camera
+	a.manual = camera != null
+	a.process_priority = -9
+	boneco.add_child(a)
+	return a
+
+
+func _ready() -> void:
+	top_level = true
+	t.armado = true
+	modelo = _pp.make(tipo)
+	add_child(modelo)
+	if tipo == "escopeta":
+		_canos = modelo.find_child("Canos", true, false)
+		_caes = [modelo.find_child("CaoE", true, false), modelo.find_child("CaoD", true, false)]
+		_cart = [_canos.get_node("Cart0"), _canos.get_node("Cart1")]
+		_cart0 = [_cart[0].position, _cart[1].position]
+		for c in _caes:
+			c.rotation.x = 0.75
+	passo(0.0)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(t):
+		t.armado = false
+
+
+func boca() -> Vector3:
+	return (modelo.get_node("Boca") as Node3D).global_position
+
+
+func pronta() -> bool:
+	return _rec < 0.0 and (tipo != "escopeta" or tiros > 0)
+
+
+## Um tiro: coice, cão, tambor. para = onde bateu (os outros veem o cano apontar para lá).
+func dispara(para := Vector3.INF) -> void:
+	_coice = 1.0
+	if para != Vector3.INF and not olhos:
+		mira = (para - boca()).normalized()
+		_mira_t = 0.8
+	if tipo != "escopeta":
+		_pp.fire_anim(modelo)
+		return
+	var k := 2 - tiros if tiros > 0 else 1
+	tiros = maxi(0, tiros - 1)
+	_caes[k].rotation.x = 0.0
+	(modelo.get_node("Boca") as Node3D).position.x = [-0.0215, 0.0215][1 - k]
+	if tiros == 0:
+		recarrega(0.32)
+
+
+func recarrega(espera := 0.0) -> void:
+	if tipo != "escopeta" or _rec >= 0.0 or (tiros >= 2 and espera == 0.0):
+		return
+	_rec = 0.0
+	_passos = 0
+	_rec -= 0.0
+	_t0 = espera
+
+
+var _t0 := 0.0
+
+
+func _process(delta: float) -> void:
+	if not manual:
+		passo(delta)
+
+
+func passo(delta: float) -> void:
+	if t == null or not is_instance_valid(t) or modelo == null:
+		return
+	t.armado = true
+	_t += delta
+	_saque = minf(1.0, _saque + delta / 0.45)
+	_coice = move_toward(_coice, 0.0, delta * (3.2 if tipo == "pistola" else 2.3))
+	tremida = tremida.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+	_mira_t -= delta
+	if _mira_t <= 0.0 and not olhos:
+		mira = mira.lerp(Vector3.ZERO, clampf(delta * 5.0, 0.0, 1.0)) if mira.length() > 0.05 else Vector3.ZERO
+	if tipo == "escopeta":
+		_recarregando(delta)
+	var some: bool = t.mole != null or (t.emote != "" and not olhos)
+	visible = not some
+	if some:
+		return
+	var dois := tipo == "escopeta"
+	var sobe := 1.0 - pow(1.0 - _saque, 3.0)
+	var coice := sin(_coice * PI) * 0.4 + _coice * _coice
+	var aberta := _abertura()
+	var x := Transform3D()
+	if olhos and cam != null:
+		_anda += delta * (4.0 + veloc * 2.4)
+		var w := clampf(veloc / 5.0, 0.0, 1.0)
+		var p := Vector3(0.115, -0.185, -0.3) if dois else Vector3(0.15, -0.15, -0.44)
+		p += Vector3(cos(_anda * 0.5) * 0.012, -absf(sin(_anda * 0.5)) * 0.016, 0) * w
+		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.003 - (1.0 - sobe) * 0.3, _coice * (0.12 if dois else 0.09))
+		p += Vector3(-0.03, 0.045, -0.02) * aberta
+		var r := Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35)
+		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (0.8 if dois else 0.85)), p)
+	else:
+		var b := t.global_basis.orthonormalized()
+		var d := (-b.z).lerp(mira, clampf(mira.length(), 0.0, 1.0)).normalized() if mira.length() > 0.05 else -b.z
+		if absf(d.y) > 0.98:
+			d = -b.z
+		b = Basis.looking_at(d, Vector3.UP)
+		var o: Vector3 = t.body.global_transform * (t._shoulder[1] as Vector3)
+		var e: float = t.body.global_basis.get_scale().x
+		var p := Vector3(0.0, -0.01, -0.38)
+		if dois:   # na altura das costelas, com a coronha debaixo do braço
+			p = Vector3(0.045, -0.15, -0.13)
+		p.z += _coice * 0.07
+		p.y -= (1.0 - sobe) * 0.2
+		x = Transform3D(b * Basis(Vector3.RIGHT, coice * (0.35 if dois else 0.6) - (1.0 - sobe) * 0.8 + aberta * 0.25).scaled(Vector3.ONE * e * (0.95 if dois else 1.1)), o + b * p * e)
+	global_transform = x
+	if not dois:   # giro de pistoleiro ao sacar
+		modelo.rotation.x = (1.0 - sobe) * TAU
+	_maos(x)
+
+
+func _maos(x: Transform3D) -> void:
+	var b := x.basis.orthonormalized()
+	if tipo != "escopeta":
+		t.agarra(1, x * Vector3(0.013, -0.052, 0.126), b * Vector3(-0.3, -0.3, -1), b * Vector3(-1, 0, 0.1), "arma")
+		return
+	t.agarra(1, x * Vector3(0.024, -0.024, 0.112), b * Vector3(0, -0.42, -1), b * Vector3(-1, 0, 0), "arma")
+	var c := x * modelo.transform * _canos.transform   # a mão da telha acompanha os canos abrindo
+	var cb := c.basis.orthonormalized()
+	t.agarra(0, c * Vector3(-0.006, -0.03, -0.115), cb * Vector3(0.75, 0.05, -0.7), cb * Vector3(0, 1, 0), "tubo")
+
+
+# ---------------------------------------------------------------- escopeta: abre, cospe, recarrega, fecha
+
+func _abertura() -> float:
+	if _rec < 0.0:
+		return 0.0
+	return smoothstep(0.0, 0.2, _rec) * (1.0 - smoothstep(1.08, 1.2, _rec))
+
+
+func _recarregando(delta: float) -> void:
+	if _rec < 0.0:
+		return
+	if _t0 > 0.0:
+		_t0 -= delta
+		return
+	_rec += delta
+	var a := _abertura()
+	_canos.rotation.x = -0.62 * a
+	(modelo.find_child("Alavanca", true, false) as Node3D).rotation.y = -0.5 * a
+	var em := _canos.global_position
+	if _passos == 0:
+		_passos = 1
+		_som("abre_arma", em, -3.0)
+	if _passos == 1 and _rec > 0.2:
+		_passos = 2
+		for k in 2:
+			_cart[k].visible = false
+			_voa(_cart[k].global_transform)
+	if _passos == 2 and _rec > 0.62:
+		_passos = 3
+		_som("clique", em, -8.0)
+	if _passos >= 3:
+		for k in 2:   # os novos entram escorregando
+			var u := clampf((_rec - 0.62 - k * 0.12) / 0.26, 0.0, 1.0)
+			_cart[k].visible = u > 0.0
+			_cart[k].position = _cart0[k] + Vector3(0, 0.03 * (1.0 - u), 0.09 * (1.0 - u * u))
+	if _passos == 3 and _rec > 1.07:
+		_passos = 4
+		_som("fecha_arma", em, 0.0)
+	if _rec > 1.2:
+		for c in _caes:
+			c.rotation.x = 0.75 * smoothstep(1.2, 1.4, _rec)
+	if _rec >= RECARGA:
+		_rec = -1.0
+		tiros = 2
+		_canos.rotation.x = 0.0
+		for c in _caes:
+			c.rotation.x = 0.75
+
+
+func _som(nome: String, em: Vector3, db: float) -> void:
+	if is_inside_tree():
+		_pp.toca(t.get_parent(), Sfx.get_sound(nome), em, 0.0, db)
+
+
+## Cartucho vazio pula para trás por cima do ombro e quica no chão.
+func _voa(de: Transform3D) -> void:
+	if not is_inside_tree():
+		return
+	var c := _cart[0].duplicate() as Node3D
+	c.visible = true
+	c.top_level = true
+	t.get_parent().add_child(c)
+	c.global_transform = de
+	var b := global_basis.orthonormalized()
+	var v := b.z * randf_range(1.1, 1.6) + Vector3.UP * randf_range(1.5, 2.1) + b.x * randf_range(0.1, 0.8)
+	var gira := Vector3(randf_range(-14, -8), randf_range(-3, 3), 0)
+	var chao: float = t.global_position.y + 0.015
+	var est := {"p": de.origin, "v": v, "q": 0}
+	var tw := c.create_tween()
+	tw.tween_method(func(_u: float):
+		var dt := minf(c.get_process_delta_time(), 0.05)
+		est.v.y -= 9.0 * dt
+		est.p += est.v * dt
+		if est.p.y < chao and est.v.y < 0.0:
+			est.p.y = chao
+			est.v = Vector3(est.v.x * 0.5, -est.v.y * 0.38, est.v.z * 0.5)
+			est.q += 1
+			if est.q == 1:
+				_pp.toca(c.get_parent(), Sfx.get_sound("cartucho"), est.p, 0.0, -6.0)
+		var g: Vector3 = gira * (0.35 if est.q > 0 else 1.0) * (0.0 if est.q > 3 else 1.0)
+		c.global_position = est.p
+		c.rotate_object_local(Vector3.RIGHT, g.x * dt), 0.0, 1.0, 2.2)
+	tw.tween_property(c, "scale", Vector3.ONE * 0.001, 0.3)
+	tw.tween_callback(c.queue_free)

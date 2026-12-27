@@ -53,9 +53,9 @@ func _process(delta: float) -> void:
 		var foco := get_viewport().gui_get_focus_owner()
 		if not (foco is LineEdit or foco is TextEdit):
 			var setas := not foco is Range
-			if Input.is_key_pressed(KEY_Q) or (setas and Input.is_key_pressed(KEY_LEFT)):
+			if setas and Input.is_key_pressed(KEY_LEFT):   # Q e a roda de gestos ficaram com o gestos_mesa.gd
 				giro += 1.0
-			if Input.is_key_pressed(KEY_E) or (setas and Input.is_key_pressed(KEY_RIGHT)):
+			if setas and Input.is_key_pressed(KEY_RIGHT):
 				giro -= 1.0
 		# mouse encostado na lateral, longe dos cantos (onde ficam os botões)
 		var tela := get_viewport().get_visible_rect().size
@@ -87,6 +87,12 @@ static func vira(t: Node3D, cadeira: Node3D, alvo: Vector3, rostos: Array, delta
 		var r: Vector3 = rostos[int(t.get_meta("espia_quem", 0)) % rostos.size()]
 		if r.distance_to(t.head.global_position) > 0.4:
 			alvo = r
-	var l: Vector3 = cadeira.to_local(alvo) - cadeira.to_local(t.head.global_position)
+	else:   # o lance é de alguém: olha no olho dele, não para a cadeira
+		for r: Vector3 in rostos:
+			if r.distance_to(alvo) < 0.6 and r.distance_to(t.head.global_position) > 0.4:
+				alvo = r
+				break
+	t.olhar_para(alvo)
+	var l: Vector3 = cadeira.to_local(alvo) - cadeira.to_local(t.head.global_position + Vector3(0, 0.24, 0))
 	t.head.rotation.y = lerp_angle(t.head.rotation.y, clampf(atan2(-l.x, -l.z), -1.3, 1.3), minf(1.0, delta * vel))
 	t.head.rotation.x = lerp_angle(t.head.rotation.x, clampf(atan2(l.y, Vector2(l.x, l.z).length()), -0.8, 0.4), minf(1.0, delta * vel))

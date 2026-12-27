@@ -82,7 +82,7 @@ static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	l.render_priority = 5
 	toon.set_meta("balao", l)
 	host.add_child(l)   # (filho do boneco não aparece: o boneco esconde o que não é dele)
-	l.global_position = toon.global_position + Vector3(0, 1.0, 0)   # nas mesas a câmera corta acima da cabeça
+	l.global_position = toon.global_transform * Vector3(0, 0.5, -0.4)   # na frente do peito: não tapa o rosto de ninguém
 	l.scale = Vector3.ONE * 0.3
 	var tw := l.create_tween()
 	tw.tween_property(l, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -76,7 +76,6 @@ var _stuck := 0.0
 var _talk_t := 0.0               # próxima fala na conversa
 var talking := false
 var _greet_cd := 0.0
-var _rag: RigidBody3D
 var _tag: Label3D
 var _shape: CollisionShape3D
 var seat: Dictionary = {}        # assento escolhido (intenção sentar)
@@ -91,6 +90,10 @@ var net_talk := false
 var salao: Node3D                # o lobby.gd (gole, brindes)
 var give_hand := 0.0             # segundos com a mão levantada (toca aqui)
 var _sip_t := 0.0
+var prog := {}                   # programa da casa que está fazendo (casa.gd)
+var _usando := ""                # torneira ou fogão que este bicho ligou
+var _rota: Array = []            # quinas do caminho até o alvo
+var _rota_de := Vector3.INF
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -186,6 +189,7 @@ func _choose_intent() -> void:
 	if puppet:   # no PC do amigo quem decide é o host (antes ele "reservava" cadeiras para sempre)
 		return
 	_leave_seat()
+	_larga_programa()
 	mug(false)
 	_arrived = false
 	_stuck = 0.0
@@ -212,6 +216,12 @@ func _choose_intent() -> void:
 		_sip_t = randf_range(1.5, 3.0)
 	elif r < 0.57 and _start_chat():
 		return
+	elif r < 0.8 and pois.has("casa") and _programa():
+		return
+	elif r < 0.88 and pois.has("casa"):   # vai ver outra sala
+		intent = "passear"
+		target = pois.casa.lugar(pois.casa.SALAS.keys().pick_random())
+		_stay = randf_range(3.0, 9.0)
 	else:
 		intent = "passear"
 		target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
@@ -222,7 +232,7 @@ func _choose_intent() -> void:
 func _pick_seat() -> bool:
 	var free: Array = []
 	for s in pois.get("seats", []):
-		if s.who == null and not pois.taken.call(s) and (s.out as Vector3).distance_to(global_position) < 9.0:
+		if s.who == null and not s.has("piano") and not pois.taken.call(s) and (s.out as Vector3).distance_to(global_position) < 9.0:
 			free.append(s)
 	if free.is_empty():
 		return false
@@ -235,11 +245,99 @@ func _pick_seat() -> bool:
 	return true
 
 
+## Alguém chamou para uma mesa: vai até a cadeira e senta.
+func vai_sentar(s: Dictionary, secs: float) -> void:
+	_larga_tudo("sentar", secs)
+	seat = s
+	s.who = self
+	target = s.out
+
+
+## Alguém chamou para fazer uma coisa (tiro ao alvo): larga o que fazia e vai.
+func vai_programa(p: Dictionary, secs: float) -> void:
+	_larga_tudo("casa", secs)
+	prog = p
+	prog["quem"] = self
+	target = p.alvo
+	face_to = p.olha
+
+
+func _larga_tudo(novo: String, secs: float) -> void:
+	_leave_seat()
+	_larga_programa()
+	mug(false)
+	partner = null
+	talking = false
+	intent = novo
+	_arrived = false
+	_stuck = 0.0
+	face_to = Vector3.INF
+	_stay = secs
+
+
+## Coisas da casa: ler, cozinhar, tomar banho, ver o fogo... (uma pessoa por vez em cada lugar)
+func _programa() -> bool:
+	var livres: Array = []
+	for g in pois.casa.programas:
+		if not is_instance_valid(g.get("quem")) or g.quem == self:
+			livres.append(g)
+	if livres.is_empty():
+		return false
+	prog = livres.pick_random()
+	prog["quem"] = self
+	intent = "casa"
+	target = prog.alvo
+	face_to = prog.olha
+	_stay = randf_range(7.0, 16.0)
+	return true
+
+
+func _larga_programa() -> void:
+	if prog.is_empty():
+		return
+	if _usando != "" and salao != null:   # fecha a torneira ao sair
+		salao.casa.muda(_usando, 0)
+	_usando = ""
+	if prog.tipo == "piano" and salao != null:
+		salao.instr.bicho_para()
+	prog["quem"] = null
+	prog = {}
+
+
+## Chegou: usa a coisa.
+func _usa_programa() -> void:
+	var t: String = prog.tipo
+	if t in ["pia0", "pia1", "chuveiro", "fogao"]:
+		if int(salao.casa.estado.get(t, 0)) == 0:
+			_usando = t
+			salao.casa.muda(t, 1)
+	elif t in ["descarga", "geladeira"]:
+		salao.casa.muda(t, 1)
+		_stay = minf(_stay, 4.0)
+	elif t == "piano":   # senta e toca uma música inteira
+		_stay = 0.5
+		for s in pois.get("seats", []):
+			if s.has("piano") and s.who == null and not pois.taken.call(s):
+				seat = s
+				s.who = self
+				_shape.disabled = true
+				global_position = s.pos
+				toon.rotation.y = s.yaw
+				toon.sitting = true
+				_stay = salao.instr.bicho_toca(self)
+	elif t in ["fogo", "livro", "roupa"]:
+		toon.play_emote("pensar")
+
+
 func _sit_down() -> void:
 	_shape.disabled = true
 	global_position = seat.pos
 	toon.rotation.y = seat.yaw
-	toon.sitting = true
+	toon.sitting = not seat.has("deita")
+	if seat.has("deita"):
+		toon.play_emote("dormir")
+		_stay = randf_range(18.0, 40.0)
+		return
 	if randf() < 0.35:
 		say(_papo(SEAT_LINES + Falas.CADEIRA), 2.0)
 
@@ -247,7 +345,9 @@ func _sit_down() -> void:
 func _leave_seat() -> void:
 	if seat.is_empty():
 		return
-	if toon.sitting:
+	if toon.sitting or toon.emote == "dormir":
+		if toon.emote == "dormir":
+			toon.stop_emote()
 		toon.sitting = false
 		global_position = seat.out
 		_shape.disabled = false
@@ -281,6 +381,7 @@ func join_chat(other: Node3D, spot: Vector3, mid: Vector3, stay: float) -> void:
 	partner = other
 	target = spot
 	face_to = mid
+	_larga_programa()
 	_stay = stay
 	_arrived = false
 	_stuck = 0.0
@@ -304,13 +405,15 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var look_at_pos := Vector3.INF
 	if intent == "conversa" and is_instance_valid(partner) and _arrived:
-		look_at_pos = partner.toon.head.global_position
-	if cam != null and cam.global_position.distance_to(global_position) < 4.5:
-		look_at_pos = cam.global_position
+		look_at_pos = partner.toon.olhos_mundo()
+	var voce: Vector3 = toon.rosto_jogador(self) if cam != null else Vector3.INF   # seu rosto (3ª pessoa: o do boneco, não a câmera)
+	if voce != Vector3.INF and voce.distance_to(global_position) < 4.5:
+		look_at_pos = voce
 	var yaw := 0.0
 	var pitch := 0.0
 	if look_at_pos != Vector3.INF:
-		var local := toon.to_local(look_at_pos) - toon.to_local(toon.head.global_position)
+		toon.olhar_para(look_at_pos)
+		var local := toon.to_local(look_at_pos) - toon.to_local(toon.head.global_position + Vector3(0, 0.24, 0))
 		yaw = clampf(atan2(-local.x, -local.z), -1.2, 1.2)
 		pitch = clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.5, 0.5)
 	toon.head.rotation.y = lerp_angle(toon.head.rotation.y, yaw, delta * 5.0)
@@ -323,7 +426,8 @@ func _physics_process(delta: float) -> void:
 		return
 	give_hand -= delta
 	if give_hand <= 0.0:   # mão da caneca na frente do peito; sem caneca, solta
-		toon.hold[1] = toon.global_transform * Vector3(0.17, 0.52, -0.27) if toon.carry != null else null
+		if salao == null or not salao.cel.ocupa(-1 - salao.npcs.find(self)):
+			toon.hold[1] = toon.global_transform * Vector3(0.17, 0.52, -0.27) if toon.carry != null else null
 	if not puppet:
 		toon.bebado = maxf(0.0, toon.bebado - delta * 0.006)
 	if puppet:
@@ -332,7 +436,7 @@ func _physics_process(delta: float) -> void:
 		toon.walk_speed = net_walk
 		if net_emote != toon.emote and net_emote != "":
 			toon.play_emote(net_emote)
-		elif net_emote == "" and toon.emote in Toon.DANCES:
+		elif net_emote == "" and (toon.emote in Toon.DANCES or toon.emote == "dormir"):
 			toon.stop_emote()
 		if net_talk and not talking:
 			if randf() < 0.5:
@@ -350,7 +454,18 @@ func _physics_process(delta: float) -> void:
 			_arrived = true
 			if intent == "sentar":
 				_sit_down()
+			elif intent == "casa" and not prog.is_empty():
+				_usa_programa()
 		else:
+			if pois.has("casa"):   # segue as quinas do caminho (passa pelas portas, desvia das mesas)
+				if _rota_de != target:
+					_rota_de = target
+					_rota = pois.casa.rota(global_position, target)
+				while _rota.size() > 1 and Vector2(_rota[0].x - global_position.x, _rota[0].z - global_position.z).length() < 0.22:
+					_rota.pop_front()
+				if not _rota.is_empty():
+					to = _rota[0] - global_position
+					to.y = 0
 			var dir := to.normalized().rotated(Vector3.UP, sin(Time.get_ticks_msec() / 600.0 + position.x) * 0.8 * toon.bebado)
 			var pace: float = SPEED * (1.0 - 0.45 * toon.bebado)
 			velocity = dir * pace
@@ -371,7 +486,7 @@ func _physics_process(delta: float) -> void:
 			if f.length() > 0.05:
 				toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-f.x, -f.z), delta * 4.0)
 		_do_intent(delta)
-	if toon.sitting:   # sentado: fica parado no assento (sem física)
+	if toon.sitting or toon.emote == "dormir":   # sentado: fica parado no assento (sem física)
 		return
 	velocity.y = -2.0
 	move_and_slide()
@@ -421,7 +536,7 @@ func _do_intent(delta: float) -> void:
 		"acenar":
 			pass
 		_:
-			if randf() < 0.002:
+			if randf() < 0.002 and not toon.sitting:
 				toon.play_emote(["acenar", Toon.DANCES.pick_random(), "rir", "pensar", "palmas"].pick_random())
 	if _stay <= 0.0:
 		_end_intent()
@@ -429,6 +544,8 @@ func _do_intent(delta: float) -> void:
 
 ## Jogador chegou perto: para, vira e acena (de vez em quando, não toda hora).
 func _check_greet() -> void:
+	if not prog.is_empty() and prog.tipo == "piano":
+		return
 	if _greet_cd > 0.0 or intent == "conversa" or intent == "acenar":
 		return
 	var cam := get_viewport().get_camera_3d()
@@ -436,6 +553,8 @@ func _check_greet() -> void:
 		return
 	var d := cam.global_position - global_position
 	d.y = 0
+	if toon.emote == "dormir":
+		return
 	if d.length() < 2.6 and toon.sitting:   # sentado: acena de onde está
 		_greet_cd = randf_range(25.0, 45.0)
 		toon.play_emote("acenar")
@@ -450,67 +569,35 @@ func _check_greet() -> void:
 		toon.play_emote("acenar")
 
 
-## Levou uma pancada: ragdoll na direção do golpe.
-func knock(impulse: Vector3) -> void:
+## Levou uma pancada: corpo mole na direção do golpe, a partir do ponto que ele pegou.
+func knock(impulse: Vector3, onde := Vector3.INF) -> void:
 	if down:
 		return
 	if intent == "conversa":
 		_end_intent()
 	_leave_seat()
+	_larga_programa()
 	mug(false)
-	if intent == "sentar":
+	if intent in ["sentar", "casa"]:
 		intent = "passear"
 	down = true
 	_tag.visible = false
 	_shape.disabled = true
-	_rag = RigidBody3D.new()
-	_rag.mass = 3.0
-	var cs := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.32
-	cap.height = 1.5
-	cs.shape = cap
-	cs.position = Vector3(0, 0.75, 0)
-	_rag.add_child(cs)
-	get_parent().add_child(_rag)
-	_rag.global_transform = global_transform
-	toon.reparent(_rag)
-	_rag.apply_central_impulse(impulse + Vector3(0, 2.5, 0))
-	_rag.apply_torque_impulse(Vector3(impulse.z, randf_range(-1, 1), -impulse.x) * 0.6)
-	toon.react("shock")
-	_flail()
-	get_tree().create_timer(3.2).timeout.connect(_get_up)
+	var fora: Array[RID] = [get_rid()]
+	get_parent().cai_mole(toon, impulse, onde, fora, global_position.y)
+	Net.after(self, 3.0, _get_up)
 
 
-## Se debate no chão: cabeça e corpo tremendo.
-func _flail() -> void:
-	var tw := create_tween().set_trans(Tween.TRANS_SINE)
-	for k in 14:
-		tw.tween_property(toon.head_fx, "rotation:z", 0.5 if k % 2 == 0 else -0.5, 0.09)
-		tw.parallel().tween_property(toon.body, "scale", Vector3(1.1, 0.9, 1.1) if k % 2 == 0 else Vector3(0.92, 1.08, 0.92), 0.09)
-	tw.tween_property(toon.head_fx, "rotation:z", 0.0, 0.2)
-	tw.parallel().tween_property(toon.body, "scale", Vector3.ONE, 0.2)
-
-
-## Levanta devagar e volta a andar.
+## Levanta devagar de onde parou e volta a andar.
 func _get_up() -> void:
-	if _rag == null:
+	if not down or toon.mole == null:
 		return
-	_rag.freeze = true
-	var spot := _rag.global_position
-	spot.y = 0.05
-	var flat_yaw := _rag.global_rotation.y
-	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_rag, "global_position", spot, 0.6)
-	tw.tween_property(_rag, "global_rotation", Vector3(0, flat_yaw, 0), 1.6)   # bem devagar
-	tw.tween_callback(func():
-		global_position = spot
-		toon.reparent(self)
-		toon.position = Vector3.ZERO
-		toon.rotation = Vector3(0, flat_yaw, 0)
-		_rag.queue_free()
-		_rag = null
-		net_pos = spot
+	var fora: Array[RID] = [get_rid()]
+	var spot: Vector3 = get_parent().lugar_livre(toon.onde_caiu(), global_position, fora)
+	global_position = spot
+	net_pos = spot
+	toon.levanta()
+	Net.after(self, 1.0, func():
 		_shape.disabled = false
 		_tag.visible = true
 		down = false

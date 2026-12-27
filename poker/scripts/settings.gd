@@ -8,6 +8,16 @@ const VoiceCodec := preload("res://scripts/voice_codec.gd")
 signal changed
 
 const PATH := "user://settings.cfg"
+const GUIAS_SINUCA := ["Completas", "Só a direção", "Sem guias"]
+const JUKEBOX_FONTES := ["Minhas músicas (pasta \"musicas\")", "Músicas do jogo"]
+var cor_celular := "d93542"
+var recordes := {}          # joguinhos do celular
+var instr_reverb := 0.3    # eco dos instrumentos (0 a 1)
+var instr_delay := 0.0
+var jukebox_fonte := 0     # 0 = as da pasta da pessoa, se tiver alguma
+var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
+var ouvido: Node            # reconhecedor de voz (scripts/ouvido.gd)
+var sinuca_guias := 0      # linhas de mira da sinuca; na mesa vale a escolha de quem criou (igual para todos)
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 const WINDOW_MODES := ["Janela", "Tela cheia (janela sem borda)", "Tela cheia exclusiva"]
 const CARD_SKINS := ["Clássico", "4 cores", "Preto neon"]
@@ -37,7 +47,7 @@ var input_device := "Default"    # microfone
 var mic_gain := 1.0              # 1 = normal; até 3 = 300%
 var mic_mouth := true      # a boca do seu boneco mexe com o microfone
 const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
-const VOICE_MODES := ["Resmungo (sons)", "Falada (voz do computador)", "Bichês (língua de bicho)", "Falada esquisita (aguda/grave)"]
+const VOICE_MODES := ["Resmungo (sons)", "Voz do personagem", "Bichês (língua de bicho)", "Voz do personagem, exagerada"]
 var hat := ""               # chapéu escolhido (Roupas.CHAPEUS)
 var visual := {}           # resto do guarda-roupa: {rosto, pescoco, costas, roupa, estampa, camisa, calca, sapato}
 var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos (só muda na sua tela)
@@ -124,17 +134,22 @@ var mic_peak := 0.0        # volume bruto do microfone (medidor)
 var talking := false       # está mandando voz agora
 var voice_loopback := false  # teste: ouvir a própria voz (não fica salvo)
 var voice_sent := 0           # pedaços de voz enviados (diagnóstico)
-var _loop_player: AudioStreamPlayer
+var _eco: Node              # ouvir a própria voz (teste nas Opções)
 var _fake_voice := false     # teste interno: manda um tom no lugar do microfone
 var _fake_t := 0.0
 var player_volumes := {}   # nome do jogador → volume dele para VOCÊ (0..2); é só no seu PC
 var player_muted := {}     # nome → true se você silenciou
 var _voice_acc := PackedFloat32Array()
-var _dec_phase := 0.0
-var _dec_sum := 0.0
-var _dec_n := 0
-const PRE_ROLL := 1440     # 0,12 s a 12 kHz
+var _dec_phase := 1.0
+var _h0 := 0.0             # as 4 últimas amostras do microfone (para mudar a taxa com curva suave)
+var _h1 := 0.0
+var _h2 := 0.0
+var _h3 := 0.0
+var _chiado := 0.004
+var _voz_agora := false
+const PRE_ROLL := 2880     # 0,12 s a 24 kHz
 var _talk_hold := 0.0
+var _falava := false
 var mic_level := 0.0       # 0..1, volume atual do microfone (lido a cada quadro)
 var _mic_capture: AudioEffectCapture
 var _mic_player: AudioStreamPlayer
@@ -153,6 +168,43 @@ func look_key() -> String:
 
 
 func load_face() -> Image:
+	if _meu_rosto == null:
+		_meu_rosto = _le_rosto()
+	return _meu_rosto.duplicate()
+
+
+var _meu_rosto: Image
+static var _rosto_padrao: Image
+var _rostos := {}          # material pronto de cada rosto (redesenhar a cada aposta travava o jogo)
+
+
+## Material do rosto: null = o meu; bytes PNG = o de um amigo; bytes vazios = o rosto padrão.
+func rosto_mat(png: Variant) -> StandardMaterial3D:
+	var chave: Variant = "eu" if png == null else hash(png)
+	if _rostos.has(chave):
+		return _rostos[chave]
+	var img: Image = null
+	if png == null:
+		img = load_face()
+	elif not (png as PackedByteArray).is_empty():
+		img = Image.new()
+		if img.load_png_from_buffer(png) != OK:
+			img = null
+	if img == null:
+		img = default_face()
+	img.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.roughness = 1.0
+	if _rostos.size() > 40:
+		_rostos.clear()
+	_rostos[chave] = m
+	return m
+
+
+func _le_rosto() -> Image:
 	if FileAccess.file_exists(FACE_PATH):
 		var img := Image.load_from_file(FACE_PATH)
 		if img != null:
@@ -161,6 +213,8 @@ func load_face() -> Image:
 
 
 func save_face(img: Image) -> void:
+	_meu_rosto = img.duplicate()
+	_rostos.erase("eu")
 	if teste():
 		return
 	img.save_png(FACE_PATH)
@@ -169,6 +223,12 @@ func save_face(img: Image) -> void:
 
 ## Rosto padrão: dois olhos e um sorriso.
 static func default_face() -> Image:
+	if _rosto_padrao == null:
+		_rosto_padrao = _desenha_padrao()
+	return _rosto_padrao.duplicate()
+
+
+static func _desenha_padrao() -> Image:
 	var img := Image.create(FACE_SIZE, FACE_SIZE, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var ink := Color(0.1, 0.1, 0.1)
@@ -204,6 +264,9 @@ func _ready() -> void:
 			ch.set_voice_depth_ms(v, 6.0)
 		AudioServer.add_bus_effect(bi, ch)
 	load_settings()
+	preload("res://scripts/sfx.gd").aquece()
+	ouvido = preload("res://scripts/ouvido.gd").new()
+	add_child(ouvido)
 	_fake_voice = "--fake-voice" in OS.get_cmdline_user_args()
 	_setup_mic()
 	var th: Theme = preload("res://scripts/ui/ui_theme.gd").build()
@@ -252,6 +315,14 @@ func load_settings() -> void:
 	visual = cfg.get_value("player", "visual", visual)
 	bonecos_classicos = bool(cfg.get_value("player", "bonecos_classicos", bonecos_classicos))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
+	bichos_ouvem = bool(cfg.get_value("audio", "bichos_ouvem", bichos_ouvem))
+	cor_celular = str(cfg.get_value("game", "cor_celular", cor_celular))
+	var rec: Variant = cfg.get_value("game", "recordes", {})
+	recordes = rec if rec is Dictionary else {}
+	instr_reverb = clampf(float(cfg.get_value("audio", "instr_reverb", instr_reverb)), 0.0, 1.0)
+	instr_delay = clampf(float(cfg.get_value("audio", "instr_delay", instr_delay)), 0.0, 1.0)
+	jukebox_fonte = clampi(int(cfg.get_value("audio", "jukebox_fonte", jukebox_fonte)), 0, 1)
+	sinuca_guias = clampi(int(cfg.get_value("game", "sinuca_guias", sinuca_guias)), 0, GUIAS_SINUCA.size() - 1)
 	wins = cfg.get_value("club", "wins", wins)
 	trophies = cfg.get_value("club", "trophies", trophies)
 	output_device = cfg.get_value("audio", "output_device", output_device)
@@ -296,6 +367,13 @@ func save_settings() -> void:
 	cfg.set_value("player", "visual", visual)
 	cfg.set_value("player", "bonecos_classicos", bonecos_classicos)
 	cfg.set_value("game", "felt_color", felt_color)
+	cfg.set_value("game", "sinuca_guias", sinuca_guias)
+	cfg.set_value("audio", "jukebox_fonte", jukebox_fonte)
+	cfg.set_value("game", "cor_celular", cor_celular)
+	cfg.set_value("game", "recordes", recordes)
+	cfg.set_value("audio", "instr_reverb", instr_reverb)
+	cfg.set_value("audio", "instr_delay", instr_delay)
+	cfg.set_value("audio", "bichos_ouvem", bichos_ouvem)
 	cfg.set_value("club", "wins", wins)
 	cfg.set_value("club", "trophies", trophies)
 	cfg.set_value("audio", "output_device", output_device)
@@ -393,7 +471,29 @@ func _setup_mic() -> void:
 		idx = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(idx, "Mic")
 	AudioServer.set_bus_volume_db(idx, -80.0)
+	# limpeza do som, feita pelo próprio Godot antes de comprimir: tira o ronco (ventilador, mesa), aproxima quem fala
+	# baixo de quem fala alto, corta o que os 24 kHz não aguentam e nunca deixa estourar
+	var grave := AudioEffectHighPassFilter.new()
+	grave.cutoff_hz = 85.0
+	grave.db = AudioEffectFilter.FILTER_12DB
+	AudioServer.add_bus_effect(idx, grave)
+	var nivela := AudioEffectCompressor.new()
+	nivela.threshold = -26.0
+	nivela.ratio = 3.2
+	nivela.attack_us = 3000.0
+	nivela.release_ms = 220.0
+	nivela.gain = 9.0
+	AudioServer.add_bus_effect(idx, nivela)
+	for _i in 2:
+		var agudo := AudioEffectLowPassFilter.new()
+		agudo.cutoff_hz = 10800.0
+		agudo.db = AudioEffectFilter.FILTER_12DB
+		AudioServer.add_bus_effect(idx, agudo)
+	var teto := AudioEffectHardLimiter.new()
+	teto.ceiling_db = -1.0
+	AudioServer.add_bus_effect(idx, teto)
 	_mic_capture = AudioEffectCapture.new()
+	_mic_capture.buffer_length = 0.5   # uma travadinha do jogo não perde pedaço da fala
 	AudioServer.add_bus_effect(idx, _mic_capture)
 	_set_mic_on(mic_mouth or voice_chat)
 
@@ -438,62 +538,78 @@ func _process(delta: float) -> void:
 		return
 	var buf := _mic_capture.get_buffer(frames)
 	var peak := 0.0
+	var soma := 0.0
 	for v in buf:
-		peak = max(peak, abs(v.x), abs(v.y))
-	# ignora chiado baixo; fala normal enche a boca
+		var m := absf(v.x) if absf(v.x) > absf(v.y) else absf(v.y)
+		if m > peak:
+			peak = m
+		soma += m * m
 	mic_peak = peak * mic_gain
-	var target: float = clamp((peak * mic_gain - 0.012) * 6.0, 0.0, 1.0)
-	mic_level = lerp(mic_level, target, 0.5 if target > mic_level else 0.2) if mic_mouth or voice_chat else 0.0
+	var rms := sqrt(soma / buf.size()) * mic_gain
+	# chiado da sala: desce rápido, sobe devagar. Só é voz o que passa bem dele
+	_chiado = lerpf(_chiado, rms, clampf(delta * (4.0 if rms < _chiado else 0.12), 0.0, 1.0))
+	_chiado = clampf(_chiado, 0.0008, 0.03)
+	_voz_agora = rms > maxf(_chiado * 2.6, 0.006)
+	var target := volume_da_voz(rms) if _voz_agora else 0.0
+	mic_level = lerpf(mic_level, target, 0.6 if target > mic_level else 0.3) if mic_mouth or voice_chat else 0.0
 	_collect_voice(buf, delta)
+
+
+## Volume (0..1) para a boca: sussurro mal abre, grito escancara.
+static func volume_da_voz(rms: float) -> float:
+	return clampf((linear_to_db(maxf(rms, 0.0001)) + 42.0) / 34.0, 0.0, 1.0)
 
 
 ## Voz: só envia enquanto você fala (e um pouquinho depois, para não cortar o fim das palavras).
 func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 	if not voice_chat:
 		return
-	if mic_level > 0.02:
-		_talk_hold = 0.5
+	if _voz_agora:
+		_talk_hold = 0.45
 	else:
 		_talk_hold -= delta
 	talking = _talk_hold > 0.0
-	# mistura os 2 lados (mono), aplica o ganho e reduz para 12 kHz
-	var step: float = AudioServer.get_mix_rate() / VoiceCodec.RATE
+	# mistura os 2 lados (mono), aplica o ganho e passa da taxa do som para 24 kHz (curva cúbica, sem chiado metálico)
+	var passo: float = AudioServer.get_mix_rate() / VoiceCodec.RATE
 	for v in buf:
-		_dec_phase += 1.0
-		_dec_sum += (v.x + v.y) * 0.5
-		_dec_n += 1
-		if _dec_phase >= step:   # média das amostras (pular amostras dava um chiado metálico)
-			_dec_phase -= step
-			_voice_acc.append(clamp(_dec_sum / _dec_n * mic_gain, -1.0, 1.0))
-			_dec_sum = 0.0
-			_dec_n = 0
+		_h0 = _h1
+		_h1 = _h2
+		_h2 = _h3
+		_h3 = (v.x + v.y) * 0.5
+		_dec_phase -= 1.0
+		while _dec_phase <= 0.0:
+			var t := 1.0 + _dec_phase
+			_dec_phase += passo
+			var a := (_h3 - _h2 - _h0 + _h1)
+			_voice_acc.append(clampf((a * t * t * t + (_h0 - _h1 - a) * t * t + (_h2 - _h0) * t + _h1) * mic_gain, -1.0, 1.0))
 	if not talking:   # calado: guarda só os últimos 0,12 s, para não cortar o começo da próxima palavra
+		if _falava:
+			_falava = false
+			if bichos_ouvem:
+				ouvido.acabou(VoiceCodec.RATE)
 		if _voice_acc.size() > PRE_ROLL:
 			_voice_acc = _voice_acc.slice(-PRE_ROLL)
 		return
-	while _voice_acc.size() >= 480:
-		_send_chunk(VoiceCodec.encode(_voice_acc.slice(0, 480)))
-		_voice_acc = _voice_acc.slice(480)
+	if not _falava:   # começou agora: entra suave
+		for i in mini(240, _voice_acc.size()):
+			_voice_acc[i] *= i / 240.0
+	_falava = true
+	while _voice_acc.size() >= VoiceCodec.ENTRADA:
+		if bichos_ouvem:
+			ouvido.junta(_voice_acc.slice(VoiceCodec.AQUECE, VoiceCodec.AQUECE + VoiceCodec.PEDACO))
+		_send_chunk(VoiceCodec.encode(_voice_acc.slice(0, VoiceCodec.ENTRADA), voice_sent))
+		_voice_acc = _voice_acc.slice(VoiceCodec.PEDACO)
 
 
 func _send_chunk(data: PackedByteArray) -> void:
 	voice_sent += 1
 	voice_chunk.emit(data)
 	if voice_loopback:
-		if _loop_player == null:
-			_loop_player = AudioStreamPlayer.new()
-			var gen := AudioStreamGenerator.new()
-			gen.mix_rate = VoiceCodec.RATE
-			gen.buffer_length = 0.5
-			_loop_player.stream = gen
-			_loop_player.bus = "Voice"
-			add_child(_loop_player)
-		if not _loop_player.playing:
-			_loop_player.play()
-		var pb := _loop_player.get_stream_playback() as AudioStreamGeneratorPlayback
-		if pb != null:
-			for s in VoiceCodec.decode(data):
-				pb.push_frame(Vector2(s, s))
+		if _eco == null:
+			_eco = preload("res://scripts/voice_out.gd").new()
+			_eco.plano = true
+			add_child(_eco)
+		_eco.push(data, 1.0)
 
 
 ## Teste interno ("-- --fake-voice"): um tom de 440 Hz no lugar do microfone, 40 ms por vez.
@@ -504,13 +620,11 @@ func _fake_voice_tick(delta: float) -> void:
 	while now - _fake_t >= 0.04:
 		_fake_t += 0.04
 		var buf := PackedFloat32Array()
-		buf.resize(480)
-		for i in 480:
-			buf[i] = 0.3 * sin(TAU * 440.0 * (voice_sent * 480 + i) / VoiceCodec.RATE)
+		buf.resize(VoiceCodec.ENTRADA)
+		for i in VoiceCodec.ENTRADA:
+			buf[i] = 0.3 * sin(TAU * 440.0 * (voice_sent * VoiceCodec.PEDACO + i) / VoiceCodec.RATE)
 		talking = true
-		var enc := VoiceCodec.encode(buf)
-		enc.encode_u32(0, voice_sent)   # número do pedaço (para medir perda)
-		_send_chunk(enc)
+		_send_chunk(VoiceCodec.encode(buf, voice_sent))
 
 
 func player_volume(name: String) -> float:

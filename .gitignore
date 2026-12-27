@@ -26,3 +26,6 @@ __pycache__/
 
 /vozes/
 /poker/assets/vozes/
+
+# reconhecimento de voz (Vosk + modelo, 46 MB): montar de novo com ferramentas/ouvir/montar.py
+/poker/assets/ouvir/ouvir.zip

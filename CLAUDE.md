@@ -17,9 +17,11 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - Testes: `Godot_v4.8-stable_win64_console.exe --headless --path poker -s res://tests/run_tests.gd` — rodar após mexer na lógica. Outros: run_table_tests, run_bot_tests, run_domino_tests, run_blackjack_tests, run_roulette_tests, run_cartada_tests, run_sinuca_tests, run_rede_tests. Atualizador: ligar `python ferramentas/servidor_download_teste.py` e rodar run_updater_tests. Cenas de verdade: `--headless --path poker res://tests/partida.tscn -- cartada|blackjack|roulette|sinuca`, `bichos_mesa.tscn -- main|domino`, `online.tscn -- host|Ana|Beto` (3 cópias juntas).
 - Corpo e visual: cenas headless `clip_teste.tscn` (`-- so`), `treme_teste.tscn`, `visual_teste.tscn` (cor e desenho da camisa).
 - Falas novas: escrever em `falas.gd`/`characters.gd`, gerar a lista (`tests/lista_falas.tscn -- <abs>/vozes/falas.json`) e gravar com `vozes/kokoro/venv/Scripts/python.exe ferramentas/gravar_falas.py vozes/falas.json <bichos>`.
-- Corpos: `tools/blender_chibi.py` (Blender headless). Ícone do jogo: `tools/gerar_icone.py`.
-- Fotos de bonecos: tests/corpo_shot, pose_shot, danca_shot (`.tscn -- <png>`). Corpo dos bonecos: simples, tipo avatar.
-- Publicar versão: aumentar `config/version` em `poker/project.godot` (o atualizador compara com a tag), exportar `PorCaria.exe` e anexar também a cópia `PokerDosAmigos.exe` (versões antigas procuram esse nome) + `SHA256SUMS.txt` com os dois.
+- Corpos: `tools/blender_chibi.py` (Blender headless; `-- terno nomes`, `-- roupa nomes`). Roupas padrão: `tools/alfaiate.py`; tecidos: `tools/tecidos.py`. Cabeças: `blender_cabecas.py -- nomes`. Baralho: `tools/gerar_cartas.py`. Armas, casa, estofados e itens: `blender_armas/casa/estofados/itens.py`. Ícone do jogo: `tools/gerar_icone.py`.
+- Janelas de teste sempre fora da tela do usuário: `--position -4000,-4000 --audio-driver Dummy`.
+- Mais cenas de teste: olhos_jogos (mãos na mesa), gestos_teste, cartas_teste, ultima_teste, arma_teste, encaixe_teste (instrumentos), minijogos_teste, acustica_teste, travada_teste, passeio_teste, painel_shot; o uso está no topo de cada arquivo.
+- Fotos de roupas: roupas_shot; mãos e gestos: mao_shot. Fotos de bonecos: tests/corpo_shot, pose_shot, danca_shot (`.tscn -- <png>`). Corpo dos bonecos: simples, tipo avatar.
+- Publicar versão: aumentar `config/version` em `poker/project.godot` (o atualizador compara com a tag), exportar em `build\novo` e anexar SÓ `PorCaria.exe` + `SHA256SUMS.txt` (sem a cópia `PokerDosAmigos.exe`: o usuário não quer dois).
 - Conferir visual: `Godot_v4.8-stable_win64_console.exe --path poker -- --shot <png> [--reveal]` e olhar a imagem.
 
 ## Documentação (atualizar sempre, sem pedir ao usuário)

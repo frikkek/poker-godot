@@ -89,8 +89,8 @@ static func pose(name: String, b: float) -> Dictionary:
 			fr = Vector3(c, lift(x, q, 0.025, 1.6), 0.05 * sin(PI * b))
 			rot = Vector3(-0.14, s * 0.28, 0)
 			head = Vector3(0.1, -s * 0.25, s * 0.06)
-			hl = Vector3(0.12 + s * 0.12, 0.17, -0.2)
-			hr = Vector3(0.12 - s * 0.12, 0.17, -0.2)
+			hl = Vector3(0.14 + s * 0.1, 0.17, -0.235)
+			hr = Vector3(0.14 - s * 0.1, 0.17, -0.235)
 		"ginga":   # capoeira: passo atrás alternado, braço protegendo o rosto
 			var side: float = key([1.0, 1.0, -1.0, -1.0], b, 1.1)
 			var back := absf(side)
@@ -107,9 +107,9 @@ static func pose(name: String, b: float) -> Dictionary:
 			rot = Vector3(0, lerpf(0.35, -0.2, u), lerpf(0.12, -0.14, u))
 			fl = Vector3(-0.05, 0, 0)
 			fr = Vector3(0.06, 0, -0.02)
-			hr = Vector3(lerpf(-0.14, 0.32, u), lerpf(0.08, 0.55, u), lerpf(-0.18, -0.06, u))
+			hr = Vector3(lerpf(-0.08, 0.32, u), lerpf(0.08, 0.55, u), lerpf(-0.25, -0.06, u))
 			hl = Vector3(0.15, 0.1, -0.05)
-			pole = Vector3(1.0, 0.0, 0.25)
+			pole = Vector3(1.0, 0.0, lerpf(-0.45, 0.25, u))   # dedo no chão: o cotovelo vai para a frente, não para dentro da barriga
 			head = Vector3(lerpf(0.15, -0.12, u), lerpf(0.3, -0.5, u), 0)
 		"robo":   # trancos secos, uma parte do corpo de cada vez
 			var sh := 7.0

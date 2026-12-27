@@ -1,0 +1,887 @@
+## A casa em volta do cassino: sala de música, corredor, dois quartos, banheiro, cozinha, estande de faroeste e sala dos fundos.
+## Tudo em unidades do mundo (o cassino é montado maior e encolhido). Também dá o caminho dos bichos entre as salas.
+extends Node3D
+
+const Sfx := preload("res://scripts/sfx.gd")
+const Mat := preload("res://scripts/materiais.gd")
+const Bebida := preload("res://scripts/bebida.gd")
+
+const ALTURA := 2.9
+const PORTA_H := 1.96
+## Sala → [chão (x, z, largura, fundo), altura, textura do chão, metros por repetição, textura da parede, metros, cor da luz, força]
+const SALAS := {
+	"cassino": [Rect2(-12, -8.8, 24, 17.6)],
+	"musica": [Rect2(12, 0, 9, 8.8), ALTURA, "tabuas", 2.4, "papel_verde", 1.6, Color(1, 0.8, 0.58), 1.5],
+	"corredor": [Rect2(12, -2, 15, 2), ALTURA, "tabuas", 2.4, "papel_creme", 1.6, Color(1, 0.84, 0.62), 1.0],
+	"quarto1": [Rect2(12, -8.8, 5, 6.8), ALTURA, "tabuas_claras", 2.4, "papel_azul", 1.6, Color(1, 0.86, 0.68), 1.1],
+	"quarto2": [Rect2(17, -8.8, 5, 6.8), ALTURA, "tabuas_claras", 2.4, "papel_rosa", 1.6, Color(1, 0.86, 0.72), 1.1],
+	"banheiro": [Rect2(22, -8.8, 5, 6.8), ALTURA, "xadrez", 1.6, "azulejo_menta", 1.3, Color(0.95, 0.98, 1.0), 1.4],
+	"cozinha": [Rect2(21, 0, 6, 8.8), ALTURA, "xadrez", 2.0, "azulejo_branco", 1.3, Color(1, 0.94, 0.82), 1.5],
+	"faroeste": [Rect2(-12, 8.8, 12, 13.2), 5.0, "areia", 3.0, "tabuas", 2.4, Color(1, 0.88, 0.66), 2.6],
+	"fundos": [Rect2(1, 8.8, 10, 8.2), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.62, 0.36), 0.9]}
+## Portas: [sala, sala, centro (x, z), a parede é um plano de x fixo?, largura, tipo]
+const PORTAS := [
+	["cassino", "musica", Vector2(12, 3.52), true, 1.5, "dupla"], ["cassino", "faroeste", Vector2(-7.5, 8.8), false, 1.5, "saloon"],
+	["cassino", "fundos", Vector2(7.5, 8.8), false, 1.2, "dupla"], ["musica", "corredor", Vector2(19, 0), false, 1.2, "dupla"],
+	["corredor", "quarto1", Vector2(14.5, -2), false, 0.94, "porta"], ["corredor", "quarto2", Vector2(19.5, -2), false, 0.94, "porta"],
+	["corredor", "banheiro", Vector2(24.5, -2), false, 0.94, "porta"], ["corredor", "cozinha", Vector2(24, 0), false, 1.2, "dupla"],
+	["musica", "cozinha", Vector2(21, 6), true, 1.2, "dupla"]]
+const LIVROS := ["Como perder tudo e continuar sorrindo", "Blefe para iniciantes", "Dominó: a pedra que faltava", "Receitas com milho, vol. 9", "A capivara e o silêncio", "Matemática das fichas",
+	"Vinte e um motivos para parar no vinte", "O taco e a bola: uma história de amor", "Poesias de um tucano fardado", "Meu primo é um guaxinim"]
+
+var lobby: Node3D
+var salas := {}                 # nome → Node3D com tudo da sala (some quando está longe)
+var pontos: Array = []          # {p, r, txt (Callable), faz (Callable), sala}
+var programas: Array = []       # o que os bichos podem fazer: {alvo, olha, sala, tipo}
+var estado := {}                # torneira aberta, luz apagada... (o host passa para quem chega)
+var _portas: Array = []
+var _vizinhas := {}
+var _fogos: Array = []
+var _onde := ""
+var _espelho: SubViewport
+var _esp_cam: Camera3D
+var _tv_mat: ShaderMaterial
+var _aguas := {}
+var _luzes := {}
+var _gel: Node3D
+var _mats := {}
+static var _cenas := {}
+
+
+static func tem(nome: String) -> bool:
+	return ResourceLoader.exists("res://assets/models/%s.glb" % nome)
+
+
+## Em que sala está o ponto ("" = fora da casa).
+static func sala_de(p: Vector3) -> String:
+	for s in SALAS:
+		if (SALAS[s][0] as Rect2).has_point(Vector2(p.x, p.z)):
+			return s
+	return ""
+
+
+func setup(l: Node3D) -> void:
+	lobby = l
+	for s in SALAS:
+		var viz: Array = []
+		for d in PORTAS:
+			if d[0] == s: viz.append(d[1])
+			elif d[1] == s: viz.append(d[0])
+		_vizinhas[s] = viz
+		if s != "cassino":
+			var n := Node3D.new()
+			n.name = s
+			add_child(n)
+			salas[s] = n
+			_casca(s)
+	for i in PORTAS.size():
+		_porta(i)
+	_musica()
+	_corredor()
+	_quartos()
+	_banheiro()
+	_cozinha()
+	_faroeste()
+	_fundos()
+	Net.after(self, 0.4, _mapa)
+
+
+# ---------------------------------------------------------------- paredes, chão e portas
+
+func _papel(nome: String, metros: float, rugoso := 0.85) -> StandardMaterial3D:
+	var k := "%s%.1f" % [nome, metros]
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load("res://assets/casa/%s.png" % nome)
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE / metros
+		m.roughness = rugoso
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_mats[k] = m
+	return _mats[k]
+
+
+func _cor(c: Color, brilho := 0.0, rugoso := 0.7) -> StandardMaterial3D:
+	var k := "%s%.1f%.1f" % [c.to_html(), brilho, rugoso]
+	if not _mats.has(k):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = rugoso
+		if c.a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if brilho > 0.0:
+			m.emission_enabled = true
+			m.emission = c
+			m.emission_energy_multiplier = brilho
+		_mats[k] = m
+	return _mats[k]
+
+
+func caixa(pai: Node3D, tam: Vector3, em: Vector3, m: Material, solido := false) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = tam
+	var mi := MeshInstance3D.new()
+	mi.mesh = b
+	mi.material_override = m
+	mi.position = em
+	pai.add_child(mi)
+	if solido:
+		parede_fis(pai, tam, em)
+	return mi
+
+
+func parede_fis(pai: Node3D, tam: Vector3, em: Vector3, giro := 0.0) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = tam
+	cs.shape = sh
+	b.add_child(cs)
+	b.position = em
+	b.rotation.y = giro
+	pai.add_child(b)
+	return b
+
+
+## Chão, teto, luz e as quatro paredes de uma sala, já com os vãos das portas.
+func _casca(s: String) -> void:
+	var d: Array = SALAS[s]
+	var r: Rect2 = d[0]
+	var pai: Node3D = salas[s]
+	var h: float = d[1]
+	var c := r.get_center()
+	caixa(pai, Vector3(r.size.x, 0.2, r.size.y), Vector3(c.x, -0.1, c.y), _papel(d[2], d[3], 0.5 if d[2] != "areia" else 1.0), true)
+	var teto := _cor(Color(0.93, 0.9, 0.84)) if s != "fundos" else _cor(Color(0.16, 0.1, 0.08))
+	if s == "faroeste":   # céu
+		teto = StandardMaterial3D.new()
+		teto.albedo_color = Color(0.21, 0.15, 0.42)
+		teto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto)
+	var luz := OmniLight3D.new()
+	luz.position = Vector3(c.x, h - 0.5, c.y)
+	luz.light_color = d[6]
+	luz.light_energy = d[7]
+	luz.omni_range = maxf(r.size.x, r.size.y) * 0.75 + 1.5
+	luz.omni_attenuation = 0.8
+	luz.light_volumetric_fog_energy = 0.0
+	luz.shadow_enabled = s in ["musica", "fundos"]
+	pai.add_child(luz)
+	_luzes[s] = luz
+	var pm := _papel(d[4], d[5])
+	var rodape := Mat.wood(Color(0.32, 0.16, 0.08)) if s != "banheiro" and s != "cozinha" else _cor(Color(0.95, 0.95, 0.93))
+	for lado in 4:   # 0 = x mínimo, 1 = x máximo, 2 = z mínimo, 3 = z máximo
+		var em_x := lado < 2
+		var plano: float = [r.position.x, r.end.x, r.position.y, r.end.y][lado]
+		var dentro := 1.0 if lado % 2 == 0 else -1.0
+		var folga := 0.08 if (em_x and is_equal_approx(plano, 12.0)) or (not em_x and is_equal_approx(plano, 8.8) and s in ["faroeste", "fundos"]) else 0.0
+		var t0: float = r.position.y if em_x else r.position.x
+		var t1: float = r.end.y if em_x else r.end.x
+		var vaos: Array = []
+		for p in PORTAS:
+			if (p[0] == s or p[1] == s) and p[3] == em_x and is_equal_approx(p[2].x if em_x else p[2].y, plano):
+				var m: float = p[2].y if em_x else p[2].x
+				vaos.append(Vector2(m - p[4] / 2.0, m + p[4] / 2.0))
+		vaos.sort_custom(func(a, b): return a.x < b.x)
+		var de := t0
+		var trechos: Array = []
+		for v in vaos:
+			trechos.append([de, v.x, 0.0])
+			trechos.append([v.x, v.y, PORTA_H])
+			de = v.y
+		trechos.append([de, t1, 0.0])
+		for t in trechos:
+			var comp: float = t[1] - t[0]
+			if comp < 0.01:
+				continue
+			var meio: float = (t[0] + t[1]) / 2.0
+			var alto: float = h - t[2]
+			var off := plano + dentro * (0.06 + folga)
+			caixa(pai, Vector3(0.12, alto, comp) if em_x else Vector3(comp, alto, 0.12), Vector3(off, t[2] + alto / 2.0, meio) if em_x else Vector3(meio, t[2] + alto / 2.0, off), pm, t[2] == 0.0)
+			if t[2] == 0.0 and s != "faroeste":
+				off = plano + dentro * (0.135 + folga)
+				caixa(pai, Vector3(0.03, 0.12, comp) if em_x else Vector3(comp, 0.12, 0.03), Vector3(off, 0.06, meio) if em_x else Vector3(meio, 0.06, off), rodape)
+
+
+## Batente, folhas que abrem sozinhas e nada de placa: cada sala se reconhece pelo que tem dentro.
+func _porta(i: int) -> void:
+	var d: Array = PORTAS[i]
+	var g := Node3D.new()
+	add_child(g)
+	g.position = Vector3(d[2].x, 0, d[2].y)
+	g.rotation.y = PI / 2 if d[3] else 0.0   # no espaço da porta a parede fica no eixo X
+	var w: float = d[4]
+	var fundo := 0.34 if d[0] == "cassino" else 0.28
+	var m := Mat.wood(Color(0.36, 0.17, 0.08))
+	for s in [-1.0, 1.0]:
+		caixa(g, Vector3(0.09, PORTA_H + 0.09, fundo), Vector3(s * (w / 2 + 0.02), (PORTA_H + 0.09) / 2, 0), m)
+	caixa(g, Vector3(w + 0.22, 0.11, fundo + 0.03), Vector3(0, PORTA_H + 0.045, 0), m)
+	var folhas: Array = []
+	if d[5] == "porta":
+		var f := _peca(g, "casa_porta", Vector3(-0.45, 0, 0))
+		folhas.append([f, 1.0])
+	elif d[5] == "dupla":   # duas folhas que se encontram no meio
+		for s in [1.0, -1.0]:
+			var f := _peca(g, "casa_porta", Vector3(-s * (w / 2 - 0.025), 0, 0))
+			f.scale = Vector3(s * (w / 2 - 0.03) / 0.9, 1, 1)
+			folhas.append([f, s])
+	elif d[5] == "saloon":
+		folhas.append([_peca(g, "casa_portinhola", Vector3(-0.73, 0.1, 0)), 1.0])
+		var o := _peca(g, "casa_portinhola", Vector3(0.73, 0.1, 0))
+		o.scale.x = -1.0
+		folhas.append([o, -1.0])
+	if not folhas.is_empty():
+		_portas.append({"g": g, "f": folhas, "a": 0.0, "v": 0.0, "tipo": d[5], "aberta": false, "i": i, "w": w})
+
+
+func _gente() -> Array:
+	var l: Array = [lobby.player.global_position]
+	for r in lobby.remotes.values():
+		l.append(r.node.global_position)
+	for n in lobby.npcs:
+		l.append(n.global_position)
+	return l
+
+
+func _process(delta: float) -> void:
+	if lobby == null or lobby.camera == null:
+		return
+	var cam: Vector3 = lobby.camera.global_position
+	var s := sala_de(cam)
+	if s != "" and s != _onde:
+		_onde = s
+		var perto := {s: true}
+		for a in _vizinhas[s]:
+			perto[a] = true
+			for b in _vizinhas[a]:
+				perto[b] = true
+		for n in salas:
+			salas[n].visible = perto.has(n)
+		if lobby.has_node("Cenario"):
+			lobby.get_node("Cenario").visible = perto.has("cassino")
+	var gente := _gente()
+	for p in _portas:   # portas: empurradas por quem chega, voltam sozinhas
+		var alvo := 0.0
+		var g: Node3D = p.g
+		if g.global_position.distance_to(cam) > 16.0:
+			continue
+		for q in gente:
+			var loc: Vector3 = g.to_local(q)
+			if absf(loc.x) < float(p.w) / 2.0 + 0.45 and absf(loc.z) < 1.25:
+				alvo = 1.75 if loc.z > 0.0 else -1.75
+				if p.a != 0.0 and absf(p.a) > 0.4:
+					alvo = 1.75 * signf(p.a)
+				break
+		if p.tipo == "saloon":   # vai e vem com mola
+			p.v += ((alvo * 0.8 - p.a) * 46.0 - p.v * 3.4) * minf(delta, 0.03)
+			p.a += p.v * minf(delta, 0.03)
+		else:
+			p.a = move_toward(p.a, alvo, delta * 4.5)
+		var abriu := absf(p.a) > 0.15
+		if abriu != p.aberta:
+			p.aberta = abriu
+			if p.tipo != "saloon" or abriu:   # a de mola não tem trinco: só o abrir
+				lobby._play_at(Sfx.get_sound("porta" if abriu else "porta_fecha"), g.global_position + Vector3(0, 1, 0), 0.0, -7.0)
+		for f in p.f:
+			f[0].rotation.y = p.a * f[1]
+	for f in _fogos:
+		if f[0].is_visible_in_tree():
+			var k := 0.82 + 0.18 * sin(Time.get_ticks_msec() / 90.0 + f[2]) * sin(Time.get_ticks_msec() / 47.0)
+			f[0].scale = Vector3(1, k, 1)
+			f[1].light_energy = f[3] * k
+	_reflexo(cam)
+
+
+# ---------------------------------------------------------------- móveis
+
+static func cena(nome: String) -> PackedScene:
+	if not _cenas.has(nome):
+		_cenas[nome] = load("res://assets/models/%s.glb" % nome) if tem(nome) else null
+	return _cenas[nome]
+
+
+func _peca(pai: Node3D, nome: String, em: Vector3, giro := 0.0, escala := 1.0) -> Node3D:
+	var c := cena(nome)
+	var n: Node3D = c.instantiate() if c != null else Node3D.new()
+	Mat.apply_to(n)
+	n.position = em
+	n.rotation.y = giro
+	n.scale = Vector3.ONE * escala
+	pai.add_child(n)
+	return n
+
+
+## Móvel com colisão do tamanho dele.
+func movel(sala: String, nome: String, em: Vector3, giro := 0.0, escala := 1.0, solido := true) -> Node3D:
+	var n := _peca(salas[sala], nome, em, giro, escala)
+	if solido:
+		var cx := AABB()
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
+			cx = a if cx.size == Vector3.ZERO else cx.merge(a)
+		cx = AABB(cx.position * escala, cx.size * escala)
+		parede_fis(salas[sala], cx.size * Vector3(0.94, 1, 0.94), em + Basis(Vector3.UP, giro) * cx.get_center(), giro)
+	return n
+
+
+## Lugar de sentar: "giro" é o do móvel (frente = +Z dele); alto = altura do assento.
+func assento(em: Vector3, giro: float, alto: float, extra := {}) -> void:
+	var f := Basis(Vector3.UP, giro) * Vector3(0, 0, 1)
+	var fora := em + f * 0.62
+	fora.y = 0.05
+	var s := {"pos": Vector3(em.x, em.y + alto - 0.4, em.z), "yaw": atan2(-f.x, -f.z), "out": fora, "table": false, "who": null}
+	s.merge(extra, true)
+	lobby.seats.append(s)
+
+
+func ponto(sala: String, em: Vector3, raio: float, txt: Variant, faz: Callable) -> void:
+	pontos.append({"p": em, "r": raio, "txt": txt, "faz": faz, "sala": sala})
+
+
+func programa(sala: String, alvo: Vector3, olha: Vector3, tipo: String) -> void:
+	programas.append({"alvo": alvo, "olha": olha, "sala": sala, "tipo": tipo})
+
+
+func _luzinha(pai: Node3D, em: Vector3, c: Color, forca: float, alcance: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = em
+	l.light_color = c
+	l.light_energy = forca
+	l.omni_range = alcance
+	l.light_volumetric_fog_energy = 0.0
+	pai.add_child(l)
+	return l
+
+
+func _abajur(sala: String, nome: String, em: Vector3) -> void:
+	movel(sala, "casa_abajur", em, 0.0, 1.0, false)
+	_luzes[nome] = _luzinha(salas[sala], em + Vector3(0, 0.3, 0), Color(1, 0.78, 0.5), 0.9, 3.2)
+	ponto(sala, em, 0.95, func() -> String: return "[F] Acender o abajur" if estado.get(nome, 1) == 0 else "[F] Apagar o abajur",
+		func(): muda(nome, 1 - int(estado.get(nome, 1))))
+
+
+func _quadro(sala: String, k: int, em: Vector3, giro: float, larg := 0.9) -> void:
+	var g := Node3D.new()
+	g.position = em
+	g.rotation.y = giro
+	salas[sala].add_child(g)
+	caixa(g, Vector3(larg + 0.1, larg * 0.75 + 0.1, 0.04), Vector3(0, 0, 0.02), Mat.wood(Color(0.42, 0.25, 0.1)))
+	var q := QuadMesh.new()
+	q.size = Vector2(larg, larg * 0.75)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/casa/quadro_%d.png" % k)
+	m.roughness = 0.9
+	mi.material_override = m
+	mi.position.z = 0.045
+	g.add_child(mi)
+
+
+func _tapete(sala: String, em: Vector3, tam: Vector2, c: Color, borda: Color) -> void:
+	caixa(salas[sala], Vector3(tam.x, 0.012, tam.y), em + Vector3(0, 0.006, 0), _cor(borda, 0.0, 1.0))
+	caixa(salas[sala], Vector3(tam.x - 0.22, 0.014, tam.y - 0.22), em + Vector3(0, 0.008, 0), _cor(c, 0.0, 1.0))
+
+
+func _janela(sala: String, em: Vector3, giro: float) -> void:   # janela com a noite lá fora
+	var g := Node3D.new()
+	g.position = em
+	g.rotation.y = giro
+	salas[sala].add_child(g)
+	caixa(g, Vector3(1.24, 1.14, 0.05), Vector3(0, 0, 0.02), Mat.wood(Color(0.85, 0.8, 0.7)))
+	for x in [-0.28, 0.28]:
+		for y in [-0.25, 0.25]:
+			caixa(g, Vector3(0.5, 0.45, 0.02), Vector3(x, y, 0.045), _cor(Color(0.1, 0.16, 0.36), 0.5, 0.2))
+	for k in 9:
+		caixa(g, Vector3.ONE * 0.012, Vector3(randf_range(-0.5, 0.5), randf_range(-0.45, 0.45), 0.055), _cor(Color(1, 1, 0.9), 2.0))
+	for s in [-1.0, 1.0]:
+		caixa(g, Vector3(0.24, 1.36, 0.06), Vector3(0.68 * s, -0.04, 0.08), _cor(Color(0.75, 0.22, 0.2) if sala != "quarto2" else Color(0.95, 0.6, 0.75), 0.0, 1.0))
+	caixa(g, Vector3(1.75, 0.05, 0.09), Vector3(0, 0.68, 0.08), Mat.wood(Color(0.4, 0.2, 0.1)))
+
+
+func _musica() -> void:
+	var s := "musica"
+	_tapete(s, Vector3(14.4, 0, 6.8), Vector2(3.0, 2.4), Color(0.5, 0.12, 0.14), Color(0.86, 0.68, 0.34))
+	_tapete(s, Vector3(15.6, 0, 2.3), Vector2(2.8, 2.2), Color(0.15, 0.32, 0.3), Color(0.86, 0.75, 0.5))
+	var tv := movel(s, "casa_tv", Vector3(15.6, 0, 0.5))
+	_tela_tv(tv)
+	ponto(s, Vector3(15.6, 0, 0.9), 1.0, func() -> String: return ["[F] Ligar a televisão", "[F] Mudar de canal", "[F] Mudar de canal", "[F] Mudar de canal", "[F] Desligar a televisão"][int(estado.get("tv", 0))],
+		func(): muda("tv", (int(estado.get("tv", 0)) + 1) % 5))
+	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
+	for x in [-0.54, 0.0, 0.54]:
+		assento(Vector3(15.6 + x, 0, 2.94), PI, 0.448)
+	movel(s, "casa_lareira", Vector3(17.7, 0, 8.32), PI)
+	_fogo(s, Vector3(17.7, 0.16, 8.3), 0.24, 1.5)
+	for x in [-1.05, 1.05]:
+		movel(s, "poltrona", Vector3(17.7 + x, 0, 6.3), -0.35 * signf(x), 0.8)
+		assento(Vector3(17.7 + x, 0, 6.35), -0.35 * signf(x), 0.464)
+	for z in [2.2, 3.75]:
+		movel(s, "casa_estante_livros", Vector3(20.66, 0, z), -PI / 2)
+	ponto(s, Vector3(20.4, 0, 3.0), 1.2, "[F] Pegar um livro", func():
+		lobby.toys.popup("“%s”" % LIVROS.pick_random(), Vector3(20.2, 1.5, 3.0), Color(1, 0.9, 0.6))
+		lobby._play_at(Sfx.get_sound("carta_fora"), Vector3(20.4, 1.2, 3.0), 0.0, -4.0))
+	programa(s, Vector3(19.9, 0, 3.0), Vector3(20.6, 0, 3.0), "livro")
+	programa(s, Vector3(17.7, 0, 7.3), Vector3(17.7, 0, 8.3), "fogo")
+	_quadro(s, 0, Vector3(12.22, 1.6, 6.8), PI / 2, 1.2)
+	_quadro(s, 1, Vector3(20.86, 1.6, 7.6), -PI / 2)
+
+
+func _fogo(sala: String, em: Vector3, tam: float, forca: float) -> void:
+	var g := Node3D.new()
+	g.position = em
+	salas[sala].add_child(g)
+	for k in 5:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0
+		c.bottom_radius = tam * (0.42 - 0.05 * absf(k - 2))
+		c.height = tam * (1.7 - 0.35 * absf(k - 2))
+		c.radial_segments = 8
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.material_override = _cor([Color(1, 0.35, 0.05), Color(1, 0.6, 0.1), Color(1, 0.85, 0.3)][k % 3], 2.2)
+		mi.position = Vector3((k - 2) * tam * 0.42, c.height / 2, (k % 2) * -0.04)
+		g.add_child(mi)
+	var l := _luzinha(salas[sala], em + Vector3(0, 0.4, 0) + (Vector3(0, 0, -0.5) if sala == "musica" else Vector3.ZERO), Color(1, 0.5, 0.18), forca, 4.0)
+	_fogos.append([g, l, randf() * 9.0, forca])
+	_laco(salas[sala], "lareira", em, -12.0).play()
+
+
+func _laco(pai: Node3D, nome: String, em: Vector3, db: float) -> AudioStreamPlayer3D:
+	var a := AudioStreamPlayer3D.new()
+	a.stream = Sfx.get_loop(nome)
+	a.bus = "SFX"
+	a.unit_size = 2.0
+	a.max_distance = 9.0
+	a.volume_db = db
+	a.position = em
+	a.add_to_group("abafa")
+	pai.add_child(a)
+	return a
+
+
+func _tela_tv(tv: Node3D) -> void:
+	var t := tv.find_child("Tela*", true, false) as MeshInstance3D
+	if t == null:
+		return
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded;
+uniform int canal = 0;
+float r(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); }
+void fragment() {
+	vec2 u = UV; vec3 c = vec3(0.03, 0.04, 0.05) + 0.05 * smoothstep(0.5, 0.0, distance(u, vec2(0.3, 0.25)));
+	float t = TIME;
+	if (canal == 1) { c = vec3(r(floor(u * vec2(90.0, 70.0)) + floor(t * 24.0))); }
+	if (canal == 2) {
+		vec2 q = u - 0.5; q.x *= 1.3;
+		c = mix(vec3(1.0, 0.62, 0.25), vec3(0.95, 0.3, 0.35), u.y);
+		c = mix(c, vec3(1.0, 0.92, 0.5), smoothstep(0.17, 0.165, length(q + vec2(0.0, 0.02))));
+		float d = 0.62 + 0.05 * sin(u.x * 9.0 + t * 0.6); c = mix(c, vec3(0.6, 0.25, 0.12), step(d, u.y));
+		vec2 k = vec2(fract(u.x * 2.0 - t * 0.25) - 0.5, u.y - 0.6); c = mix(c, vec3(0.15, 0.4, 0.2), step(abs(k.x), 0.035) * step(abs(k.y), 0.13));
+	}
+	if (canal == 3) {
+		vec2 g = u * vec2(5.0, 4.0); vec2 f = fract(g) - 0.5; float n = floor(t * 2.0);
+		c = 0.55 + 0.45 * cos(6.28 * (r(floor(g) + n) + vec3(0.0, 0.33, 0.67))); c *= smoothstep(0.5, 0.44, max(abs(f.x), abs(f.y)));
+	}
+	if (canal == 4) {
+		c = vec3(0.1, 0.42, 0.22); vec2 q = u - vec2(0.5 + 0.36 * sin(t * 1.9), 0.5 + 0.36 * sin(t * 2.7));
+		c = mix(c, vec3(1.0), step(abs(u.x - 0.5), 0.006)); c = mix(c, vec3(1.0), smoothstep(0.012, 0.0, abs(length((u - 0.5) * vec2(1.3, 1.0)) - 0.16)));
+		c = mix(c, vec3(1.0, 0.95, 0.9), step(length(q * vec2(1.3, 1.0)), 0.035));
+	}
+	if (canal > 0) { c *= 0.85 + 0.15 * sin(u.y * 240.0); }
+	ALBEDO = c;
+}"""
+	_tv_mat = ShaderMaterial.new()
+	_tv_mat.shader = sh
+	t.material_override = _tv_mat
+	_luzes["tv"] = _luzinha(salas["musica"], Vector3(15.6, 0.9, 1.2), Color(0.6, 0.8, 1.0), 0.0, 3.0)
+
+
+func _corredor() -> void:
+	var s := "corredor"
+	_tapete(s, Vector3(19.5, 0, -1), Vector2(13.4, 1.0), Color(0.46, 0.1, 0.12), Color(0.8, 0.62, 0.3))
+	movel(s, "casa_criado_mudo", Vector3(26.6, 0, -1), -PI / 2)
+	_abajur(s, "abajur0", Vector3(26.6, 0.5, -1))
+	for k in 3:
+		_quadro(s, [2, 3, 1][k], Vector3([15.5, 21.6, 17.0][k], 1.55, -0.14 if k < 2 else -1.86), PI if k < 2 else 0.0, 0.7)
+
+
+func _quartos() -> void:
+	for q in 2:
+		var s := "quarto%d" % (q + 1)
+		var x0 := 12.0 + 5.0 * q
+		var camas: Array = [x0 + 1.2] if q == 0 else [x0 + 1.0, x0 + 4.0]
+		_tapete(s, Vector3(x0 + 2.5, 0, -5.0), Vector2(2.6, 2.0), [Color(0.2, 0.36, 0.62), Color(0.92, 0.62, 0.75)][q], Color(0.96, 0.92, 0.84))
+		for cx in camas:
+			movel(s, "casa_cama" if q == 0 else "casa_cama_rosa", Vector3(cx, 0, -7.6))
+			# deitado: os pés ficam no pé da cama e a cabeça no travesseiro
+			lobby.seats.append({"pos": Vector3(cx, 0.72, -6.92), "yaw": PI, "out": Vector3(cx + (1.0 if cx < x0 + 2.5 else -1.0), 0.05, -7.0), "table": false, "who": null, "deita": true})
+		movel(s, "casa_criado_mudo", Vector3(x0 + 2.2 + 0.3 * q, 0, -8.42))
+		_abajur(s, "abajur%d" % (q + 1), Vector3(x0 + 2.2 + 0.3 * q, 0.5, -8.42))
+		var wx := x0 + (4.62 if q == 0 else 0.38)
+		movel(s, "casa_guarda_roupa", Vector3(wx, 0, -4.6), -PI / 2 if q == 0 else PI / 2)
+		ponto(s, Vector3(wx, 0, -4.6), 1.2, "[F] Trocar de roupa", lobby.abre_armario)
+		programa(s, Vector3(wx + (-0.8 if q == 0 else 0.8), 0, -4.6), Vector3(wx, 0, -4.6), "roupa")
+		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.65, -8.66), 0.0)
+		_quadro(s, 3 - q, Vector3(x0 + 0.14, 1.6, -4.0) if q == 0 else Vector3(x0 + 4.86, 1.6, -4.2), PI / 2 if q == 0 else -PI / 2, 0.8)
+	movel("quarto1", "casa_cadeira", Vector3(12.6, 0, -2.7), PI / 2 + 0.4)
+	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, 0.42)
+
+
+## Água correndo: fio (ou chuveirada) e o barulho, ligados pelo estado.
+func _agua(sala: String, nome: String, em: Vector3, alt: float, raio: float, som: String) -> void:
+	var g := Node3D.new()
+	g.position = em
+	salas[sala].add_child(g)
+	for k in 1 if raio < 0.05 else 14:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.011 if raio < 0.05 else 0.004
+		c.bottom_radius = c.top_radius
+		c.height = alt
+		c.radial_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.material_override = _cor(Color(0.7, 0.88, 1.0, 0.55), 0.2, 0.1)
+		var a := k * 2.4
+		mi.position = Vector3(cos(a), 0, sin(a)) * raio * sqrt(k / 14.0) + Vector3(0, -alt / 2, 0)
+		g.add_child(mi)
+	g.visible = false
+	_aguas[nome] = [g, _laco(salas[sala], som, em, -4.0)]
+
+
+func _torneira(sala: String, nome: String, onde: Vector3, bico: Vector3, alt: float, coisa: String, raio := 0.0, som := "torneira") -> void:
+	_agua(sala, nome, bico, alt, raio, som)
+	ponto(sala, onde, 0.95, func() -> String: return "[F] %s %s" % ["Fechar" if estado.get(nome, 0) == 1 else "Abrir", coisa], func(): muda(nome, 1 - int(estado.get(nome, 0))))
+
+
+func _banheiro() -> void:
+	var s := "banheiro"
+	for k in 2:
+		var z := -4.2 - k * 1.5
+		movel(s, "casa_pia", Vector3(22.4, 0, z), PI / 2)
+		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), Vector3(22.36, 0.9, z), 0.16, "a torneira")
+		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
+	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
+	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375)
+	ponto(s, Vector3(26.4, 0, -3.3), 1.0, "[F] Dar descarga", func(): muda("descarga", 1))
+	programa(s, Vector3(25.7, 0, -3.3), Vector3(26.4, 0, -3.3), "descarga")
+	caixa(salas[s], Vector3(1.3, 1.7, 0.06), Vector3(26.2, 0.95, -4.3), _cor(Color(0.35, 0.62, 0.58)), true)
+	movel(s, "casa_banheira", Vector3(23.4, 0, -8.2))
+	_torneira(s, "banheira", Vector3(23.9, 0, -7.7), Vector3(24.05, 0.72, -8.2), 0.4, "a água da banheira")
+	movel(s, "casa_chuveiro", Vector3(26.3, 0, -8.15), 0.0, 1.0, false)
+	_torneira(s, "chuveiro", Vector3(26.3, 0, -7.9), Vector3(26.3, 1.62, -8.15), 1.5, "o chuveiro", 0.13, "chuveiro")
+	programa(s, Vector3(26.3, 0, -8.0), Vector3(26.3, 0, -6.0), "chuveiro")
+	_tapete(s, Vector3(26.2, 0, -7.0), Vector2(1.0, 0.7), Color(0.95, 0.95, 0.9), Color(0.3, 0.7, 0.65))
+	# espelho de verdade: outra câmera filma do outro lado da parede
+	caixa(salas[s], Vector3(0.05, 1.12, 2.72), Vector3(22.145, 1.5, -4.95), Mat.wood(Color(0.85, 0.8, 0.7)))
+	_espelho = SubViewport.new()
+	_espelho.size = Vector2i(768, 294)
+	_espelho.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_espelho.msaa_3d = Viewport.MSAA_2X
+	add_child(_espelho)
+	_esp_cam = Camera3D.new()
+	_espelho.add_child(_esp_cam)
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 0.995)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _espelho.get_texture()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.uv1_scale.x = -1.0
+	m.uv1_offset.x = 1.0
+	m.albedo_color = Color(0.94, 0.97, 0.97)
+	mi.material_override = m
+	mi.position = Vector3(22.175, 1.5, -4.95)
+	mi.rotation.y = PI / 2
+	salas[s].add_child(mi)
+
+
+func _reflexo(cam: Vector3) -> void:
+	if _espelho == null:
+		return
+	var perto: bool = _onde == "banheiro" and cam.x > 22.3 and cam.z > -8.0
+	_espelho.render_target_update_mode = SubViewport.UPDATE_ALWAYS if perto else SubViewport.UPDATE_DISABLED
+	if not perto:
+		return
+	var m := Vector3(22.175, 1.5, -4.95)
+	var d := cam.x - m.x
+	_esp_cam.global_transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(m.x - d, cam.y, cam.z))   # olha para +X
+	_esp_cam.set_frustum(0.995, Vector2(m.z - cam.z, m.y - cam.y), d, 14.0)
+
+
+func _cozinha() -> void:
+	var s := "cozinha"
+	_gel = movel(s, "casa_geladeira", Vector3(26.62, 0, 1.0), -PI / 2)
+	ponto(s, Vector3(26.4, 0, 1.0), 1.15, "[F] Pegar algo na geladeira", _abre_geladeira)
+	programa(s, Vector3(25.7, 0, 1.0), Vector3(26.6, 0, 1.0), "geladeira")
+	movel(s, "casa_bancada", Vector3(26.62, 0, 2.35), -PI / 2)
+	movel(s, "casa_fogao", Vector3(26.62, 0, 3.65), -PI / 2)
+	movel(s, "casa_bancada", Vector3(26.62, 0, 4.95), -PI / 2)
+	for z in [2.35, 4.95]:
+		movel(s, "casa_armario", Vector3(26.7, 1.55, z), -PI / 2, 1.0, false)
+	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.35), Vector3(26.6, 1.02, 2.35), 0.14, "a torneira")
+	var fogo := Node3D.new()
+	fogo.position = Vector3(26.62, 0.97, 3.65)
+	salas[s].add_child(fogo)
+	for x in [-0.13, 0.13]:
+		for z in [-0.14, 0.14]:
+			for k in 8:
+				var c := CylinderMesh.new()
+				c.top_radius = 0.0
+				c.bottom_radius = 0.009
+				c.height = 0.045
+				c.radial_segments = 6
+				var mi := MeshInstance3D.new()
+				mi.mesh = c
+				mi.material_override = _cor(Color(0.25, 0.5, 1.0), 3.0)
+				mi.position = Vector3(x + cos(k * PI / 4) * 0.05, 0.02, z + sin(k * PI / 4) * 0.05)
+				fogo.add_child(mi)
+	fogo.visible = false
+	_aguas["fogao"] = [fogo, _laco(salas[s], "fritura", fogo.position, -6.0)]
+	ponto(s, Vector3(26.4, 0, 3.65), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
+	programa(s, Vector3(25.8, 0, 3.65), Vector3(26.6, 0, 3.65), "fogao")
+	movel(s, "casa_mesa_jantar", Vector3(23.6, 0, 4.0), PI / 2)
+	for k in 4:
+		var lado := -1.0 if k < 2 else 1.0
+		var p := Vector3(23.6 + lado * 0.86, 0, 4.0 + (0.4 if k % 2 == 0 else -0.4))
+		var g := PI / 2 * (1.0 if lado < 0 else -1.0)
+		movel(s, "casa_cadeira", p, g)
+		assento(p, g, 0.42)
+		lobby.seats[-1].out = p + Vector3(lado * 0.5, 0.05, 0)
+	_quadro(s, 0, Vector3(23.6, 1.6, 8.66), PI, 1.0)
+	_janela(s, Vector3(26.86, 1.6, 7.2), -PI / 2)
+
+
+func _abre_geladeira() -> void:
+	if lobby.held != null:
+		return
+	muda("geladeira", 1)
+	lobby._hold(Bebida.garrafa([1, 2, 3, 4].pick_random()))
+
+
+func _faroeste() -> void:
+	var s := "faroeste"
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/casa/deserto.png")
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var mad := Mat.wood(Color(0.5, 0.33, 0.2))
+	for k in 4:   # horizonte em volta; dos lados e na entrada, cerca de tábuas na frente
+		var fundo := QuadMesh.new()
+		fundo.size = Vector2([12.0, 13.2, 13.2, 12.0][k], 5)
+		var mi := MeshInstance3D.new()
+		mi.mesh = fundo
+		mi.material_override = m
+		mi.position = [Vector3(-6, 2.5, 21.86), Vector3(-11.87, 2.5, 15.4), Vector3(-0.13, 2.5, 15.4), Vector3(-6, 4.6, 9.03)][k]
+		mi.rotation.y = [PI, PI / 2, -PI / 2, 0.0][k]
+		salas[s].add_child(mi)
+	for x in [-11.8, -0.2]:
+		for y in [0.35, 0.75, 1.15]:
+			caixa(salas[s], Vector3(0.05, 0.16, 13.0), Vector3(x, y, 15.4), mad)
+		for k in 12:
+			caixa(salas[s], Vector3(0.12, 1.45, 0.14), Vector3(x, 0.72, 9.4 + k * 1.1), mad)
+	_peca(salas[s], "casa_saloon", Vector3(-6, 0, 19.4), PI)
+	parede_fis(salas[s], Vector3(10.1, 3, 0.2), Vector3(-6, 1.5, 19.5))
+	for c in [Vector3(-11.0, 0, 16.4), Vector3(-0.9, 0, 17.4), Vector3(-10.6, 0, 20.6), Vector3(-1.2, 0, 13.6)]:
+		movel(s, "casa_cacto", c, randf() * TAU, randf_range(0.9, 1.25))
+	for c in [Vector3(-11.3, 0, 9.8), Vector3(-0.6, 0, 9.6), Vector3(-0.6, 0, 10.2)]:
+		movel(s, "casa_barril", c)
+	for c in [[Vector3(-11.2, 0, 10.9), 0.4], [Vector3(-0.7, 0, 11.2), 1.4], [Vector3(-3.4, 0, 9.5), 0.05]]:
+		movel(s, "casa_feno", c[0], c[1])
+	assento(Vector3(-3.4, 0, 9.5), 0.05, 0.45)
+
+
+func _fundos() -> void:
+	var s := "fundos"
+	for c in [[Vector3(1.7, 0, 16.3), 0.2], [Vector3(2.4, 0, 16.5), -0.1], [Vector3(1.9, 0.58, 16.4), 0.5], [Vector3(10.3, 0, 9.6), 0.3]]:
+		movel(s, "casa_caixote", c[0], c[1])
+	for c in [Vector3(10.4, 0, 16.4), Vector3(9.8, 0, 16.5), Vector3(1.6, 0, 9.4)]:
+		movel(s, "casa_barril", c)
+	_quadro(s, 2, Vector3(10.86, 1.5, 13.0), -PI / 2, 1.1)
+
+
+# ---------------------------------------------------------------- estados (torneira, luz, televisão...)
+
+func muda(nome: String, v: int) -> void:
+	_aplica(nome, v)
+	Net.lobby_event_send("casa", [nome, v])
+
+
+func evento(data: Array) -> void:
+	if data.size() == 2 and str(data[0]).length() < 16:
+		_aplica(str(data[0]), int(data[1]))
+
+
+## Quem chega no meio recebe como tudo está.
+func recebe(e: Dictionary) -> void:
+	for k in e:
+		if int(estado.get(k, -1)) != int(e[k]):
+			_aplica(str(k), int(e[k]), true)
+
+
+func _aplica(nome: String, v: int, calado := false) -> void:
+	if nome == "descarga":
+		if not calado:
+			lobby._play_at(Sfx.get_sound("descarga", 1.03), Vector3(26.4, 0.5, -3.3), 0.0, 0.0)
+		return
+	if nome == "geladeira":
+		if calado or _gel == null:
+			return
+		lobby._play_at(Sfx.get_sound("geladeira"), _gel.global_position + Vector3(0, 0.8, 0), 0.0, -3.0)
+		for p in ["PortaBaixo", "PortaCima"]:
+			var n := _gel.find_child(p, true, false) as Node3D
+			if n != null:
+				if not n.has_meta("x"):
+					n.set_meta("x", n.transform)
+				var t0: Transform3D = n.get_meta("x")
+				var tw := n.create_tween()   # a dobradiça fica no lado esquerdo
+				var gira := func(a: float):
+					var piv := Vector3(-0.36, 0, 0.23)
+					n.transform = Transform3D(Basis.IDENTITY, piv) * Transform3D(Basis(Vector3.UP, -a), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -piv) * t0
+				tw.tween_method(gira, 0.0, 1.7, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_interval(0.9)
+				tw.tween_method(gira, 1.7, 0.0, 0.3)
+		return
+	estado[nome] = v
+	if nome == "tv" and _tv_mat != null:
+		_tv_mat.set_shader_parameter("canal", clampi(v, 0, 4))
+		_luzes["tv"].light_energy = 0.8 if v > 0 else 0.0
+		if not calado:
+			lobby._play_at(Sfx.get_sound("tv"), Vector3(15.6, 0.9, 0.7), 0.0, -8.0)
+	elif nome.begins_with("abajur") and _luzes.has(nome):
+		_luzes[nome].visible = v == 1
+		if not calado:
+			lobby._play_at(Sfx.get_sound("clique"), _luzes[nome].global_position, 0.0, -6.0)
+	elif _aguas.has(nome):
+		_aguas[nome][0].visible = v == 1
+		if v == 1:
+			_aguas[nome][1].play()
+			if nome == "fogao" and not calado:
+				lobby._play_at(Sfx.get_sound("chama"), Vector3(26.6, 1, 3.65), 0.0, -4.0)
+		else:
+			_aguas[nome][1].stop()
+
+
+## O que a tecla F faz aqui (a coisa mais perto na frente da câmera).
+func opcao(p: Vector3) -> Dictionary:
+	var melhor := {}
+	var md := 9.0
+	var f: Vector3 = -lobby.camera.global_basis.z
+	for q in pontos:
+		var d := Vector2(p.x - q.p.x, p.z - q.p.z)
+		if d.length() > q.r or sala_de(p) != q.sala:
+			continue
+		var k := d.length() - 0.7 * Vector2(f.x, f.z).normalized().dot(-d.normalized())
+		if k < md:
+			md = k
+			melhor = q
+	if melhor.is_empty():
+		return {}
+	return {"hint": melhor.txt.call() if melhor.txt is Callable else melhor.txt, "act": melhor.faz}
+
+
+# ---------------------------------------------------------------- caminho dos bichos
+
+const CEL := 0.3
+const ORIGEM := Vector2(-12, -8.8)
+const TAM := Vector2i(131, 103)
+var _grade: AStarGrid2D
+
+
+## Mapa do chão livre: testa célula por célula um pouquinho por quadro, para não engasgar.
+func _mapa() -> void:
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(Vector2i.ZERO, TAM)
+	g.cell_size = Vector2(CEL, CEL)
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	var q := PhysicsShapeQueryParameters3D.new()
+	var cap := CylinderShape3D.new()
+	cap.radius = 0.27
+	cap.height = 1.1
+	q.shape = cap
+	var esp := get_world_3d().direct_space_state
+	var feitas := 0
+	for y in TAM.y:
+		for x in TAM.x:
+			var p := _ponto(Vector2i(x, y))
+			var livre := sala_de(p) != ""
+			if livre:
+				q.transform.origin = p + Vector3(0, 0.75, 0)
+				for h in esp.intersect_shape(q, 6):
+					if h.collider is StaticBody3D:
+						livre = false
+						break
+			if not livre:
+				g.set_point_solid(Vector2i(x, y))
+		feitas += 1
+		if feitas % 5 == 0:
+			await get_tree().physics_frame
+			if not is_inside_tree():
+				return
+			esp = get_world_3d().direct_space_state
+	_grade = g
+
+
+func _ponto(c: Vector2i) -> Vector3:
+	return Vector3(ORIGEM.x + (c.x + 0.5) * CEL, 0, ORIGEM.y + (c.y + 0.5) * CEL)
+
+
+func _celula(p: Vector3) -> Vector2i:
+	return Vector2i(((Vector2(p.x, p.z) - ORIGEM) / CEL).floor()).clamp(Vector2i.ZERO, TAM - Vector2i.ONE)
+
+
+func _solta(c: Vector2i) -> Vector2i:   # célula livre mais perto
+	if not _grade.is_point_solid(c):
+		return c
+	for r in range(1, 7):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var n := c + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == r and _grade.is_in_boundsv(n) and not _grade.is_point_solid(n):
+					return n
+	return c
+
+
+func _reto(a: Vector3, b: Vector3) -> bool:
+	var n := int(a.distance_to(b) / 0.15) + 1
+	for k in n + 1:
+		if _grade.is_point_solid(_celula(a.lerp(b, float(k) / n))):
+			return false
+	return true
+
+
+## Pontos por onde passar até chegar em "b" (só as quinas).
+func rota(a: Vector3, b: Vector3) -> Array:
+	if _grade == null:
+		return [b]
+	var ids := _grade.get_id_path(_solta(_celula(a)), _solta(_celula(b)))
+	if ids.is_empty():
+		return [b]
+	var out: Array = []
+	var de := a
+	var i := 0
+	while i < ids.size():   # pula tudo o que dá para ver em linha reta
+		var j := i
+		while j + 1 < ids.size() and _reto(de, _ponto(ids[j + 1])):
+			j += 1
+		de = _ponto(ids[j])
+		out.append(de)
+		i = j + 1
+	if out.size() > 0 and (out[-1] as Vector3).distance_to(b) < 0.5:
+		out[-1] = b
+	else:
+		out.append(b)
+	return out
+
+
+## Um lugar livre qualquer dentro de uma sala.
+func lugar(sala: String) -> Vector3:
+	var r: Rect2 = SALAS[sala][0]
+	for _k in 12:
+		var p := Vector3(randf_range(r.position.x + 0.6, r.end.x - 0.6), 0, randf_range(r.position.y + 0.6, r.end.y - 0.6))
+		if sala == "faroeste" and p.z > 11.6:
+			continue
+		if _grade != null and not _grade.is_point_solid(_celula(p)):
+			return p
+	return Vector3(r.get_center().x, 0, r.position.y + 1.0)

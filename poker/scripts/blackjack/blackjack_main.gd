@@ -12,6 +12,7 @@ const Cards := preload("res://scripts/poker/cards.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -26,7 +27,7 @@ const BOT_MAX := 2.6
 const NEXT_ROUND := 5.0
 const OWN_LAYER := 2
 const SEAT_PREF := [1, 3, 0, 4]
-const DEALER_ID := "ziriguidum"
+const Maca := preload("res://scripts/maca.gd")   # o dealer
 const BET_STEPS := [10, 25, 50, 100]
 
 # --- mesa (host/solo controlam; cliente só recebe)
@@ -82,7 +83,7 @@ var btn_double: Button
 var bet_amount := 25
 var bet_btn: Button
 var lobby_panel: PanelContainer
-var lobby_list: Label
+var lobby_list: GridContainer
 var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
@@ -130,11 +131,8 @@ func _ready() -> void:
 		n.add_child(vo)
 		voices.append(vo)
 	# a banca: um bicho em pé do outro lado da mesa
-	dealer_toon = Toon.new()
-	dealer_toon.standing = true
-	dealer_toon.setup(Chars.by_id(DEALER_ID), 1)
-	dealer_toon.scale = Vector3.ONE * 1.35
-	dealer_toon.position = Vector3(0, 0, -RZ - 0.35)
+	dealer_toon = Maca.new()
+	dealer_toon.position = Vector3(0, 0, -RZ - 0.42)
 	dealer_toon.rotation.y = PI
 	world.add_child(dealer_toon)
 	head_pivot = Node3D.new()
@@ -156,6 +154,8 @@ func _ready() -> void:
 	_build_hud()
 	Net.hook(self, Settings.changed, func(): refresh())
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
 		Net.state_received.connect(_set_state)
@@ -167,7 +167,7 @@ func _ready() -> void:
 		Net.hook(self, Net.disconnected, func(reason):
 			status_label.text = "Desconectado: %s" % reason
 			await get_tree().create_timer(2.5).timeout
-			get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+			Net.vai("res://scenes/menu.tscn"))
 		refresh()   # já mostra a tela de espera certa antes do primeiro estado chegar
 		if not Net.last_faces.is_empty():
 			faces = Net.last_faces
@@ -213,7 +213,7 @@ func _add_bot() -> void:
 	if s == -1 or game != null:
 		return
 	for c in Chars.LIST:
-		if not looks.has(c.id) and c.id != DEALER_ID:
+		if not looks.has(c.id):
 			kinds[s] = "bot"
 			names[s] = c.name
 			looks[s] = c.id
@@ -354,7 +354,12 @@ func _do(gi: int, action: String, amount := 0) -> String:
 		"double": _toon(seat, "raise")
 	if game.players[gi].state == "bust":
 		_toon(seat, "lose")
+		if randf() < 0.45:
+			_dealer("bust", 0.9)
 	if before != "done" and game.phase == "done":
+		var rs: Array = game.players.map(func(p): return str(p.result))
+		var perdeu := rs.count("LOSE") > 0
+		_dealer("natural" if perdeu and BJ.is_blackjack(game.dealer) else "blackjack" if "BLACKJACK!" in rs else "dealer_bust" if BJ.value(game.dealer)[0] > 21 else "banca" if perdeu and not "WIN" in rs else "", 1.6)
 		for gj in order.size():
 			var r: String = game.players[gj].result
 			if r == "BLACKJACK!":
@@ -374,6 +379,17 @@ func _greet() -> void:
 			bots.append(s)
 	if not bots.is_empty():
 		_toon(bots.pick_random(), "greet")
+	_dealer("greet", 3.0)
+
+
+## O dealer comenta (o host escolhe a frase e manda para todo mundo).
+func _dealer(assunto: String, espera := 0.0) -> void:
+	if assunto == "" or (assunto != "greet" and randf() < 0.25):
+		return
+	var texto: String = Maca.FALAS[assunto].pick_random()
+	Net.after(self, espera, func():
+		_toon_event(-1, "", texto)
+		Net.broadcast_toon(-1, "", texto))
 
 
 func _toon(seat: int, kind: String) -> void:
@@ -424,7 +440,7 @@ func _on_peer_left(id: int) -> void:
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id) and c.id != DEALER_ID:
+			if not looks.has(c.id):
 				looks[s] = c.id
 				break
 	_after_change()
@@ -462,7 +478,7 @@ func _leave() -> void:
 		return
 	Net.world = false
 	Net.leave()
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 
 func _set_state(snap: Dictionary) -> void:
@@ -504,6 +520,8 @@ func _set_look(s: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
+	t.mesa = {"y": TABLE_Y, "a": RX, "b": RZ, "dentro": 0.05, "fora": 0.13, "topo": 0.084}
+	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[s].add_child(t)
 	toons[s] = t
@@ -514,18 +532,7 @@ func _apply_faces() -> void:
 		var t: Node3D = toons[s]
 		if t == null or t.face_quad == null:
 			continue
-		var img: Image = Settings.default_face()
-		if s == my_seat:
-			img = Settings.load_face()
-		elif faces.has(s):
-			var im := Image.new()
-			if im.load_png_from_buffer(faces[s]) == OK:
-				img = im
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.roughness = 1.0
-		t.face_quad.material_override = m
+		t.face_quad.material_override = Settings.rosto_mat(null if s == my_seat else faces.get(s, PackedByteArray()))
 
 
 const Carta3D := preload("res://scripts/carta3d.gd")
@@ -588,6 +595,8 @@ func _voa(cm: MeshInstance3D, key: String, no_lugar := false) -> void:
 		_fila += 0.17
 	if agora < float(_chegou[key]) + VOO:
 		_voando.append([cm, cm.global_transform, _chegou[key], no_lugar, agora > float(_chegou[key]) + 0.05])
+		if agora <= float(_chegou[key]) + 0.05:
+			dealer_toon.carta(float(_chegou[key]), cm.global_position + Vector3(0.05, 0, 0) if no_lugar else SAPATO, cm.global_position)
 		_passo_cartas()
 
 
@@ -635,17 +644,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	var lines: Array[String] = []
-	for s in SEATS:
-		var who: String = "— vazio —"
-		match kinds[s]:
-			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
-			"peer": who = names[s]
-			"bot": who = names[s] + "  (bicho)"
-		if s == my_seat and kinds[s] != "empty":
-			who += "  ← você"
-		lines.append("Lugar %d:  %s" % [s + 1, who])
-	lobby_list.text = "\n".join(lines)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
 	for s in SEATS:
 		tags[s].text = ""   # nomes ficam na faixa de cima, como no poker
 	_update_player_bar()
@@ -793,6 +792,9 @@ func _show_banner(text: String, won: bool) -> void:
 # ---------------------------------------------------------------- bichos e voz
 
 func _toon_event(seat: int, kind: String, text: String) -> void:
+	if seat < 0:   # o dealer fala
+		dealer_toon.diz(text)
+		return
 	if seat < 0 or seat >= SEATS:
 		return
 	var t: Node3D = toons[seat]
@@ -828,7 +830,8 @@ func _process(delta: float) -> void:
 	var rostos := [camera.global_position]
 	for t in toons:
 		if t != null and t.head != null and t != toons[my_seat]:
-			rostos.append(t.head.global_position)
+			rostos.append(t.olhos_mundo())
+	dealer_toon.olha = camera.global_position if actor < 0 or actor == my_seat else seat_nodes[actor].global_position + Vector3(0, 1.2, 0)
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t == null:
@@ -850,7 +853,7 @@ func _toggle_view() -> void:
 	else:
 		camera.current = true
 	if btn_cam != null:
-		btn_cam.text = "3ª pessoa (V)" if third_person else "1ª pessoa (V)"
+		btn_cam.icon = UITheme.icone("record" if third_person else "eye")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1050,7 +1053,6 @@ func _build_hud() -> void:
 	top.position = Vector2(18, 122)
 	top.add_theme_constant_override("separation", -6)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(top)
 	round_title = _label("", 26)
 	round_title.add_theme_font_override("font", UITheme.title_font())
 	round_title.add_theme_color_override("font_color", UITheme.GOLD)
@@ -1061,35 +1063,22 @@ func _build_hud() -> void:
 	top.add_child(info_title)
 
 	# --- canto de cima à direita: ☰ Menu (abre a lista)
-	var right_col := VBoxContainer.new()
+	var right_col := HBoxContainer.new()
 	right_col.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	right_col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	right_col.position = Vector2(-14, 76)
+	right_col.position = Vector2(-14, 72)
 	right_col.add_theme_constant_override("separation", 6)
 	layer.add_child(right_col)
-	var menu_row := VBoxContainer.new()
-	menu_row.add_theme_constant_override("separation", 4)
-	menu_row.visible = false
-	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var burger := _small("☰  Menu", func(): menu_row.visible = not menu_row.visible)
-	burger.size_flags_horizontal = Control.SIZE_SHRINK_END
-	right_col.add_child(burger)
-	right_col.add_child(menu_row)
-	btn_cam = _small("1ª pessoa (V)", _toggle_view)
-	for b in [_small("Histórico (L)", func(): log_box.visible = not log_box.visible), btn_cam,
-			_small("Opções (Esc)", func(): options.visible = not options.visible), _small("Sair", _leave)]:
-		menu_row.add_child(b)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
+	var info_btn := UITheme.botao_icone("info", "", func(): pass)
+	for b in [btn_cam, info_btn,
+			preload("res://scripts/gestos_mesa.gd").botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave)]:
+		right_col.add_child(b)
 
 	# --- histórico (L): escondido como no poker
-	log_box = PanelContainer.new()
-	log_box.add_theme_stylebox_override("panel", _panel_box(0.6))
-	log_box.position = Vector2(14, 190)
-	log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	log_box.visible = false
-	layer.add_child(log_box)
 	log_label = _label("", 14)
 	log_label.modulate = Color(1, 1, 1, 0.85)
-	log_box.add_child(log_label)
+	log_box = Hud.ao_passar(layer, info_btn, [top, log_label], 116)
 
 	# --- faixa de baixo: madeira fina com a BET e as fichas
 	var ribbon := Panel.new()
@@ -1190,47 +1179,17 @@ func _build_hud() -> void:
 	for b in [hit, stand, btn_double]:
 		b.custom_minimum_size = Vector2(130, 46)
 		act_row.add_child(b)
-	lobby_panel = PanelContainer.new()
-	var lsb := _panel_box(0.95)
-	lsb.border_color = UITheme.GOLD.darkened(0.3)
-	lsb.set_border_width_all(2)
-	lsb.content_margin_left = 30
-	lsb.content_margin_right = 30
-	lsb.content_margin_top = 18
-	lsb.content_margin_bottom = 18
-	lobby_panel.add_theme_stylebox_override("panel", lsb)
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	lobby_panel.position.y -= 60
-	layer.add_child(lobby_panel)
-	var lb := VBoxContainer.new()
-	lb.add_theme_constant_override("separation", 12)
-	lobby_panel.add_child(lb)
-	var lt := _label("Mesa de Blackjack (até 5)", 30)
-	lt.add_theme_font_override("font", UITheme.title_font())
-	lt.add_theme_color_override("font_color", UITheme.GOLD)
-	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_child(lt)
-	lobby_list = _label("", 18)
-	lb.add_child(lobby_list)
-	lobby_buttons = HBoxContainer.new()
-	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	lobby_buttons.add_theme_constant_override("separation", 8)
-	lb.add_child(lobby_buttons)
-	var add := _button("+ Bicho", UITheme.BLUE)
-	add.pressed.connect(func():
-		_add_bot()
-		_after_change())
-	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
-	rem.pressed.connect(func():
-		_remove_bot()
-		_after_change())
-	var start := _button("Começar ▶", UITheme.GREEN)
-	start.custom_minimum_size = Vector2(170, 48)
-	start.pressed.connect(_start_match)
-	for b in [add, rem, start]:
-		lobby_buttons.add_child(b)
+	var sg := Hud.saguao(layer, "Blackjack", "spade", "Chegue mais perto de 21 que o Dealer, sem passar. Blackjack paga 3 por 2.",
+		[func():
+			_add_bot()
+			_after_change(),
+		func():
+			_remove_bot()
+			_after_change(),
+		_start_match])
+	lobby_panel = sg.painel
+	lobby_list = sg.vagas
+	lobby_buttons = sg.botoes
 
 	banner = _label("", 44)
 	banner.add_theme_font_override("font", UITheme.title_font())

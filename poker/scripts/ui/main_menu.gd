@@ -288,7 +288,7 @@ func _host(g: String) -> void:
 		status.text = "Não deu para hospedar: " + err + "\n(o jogo já está aberto hospedando em outra janela?)"
 		Net.start_discovery()
 		return
-	get_tree().change_scene_to_file(DOMINO_SCENE if g == "domino" else GAME_SCENE)
+	Net.vai(DOMINO_SCENE if g == "domino" else GAME_SCENE)
 
 
 var _join_n := 0
@@ -330,7 +330,7 @@ func _on_joined(seat: int) -> void:
 	_joining = false
 	Net.my_seat = seat
 	Net.stop_discovery()
-	get_tree().change_scene_to_file(Net.SCENES.get(Net.game, GAME_SCENE))
+	Net.vai(Net.SCENES.get(Net.game, GAME_SCENE))
 
 
 ## O letreiro balança de leve, letra por letra.

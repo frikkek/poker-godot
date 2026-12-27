@@ -11,6 +11,7 @@ const ALVO := Vector3(-11.55, 1.2, -6.4)
 const BOTAO := Vector3(-2.3, 0.0, 0.75)
 const CACA := [Vector3(-11.2, 0, 2.1), Vector3(-11.2, 0, 3.1), Vector3(-11.2, 0, 4.1)]
 const APOSTA := 50
+const TAMBOR := 0.172                    # raio do tambor dos símbolos
 const SIMBOLOS := ["porco", "sete", "cereja", "limao", "sino", "estrela"]
 const PAGA := [40, 25, 15, 15, 15, 15]   # três iguais (vezes a aposta); dois iguais devolvem a aposta
 
@@ -19,6 +20,7 @@ var toys: Array = []             # {body, holder (id de quem segura, 0 = ningué
 var holding := -1                # o que eu estou segurando (índice em toys)
 var machines: Array = []         # {node, lever, reels: [[nós]...], busy}
 var button: Node3D
+var lona: Node3D                 # pano do pula-pula: afunda quando alguém cai nele
 var disco := 0.0
 var lunar := 0.0
 var _btn_cd := 0.0
@@ -36,6 +38,18 @@ static func model(name: String) -> Node3D:
 			if src == null:
 				continue
 			src.roughness = 0.5
+			if src.resource_name.begins_with("botao") or src.resource_name in ["creme", "seta"]:
+				src.emission_enabled = true
+				src.emission = src.albedo_color
+				src.emission_energy_multiplier = 0.55
+			elif src.resource_name in ["carro_vermelho", "acrilico", "bola_vermelha"]:   # laca e acrílico: brilho por cima da cor
+				src.roughness = 0.22
+				src.clearcoat_enabled = true
+				src.clearcoat = 0.9
+				src.clearcoat_roughness = 0.08
+			elif src.resource_name == "cromado":
+				src.metallic = 0.55
+				src.roughness = 0.2
 			if src.resource_name in ["ouro", "metal"]:
 				src.metallic = 0.8
 				src.roughness = 0.25
@@ -84,6 +98,7 @@ func setup(l: Node3D) -> void:
 	var cama := model("cama_elastica")
 	cama.position = CAMA
 	add_child(cama)
+	lona = cama.find_child("Lona", true, false)
 	_solid(_cyl_shape(1.12, 0.36), CAMA + Vector3(0, 0.16, 0))
 	var board := model("alvo")
 	board.position = ALVO
@@ -289,7 +304,7 @@ func _physics_process(delta: float) -> void:
 		elif Net.is_client():
 			b.global_transform = b.global_transform.interpolate_with(t.goal, clampf(delta * 14.0, 0.0, 1.0))
 		else:
-			if b.global_position.y < -1.0 or absf(b.global_position.x) > 12.5 or absf(b.global_position.z) > 9.3 or b.global_position.y > 4.0:
+			if b.global_position.y < -1.0 or lobby.casa.sala_de(b.global_position) == "" or b.global_position.y > 4.0:
 				b.linear_velocity = Vector3.ZERO   # escapou da sala: volta
 				b.global_position = t.home
 			if absf(b.global_position.y - CAMA.y - 0.35 - t.r) < 0.12 and Vector2(b.global_position.x - CAMA.x, b.global_position.z - CAMA.z).length() < 0.95 and b.linear_velocity.y < -0.5:
@@ -333,6 +348,10 @@ func _kick(b: RigidBody3D, t: Dictionary) -> void:
 
 func _boing(p: Vector3) -> void:
 	lobby._play_at(Sfx.get_sound("mola"), p, 0.9, -5.0)
+	if lona != null:
+		var tw := create_tween()
+		tw.tween_property(lona, "position:y", 0.312 - 0.14, 0.07).set_ease(Tween.EASE_OUT)
+		tw.tween_property(lona, "position:y", 0.312, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## Pulo na cama elástica: devolve a velocidade para cima (ou -1 se não estou nela).
@@ -379,24 +398,28 @@ func _machine(p: Vector3) -> void:
 	_solid(_box_shape(Vector3(0.6, 1.7, 0.75)), p + Vector3(0, 0.85, 0))
 	var reels: Array = []
 	for k in 3:
-		var set: Array = []
-		var holder := Node3D.new()
-		holder.position = Vector3((k - 1) * 0.175, 1.12, -0.315)
+		var holder := Node3D.new()   # tambor de verdade: roda no eixo e os seis símbolos vão passando pela janela
+		holder.position = Vector3((k - 1) * 0.175, 1.12, -0.115)
 		n.add_child(holder)
 		var back := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.16, 0.34, 0.012)
+		var bm := CylinderMesh.new()
+		bm.top_radius = TAMBOR
+		bm.bottom_radius = TAMBOR
+		bm.height = 0.156
+		bm.radial_segments = 48
 		back.mesh = bm
-		back.material_override = _flat(Color(1, 0.97, 0.88), 0.35)
+		back.rotation.z = PI / 2
+		back.material_override = _flat(Color(1, 0.97, 0.88), 0.3)
 		holder.add_child(back)
-		for s in SIMBOLOS:
-			var sy := _symbol(s)
-			sy.position.z = -0.03
-			sy.visible = false
-			holder.add_child(sy)
-			set.append(sy)
-		set[(k + machines.size()) % 6].visible = true
-		reels.append(set)
+		for q in 6:
+			var casa := Node3D.new()
+			casa.rotation.x = -TAU * q / 6.0
+			holder.add_child(casa)
+			var sy := _symbol(SIMBOLOS[q])
+			sy.position.z = -TAMBOR - 0.006
+			casa.add_child(sy)
+		holder.rotation.x = TAU * ((k + machines.size()) % 6) / 6.0
+		reels.append(holder)
 	machines.append({"node": n, "lever": n.find_child("Alavanca", true, false), "reels": reels, "busy": false})
 
 
@@ -507,16 +530,12 @@ func spin(i: int, r: Array, mine: bool) -> void:
 		tw.tween_property(m.lever, "rotation:x", -1.1, 0.18)
 		tw.tween_property(m.lever, "rotation:x", 0.0, 0.45)
 	for k in 3:
-		var set: Array = m.reels[k]
-		var turns := 12 + k * 7
+		var h: Node3D = m.reels[k]
+		var de := h.rotation.x
+		var ate := TAU * (3 + k * 2 + floorf(de / TAU)) + TAU * int(r[k]) / 6.0
 		var tw := create_tween()
-		for t in turns:
-			var show: int = int(r[k]) if t == turns - 1 else (t * 5 + k) % 6
-			tw.tween_callback(func():
-				for q in 6:
-					set[q].visible = q == show
-				set[show].position.y = 0.06)
-			tw.tween_property(set[show], "position:y", 0.0 if t == turns - 1 else -0.06, 0.055 + 0.07 * pow(t / float(turns), 3))
+		tw.tween_property(h, "rotation:x", ate + 0.09, 1.1 + k * 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(h, "rotation:x", ate, 0.16).set_trans(Tween.TRANS_SINE)
 		tw.tween_callback(func(): lobby._play_at(Sfx.get_sound("dardo"), at, 0.3, -8.0))
 	Net.after(self, 2.75, func():
 		m.busy = false

@@ -10,6 +10,7 @@ const RG := preload("res://scripts/roulette/roulette_game.gd")
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Roda := preload("res://scripts/roulette/roda.gd")
@@ -78,13 +79,17 @@ var info_title: Label
 var log_label: Label
 var status_label: Label
 var hand_label: Label
-var board: VBoxContainer
+var board: HBoxContainer
 var board_buttons := {}      # chave da aposta → Button
 var chip_value := 25
 var chip_btns: Array = []
 var btn_ready: Button
+var btn_repete: Button
+var _ultimas := {}            # apostas da rodada passada, para repetir com um clique
+var faixa: HBoxContainer      # jogadores no alto
+var saidas: HBoxContainer     # últimos números, como o painel do cassino
 var lobby_panel: PanelContainer
-var lobby_list: Label
+var lobby_list: GridContainer
 var lobby_buttons: HBoxContainer
 var banner: Label
 var options: PanelContainer
@@ -158,6 +163,8 @@ func _ready() -> void:
 	_build_hud()
 	Net.hook(self, Settings.changed, refresh)
 	Settings.voice_chunk.connect(_on_my_voice)
+	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
 		Net.state_received.connect(_set_state)
@@ -202,7 +209,7 @@ func _on_disconnected(reason: String) -> void:
 	status_label.text = "Desconectado: %s" % reason
 	await get_tree().create_timer(2.5).timeout
 	if is_inside_tree():
-		get_tree().change_scene_to_file("res://scenes/menu.tscn")
+		Net.vai("res://scenes/menu.tscn")
 
 
 func _on_peer_voice(id: int, data: PackedByteArray) -> void:
@@ -455,7 +462,7 @@ func _leave() -> void:
 		return
 	Net.world = false
 	Net.leave()
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	Net.vai("res://scenes/menu.tscn")
 
 
 func _set_state(snap: Dictionary) -> void:
@@ -535,6 +542,8 @@ func _set_look(s: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
+	t.mesa = {"y": TABLE_Y, "a": RX, "b": RZ, "dentro": 0.05, "fora": 0.13, "topo": 0.084}
+	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[s].add_child(t)
 	toons[s] = t
@@ -545,18 +554,7 @@ func _apply_faces() -> void:
 		var t: Node3D = toons[s]
 		if t == null or t.face_quad == null:
 			continue
-		var img: Image = Settings.default_face()
-		if s == my_seat:
-			img = Settings.load_face()
-		elif faces.has(s):
-			var im := Image.new()
-			if im.load_png_from_buffer(faces[s]) == OK:
-				img = im
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		m.roughness = 1.0
-		t.face_quad.material_override = m
+		t.face_quad.material_override = Settings.rosto_mat(null if s == my_seat else faces.get(s, PackedByteArray()))
 
 
 ## Centro da casa de uma aposta no pano (mesmas medidas de tools/gerar_roleta.py).
@@ -618,25 +616,17 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	var lines: Array[String] = []
-	for s in SEATS:
-		var who: String = "— vazio —"
-		match kinds[s]:
-			"you": who = names[s] + " (host)" if Net.is_host() else names[s]
-			"peer": who = names[s]
-			"bot": who = names[s] + "  (bicho)"
-		if s == my_seat and kinds[s] != "empty":
-			who += "  ← você"
-		lines.append("Lugar %d:  %s" % [s + 1, who])
-	lobby_list.text = "\n".join(lines)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
 	for s in SEATS:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 	if lobby:
-		info_title.text = "Roleta  •  esperando jogadores"
-		log_label.text = "Aposte em números ou cores e torça pela bolinha.\nNúmero paga 35x, dúzia/coluna 2x, cor/par/metade 1x."
+		info_title.get_parent().get_parent().visible = false
+		Hud.limpa(faixa)
+		log_label.text = ""
 		status_label.text = "Chame bichos ou amigos e clique em Começar" if hosting else "Esperando o host começar..."
 		hand_label.text = ""
 		board.visible = false
+		Hud.aviso(status_label, false)
 		return
 
 	var ps: Array = state.players
@@ -644,29 +634,47 @@ func _update_hud() -> void:
 	var phase: String = state.phase
 	var hist: Array = state.history
 	var shown: Array = hist.slice(1) if not _revealed and not hist.is_empty() else hist
-	var hs: Array[String] = []
-	for h in shown.slice(0, 10):
-		hs.append(str(h))
-	info_title.text = "Rodada %d  •  Últimos: %s" % [int(state.round_number), "  ".join(hs) if not hs.is_empty() else "—"]
+	info_title.get_parent().get_parent().visible = true
+	info_title.text = "RODADA %d" % int(state.round_number)
+	Hud.limpa(saidas)
+	for k in mini(shown.size(), 8):
+		var h := int(shown[k])
+		var pn := PanelContainer.new()
+		pn.custom_minimum_size = Vector2(30, 26)
+		var cor: Color = {"red": Color(0.72, 0.1, 0.1), "black": Color(0.13, 0.13, 0.15), "green": Color(0.1, 0.5, 0.22)}[RG.color_of(h)]
+		var hb := Hud.caixa(cor, 7, 3, 1)
+		if k == 0:   # o que acabou de sair
+			hb.border_color = UITheme.GOLD
+			hb.set_border_width_all(2)
+		pn.add_theme_stylebox_override("panel", hb)
+		var hl := Hud.texto(str(h), 15)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pn.add_child(hl)
+		saidas.add_child(pn)
 	log_label.text = "\n".join(state.log) if _revealed and phase == "done" else ""
-	for gi in ps.size():
+	log_label.visible = log_label.text != ""
+	Hud.limpa(faixa)
+	for k in ps.size():   # você primeiro, depois na ordem da mesa
+		var gi := (maxi(my_gi, 0) + k) % ps.size()
 		var seat: int = order[gi]
-		if seat == my_seat:
-			continue
 		var p: Dictionary = ps[gi]
-		var extra := ""
-		if phase == "done" and not _revealed:
-			extra = ""
-		elif phase == "done" and int(p.delta) != 0:
-			extra = "\n%+d" % int(p.delta)
-		elif phase == "bet":
-			extra = "\npronto ✓" if p.ready else "\napostando..."
 		var staked := 0
-		for k in p.bets:
-			staked += int(p.bets[k])
+		for key in p.bets:
+			staked += int(p.bets[key])
+		var et := ""
+		var cor := Color(0.3, 0.28, 0.34, 0.9)
+		if phase == "bet":
+			et = "PRONTO" if p.ready else "APOSTANDO"
+			if p.ready:
+				cor = UITheme.GREEN.darkened(0.2)
+		elif _revealed and int(p.delta) != 0:
+			et = "%+d" % int(p.delta)
+			cor = UITheme.GREEN.darkened(0.2) if int(p.delta) > 0 else UITheme.RED.darkened(0.2)
+		elif staked > 0:
+			et = "APOSTOU %d" % staked
 		var shown_chips := int(p.chips) - (int(p.delta) + staked if phase == "done" and not _revealed else 0)
-		tags[seat].text = "%s  •  %d%s" % [p.name, shown_chips, extra]
-		tags[seat].modulate = SEAT_COLORS[seat].lerp(Color.WHITE, 0.45)   # a cor das fichas dele
+		tags[seat].text = ""   # nome e fichas ficam na faixa do alto, na cor das fichas de cada um
+		Hud.jogador(faixa, seat, str(p.name), et, cor, str(shown_chips), false, false, SEAT_COLORS[seat].lerp(Color.WHITE, 0.45))
 	if my_gi == -1:
 		board.visible = false
 		return
@@ -675,18 +683,31 @@ func _update_hud() -> void:
 	for k in me.bets:
 		my_total += int(me.bets[k])
 	var chips_now := int(me.chips) - (int(me.delta) + my_total if phase == "done" and not _revealed else 0)   # não entrega o resultado antes da bolinha parar
-	hand_label.text = "Fichas: %d%s" % [chips_now, ("   •   Apostado: %d" % my_total) if my_total > 0 else ""]
+	hand_label.text = "Fichas\n%d" % chips_now + ("\nApostado\n%d" % my_total if my_total > 0 else "")
 	var can_bet: bool = phase == "bet" and not me.ready
 	board.visible = phase == "bet"
 	for key in board_buttons:
 		var b: Button = board_buttons[key]
 		var v := int(me.bets.get(key, 0))
-		var base: String = b.get_meta("base")
-		b.text = base + ("\n● %d" % v if v > 0 else "")
+		var ficha: Label = b.get_meta("ficha")
+		ficha.visible = v > 0
+		ficha.text = str(v)
 		b.disabled = not can_bet
 	btn_ready.disabled = not can_bet or my_total == 0
+	var custo := 0
+	for key in _ultimas:
+		custo += int(_ultimas[key])
+	btn_repete.disabled = not can_bet or my_total > 0 or custo == 0 or custo > int(me.chips)
+	btn_repete.tooltip_text = "Faz de novo as apostas da rodada passada (%d fichas)" % custo if custo > 0 else "Repete as suas apostas da rodada passada"
 	for cb in chip_btns:
-		cb.modulate = Color.WHITE if int(cb.get_meta("v")) == chip_value else Color(1, 1, 1, 0.5)
+		var on: bool = int(cb.get_meta("v")) == chip_value
+		var cc: Color = cb.get_meta("cor")
+		for st in ["normal", "hover", "pressed"]:
+			var fs := Hud.caixa(cc.lightened(0.15) if st == "hover" else cc, 25, 2, 2)
+			fs.border_color = UITheme.GOLD if on else Color(1, 1, 1, 0.45)
+			fs.set_border_width_all(5 if on else 3)
+			cb.add_theme_stylebox_override(st, fs)
+		cb.modulate = Color.WHITE if on else Color(1, 1, 1, 0.75)
 	status_label.add_theme_color_override("font_color", UITheme.INK)
 	if phase == "bet":
 		if me.ready:
@@ -699,6 +720,7 @@ func _update_hud() -> void:
 	else:
 		var n := int(state.result)
 		status_label.text = "Saiu %d  •  %s  —  próxima rodada já já" % [n, ("%+d" % int(me.delta)) if my_total > 0 or int(me.delta) != 0 else "você não apostou"]
+	Hud.aviso(status_label, phase == "bet" and not me.ready)
 
 
 func _show_banner(text: String, won: bool) -> void:
@@ -751,7 +773,7 @@ func _process(delta: float) -> void:
 	var rostos := [camera.global_position]
 	for t in toons:
 		if t != null and t.head != null and t != toons[my_seat]:
-			rostos.append(t.head.global_position)
+			rostos.append(t.olhos_mundo())
 	for s in SEATS:
 		var t: Node3D = toons[s]
 		if t == null:
@@ -761,6 +783,7 @@ func _process(delta: float) -> void:
 		t.mic_level = Settings.mic_level if s == my_seat else voices[s].level
 		if tags[s] != null and s != my_seat and voices[s].talking():
 			tags[s].modulate = Color(0.55, 1, 0.6)
+		Hud.falando(faixa, s, s != my_seat and voices[s].talking())
 
 
 func _toggle_view() -> void:
@@ -778,7 +801,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_ESCAPE: options.visible = not options.visible
 			KEY_V: _toggle_view()
-			KEY_ENTER, KEY_SPACE: if not btn_ready.disabled and board.visible: _mine("ready")
+			KEY_ENTER, KEY_SPACE: if not btn_ready.disabled and board.visible: btn_ready.pressed.emit()
 		return
 	if third_person and orbit.handle(event):
 		return
@@ -938,7 +961,23 @@ func _cell(key: String, text: String, c: Color, w: float, h := 40.0) -> Button:
 		sb.content_margin_right = 2
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
-	b.set_meta("base", text)
+	# fichinha apostada: no canto da casa, sem empurrar o número
+	var ficha := Label.new()
+	ficha.add_theme_font_size_override("font_size", 12)
+	ficha.add_theme_color_override("font_color", Color(0.15, 0.1, 0.02))
+	ficha.add_theme_constant_override("outline_size", 0)
+	ficha.add_theme_stylebox_override("normal", Hud.caixa(UITheme.GOLD, 9, 5, 0))
+	ficha.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	ficha.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	ficha.offset_left = 8
+	ficha.offset_right = 8
+	ficha.offset_top = -9
+	ficha.offset_bottom = -9
+	ficha.z_index = 2
+	ficha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ficha.visible = false
+	b.add_child(ficha)
+	b.set_meta("ficha", ficha)
 	b.pressed.connect(func(): _mine("bet:" + key, chip_value))
 	board_buttons[key] = b
 	return b
@@ -972,8 +1011,8 @@ func _build_hud() -> void:
 	pip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pip.offset_left = -342
 	pip.offset_right = -12
-	pip.offset_top = 56
-	pip.offset_bottom = 306
+	pip.offset_top = 112
+	pip.offset_bottom = 362
 	pip.visible = false
 	pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(pip)
@@ -996,15 +1035,19 @@ func _build_hud() -> void:
 	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pip.add_child(fr)
 
+	faixa = Hud.faixa(layer)
 	var info := PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _panel_box(0.9))
-	info.position = Vector2(12, 12)
-	layer.add_child(info)
+	info.add_theme_stylebox_override("panel", _panel_box(0.55))
+	info.position = Vector2(14, 112)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ib := VBoxContainer.new()
 	info.add_child(ib)
 	info_title = _label("", 17)
 	info_title.add_theme_color_override("font_color", UITheme.GOLD)
 	ib.add_child(info_title)
+	saidas = HBoxContainer.new()
+	saidas.add_theme_constant_override("separation", 3)
+	ib.add_child(saidas)
 	log_label = _label("", 14)
 	ib.add_child(log_label)
 
@@ -1014,8 +1057,12 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
-	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, Q e E, ou o mouse na lateral", _toggle_view)
+	var info_btn := UITheme.botao_icone("info", "", func(): pass)
+	right.add_child(info_btn)
+	Hud.ao_passar(layer, info_btn, [info], 60)
+	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
+	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
@@ -1023,32 +1070,34 @@ func _build_hud() -> void:
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.1, 0.95)
-	sb.border_color = UITheme.GOLD.darkened(0.35)
-	sb.border_width_top = 3
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	tray.add_theme_stylebox_override("panel", sb)
+	tray.add_theme_stylebox_override("panel", Hud.fundo_bandeja())
 	layer.add_child(tray)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	tray.add_child(col)
-	var top_row := HBoxContainer.new()
-	col.add_child(top_row)
-	hand_label = _label("", 18)
-	hand_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(hand_label)
-	status_label = _label("", 20)
-	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top_row.add_child(status_label)
-
-	board = VBoxContainer.new()
-	board.add_theme_constant_override("separation", 3)
+	status_label = _label("", 18)
+	status_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(status_label)
+	# fichas à esquerda | pano no meio | botões à direita: baixinho, para a mesa aparecer
+	board = HBoxContainer.new()
+	board.add_theme_constant_override("separation", 22)
 	board.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(board)
+	var lado_e := VBoxContainer.new()
+	lado_e.alignment = BoxContainer.ALIGNMENT_CENTER
+	lado_e.add_theme_constant_override("separation", 6)
+	board.add_child(lado_e)
+	hand_label = _label("", 16)
+	hand_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hand_label.custom_minimum_size = Vector2(110, 0)
+	var pano := VBoxContainer.new()
+	pano.add_theme_constant_override("separation", 3)
+	pano.alignment = BoxContainer.ALIGNMENT_CENTER
+	board.add_child(pano)
+	var lado_d := VBoxContainer.new()
+	lado_d.alignment = BoxContainer.ALIGNMENT_CENTER
+	lado_d.add_theme_constant_override("separation", 6)
+	board.add_child(lado_d)
 	var red := Color(0.72, 0.1, 0.1)
 	var black := Color(0.13, 0.13, 0.15)
 	var green := Color(0.1, 0.5, 0.22)
@@ -1056,8 +1105,8 @@ func _build_hud() -> void:
 	var grid_row := HBoxContainer.new()
 	grid_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	grid_row.add_theme_constant_override("separation", 3)
-	board.add_child(grid_row)
-	grid_row.add_child(_cell("0", "0", green, 46, 3 * 40 + 6))
+	pano.add_child(grid_row)
+	grid_row.add_child(_cell("0", "0", green, 46, 3 * 34 + 6))
 	var grid := GridContainer.new()
 	grid.columns = 13
 	grid.add_theme_constant_override("h_separation", 3)
@@ -1066,85 +1115,69 @@ func _build_hud() -> void:
 	for row in 3:   # linha de cima: 3, 6, 9...; de baixo: 1, 4, 7...
 		for c in 12:
 			var n := c * 3 + (3 - row)
-			grid.add_child(_cell(str(n), str(n), red if RG.color_of(n) == "red" else black, 46))
-		grid.add_child(_cell("col%d" % (3 - row), "2:1", felt, 46))
+			grid.add_child(_cell(str(n), str(n), red if RG.color_of(n) == "red" else black, 46, 34))
+		grid.add_child(_cell("col%d" % (3 - row), "2:1", felt, 46, 34))
 	var outs := HBoxContainer.new()
 	outs.alignment = BoxContainer.ALIGNMENT_CENTER
 	outs.add_theme_constant_override("separation", 3)
-	board.add_child(outs)
+	pano.add_child(outs)
 	for spec in [["dozen1", "1ª 12"], ["dozen2", "2ª 12"], ["dozen3", "3ª 12"]]:
-		outs.add_child(_cell(spec[0], spec[1], felt, 196, 32))
+		outs.add_child(_cell(spec[0], spec[1], felt, 194, 28))
 	var outs2 := HBoxContainer.new()
 	outs2.alignment = BoxContainer.ALIGNMENT_CENTER
 	outs2.add_theme_constant_override("separation", 3)
-	board.add_child(outs2)
+	pano.add_child(outs2)
 	for spec in [["low", "1-18", felt], ["even", "PAR", felt], ["red", "VERMELHO", red], ["black", "PRETO", black], ["odd", "ÍMPAR", felt], ["high", "19-36", felt]]:
-		outs2.add_child(_cell(spec[0], spec[1], spec[2], 96, 32))
-	var ctrl := HBoxContainer.new()
-	ctrl.alignment = BoxContainer.ALIGNMENT_CENTER
-	ctrl.add_theme_constant_override("separation", 8)
-	board.add_child(ctrl)
-	ctrl.add_child(_label("Ficha:", 16))
-	for v in CHIP_STEPS:
-		var cb := _button(str(v), Color(0.85, 0.65, 0.2) if v == 25 else (Color(0.6, 0.6, 0.62) if v == 5 else UITheme.BLUE))
-		cb.custom_minimum_size = Vector2(56, 38)
+		outs2.add_child(_cell(spec[0], spec[1], spec[2], 95, 28))
+	var fichas := HBoxContainer.new()
+	fichas.add_theme_constant_override("separation", 6)
+	for v in CHIP_STEPS:   # fichas redondas: a escolhida fica maior e dourada na borda
+		var cb := Button.new()
+		cb.text = str(v)
+		cb.custom_minimum_size = Vector2(50, 50)
+		cb.focus_mode = Control.FOCUS_NONE
+		cb.tooltip_text = "Apostar de %d em %d" % [v, v]
+		cb.add_theme_font_size_override("font_size", 16)
 		cb.set_meta("v", v)
+		cb.set_meta("cor", Color(0.8, 0.2, 0.2) if v == 5 else (Color(0.16, 0.5, 0.26) if v == 25 else Color(0.16, 0.16, 0.2)))
 		var vv: int = v
 		cb.pressed.connect(func():
 			chip_value = vv
 			_update_hud())
+		UITheme.add_juice(cb)
 		chip_btns.append(cb)
-		ctrl.add_child(cb)
-	var clear := _button("Limpar", Color(0.4, 0.38, 0.42))
-	clear.custom_minimum_size = Vector2(110, 38)
+		fichas.add_child(cb)
+	lado_e.add_child(hand_label)
+	lado_e.add_child(fichas)
+	btn_ready = UITheme.botao("Pronto", "check", UITheme.GREEN, 20)
+	btn_ready.tooltip_text = "Confirmar as apostas (Espaço)"
+	btn_ready.custom_minimum_size = Vector2(150, 48)
+	btn_ready.pressed.connect(func():
+		var gi := order.find(my_seat)
+		if gi != -1:
+			_ultimas = (state.players[gi].bets as Dictionary).duplicate()
+		_mine("ready"))
+	btn_repete = UITheme.botao("Repetir", "arrow-clockwise", UITheme.BLUE, 16)
+	btn_repete.pressed.connect(func():
+		for key in _ultimas.duplicate():
+			_mine("bet:" + str(key), int(_ultimas[key])))
+	var clear := UITheme.botao("Limpar", "eraser", Color(0.36, 0.34, 0.39), 16)
 	clear.pressed.connect(func(): _mine("clear"))
-	ctrl.add_child(clear)
-	btn_ready = _button("Pronto ▶ (Espaço)", UITheme.GREEN)
-	btn_ready.custom_minimum_size = Vector2(190, 38)
-	btn_ready.pressed.connect(func(): _mine("ready"))
-	ctrl.add_child(btn_ready)
+	for b in [btn_ready, btn_repete, clear]:
+		b.focus_mode = Control.FOCUS_NONE
+		lado_d.add_child(b)
 
-	lobby_panel = PanelContainer.new()
-	var lsb := _panel_box(0.95)
-	lsb.border_color = UITheme.GOLD.darkened(0.3)
-	lsb.set_border_width_all(2)
-	lsb.content_margin_left = 30
-	lsb.content_margin_right = 30
-	lsb.content_margin_top = 18
-	lsb.content_margin_bottom = 18
-	lobby_panel.add_theme_stylebox_override("panel", lsb)
-	lobby_panel.set_anchors_preset(Control.PRESET_CENTER)
-	lobby_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	lobby_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	lobby_panel.position.y -= 60
-	layer.add_child(lobby_panel)
-	var lb := VBoxContainer.new()
-	lb.add_theme_constant_override("separation", 12)
-	lobby_panel.add_child(lb)
-	var lt := _label("Mesa de Roleta (até 5)", 30)
-	lt.add_theme_font_override("font", UITheme.title_font())
-	lt.add_theme_color_override("font_color", UITheme.GOLD)
-	lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_child(lt)
-	lobby_list = _label("", 18)
-	lb.add_child(lobby_list)
-	lobby_buttons = HBoxContainer.new()
-	lobby_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	lobby_buttons.add_theme_constant_override("separation", 8)
-	lb.add_child(lobby_buttons)
-	var add := _button("+ Bicho", UITheme.BLUE)
-	add.pressed.connect(func():
-		_add_bot()
-		_after_change())
-	var rem := _button("− Bicho", Color(0.4, 0.38, 0.42))
-	rem.pressed.connect(func():
-		_remove_bot()
-		_after_change())
-	var start := _button("Começar ▶", UITheme.GREEN)
-	start.custom_minimum_size = Vector2(170, 48)
-	start.pressed.connect(_start_match)
-	for b in [add, rem, start]:
-		lobby_buttons.add_child(b)
+	var sg := Hud.saguao(layer, "Roleta", "record", "Aposte em números ou cores e torça pela bolinha. Número paga 35x, dúzia e coluna 2x, cor, par e metade 1x.",
+		[func():
+			_add_bot()
+			_after_change(),
+		func():
+			_remove_bot()
+			_after_change(),
+		_start_match])
+	lobby_panel = sg.painel
+	lobby_list = sg.vagas
+	lobby_buttons = sg.botoes
 
 	banner = _label("", 44)
 	banner.add_theme_font_override("font", UITheme.title_font())

@@ -61,6 +61,17 @@ static func cartoon(name: String) -> AudioStream:
 static var _recorded := {}
 
 
+## No começo do jogo, em segundo plano: deixa todos os sons lidos, para o primeiro toque não engasgar.
+static func aquece() -> void:
+	WorkerThreadPool.add_task(func():
+		for f in ResourceLoader.list_directory("res://assets/sons"):
+			if f.ends_with(".ogg"):
+				_guardados.append(load("res://assets/sons/" + f)))
+
+
+static var _guardados: Array = []
+
+
 ## Som gravado pelo nome, sorteando entre as versões. "vary" = quanto o tom pode mudar.
 static func get_sound(name: String, vary := 1.06) -> AudioStream:
 	if _recorded.has(name):

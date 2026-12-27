@@ -1,10 +1,9 @@
 ## Vozes dos bichos. Quatro jeitos (Opções → "Voz dos bichos"):
 ##  0 Resmungo: pedaços de som / bipes (o antigo);
-##  1 Falada: frases gravadas com vozes livres (Piper) e tom de cada bicho; sem gravação, a voz do Windows;
+##  1 Voz do personagem: frases gravadas, cada bicho com a voz dele (nunca a voz do Windows);
 ##  2 Bichês: nossa "língua de bicho" — cada letra vira uma sílaba curtinha sintetizada aqui
 ##    (vogais com formantes, consoantes com chiado/estalo), rápida e aguda ou grave conforme o bicho;
-##  3 Falada esquisita: TTS bem exagerado (agudo e rápido / grave e lento), e cada bicho com uma voz
-##    diferente das instaladas (até voz em inglês lendo português, com sotaque de gringo).
+##  3 Voz do personagem exagerada: a mesma gravação, bem mais aguda ou bem mais grave.
 ## Tudo gerado por código; nada de som de outro jogo.
 extends RefCounted
 
@@ -19,57 +18,8 @@ const VOWELS := {
 const NOISY := "sfxzjhç"      # consoantes de chiado
 const PLOSIVE := "ptkbdgcq"    # consoantes de estalo
 
-static var _voices: Array = []
-static var _checked := false
-static var _busy_until := 0.0
+static var ditas: Array = []   # últimas falas [hora, texto]: o ouvido ignora se o microfone pegar a caixa de som
 static var _cache := {}
-
-
-# ---------------------------------------------------------------- vozes do sistema
-
-static func _load_voices() -> void:
-	if _checked:
-		return
-	_checked = true
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		return
-	_voices = DisplayServer.tts_get_voices()
-
-
-## Voz em português (Brasil se tiver), senão qualquer uma.
-static func voice_id() -> String:
-	_load_voices()
-	for v in _voices:
-		if str(v.get("language", "")).to_lower().replace("-", "_").begins_with("pt_br"):
-			return str(v.id)
-	for v in _voices:
-		if str(v.get("language", "")).to_lower().begins_with("pt"):
-			return str(v.id)
-	return "" if _voices.is_empty() else str(_voices[0].id)
-
-
-## Voz de um bicho: grave → voz masculina, agudo → feminina; no modo esquisito, qualquer voz instalada.
-static func _voice_for(who: String, pitch: float, weird: bool) -> String:
-	_load_voices()
-	if _voices.is_empty():
-		return ""
-	var pt: Array = []
-	for v in _voices:
-		if str(v.get("language", "")).to_lower().begins_with("pt"):
-			pt.append(v)
-	var pool: Array = _voices if weird or pt.is_empty() else pt
-	if weird:
-		return str(pool[absi(hash(who)) % pool.size()].id)
-	for v in pool:   # tenta casar o tom com o nome da voz
-		var nm := str(v.get("name", "")).to_lower()
-		var male := nm.contains("daniel") or nm.contains("david") or nm.contains("mark") or nm.contains("duarte")
-		if male == (pitch < 0.95):
-			return str(v.id)
-	return str(pool[absi(hash(who)) % pool.size()].id)
-
-
-static func tts_ok() -> bool:
-	return voice_id() != ""
 
 
 # ---------------------------------------------------------------- falas gravadas
@@ -78,8 +28,19 @@ static func tts_ok() -> bool:
 const VOICE_PITCH := {
 	"buldogue": 1.2, "tartaruga": 1.1, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.25,
 	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6, "porco": 1.0, "galinha": 1.45,
-	"jacare": 0.82, "capivara": 0.92, "caramelo": 1.35, "burro": 1.05, "preguica": 0.95, "tucano": 1.12,
+	"jacare": 0.82, "capivara": 0.92, "caramelo": 1.35, "burro": 1.05, "preguica": 0.95, "tucano": 1.12, "ovelha": 1.3, "chihuahua": 1.6, "macaco": 1.4, "bruna": 1.3, "maca": 0.92,
 }
+
+
+## Volume de cada fala gravada (feito por ferramentas/gravar_falas.py), para a boca abrir mais quando a voz é mais alta.
+static var _bocas := {}
+
+
+static func volume_da_fala(id: String, text: String) -> PackedByteArray:
+	if not _bocas.has(id):
+		var f := FileAccess.get_file_as_string("res://assets/vozes/%s/bocas.json" % id)
+		_bocas[id] = JSON.parse_string(f) if f != "" else {}
+	return str(_bocas[id].get(text.md5_text().substr(0, 12), "")).hex_decode()
 
 
 static func recorded(who: String, text: String) -> AudioStream:
@@ -97,8 +58,9 @@ static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: floa
 	pitch_scale *= 1.0 - 0.14 * drunk
 	if at != null:
 		var p3 := AudioStreamPlayer3D.new()
-		p3.unit_size = 4.0
-		p3.max_distance = 18.0
+		p3.unit_size = 3.2
+		p3.max_distance = 22.0
+		p3.add_to_group("abafa")
 		p3.stream = stream
 		p3.pitch_scale = pitch_scale
 		p3.bus = "BebadoSFX" if drunk > 0.35 else "SFX"
@@ -110,7 +72,7 @@ static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: floa
 		var p := AudioStreamPlayer.new()
 		p.stream = stream
 		p.pitch_scale = pitch_scale
-		p.bus = "SFX"
+		p.bus = str(host.get_meta("canal", "SFX"))   # (no telefone, a voz sai fininha)
 		host.add_child(p)
 		p.finished.connect(p.queue_free)
 		p.play()
@@ -125,6 +87,12 @@ static func speak(host: Node, text: String, pitch: float, secs: float, who := ""
 	var clean := text.strip_edges()
 	for ch in ["*", "_", "~", "\""]:
 		clean = clean.replace(ch, "")
+	ditas.append([Time.get_ticks_msec() / 1000.0, clean])
+	if ditas.size() > 8:
+		ditas.pop_front()
+	var quem: Object = at if at != null and at.has_method("gesticula") else (at.get("toon") if at != null else null)
+	if quem != null and quem.has_method("gesticula"):
+		quem.gesticula(clean, clean.length() * 0.06)
 	if clean == "" or mode == 0:
 		BotVoice.speak(host, pitch, secs)
 		return
@@ -136,51 +104,29 @@ static func speak(host: Node, text: String, pitch: float, secs: float, who := ""
 			if mode == 3:
 				ps = clampf(pow(ps, 3.0) * (1.25 if ps >= 1.0 else 0.85), 0.45, 2.2)
 			_play(host, rec, at, ps)
+			var t: Object = at if at != null and at.has_method("boca_da_fala") else (at.get("toon") if at != null else null)
+			if t != null:
+				t.boca_da_fala(volume_da_fala(id, clean), ps)
 			return
-	if mode == 2 or not tts_ok():
-		babble(host, clean, pitch, who, at)
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if now < _busy_until:   # a voz do sistema é uma só: quem chega depois fala em bichês
-		babble(host, clean, pitch, who, at)
-		return
-	var weird := mode == 3
-	var p: float
-	var rate: float
-	if weird:   # bem exagerado: bicho pequeno = esquilo acelerado; bicho grande = monstro lento
-		p = clampf(1.0 + (pitch - 1.0) * 4.0, 0.05, 2.0)
-		rate = clampf(1.45 + (pitch - 1.0) * 2.0, 0.75, 2.6)
-	else:
-		p = clampf(1.0 + (pitch - 1.0) * 0.9, 0.7, 1.45)     # dá para entender: varia pouco o tom
-		rate = clampf(1.05 + (pitch - 1.0) * 0.3, 0.9, 1.25)
-	var vol := int(clampf(Settings.master_volume * Settings.voice_volume, 0.0, 1.0) * 100.0)
-	DisplayServer.tts_speak(clean, _voice_for(who, pitch, weird), vol, p, rate, 0, true)
-	_busy_until = now + clampf(0.4 + clean.length() * 0.06 / rate, 0.8, 5.0)
+	if mode != 2 and not sem_gravacao.has(clean):   # (os testes conferem que esta lista fica vazia)
+		sem_gravacao.append(clean)
+	babble(host, clean, pitch, who, at)
 
 
-## Bichês: toca a frase sintetizada. Devolve a duração (s).
-static func babble(host: Node, text: String, pitch: float, who := "", at: Node3D = null) -> float:
-	var wav := biches(text, pitch, who)
-	if at != null:
-		var p3 := AudioStreamPlayer3D.new()
-		p3.unit_size = 4.0
-		p3.max_distance = 18.0
-		p3.volume_db = -4.0
-		p3.stream = wav
-		p3.bus = "SFX"
-		at.add_child(p3)
-		p3.position = Vector3(0, 1.4, 0)
-		p3.play()
-		p3.finished.connect(p3.queue_free)
-	else:
-		var p2 := AudioStreamPlayer.new()
-		p2.volume_db = -6.0 + linear_to_db(maxf(Settings.voice_volume, 0.01))
-		p2.stream = wav
-		p2.bus = "SFX"
-		host.add_child(p2)
-		p2.play()
-		p2.finished.connect(p2.queue_free)
-	return wav.get_length()
+static var sem_gravacao: Array = []
+
+
+## Bichês: toca a frase sintetizada.
+static func babble(host: Node, text: String, pitch: float, who := "", at: Node3D = null) -> void:
+	var caixa := [null]   # montar a frase leva uns 20 ms: faz numa tarefa, para não travar o jogo
+	var tarefa := WorkerThreadPool.add_task(func(): caixa[0] = biches(text, pitch, who))
+	while not WorkerThreadPool.is_task_completed(tarefa):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	WorkerThreadPool.wait_for_task_completion(tarefa)
+	var dono: Node = at if at != null else host
+	if not is_instance_valid(dono) or not dono.is_inside_tree():
+		return
+	_play(host, caixa[0], at, 1.0)
 
 
 ## Sintetiza a frase em bichês. Cada bicho tem seu tom (f0), velocidade e "sotaque" (formantes deslocados).

@@ -46,9 +46,9 @@ func handle(event: InputEvent) -> bool:
 func _process(delta: float) -> void:
 	if not camera.current:
 		return
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_Q):
+	if Input.is_key_pressed(KEY_LEFT):
 		yaw += delta * 1.5
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_E):
+	if Input.is_key_pressed(KEY_RIGHT):
 		yaw -= delta * 1.5
 	if auto_spin:
 		yaw += delta * 0.15

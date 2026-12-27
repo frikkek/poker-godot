@@ -49,12 +49,22 @@ func _init() -> void:
 		Salao.unpack_player(data.slice(0, cut))
 	check(Salao.unpack_player(PackedByteArray([1, 2, 3])).is_empty(), "pacote curto é recusado")
 
-	var s := PackedFloat32Array([0.0, 0.5, -0.5, 1.0, -1.0, 0.01])
-	var d := Codec.decode(Codec.encode(s))
-	var worst := 0.0
-	for i in s.size():
-		worst = maxf(worst, absf(s[i] - d[i]))
-	check(worst < 0.03, "voz ida e volta (erro %.3f)" % worst)
+	var s := PackedFloat32Array()   # voz: três harmônicos subindo, como uma vogal
+	for i in Codec.PEDACO * 4 + Codec.AQUECE + Codec.SOBRA:
+		var t := float(i) / Codec.RATE
+		s.append(0.25 * sin(TAU * 180.0 * t) + 0.15 * sin(TAU * 1250.0 * t) + 0.05 * sin(TAU * 5200.0 * t))
+	var erro := 0.0
+	var forca := 0.0
+	for c in 4:
+		var pac := Codec.encode(s.slice(c * Codec.PEDACO, c * Codec.PEDACO + Codec.ENTRADA), 254 + c)
+		check(pac.size() == Codec.TAMANHO and pac.size() < 500 and Codec.numero(pac) == (254 + c) & 255, "pacote de voz %d (%d bytes)" % [c, pac.size()])
+		var d := Codec.decode(pac)
+		for i in Codec.PEDACO + Codec.EMENDA:
+			erro += pow(d[i] - s[c * Codec.PEDACO + Codec.AQUECE + i], 2)
+			forca += pow(s[c * Codec.PEDACO + Codec.AQUECE + i], 2)
+	var db := 10.0 * log(forca / erro) / log(10.0)
+	check(db > 26.0, "voz ida e volta (%.1f dB acima do chiado)" % db)
+	check(Codec.decode(PackedByteArray([1, 2, 3])).is_empty(), "pacote de voz estragado é recusado")
 
 	for starter in 4:   # 2x2: cada um taca uma vez antes de alguém repetir
 		var g := SG.new(["a", "b", "c", "d"])

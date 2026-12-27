@@ -1,179 +1,37 @@
 ## Jukebox de vinil gigante (estilo anos 50, desenho próprio). As luzes pulsam com a batida.
-## As músicas vêm DENTRO do jogo (assets/musicas, todas livres, ver CREDITOS_SONS.md). A escolha segue o relógio,
-## como uma rádio: todos os jogadores ouvem a mesma música, no mesmo ponto, sem gastar internet.
-## Tecla J = próxima música (só para quem apertou). Quem quiser põe as suas (.mp3, .ogg, .wav) na pasta "musicas"
-## ao lado do jogo: entram no fim da fila do J e tocam só no PC da pessoa.
+## Aqui é só o móvel: o disco, as luzes e o nome. Quem toca é musica.gd, que não morre ao trocar de cena.
+## Tecla J = próxima música (só para quem apertou).
 extends Node3D
 
-signal track_changed(title: String)
-
-const EXTS := ["mp3", "ogg", "wav"]
+const Musica := preload("res://scripts/musica.gd")
 const TUBE_COLORS := [Color(1, 0.25, 0.2), Color(1, 0.75, 0.15), Color(0.2, 0.9, 0.5), Color(0.25, 0.6, 1), Color(0.85, 0.3, 1)]
 
-## A música toca num tocador que fica na raiz do jogo e NÃO morre ao trocar de cena (salão ↔ mesas):
-## a música só continua. Cada jukebox 3D só mostra o disco, as luzes e o nome.
-static var _music: AudioStreamPlayer
-static var tracks: Array[String] = []
-static var index := -1
-static var radio := true               # seguindo o relógio (igual para todos)
-static var title := ""
 var player: AudioStreamPlayer
 var record: Node3D
 var tubes: Array[StandardMaterial3D] = []
 var glow: OmniLight3D
 var label: Label3D
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
-static var _cache := {}             # músicas já carregadas (não lê o arquivo de novo)
 var _beat := 0.0
-var _loading := -1                   # tarefa que está lendo a música em segundo plano
-var _loaded: AudioStream
 var _t := 0.0
 
 
 func _ready() -> void:
 	_build()
 	_setup_spectrum()
-	if _music == null or not is_instance_valid(_music):
-		_music = AudioStreamPlayer.new()
-		_music.name = "MusicaJukebox"
-		_music.bus = "Music"
-		get_tree().root.add_child.call_deferred(_music)
-		tracks = find_tracks()
-	player = _music
-	player.finished.connect(_on_finished)
-	if title != "":
-		_set_title(title)
-	if not player.playing and not tracks.is_empty() and player.stream == null:
-		tune_in.call_deferred()
-
-
-static func music_dirs() -> Array[String]:
-	var out: Array[String] = []
-	if OS.has_feature("template"):
-		out.append(OS.get_executable_path().get_base_dir().path_join("musicas"))
-	out.append(ProjectSettings.globalize_path("res://").path_join("../musicas").simplify_path())
-	out.append(ProjectSettings.globalize_path("user://musicas"))
-	return out
-
-
-static func find_tracks() -> Array[String]:
-	var out: Array[String] = []
-	for f in ResourceLoader.list_directory("res://assets/musicas"):
-		if f.get_extension() == "ogg":
-			out.append("res://assets/musicas/" + f)
-	out.sort()
-	for d in music_dirs():
-		var dir := DirAccess.open(d)
-		if dir == null:
-			continue
-		for f in dir.get_files():
-			if f.get_extension().to_lower() in EXTS:
-				out.append(d.path_join(f))
-	return out
-
-
-static func load_track(path: String) -> AudioStream:
-	if path.begins_with("res://"):
-		return load(path)
-	match path.get_extension().to_lower():
-		"mp3":
-			return AudioStreamMP3.load_from_file(path)
-		"ogg":
-			return AudioStreamOggVorbis.load_from_file(path)
-		"wav":
-			return AudioStreamWAV.load_from_file(path)
-	return null
-
-
-## Que música a "rádio" está tocando agora: [índice, segundo]. Mesma conta em todos os PCs (hora do relógio).
-static func on_air(now: float, lengths: Array) -> Array:
-	var total := 0.0
-	for l in lengths:
-		total += l
-	if total <= 0.0:
-		return [0, 0.0]
-	var at := fmod(now, total)
-	for i in lengths.size():
-		if at < lengths[i]:
-			return [i, at]
-		at -= lengths[i]
-	return [0, 0.0]
-
-
-## Entra na rádio, no ponto em que ela está.
-func tune_in() -> void:
-	radio = true
-	var streams := []
-	var lengths := []
-	for p in tracks:
-		if p.begins_with("res://"):
-			streams.append(load(p))
-			lengths.append((streams.back() as AudioStream).get_length())
-	if streams.is_empty():
-		next_track()
-		return
-	var a := on_air(Time.get_unix_time_from_system(), lengths)
-	index = a[0]
-	_set_title(_pretty(tracks[index].get_file().get_basename()))
-	player.stream = streams[index]
-	player.play(a[1])
-
-
-func _on_finished() -> void:
-	if radio:
-		tune_in()
-	else:
-		next_track()
-
-
-func next_track() -> void:
-	if tracks.is_empty():
-		return
-	if _loading != -1:
-		return
-	index = (index + 1) % tracks.size()
-	if index == 0 and not radio:   # deu a volta na fila: volta para a rádio
-		tune_in()
-		return
-	radio = false
-	var path := tracks[index]
-	_set_title(_pretty(path.get_file().get_basename()))
-	if _cache.has(path):
-		_start(_cache[path])
-		return
-	# ler um mp3 grande trava o jogo: lê numa thread e toca quando terminar
-	_loaded = null
-	_loading = WorkerThreadPool.add_task(func(): _loaded = load_track(path))
-
-
-func _start(s: AudioStream) -> void:
-	if s == null:   # arquivo ruim: pula para a próxima
-		Net.after(self, 0.2, next_track)
-		return
-	if s is AudioStreamMP3:
-		(s as AudioStreamMP3).loop = false
-	_cache.clear()   # guarda só a atual (mp3 grande ocupa memória)
-	_cache[tracks[index]] = s
-	player.stream = s
-	player.play()
-
-
-static func _pretty(n: String) -> String:
-	n = n.replace("_", " ")
-	if n.length() > 42:
-		n = n.substr(0, 40) + "…"
-	return n
+	player = Musica.pega()
+	Net.hook(self, player.trocou, _set_title)
+	if player.titulo != "":
+		_set_title(player.titulo)
 
 
 func _set_title(t: String) -> void:
-	title = t
 	label.text = "♪ " + t
-	track_changed.emit(t)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_J:
-		next_track()
+		player.proxima()
 
 
 func _setup_spectrum() -> void:
@@ -192,10 +50,6 @@ func _setup_spectrum() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _loading != -1 and WorkerThreadPool.is_task_completed(_loading):
-		WorkerThreadPool.wait_for_task_completion(_loading)
-		_loading = -1
-		_start(_loaded)
 	var level := 0.0
 	if _spectrum != null and player.playing:
 		var m := _spectrum.get_magnitude_for_frequency_range(30, 180)
@@ -426,12 +280,3 @@ func _build() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.add_to_group("rotulo")
 	add_child(label)
-
-func _exit_tree() -> void:
-	if player != null and player.finished.is_connected(_on_finished):
-		player.finished.disconnect(_on_finished)
-	if _loading != -1:   # não deixa a thread solta com a cena apagada; a música que carregou toca mesmo assim
-		WorkerThreadPool.wait_for_task_completion(_loading)
-		_loading = -1
-		if _loaded != null and player != null:
-			_start(_loaded)

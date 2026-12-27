@@ -18,7 +18,7 @@ const COSTAS := {
 	"": "Nada", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
 	"violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
 const ROUPAS := {
-	"": "Camiseta", "regata": "Regata", "longa": "Manga longa", "macacao": "Macacão", "saia": "Saia", "terno": "Terno", "sem": "Sem camisa"}
+	"": "Do personagem", "camiseta": "Camiseta", "regata": "Regata", "longa": "Manga longa", "macacao": "Macacão", "saia": "Saia", "terno": "Terno", "mafia": "Terno de mafioso", "farda": "Farda de general", "sem": "Sem camisa", "nu": "Ao natural"}
 const ESTAMPAS := {
 	"": "Lisa", "listra": "Listras", "bolinha": "Bolinhas", "xadrez": "Xadrez", "havaiana": "Florida", "naipes": "Naipes", "raio": "Zigue-zague", "camuflada": "Camuflada"}
 const CORES := {
@@ -39,6 +39,38 @@ const TINTAS := [Color(0, 0, 0, 0), Color("111116"), Color("ffffff"), Color("8a8
 	Color("1f9e4b"), Color("22c3c0"), Color("3aa0ff"), Color("2848c8"), Color("8a3fd1"), Color("ff6fb0"), Color("7a4a26"), Color("f2cfa0")]
 
 static var _tex := {}
+
+
+## Tipo de roupa que a pessoa está usando. O tucano já vem fardado, até alguém escolher outra coisa.
+static func tipo(look: Dictionary) -> String:
+	var k := str(look.get("roupa", ""))
+	if k == "" and str(look.get("species", "")) == "toucan" and not look.has("camisa") and not look.has("estampa") and not look.has("desenho"):
+		return "farda"
+	if mafioso(look):
+		return "terno"
+	if padrao(look) and ResourceLoader.exists("res://assets/models/roupa_%s.glb" % look.get("species", "")):
+		return "padrao"
+	return k
+
+
+## A pessoa não mexeu na roupa: o bicho usa o traje padrão modelado para ele (tools/alfaiate.py).
+static func padrao(look: Dictionary) -> bool:
+	return not (look.has("roupa") or look.has("camisa") or look.has("estampa") or look.has("desenho") or look.has("calca"))
+
+
+## Terno de mafioso (preto como a cartola; gravata e lenço vermelhos como a fita dela). O Barão Toicinho já vem com ele.
+static func mafioso(look: Dictionary) -> bool:
+	var k := str(look.get("roupa", ""))
+	return k == "mafia" or (k == "" and str(look.get("species", "")) == "pig" and not look.has("camisa") and not look.has("estampa") and not look.has("desenho"))
+
+
+## Cor do paletó: a escolhida, ou o cinza do terno e o verde-oliva da farda.
+static func cor_traje(look: Dictionary) -> Color:
+	if look.has("camisa"):
+		return cor(look.camisa)
+	if mafioso(look):
+		return Color(0.13, 0.13, 0.165)
+	return Color(0.27, 0.33, 0.2) if tipo(look) == "farda" else Color(0.36, 0.37, 0.42)
 
 
 static func opcoes(campo: String) -> Dictionary:
@@ -499,7 +531,7 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 				t._ball(p, 0.013, ouro, Vector3(0.07 * s, 0.345, -0.122), Vector3.ONE, false)
 		"saia":
 			_tap(t, p, 0.15, 0.225, 0.17, calca, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3(1, 1, 0.92))
-		"terno":
+		"terno", "farda" when not t._de_traje:
 			_plate(t, p, PackedVector2Array([Vector2(-0.055, 0.1), Vector2(0.055, 0.1), Vector2(0, -0.13)]), 0.012, Color(0.96, 0.96, 0.96), Vector3(0, 0.37, -0.122), Vector3(16, 0, 0))
 			if str(look.get("pescoco", "")) == "":
 				_gravata(t, p, Color(0.75, 0.1, 0.14), 0.75)

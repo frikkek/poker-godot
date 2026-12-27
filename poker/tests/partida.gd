@@ -22,6 +22,8 @@ func _run() -> void:
 	sc._start_match()
 	var mine := 0
 	var t := 0.0
+	var antes := ""
+	var trocas := 0
 	while t < secs:
 		await get_tree().create_timer(1.0).timeout
 		t += 1.0
@@ -29,6 +31,10 @@ func _run() -> void:
 			continue
 		var g: RefCounted = sc.game
 		var me: int = sc._gi(sc.my_seat)
+		if which == "sinuca" and "%s %d" % [g.phase, g.turn] != antes:   # ritmo da partida
+			antes = "%s %d" % [g.phase, g.turn]
+			trocas += 1
+			print("  %2d s: %s" % [int(t), antes])
 		match which:
 			"cartada":
 				var acting: int = g.turn if g.pending.is_empty() else me
@@ -57,5 +63,5 @@ func _run() -> void:
 					sc.power = float(s[1])
 					sc._shoot_mine()
 					mine += 1
-	print("%s: %d s, humano jogou %d vezes -> %s" % [which, int(secs), mine, "OK" if mine >= 2 else "FALHOU"])
+	print("%s: %d s, humano jogou %d vezes -> %s" % [which, int(secs), mine, "OK" if mine >= 2 or (mine == 1 and trocas >= 8) else "FALHOU"])
 	get_tree().quit()

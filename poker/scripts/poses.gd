@@ -8,7 +8,7 @@ const ANDAR := {
 	"gata": [2.2, 0.7, 0.8, -0.05], "ziriguidum": [2.0, 1.4, 1.2, -0.12], "jonento": [1.5, 0.5, 0.6, 0.12], "jubisco": [1.7, 1.0, 0.9, -0.12],
 	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
 	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
-	"tucano": [0.8, 1.0, 1.3, -0.12]}
+	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03]}
 
 
 ## Pose parada no instante t. peito = curva da coluna; hip/rot = quadril; head = cabeça;
@@ -184,6 +184,55 @@ static func parado(id: String, t: float) -> Dictionary:
 			pr = Vector3(1, 0.1, 0.25)
 			hl = Vector3(0.165, 0.075, -0.04)
 			pl = Vector3(1, 0.15, 0.4)
+		"macaco":   # coça a cabeça e a barriga balançando nas pernas arqueadas; de vez em quando põe a mão em concha no orelhão
+			var c := fmod(t, 9.0)
+			var ouve := smoothstep(5.6, 6.1, c) * (1.0 - smoothstep(8.3, 8.8, c))
+			var coca := (1.0 - ouve) * sin(t * 13.0) * 0.014 * clampf(sin(t * 0.8) * 3.0, 0.0, 1.0)
+			hip = Vector3(sin(t * 1.6) * 0.02, -0.015, 0)
+			rot = Vector3(0, 0.15 * ouve, sin(t * 1.6) * 0.05)
+			peito = Vector3(0.1 - 0.1 * ouve, 0.1 * ouve, -sin(t * 1.6) * 0.05 + 0.1 * ouve)
+			head = Vector3(0.02, 0.3 * ouve, 0.1 * sin(t * 0.8) + 0.12 * ouve)
+			hl = Vector3(0.1, 0.505 + coca, 0.02).lerp(Vector3(0.31, 0.47, -0.02), ouve)
+			pl = Vector3(1, 0.1, 0.2)
+			hr = Vector3(0.12, 0.15 + coca, -0.17)
+			pr = Vector3(1, 0.0, -0.2)
+		"bruna":   # parada feito quem aprontou: patinhas juntas, corpo encolhido, só a cabeça vira devagar e volta num susto
+			var c := fmod(t, 7.0)
+			var espia := smoothstep(1.0, 3.4, c) * (1.0 - smoothstep(5.6, 5.85, c))
+			hip = Vector3(-0.012 * espia, -0.012, 0)
+			peito = Vector3(-0.06, -0.12 * espia, 0.03 * espia)
+			head = Vector3(0.05 - 0.03 * espia, 0.42 * espia, 0.07 * espia)
+			var mexe := sin(t * 5.0) * 0.006
+			hl = Vector3(0.045, 0.2 + mexe, -0.2)
+			pl = Vector3(1, -0.1, 0.3)
+			hr = Vector3(0.045, 0.2 - mexe, -0.2)
+			pr = Vector3(1, -0.1, 0.3)
+		"chihuahua":   # treme inteiro e olha para todo lado num pulo, peito estufado de valentão
+			var tr := sin(t * 34.0) * 0.004 * clampf(sin(t * 0.9) * 2.0 + 0.6, 0.0, 1.0)
+			var vira := [0.0, 0.7, 0.7, -0.65, -0.2, 0.35, -0.7]
+			var q := int(t * 1.1)
+			var de: float = vira[q % 7]
+			var pra: float = vira[(q + 1) % 7]
+			var f := smoothstep(0.75, 0.9, fmod(t * 1.1, 1.0))
+			hip = Vector3(tr, 0.0, 0)
+			peito = Vector3(0.13, lerpf(de, pra, f) * 0.25, tr * 4.0)
+			head = Vector3(0.1, lerpf(de, pra, f), 0.16 * signf(pra) * f)
+			hl = Vector3(0.09 + tr, 0.2, -0.17)
+			hr = Vector3(0.09 - tr, 0.2, -0.17)
+			pl = Vector3(0.7, -1, 0.1)
+			pr = pl
+		"ovelha":   # morrendo de sono: a cabeça vai caindo devagar e volta num susto; mãos juntas na barriga
+			var c := fmod(t, 6.5) / 6.5
+			var sono := smoothstep(0.35, 0.9, c) * (1.0 - smoothstep(0.93, 0.96, c))
+			var susto := smoothstep(0.93, 0.95, c) * (1.0 - smoothstep(0.96, 1.0, c))
+			hip = Vector3(sin(t * 0.9) * 0.012, -0.012 * sono + 0.012 * susto, 0)
+			rot = Vector3(0, 0, sin(t * 0.9) * 0.03)
+			peito = Vector3(-0.05 - 0.16 * sono + 0.1 * susto, 0, 0.05 * sono)
+			head = Vector3(-0.42 * sono + 0.16 * susto, sin(t * 0.6) * 0.3 * (1.0 - sono), 0.12 * sono)
+			hl = Vector3(0.045, 0.13, -0.2)
+			hr = Vector3(0.045, 0.135 + 0.03 * susto, -0.205)
+			pl = Vector3(1, -0.4, 0.2)
+			pr = pl
 		_:   # pessoa: peso numa perna, mão na cintura
 			hip = Vector3(0.022, 0, 0)
 			rot = Vector3(0, 0, 0.06)

@@ -9,9 +9,13 @@ const Customize := preload("res://scripts/ui/customize.gd")
 
 var mic_meter: ProgressBar
 var mic_hint: Label
+var ouvi_label: Label
 
 
 func _process(_delta: float) -> void:
+	if visible and ouvi_label != null:
+		var o: Node = Settings.ouvido
+		ouvi_label.text = "Não deu para ligar neste computador." if o.estado == "falhou" else ("Entendi: “%s”" % o.ultimo if o.ultimo != "" else "Fale \"boa noite\" ou o nome de um bicho.")
 	if visible and mic_meter != null:
 		mic_meter.value = clampf(Settings.mic_peak * 4.0, 0.0, 1.0)
 		mic_hint.text = "🎤 mandando voz" if Settings.talking else ("(fale algo: a barra tem que mexer)" if Settings.mic_peak < 0.01 else "(baixo: aumente o ganho)")
@@ -49,6 +53,8 @@ func _ready() -> void:
 	_slider(box, "Efeitos", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
 	_slider(box, "Voz dos amigos", Settings.voice_volume, func(v): Settings.voice_volume = v)
 
+	_choice(box, "Jukebox toca", Settings.JUKEBOX_FONTES, Settings.jukebox_fonte, func(i): Settings.jukebox_fonte = i)
+
 	_section(box, "Fone e microfone")
 	_device_choice(box, "Saída (fone/caixa)", AudioServer.get_output_device_list(), Settings.output_device, func(d): Settings.output_device = d)
 	_device_choice(box, "Microfone", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
@@ -61,6 +67,22 @@ func _ready() -> void:
 		Settings._set_mic_on(on or Settings.mic_mouth)
 		Settings.save_settings())
 	vc_row.add_child(vc)
+	if Settings.ouvido.tem():
+		var ou_row := _row(box, "Bichos respondem à sua voz")
+		var ou := CheckBox.new()
+		ou.button_pressed = Settings.bichos_ouvem
+		ou.tooltip_text = "Precisa do chat de voz ligado. O jogo entende a fala no seu próprio computador: nada vai para a internet."
+		ou.toggled.connect(func(on):
+			Settings.bichos_ouvem = on
+			if not on:
+				Settings.ouvido.desliga()
+			Settings.save_settings())
+		ou_row.add_child(ou)
+		ouvi_label = Label.new()
+		ouvi_label.add_theme_font_size_override("font_size", 13)
+		ouvi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ouvi_label.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
+		box.add_child(ouvi_label)
 	var meter_row := _row(box, "Teste do microfone")
 	mic_meter = ProgressBar.new()
 	mic_meter.max_value = 1.0
@@ -119,6 +141,14 @@ func _ready() -> void:
 		Settings._set_mic_on(on or Settings.voice_chat)
 		Settings.save_settings())
 	mic_row.add_child(mic)
+
+	_section(box, "Sinuca")
+	_choice(box, "Guias da mira", Settings.GUIAS_SINUCA, Settings.sinuca_guias, func(i): Settings.sinuca_guias = i)
+	var gn := Label.new()
+	gn.text = "Vale para a mesa toda: online, quem manda é o dono da mesa."
+	gn.add_theme_font_size_override("font_size", 13)
+	gn.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
+	box.add_child(gn)
 
 	_section(box, "Personalização")
 	var face_row := _row(box, "Boneco, roupas e cartas")

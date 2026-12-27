@@ -1,4 +1,7 @@
-"""Gera os baralhos em alta resolução (arte própria, desenhada por código).
+"""Gera os baralhos em alta resolução.
+
+Números, ases e versos são desenhados aqui. Rei, dama e valete vêm do baralho tradicional inglês de Dmitry Fomin (CC0,
+Wikimedia Commons), recortados em tools/baralho/ e recoloridos para cada versão.
 
 Saída: poker/assets/cards/<skin>/<código>.png (512x716) e poker/assets/cards/backs_hd/<cor>.png
 Skins: hd_classic (creme, vermelho/preto), hd_neon (preto com azul neon), hd_4color (cada naipe uma cor).
@@ -6,11 +9,12 @@ Uso: python tools/gerar_cartas.py
 """
 import math
 import os
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "poker", "assets", "cards")
 W, H = 512, 716
-S = 2                      # desenha em 2x e reduz (bordas lisas)
+S = 3                      # desenha em 3x e reduz (bordas lisas)
 RANKS = "23456789TJQKA"
 SUITS = "cdhs"
 FONT_BOLD = "C:/Windows/Fonts/georgiab.ttf"
@@ -18,12 +22,18 @@ FONT_TITLE = "C:/Windows/Fonts/georgiaz.ttf"
 
 SKINS = {
     "hd_classic": {"bg": (250, 246, 236), "edge": (205, 196, 178), "ink": {"c": (24, 24, 28), "s": (24, 24, 28), "h": (200, 24, 40), "d": (200, 24, 40)},
-                   "trim": (190, 150, 60), "panel": (244, 236, 214)},
+                   "trim": (190, 150, 60)},
     "hd_neon": {"bg": (14, 15, 20), "edge": (40, 140, 255), "ink": {"c": (235, 240, 255), "s": (235, 240, 255), "h": (40, 170, 255), "d": (40, 170, 255)},
-                "trim": (40, 140, 255), "panel": (22, 26, 36), "glow": True},
+                "trim": (40, 140, 255), "figura": [(18, 21, 32), (8, 34, 74), (20, 120, 215), (225, 238, 255), (70, 175, 255)], "glow": True},
     "hd_4color": {"bg": (250, 248, 242), "edge": (205, 200, 188), "ink": {"c": (20, 140, 60), "s": (24, 24, 28), "h": (210, 30, 45), "d": (25, 90, 210)},
-                  "trim": (170, 140, 80), "panel": (242, 238, 226)},
+                  "trim": (170, 140, 80)},
 }
+
+
+def pe(cx, cy, size, larg=0.21, topo=0.0):
+    """Pé da espada e do pau: haste fina que abre em curva até a base."""
+    lado = [(size * (0.035 + larg * t ** 2.6), cy + size * (topo + (0.5 - topo) * t)) for t in [k / 14 for k in range(15)]]
+    return [(cx - w, y) for w, y in lado] + [(cx + w, y) for w, y in reversed(lado)]
 
 
 def suit_poly(suit, cx, cy, size):
@@ -54,14 +64,14 @@ def suit_poly(suit, cx, cy, size):
             x = 16 * math.sin(t) ** 3
             y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
             pts.append((cx + x * size / 36, cy + (y + 1.5) * size / 36 - size * 0.08))
-        stem = [(cx, cy + size * 0.12), (cx - size * 0.2, cy + size * 0.5), (cx + size * 0.2, cy + size * 0.5)]
-        return [pts, stem]
+        return [pts, pe(cx, cy, size, topo=0.1)]
     # paus: três círculos + haste
     r = size * 0.24
     polys = []
     for ox, oy in [(0, -0.26), (-0.27, 0.07), (0.27, 0.07)]:
         polys.append([(cx + ox * size + r * math.cos(a), cy + oy * size + r * math.sin(a)) for a in [k * math.pi / 30 for k in range(60)]])
-    polys.append([(cx - size * 0.07, cy), (cx + size * 0.07, cy), (cx + size * 0.2, cy + size * 0.5), (cx - size * 0.2, cy + size * 0.5)])
+    polys.append([(cx + size * 0.09 * math.cos(a), cy - size * 0.02 + size * 0.09 * math.sin(a)) for a in [k * math.pi / 15 for k in range(30)]])
+    polys.append(pe(cx, cy, size))
     return polys
 
 
@@ -101,20 +111,26 @@ def corner(img, rank, suit, sk):
     tile = Image.new("RGBA", (110 * S, 190 * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
     label = "10" if rank == "T" else rank
-    font = ImageFont.truetype(FONT_BOLD, (66 if label != "10" else 56) * S)
+    font = ImageFont.truetype(FONT_BOLD, 74 * S)
     bb = d.textbbox((0, 0), label, font=font)
-    d.text(((110 * S - (bb[2] - bb[0])) / 2 - bb[0], 6 * S - bb[1]), label, font=font, fill=color)
-    draw_suit(d, suit, 55 * S, 120 * S, 52 * S, color)
-    img.alpha_composite(tile, (16 * S, 18 * S))
-    img.alpha_composite(tile.rotate(180), (W * S - 16 * S - 110 * S, H * S - 18 * S - 190 * S))
+    letra = Image.new("RGBA", (bb[2] - bb[0], bb[3] - bb[1]), (0, 0, 0, 0))
+    ImageDraw.Draw(letra).text((-bb[0], -bb[1]), label, font=font, fill=color)
+    alt = 54 * S   # todos com a mesma altura e no máximo 48 de largura
+    letra = letra.resize((min(42 * S if label != "10" else 50 * S, letra.width * alt // letra.height), alt), Image.LANCZOS)
+    tile.alpha_composite(letra, ((110 * S - letra.width) // 2, 6 * S))
+    draw_suit(d, suit, 55 * S, 90 * S, 40 * S, color)
+    v = tile.crop((14 * S, 0, 110 * S, 190 * S))
+    img.paste(v, (0, 22 * S), v)
+    v = tile.rotate(180).crop((0, 0, 96 * S, 190 * S))
+    img.paste(v, (W * S - 96 * S, H * S - 22 * S - 190 * S), v)
 
 
 def pips(img, rank, suit, sk):
     n = int(rank) if rank != "T" else 10
     d = ImageDraw.Draw(img)
-    x0, x1 = 160 * S, (W - 160) * S
-    y0, y1 = 150 * S, (H - 150) * S
-    size = 92 * S if n <= 3 else 84 * S
+    x0, x1 = 152 * S, (W - 152) * S
+    y0, y1 = 118 * S, (H - 118) * S
+    size = 118 * S if n <= 3 else 104 * S
     for fx, fy in PIPS[n]:
         cx = x0 + (x1 - x0) * fx
         cy = y0 + (y1 - y0) * fy
@@ -130,65 +146,56 @@ def pips(img, rank, suit, sk):
 def ace(img, suit, sk):
     d = ImageDraw.Draw(img)
     cx, cy = W * S / 2, H * S / 2
-    trim = sk["trim"]
-    d.ellipse((cx - 175 * S, cy - 175 * S, cx + 175 * S, cy + 175 * S), outline=trim, width=4 * S)
-    d.ellipse((cx - 160 * S, cy - 160 * S, cx + 160 * S, cy + 160 * S), outline=trim, width=2 * S)
-    for k in range(16):   # raios decorativos
-        a = k * math.pi / 8
-        d.line((cx + math.cos(a) * 160 * S, cy + math.sin(a) * 160 * S, cx + math.cos(a) * 175 * S, cy + math.sin(a) * 175 * S), fill=trim, width=3 * S)
-    draw_suit(d, suit, cx, cy, 230 * S, sk["ink"][suit])
-
-
-def royal_half(rank, suit, sk, w, h):
-    """Metade de uma figura (J/Q/K): busto geométrico original. Espelhada depois (carta de duas cabeças)."""
-    t = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(t)
     ink = sk["ink"][suit]
-    trim = sk["trim"]
-    dark = sk["ink"]["s"] if suit in "hd" else sk["ink"]["h"]
-    skin = (240, 205, 170) if "glow" not in sk else (60, 70, 95)
-    cx = w / 2
-    # manto
-    d.polygon([(cx - w * 0.42, h), (cx + w * 0.42, h), (cx + w * 0.3, h * 0.62), (cx - w * 0.3, h * 0.62)], fill=ink)
-    d.polygon([(cx - w * 0.1, h), (cx + w * 0.1, h), (cx, h * 0.64)], fill=trim)
-    for k in range(5):   # botões / bordado
-        y = h * (0.7 + k * 0.06)
-        d.ellipse((cx - 6 * S, y - 6 * S, cx + 6 * S, y + 6 * S), fill=sk["bg"])
-    # gola
-    d.polygon([(cx - w * 0.3, h * 0.62), (cx + w * 0.3, h * 0.62), (cx + w * 0.18, h * 0.55), (cx - w * 0.18, h * 0.55)], fill=trim)
-    # cabeça
-    hr = w * 0.15
-    hy = h * 0.42
-    d.ellipse((cx - hr, hy - hr * 1.1, cx + hr, hy + hr * 1.1), fill=skin, outline=dark, width=3 * S)
-    d.ellipse((cx - hr * 0.45 - 6 * S, hy - 8 * S, cx - hr * 0.45 + 6 * S, hy + 4 * S), fill=dark)
-    d.ellipse((cx + hr * 0.45 - 6 * S, hy - 8 * S, cx + hr * 0.45 + 6 * S, hy + 4 * S), fill=dark)
-    d.arc((cx - hr * 0.4, hy, cx + hr * 0.4, hy + hr * 0.6), 20, 160, fill=dark, width=3 * S)
-    top = hy - hr * 1.1
-    if rank == "K":   # coroa com pontas e barba
-        d.polygon([(cx - hr * 1.1, top + 8 * S), (cx + hr * 1.1, top + 8 * S), (cx + hr * 1.2, top - hr * 0.9), (cx + hr * 0.6, top - hr * 0.35),
-                   (cx, top - hr * 1.1), (cx - hr * 0.6, top - hr * 0.35), (cx - hr * 1.2, top - hr * 0.9)], fill=trim, outline=dark)
-        d.polygon([(cx - hr * 0.8, hy + hr * 0.5), (cx + hr * 0.8, hy + hr * 0.5), (cx, hy + hr * 1.6)], fill=dark)
-    elif rank == "Q":   # tiara e cabelos longos
-        d.ellipse((cx - hr * 1.25, top - hr * 0.1, cx + hr * 1.25, hy + hr * 1.3), outline=dark, width=10 * S)
-        d.polygon([(cx - hr * 0.8, top + 6 * S), (cx + hr * 0.8, top + 6 * S), (cx + hr * 0.5, top - hr * 0.5), (cx, top - hr * 0.2), (cx - hr * 0.5, top - hr * 0.5)], fill=trim, outline=dark)
-        d.ellipse((cx - 9 * S, top - hr * 0.35 - 9 * S, cx + 9 * S, top - hr * 0.35 + 9 * S), fill=ink)
-    else:               # valete: chapéu com pena
-        d.polygon([(cx - hr * 1.3, top + hr * 0.2), (cx + hr * 1.3, top + hr * 0.2), (cx + hr * 0.9, top - hr * 0.5), (cx - hr * 0.9, top - hr * 0.5)], fill=ink, outline=dark)
-        d.polygon([(cx + hr * 0.6, top - hr * 0.4), (cx + hr * 1.8, top - hr * 1.5), (cx + hr * 1.0, top - hr * 0.3)], fill=trim)
-    # naipe no ombro
-    draw_suit(d, suit, cx - w * 0.3, h * 0.5, 50 * S, ink)
-    return t
+    if suit != "s":
+        draw_suit(d, suit, cx, cy, 190 * S, ink)
+        return
+    # ás de espadas: o tradicional grandão, com filete e ramos por dentro
+    draw_suit(d, suit, cx, cy, 380 * S, ink)
+    d.polygon(suit_poly(suit, cx, cy - 6 * S, 322 * S)[0], fill=sk["bg"])
+    d.polygon(suit_poly(suit, cx, cy - 7 * S, 306 * S)[0], fill=ink)
+    d.polygon(pe(cx, cy, 380 * S, topo=0.17), fill=ink)
+    for lado in (-1, 1):
+        for k in range(7):
+            t = k / 6
+            x, y = cx + lado * (18 + 74 * math.sin(t * 2.2)) * S, cy + (52 - 150 * t) * S
+            f = Image.new("RGBA", (40 * S, 40 * S), (0, 0, 0, 0))
+            ImageDraw.Draw(f).ellipse((5 * S, 14 * S, 35 * S, 26 * S), fill=sk["trim"])
+            f = f.rotate(90 - lado * (58 - 60 * t), Image.BICUBIC)
+            img.alpha_composite(f, (int(x - 20 * S), int(y - 20 * S)))
+    draw_suit(d, "d", cx, cy - 26 * S, 74 * S, sk["trim"])
+    draw_suit(d, "d", cx, cy - 26 * S, 46 * S, ink)
+
+
+# cores do original: branco, preto, vermelho, amarelo, azul (as novas ficam em "figura" de cada versão)
+ORIG = np.array([(255, 255, 255), (0, 0, 0), (255, 85, 85), (255, 255, 85), (85, 85, 170)], float)
 
 
 def figure(img, rank, suit, sk):
-    d = ImageDraw.Draw(img)
-    x0, y0, x1, y1 = 112 * S, 96 * S, (W - 112) * S, (H - 96) * S
-    rounded(d, (x0, y0, x1, y1), 16 * S, fill=sk["panel"], outline=sk["trim"], width=4 * S)
-    w, h = x1 - x0 - 16 * S, (y1 - y0) // 2 - 8 * S
-    half = royal_half(rank, suit, sk, int(w), int(h))
-    img.alpha_composite(half, (x0 + 8 * S, y0 + 8 * S))
-    img.alpha_composite(half.rotate(180), (x0 + 8 * S, y0 + 8 * S + int(h)))
-    d.line((x0 + 20 * S, (y0 + y1) / 2, x1 - 20 * S, (y0 + y1) / 2), fill=sk["trim"], width=3 * S)
+    """Rei, dama ou valete tradicional, com o fundo e as tintas desta versão do baralho."""
+    f = Image.open(os.path.join(os.path.dirname(__file__), "baralho", rank + suit + ".png")).convert("RGB")
+    ink = sk["ink"][suit]
+    marca = Image.new("RGB", f.size)
+    if ink not in [(24, 24, 28), (200, 24, 40)]:   # naipe grande do canto com a cor desta versão
+        antes = np.asarray(f).astype(int)
+        for x, y in [(126, 130), (f.width - 126, f.height - 130)]:
+            ImageDraw.floodfill(f, (x, y), (0, 255, 0), thresh=150)
+        marca = Image.fromarray(((np.asarray(f) == (0, 255, 0)).all(-1) * 255).astype("uint8"))
+        f = Image.fromarray(antes.astype("uint8"))
+    a = np.asarray(f).astype(float)
+    novas = np.array(sk.get("figura") or [sk["bg"], (22, 20, 26), (204, 26, 40), (246, 194, 58), (34, 56, 140)], float)
+    peso = 1.0 / (((a[:, :, None, :] - ORIG) ** 2).sum(-1) + 40.0) ** 2
+    a = (peso[..., None] * novas).sum(2) / peso.sum(2)[..., None]
+    f = Image.fromarray(a.clip(0, 255).astype("uint8"))
+    if marca.mode == "L":
+        f.paste(Image.new("RGB", f.size, ink), (0, 0), marca)
+    h = 580 * S
+    w = f.width * h // f.height
+    x0, y0 = (W * S - w) // 2, (H * S - h) // 2
+    f = f.resize((w, h), Image.LANCZOS)
+    img.paste(f, (x0, y0))
+    m = 3 * S
+    ImageDraw.Draw(img).rectangle((x0 - m, y0 - m, x0 + w + m, y0 + h + m), outline=sk["trim"], width=m + S)
 
 
 def finish(img, sk):
@@ -244,14 +251,21 @@ def make_back(base, ink, border):
     return out.resize((W, H), Image.LANCZOS)
 
 
-def main():
-    for name, sk in SKINS.items():
+def versao(name):
+    sk = SKINS[name]
+    if sk:
         folder = os.path.join(ROOT, name)
         os.makedirs(folder, exist_ok=True)
         for r in RANKS:
             for s in SUITS:
                 make_face(r + s, sk).save(os.path.join(folder, r + s + ".png"), optimize=True)
         print("ok", name)
+
+
+def main():
+    from multiprocessing import Pool
+    with Pool(len(SKINS)) as p:
+        p.map(versao, SKINS)
     backs = os.path.join(ROOT, "backs_hd")
     os.makedirs(backs, exist_ok=True)
     make_back((150, 20, 30), (250, 230, 200), (248, 244, 236)).save(os.path.join(backs, "red.png"))

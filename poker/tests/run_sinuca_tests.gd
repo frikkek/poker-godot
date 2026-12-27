@@ -62,7 +62,7 @@ func _init() -> void:
 		for k in 240:
 			g.step()
 		ends.append(g.pos[0].x)
-	check(ends[0] < -0.15 and absf(ends[1] + 0.05) < 0.12 and ends[2] > 0.1, "puxada volta, centro para, corrida segue (%.2f %.2f %.2f)" % ends)
+	check(ends[0] < -0.15 and absf(ends[1]) < 0.12 and ends[2] > 0.1, "puxada volta, centro para, corrida segue (%.2f %.2f %.2f)" % ends)
 	# efeito de lado muda a volta da tabela
 	ends = []
 	for tipx in [-1.0, 0.0, 1.0]:
@@ -80,6 +80,25 @@ func _init() -> void:
 	while g.vel[3] == Vector2.ZERO and g.step():
 		pass
 	check(absf(g.vel[3].angle() - (-asin(0.025 / (2.0 * S.R)))) < 0.03, "corte com tacada forte sai no ângulo certo")
+	# a guia promete o ângulo que a bola faz de verdade (corte devagar, forte e com efeito)
+	var pior := 0.0
+	var puxou := 0.0
+	for caso in [[0.25, 0.0], [0.5, 0.0], [0.9, 0.0], [0.5, 1.0], [0.5, -1.0]]:
+		var q := S.new(["A", "B"])
+		for b in 16:
+			q.potted[b] = b != 0 and b != 3
+		q.pos[0] = Vector2(-0.5, 0)
+		q.pos[3] = Vector2(0.1, 0.035)
+		var v0: float = S.speed_of(caso[0])
+		q.replay_shot(0.0, caso[0], Vector2(caso[1], 0))
+		while q._first_hit == -1 and q.step():
+			pass
+		var nn := Vector2(sqrt(4.0 * S.R * S.R - 0.035 * 0.035), 0.035).normalized()
+		var guia: Vector2 = S.saida(Vector2.RIGHT, nn, S.velocidade_em(v0, 0.56), -v0 * 2.5 * caso[1] * S.MAX_TIP)
+		pior = maxf(pior, absf(guia.angle_to(q.vel[3])))
+		puxou = maxf(puxou, absf(nn.angle_to(q.vel[3])))
+	check(pior < deg_to_rad(1.0), "a guia bate com a física (erro máximo %.2f graus)" % rad_to_deg(pior))
+	check(puxou > deg_to_rad(1.0) and puxou < deg_to_rad(7.0), "o atrito entre as bolas puxa de leve (%.1f graus)" % rad_to_deg(puxou))
 	# host e cliente simulam igual
 	var h1 := S.new(["A", "B"])
 	var h2 := S.new(["A", "B"])

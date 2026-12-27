@@ -8,11 +8,15 @@ $proj = Join-Path $raiz "poker\project.godot"
 $enc = New-Object System.Text.UTF8Encoding($false)
 $t = [IO.File]::ReadAllText($proj, $enc) -replace 'config/version="[^"]*"', "config/version=`"$Versao`""
 [IO.File]::WriteAllText($proj, $t, $enc)
-$exe = Join-Path $raiz "build\PokerDosAmigos.exe"
+$pre = Join-Path $raiz "poker\export_presets.cfg"
+$t = [IO.File]::ReadAllText($pre, $enc) -replace '(application/(?:file|product)_version)="[^"]*"', "`$1=`"$Versao.0`""
+[IO.File]::WriteAllText($pre, $t, $enc)
+New-Item -ItemType Directory -Force (Join-Path $raiz "build\novo") | Out-Null
+$exe = Join-Path $raiz "build\novo\PorCaria.exe"
 & (Join-Path $raiz "Godot_v4.8-stable_win64_console.exe") --headless --path (Join-Path $raiz "poker") --export-release "Windows" $exe.Replace('\', '/')
 if (-not (Test-Path $exe)) { throw "o .exe não foi gerado" }
 $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-$sums = Join-Path $raiz "build\SHA256SUMS.txt"
-[IO.File]::WriteAllText($sums, "$sha  PokerDosAmigos.exe`n", $enc)
+$sums = Join-Path $raiz "build\novo\SHA256SUMS.txt"
+[IO.File]::WriteAllText($sums, "$sha  PorCaria.exe`n", $enc)
 gh release create "v$Versao" $exe $sums --repo frikkek/poker-godot --title "v$Versao" --notes $Notas
 Write-Host "Publicado v$Versao (SHA-256 $sha)"

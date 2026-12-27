@@ -34,20 +34,25 @@ func _ready() -> void:
 					keys.append(Chars.key_of(d))
 	elif mode == "cara":
 		keys = ids + ids
+	elif mode in ["terno", "farda"]:   # todo mundo com a mesma roupa
+		for id in ids + ids + ids:
+			keys.append(Chars.key_of({"id": id, "roupa": mode}))
 	elif mode == "foco":   # um bicho só, girando
 		keys = [args[2], args[2], args[2], args[2], args[2]]
 	else:
 		keys = ids + ids + ids
-	var cols := {"cara": 9, "roupa": 13, "foco": 5}.get(mode, 17) as int
+	var cols := {"cara": 9, "roupa": 13, "foco": 5}.get(mode, Chars.LIST.size()) as int
 	var dx := 0.72 if mode != "cara" else 0.66
 	var dy := {"cara": 0.72, "roupa": 1.42}.get(mode, 1.36) as float
 	for i in keys.size():
 		var r := i / cols
 		var t := Toon.new()
-		t.standing = mode != "" or i / ids.size() < 2
+		t.standing = mode not in ["", "terno", "farda"] or i / ids.size() < 2
 		if mode == "classico": t.standing = i / ids.size() < 2
 		t.setup(Chars.by_id(keys[i]), 1)
 		add_child(t)
+		if args.has("boca"):   # todo mundo gritando
+			t.mic_level = 1.0
 		t.position = Vector3((i % cols - (cols - 1) / 2.0) * dx, -r * dy, 0)
 		t.rotation.y = PI
 		if mode == "cara":

@@ -1,4 +1,4 @@
-"""Grava as falas dos 17 bichos com Kokoro (misturando vozes) e Piper, tudo local, e converte para OGG.
+"""Grava as falas dos 20 bichos com Kokoro (misturando vozes) e Piper, tudo local, e converte para OGG.
 
 Uso (na pasta do projeto):
   Godot --headless --path poker res://tests/lista_falas.tscn -- <falas.json>
@@ -21,14 +21,17 @@ VOZES = {
     "burro": ("k", {"pm_alex": 0.6, "bm_george": 0.4}, 1.04), "porco": ("k", {"pm_santa": 0.6, "bm_fable": 0.4}, 1.1),
     "jacare": ("k", {"pm_alex": 0.55, "am_onyx": 0.45}, 1.2), "capivara": ("k", {"pm_alex": 0.5, "am_michael": 0.5}, 1.05),
     "caramelo": ("k", {"pm_alex": 0.55, "am_puck": 0.45}, 0.95), "tucano": ("k", {"pm_alex": 0.55, "em_alex": 0.45}, 1.05),
-    "coaxo": ("k", {"pm_alex": 0.55, "am_echo": 0.45}, 0.76), "coruja": ("k", {"pm_santa": 0.55, "bm_lewis": 0.45}, 0.86)}
+    "coaxo": ("k", {"pm_alex": 0.55, "am_echo": 0.45}, 0.76), "macaco": ("k", {"pm_santa": 0.5, "am_fenrir": 0.5}, 0.86), "bruna": ("k", {"pf_dora": 0.6, "af_heart": 0.4}, 0.9), "maca": ("k", {"pm_alex": 0.6, "bm_george": 0.4}, 1.12), "chihuahua": ("k", {"pm_alex": 0.5, "am_liam": 0.5}, 0.82), "ovelha": ("k", {"pf_dora": 0.55, "bf_lily": 0.45}, 0.92), "coruja": ("k", {"pm_santa": 0.55, "bm_lewis": 0.45}, 0.86)}
 MARCA = {k: str(v) for k, v in VOZES.items()}
 # palavras que a voz lê errado → escrita que soa igual
 TROCA = [(r"\ball[- ]in\b", "ól ín"), (r"\bcheck\b", "tchéc"), (r"\bcall\b", "cól"), (r"\braise\b", "rêiz"), (r"\bfold\b", "fôld"), (r"\broyal flush\b", "róial flâch"),
          (r"\bflush\b", "flâch"), (r"\bblefe\b", "blêfe"), (r"\bDJ\b", "di djêi"), (r"\bBPM\b", "bê pê eme"), (r"\bfedora\b", "fedôra"), (r"\bset\b", "séti"), (r"\bbeat\b", "bit"),
          (r"\bvibe\b", "vaibe"), (r"\bdrop\b", "dróp"), (r"\bboy\b", "bói"), (r"\bremix\b", "rimics"), (r"\bjazz\b", "djéz"), (r"\bhit\b", "rit"), (r"\bmayday\b", "mêi dêi"),
          (r"\bplaylist\b", "plêi list"), (r"\bpoker\b", "pôquer"), (r"\bfunk\b", "fânqui"), (r"\bQ\.E\.D\.", "como queríamos demonstrar"), (r"FFF+SS+", "fssss"), (r"\bhu-hu\b", "hú hú"),
-         (r"\bcroo*ac\b", "cróac"), (r"\bcoé\b", "qual é"), (r"\bó-lhó-lhó\b", "ólhólhó"), (r"\bhic\b", "ric"), (r"\bzz+z*", "zzz")]
+         (r"\bcroo*ac\b", "cróac"), (r"\bcoé\b", "qual é"), (r"\bó-lhó-lhó\b", "ólhólhó"), (r"\bhic\b", "ric"), (r"\bbzz+t\b", "bzzt"), (r"\bzz+z*", "zzz"),
+         (r"\bdealer\b", "díler"), (r"\bwi-?fi\b", "uái fái"), (r"\bgourmet\b", "gurmê"), (r"\bBeethoven\b", "Bitôven"), (r"\bMozart\b", "Môtsart"), (r"\bBach\b", "Bár"),
+         (r"\bpitbull\b", "pitibúl"), (r"\bselfie\b", "sélfi"), (r"\blag\b", "légui"), (r"\bping\b", "pingui"), (r"\bflop\b", "flópi"), (r"\bblackjack\b", "bléqui djéqui"), (r"\bbot\b", "bóti"), (r"\bshh+\b", "xiiu")]
+LEVE = 0.9   # compressão do OGG (0 a 1): mudou, converte tudo de novo a partir do cache
 
 
 def fala(t):
@@ -38,7 +41,25 @@ def fala(t):
     return t
 
 
+def bocas(out):
+    """Volume de cada fala, 25 vezes por segundo (2 letras cada): a boca do bicho abre mais quando a voz é mais alta."""
+    d = {}
+    for f in sorted(os.listdir(out)):
+        if not f.endswith(".ogg"):
+            continue
+        a, taxa = sf.read(os.path.join(out, f))
+        n = int(taxa / 25)
+        q = np.array([np.sqrt(np.mean(a[k:k + n] ** 2) + 1e-9) for k in range(0, len(a), n)])
+        v = np.clip((20 * np.log10(q) + 40) / 28, 0, 1) ** 1.25
+        d[f[:-4]] = "".join("%02x" % int(x * 255) for x in v)
+    json.dump(d, open(os.path.join(out, "bocas.json"), "w"), separators=(",", ":"))
+
+
 def main():
+    if sys.argv[1] == "--bocas":   # só refaz os volumes
+        for i in sys.argv[2:] or list(VOZES):
+            bocas(os.path.join(DEST, i))
+        return
     falas = json.load(open(sys.argv[1], encoding="utf8"))
     ids = sys.argv[2:] or list(VOZES)
     kok = None
@@ -77,6 +98,11 @@ def main():
         out = os.path.join(DEST, i)
         os.makedirs(out, exist_ok=True)
         ruins = []
+        marca = os.path.join(pasta, "ogg.txt")
+        if not os.path.exists(marca) or open(marca).read() != str(LEVE):
+            for f in os.listdir(out):
+                if f.endswith(".ogg"):
+                    os.remove(os.path.join(out, f))
         for k, t in falas[i].items():
             o = os.path.join(out, k + ".ogg")
             if os.path.exists(o):
@@ -87,10 +113,12 @@ def main():
                 ruins.append(t)
                 continue
             rms = np.sqrt(np.mean(a[np.abs(a) > pico * 0.05] ** 2))
-            sf.write(o, np.clip(a * min(0.13 / rms, 0.95 / pico), -1, 1), taxa, format="OGG", subtype="VORBIS")
+            sf.write(o, np.clip(a * min(0.13 / rms, 0.95 / pico), -1, 1), taxa, format="OGG", subtype="VORBIS", compression_level=LEVE)
+        open(marca, "w").write(str(LEVE))
         for f in os.listdir(out):
             if f.split(".")[0] not in falas[i]:
                 os.remove(os.path.join(out, f))
+        bocas(out)
         print(i, len(falas[i]), "falas,", len(falta), "novas,", "mudas:", ruins, flush=True)
 
 

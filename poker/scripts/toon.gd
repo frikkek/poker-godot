@@ -12,6 +12,7 @@ var knee_pivots: Array[Node3D] = []
 static var _parts := {}
 const Dancas := preload("res://scripts/dancas.gd")
 const Poses := preload("res://scripts/poses.gd")
+var _de_traje := false               # vestindo o terno ou a farda modelados
 static var _chibis := {}             # corpo inteiro do Blender (cena), por espécie
 var esq: Skeleton3D                  # ossos do corpo macio (null = corpo antigo, de peças)
 var chest: Node3D                    # peito: ombros, cabeça e enfeites acompanham a coluna
@@ -25,7 +26,19 @@ var _pulso: Array = [Vector2.ZERO, Vector2.ZERO]     # punho mole: atrasa atrás
 var _pulso_v: Array = [Vector2.ZERO, Vector2.ZERO]
 var _mao_antes: Array = [null, null]
 var _mao_vel: Array = [Vector3.ZERO, Vector3.ZERO]
-var _dedos: Array = [0.35, 0.35]     # dedos: 0 abertos .. 1 fechados
+## Dedos: [indicador nó, meio, médio nó, meio, mindinho nó, meio, polegar por cima da palma, ponta do polegar, polegar para fora], em radianos.
+const MAO := {"solta": [0.22, 0.35, 0.32, 0.45, 0.42, 0.55, 0.35, 0.2, 0.0], "aberta": [-0.05, 0.02, -0.05, 0.02, -0.05, 0.02, 0.0, 0.0, 0.25],
+	"punho": [1.45, 1.6, 1.45, 1.6, 1.45, 1.6, 1.0, 0.75, -0.25], "aponta": [0.0, 0.0, 1.45, 1.6, 1.45, 1.6, 1.0, 0.75, -0.25],
+	"dedo": [1.5, 1.6, 0.0, 0.0, 1.5, 1.6, 0.95, 0.8, -0.2],
+	"joinha": [1.45, 1.6, 1.45, 1.6, 1.45, 1.6, -0.1, -0.1, 0.75], "segura": [0.75, 0.95, 0.78, 1.0, 0.82, 1.05, 0.85, 0.55, 0.0],
+	"arma": [0.5, 0.9, 1.15, 1.35, 1.2, 1.4, 0.7, 0.4, 0.2], "tecla": [0.2, 0.55, 0.2, 0.57, 0.2, 0.6, 0.2, 0.3, 0.15], "fino": [0.95, 1.05, 1.0, 1.1, 1.05, 1.15, 0.7, 0.4, 0.0],
+	"tubo": [0.5, 0.7, 0.52, 0.72, 0.55, 0.75, 0.55, 0.3, 0.1], "mesa": [0.02, 0.08, 0.03, 0.09, 0.05, 0.12, 0.15, 0.1, 0.15], "cartas": [0.12, 0.2, 0.14, 0.24, 0.2, 0.3, 1.0, 0.45, 0.1], "concha": [0.28, 0.42, 0.3, 0.45, 0.34, 0.5, 0.35, 0.25, 0.25]}
+var _dedos: Array = [MAO.solta.duplicate(), MAO.solta.duplicate()]
+var _juntas: Array = [{}, {}]        # junta → posição de descanso, no espaço da mão
+var _agarra: Array = [null, null]    # o que a mão está segurando: {dedos, palma (direções no mundo), pose, t}
+var _giro: Array = [Quaternion.IDENTITY, Quaternion.IDENTITY]   # punho virado para segurar direito
+var _palma_g := 0.029                # do osso até a pele da palma
+var _mao_x: Array = [Transform3D(), Transform3D()]              # mão agora (espaço do corpo)
 var _pe_rola: Array = [0.0, 0.0]     # tornozelo no passo (negativo = ponta para baixo)
 var _pan := 0.0                      # barriga que balança
 var _pan_v := 0.0
@@ -38,7 +51,6 @@ var _inercia := Vector3.ZERO         # empurrão que a coluna sente ao arrancar,
 var pose_idle := true                # pose parada própria (desliga na 1ª pessoa: a mão tapava a câmera)
 var sem_braco := false               # some com o braço direito (na 1ª pessoa quem aparece é o braço da arma)
 var _shoulder: Array = []            # ombros, quadris e cabeça em repouso
-var _mao_comp := 0.06
 var _head0 := Vector3.ZERO
 var _grosso := Vector3.ONE           # engrossa/estica o corpo (sentado na mesa é mais comprido)
 var _pernas: Array = []              # sentado: [quadril, joelho, pé] fixos
@@ -52,8 +64,11 @@ var girar_z: Array = []              # corda de boneco
 var asas: Array = []                 # [nó, lado]: asas batendo
 var _humor := ""                     # "", "bravo", "triste", "susto", "feliz": sobrancelhas
 var _humor_ate := 0.0
+var _boca_y := 0.0
+var _boca_z := 0.0
 var _hide_mouth := false             # boca fechada some (o sorriso já é do modelo)
-const DANCES := ["samba", "forro", "frevo", "passinho", "ginga", "disco", "robo", "deslize", "galinha", "sapateado", "onda", "agachadinho"]
+const Mov := preload("res://scripts/movimentos.gd")
+const DANCES := ["samba", "forro", "frevo", "passinho", "ginga", "disco", "robo", "deslize", "galinha", "sapateado", "onda", "agachadinho"] + Mov.DANCAS
 const DANCE_SECS := 16.0   # dança até cansar (ou até a pessoa andar)
 var _beat0 := 0.0
 var _prop: Node3D          # sombrinha do frevo
@@ -88,11 +103,29 @@ var body: Node3D        # tudo que estica/amassa (pivô no assento da cadeira)
 var head: Node3D        # pescoço: o main.gd gira para olhar
 var head_fx: Node3D     # efeitos por cima do olhar (tremer, girar, inclinar)
 var eyes: Array = []    # nós dos olhos (piscar / saltar)
-var pupils: Array = []  # pupilas: olham para a câmera de quem está jogando
+var pupils: Array = []  # pupilas
+const Olhos := preload("res://scripts/olhos.gd")
+var _globos: Array = []      # olhos do Blender (olhos.gd)
+var _foco := Vector3.INF     # ponto que a cena mandou olhar, e até quando
+var _foco_ate := 0.0
+var _quem: Node3D            # boneco que ele está olhando por conta própria
+var _tem_gente := false
+var _distrai := false
 var _gaze := Vector2.ZERO
 var _wander := Vector2.ZERO
 var _wander_t := 0.0
 var mouth: MeshInstance3D
+var _forma_boca := -1
+var queixo: MeshInstance3D             # focinhudos: mandíbula de fantoche, gira na dobradiça (os de cara lisa só abrem a boquinha)
+var _sorriso: Node3D           # risco do sorriso: some enquanto a boca está aberta
+var _cabeca: Node3D
+var _abre := 0.0               # quanto a boca está aberta (0..1)
+var _susto_boca := 0.0         # segundos de queixo caído
+var _fala_env := PackedByteArray()   # volume da fala gravada, 25 vezes por segundo
+var _fala_t0 := 0.0
+var _fala_ritmo := 25.0
+## Ângulo da mandíbula [fechada, escancarada].
+const INCLINA := {"jacare": 0.32, "jonento": 0.3, "coaxo": 0.24, "ziriguidum": 0.2, "tucano": 0.06, "galinha": 0.08}   # quanto a cabeça joga para trás com a boca aberta
 var face_quad: MeshInstance3D   # só humanos: o rosto desenhado pela pessoa
 var mic_level := 0.0
 var mouth_wide := 1.0          # boca mais larga (sapo, hipopótamo...)
@@ -106,6 +139,11 @@ var _busy := false
 var _popping := false
 var _talk_until := 0.0
 var _outline: StandardMaterial3D
+var _contornos: Array = []           # cópias do contorno (camisa desenhada)
+var cartas: Variant = null           # leque na mão esquerda: Transform3D no mundo (origem = pé do leque, y = cima, z = lado do rosto)
+var armado := false                  # com arma na mão: o braço livre fica solto ao lado do corpo
+var auto_olhos := false              # nos jogos de mesa: liga olhos() sozinho quando a câmera está na minha cabeça
+var nos_olhos := false               # quem joga vê por estes olhos: some a cabeça, braço e contorno mais finos
 
 
 var pintar_depois: Array = []       # [nó, cor]: enfeites com cor escolhida pela pessoa
@@ -118,6 +156,7 @@ func setup(l: Dictionary, lyr: int) -> void:
 		look["skin0"] = look.get("skin", Color.WHITE)
 		look["skin"] = Roupas.cor(look.pele)
 	layer = lyr
+	add_to_group("boneco")
 	_phase = randf() * TAU
 	_blink = randf_range(1.0, 4.0)
 	_outline = StandardMaterial3D.new()
@@ -162,6 +201,15 @@ func _chibi() -> PackedScene:
 		if st != null and st.bonecos_classicos:
 			return null
 	var sp := species()
+	var veste := Roupas.tipo(look)
+	if veste in ["terno", "farda", "padrao"]:   # corpo já vestido, feito em cima do próprio bicho
+		var ch := ("roupa_" if veste == "padrao" else "terno_") + sp
+		if not _chibis.has(ch):
+			var pt := "res://assets/models/%s.glb" % ch
+			_chibis[ch] = load(pt) if ResourceLoader.exists(pt) else null
+		if _chibis[ch] != null:
+			_de_traje = true
+			return _chibis[ch]
 	if not _chibis.has(sp):
 		var path := "res://assets/models/chibi_%s.glb" % sp
 		_chibis[sp] = load(path) if ResourceLoader.exists(path) else null
@@ -178,43 +226,57 @@ const PERNA := 0.16
 ## Largura e fundura do peito de cada corpo: os enfeites por cima acompanham.
 const PEITO := {"human": [0.98, 1.0], "tortoise": [1.05, 1.2], "raccoon": [0.98, 1.08], "owl": [1.2, 1.3], "bulldog": [1.12, 1.16], "cat": [0.86, 0.9],
 	"lion": [1.1, 1.1], "hippo": [1.5, 1.85], "critter": [0.9, 0.94], "frog": [1.08, 1.22], "pig": [1.3, 1.52], "chicken": [1.12, 1.32],
-	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14]}
+	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14], "sheep": [1.16, 1.28], "chihuahua": [0.92, 0.96], "monkey": [0.96, 1.06], "dachshund": [0.98, 1.08]}
 
 
 ## Monta a malha com ossos e pinta com as cores do personagem.
 func _build_chibi(cols: Dictionary) -> void:
 	var root := _chibi().instantiate()
 	esq = root.find_children("*", "Skeleton3D", true, false)[0]
-	var mi := root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var pecas := root.find_children("*", "MeshInstance3D", true, false)
 	esq.get_parent().remove_child(esq)
 	esq.owner = null
-	if mi.get_parent() != esq:
-		mi.get_parent().remove_child(mi)
-		esq.add_child(mi)
-	mi.owner = null
+	for n in pecas:
+		var q := n as MeshInstance3D
+		if q.get_parent() != esq:
+			q.get_parent().remove_child(q)
+			esq.add_child(q)
+		q.owner = null
+		q.transform = Transform3D.IDENTITY
+		q.skeleton = NodePath("..")
 	root.queue_free()
 	esq.transform = Transform3D.IDENTITY
-	mi.transform = Transform3D.IDENTITY
-	mi.skeleton = NodePath("..")
 	body.add_child(esq)
+	for n in pecas:
+		if str(n.name).begins_with("Farda") and not cols.get("_farda", false):   # enfeites só na farda de general
+			n.queue_free()
+		else:
+			_vestir_malha(n as MeshInstance3D, cols)
+
+
+func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 	var sk := mi.skin.duplicate() as Skin
 	for i in sk.get_bind_count():   # cada osso deitado no rumo do membro: dá para esticar ao longo dele
 		var nm := str(sk.get_bind_name(i))
 		var b := sk.get_bind_bone(i) if nm == "" else esq.find_bone(nm)
 		nm = esq.get_bone_name(b)
 		var at := esq.get_bone_global_rest(b).origin
-		if nm == "dedos_E":
-			_mao_comp = at.distance_to(esq.get_bone_global_rest(esq.find_bone("mao_E")).origin)
 		var dir := Vector3.DOWN
-		if nm.begins_with("braco") or nm.begins_with("ante") or nm.begins_with("mao") or nm.begins_with("dedos"):
+		if nm.begins_with("ombro") or nm.begins_with("braco") or nm.begins_with("ante") or nm.begins_with("mao") or nm.begins_with("d0") or nm.begins_with("d1") or nm.begins_with("d2") or nm.begins_with("pol"):
 			dir = Vector3(sin(deg_to_rad(48)) * (-1.0 if nm.ends_with("E") else 1.0), -cos(deg_to_rad(48)), 0)
 		sk.set_bind_pose(i, _eixo(at, dir).affine_inverse())
+		if nm.begins_with("d0") or nm.begins_with("d1") or nm.begins_with("d2") or nm.begins_with("pol"):
+			_juntas[0 if nm.ends_with("E") else 1][nm.left(-2)] = _eixo(esq.get_bone_global_rest(esq.find_bone("mao" + nm.right(2))).origin, dir).affine_inverse() * at
 	mi.skin = sk
 	mi.extra_cull_margin = 1.0
 	for i in mi.mesh.get_surface_count():
 		var sm := mi.mesh.surface_get_material(i) as BaseMaterial3D
 		var key := sm.resource_name if sm != null else "pele"
-		var pm := _mat(sm.albedo_color if key.begins_with("cor_") else cols.get(key, cols.pele))
+		var pm := _mat(sm.albedo_color if key.begins_with("cor_") or key.begins_with("fita_") or key == "ouro" else cols.get(key, cols.pele))
+		if key.begins_with("tec_"):   # tecido estampado (tools/tecidos.py)
+			pm.albedo_color = Color.WHITE
+			pm.albedo_texture = load("res://assets/roupas/%s.png" % key.substr(4))
+			pm.texture_repeat = true
 		if key in ["camisa", "manga", "barriga"] and cols.get("_estampa", true):
 			Roupas.estampar(pm, str(look.get("estampa", "")))
 		if key in ["camisa", "barriga"] and look.has("desenho"):
@@ -222,10 +284,14 @@ func _build_chibi(cols: Dictionary) -> void:
 				desenhar(Roupas.ler_desenho(look.desenho))
 			var con := _outline.duplicate() as StandardMaterial3D
 			con.next_pass = _tinta
+			_contornos.append(con)
 			pm.next_pass = con
 		mi.set_surface_override_material(i, pm)
 
 
+var _tinha_cartas := false
+var mesa := {}                       # mesa onde está sentado: {y, a, b (raios do pano), topo (altura da borda), fora (quanto a borda sai), quadrada}
+var _pousada := [false, false]       # mão descansando no tampo (é daqui, não de quem usa hold)
 var _tinta: StandardMaterial3D      # desenho da camisa, por cima do pano
 
 
@@ -275,7 +341,7 @@ func _ossos() -> void:
 				var no: Node3D = arm_pivots[i] if j % 2 == 0 else elbow_pivots[i]
 				# o desvio da colisão muda devagar; o movimento da animação passa inteiro
 				var desvio: Quaternion = (_cru[j] as Quaternion).inverse() * (livre[j] as Quaternion)
-				_desvio[j] = (_desvio[j] as Quaternion).slerp(desvio, clampf(_passo_dt * (30.0 if hold[i] != null else (7.0 if emote in DANCES else 11.0)), 0.0, 1.0)).normalized()
+				_desvio[j] = (_desvio[j] as Quaternion).slerp(desvio, clampf(_passo_dt * (30.0 if hold[i] != null else (7.0 if _coreo() else 11.0)), 0.0, 1.0)).normalized()
 				no.quaternion = ((_cru[j] as Quaternion) * (_desvio[j] as Quaternion)).normalized()
 		_visto = livre
 	for i in 2:
@@ -286,22 +352,28 @@ func _ossos() -> void:
 		var thin := g * Vector3(1.0 / sqrt(f), 1, 1.0 / sqrt(f))
 		if sem_braco and i == 1:
 			thin = Vector3.ONE * 0.001
+		elif nos_olhos and hold[i] != null:   # perto dos olhos o braço de desenho fica largo demais
+			thin *= Vector3(0.74, 1, 0.74)
 		var a: Vector3 = m.elbow
 		var b: Vector3 = m.hand
 		var eb: Basis = ap.basis * elbow_pivots[i].basis
 		var el: Vector3 = ap.position + ap.basis * (a * f)
 		var ax := Basis(_turn(Vector3.DOWN, a))
 		var bx := Basis(_turn(Vector3.DOWN, b))
+		# ombro: metade do caminho entre o descanso e o braço (a manga dobra em curva, sem rasgar na axila)
+		var meio := (cb * _eixo(Vector3.ZERO, Vector3(sin(deg_to_rad(48)) * (-1.0 if i == 0 else 1.0), -cos(deg_to_rad(48)), 0)).basis).get_rotation_quaternion()
+		_osso("ombro_" + n, Transform3D(Basis(meio.slerp((ap.basis * ax).get_rotation_quaternion(), 0.5)), ap.position), Vector3(lerpf(1.0, thin.x, 0.5), 1.0, lerpf(1.0, thin.z, 0.5)) if not (sem_braco and i == 1) else thin)
 		_osso("braco_" + n, Transform3D(ap.basis * ax, ap.position), Vector3(thin.x, a.length() * f / L1 * minf(thin.y, 1.0), thin.z))
-		_osso("ante_" + n, Transform3D(eb * bx, el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
+		var giro: Quaternion = _giro[i]
+		var torce := Quaternion(0, giro.y, 0, giro.w).normalized() if absf(giro.w) + absf(giro.y) > 0.001 else Quaternion.IDENTITY   # metade da torção vai para o antebraço
+		_osso("ante_" + n, Transform3D(eb * bx * Basis(Quaternion.IDENTITY.slerp(torce, 0.5)), el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
 		var pu: Vector2 = _pulso[i]
-		var mb := eb * bx * Basis.from_euler(Vector3(pu.x, 0, pu.y))
+		var mb := eb * bx * Basis(giro) * Basis.from_euler(Vector3(pu.x, 0, pu.y))
 		var me := minf(thin.y, 1.0) * lerpf(1.0, _grosso.x, 0.6)
 		var mp: Vector3 = el + eb * (b * f)
 		_osso("mao_" + n, Transform3D(mb, mp), Vector3.ONE * me)
-		# dedos fecham para o lado da palma (que olha para o corpo)
-		var dd: float = _dedos[i]
-		_osso("dedos_" + n, Transform3D(mb * Basis(Vector3.BACK, dd * 1.25 * (1.0 if i == 0 else -1.0)), mp + mb * Vector3(0, -_mao_comp * me, 0)), Vector3.ONE * me)
+		_mao_x[i] = Transform3D(mb, mp)
+		_poe_dedos(i, n, mb, mp, me)
 		var pes: Transform3D
 		if standing:
 			var lp: Node3D = leg_pivots[i]
@@ -326,6 +398,305 @@ func _ossos() -> void:
 			(_pe_nos[i] as Node3D).transform = pes
 
 
+## Cada dedo fecha para o lado da palma (+X na esquerda, -X na direita); o polegar passa por cima dela.
+func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
+	var j: Dictionary = _juntas[i]
+	var d: Array = _dedos[i]
+	var sg := 1.0 if i == 0 else -1.0
+	for k in 3:
+		var a := "d%da" % k
+		if not j.has(a):
+			continue
+		var b := "d%db" % k
+		var leque := (1.0 - clampf(float(d[k * 2]), 0.0, 1.0)) * 0.13 * (1 - k)   # abertos, eles se afastam
+		var ba := mb * Basis(Vector3.RIGHT, leque) * Basis(Vector3.BACK, float(d[k * 2]) * sg)
+		var pa := mp + mb * ((j[a] as Vector3) * me)
+		_osso(a + "_" + n, Transform3D(ba, pa), Vector3.ONE * me)
+		_osso(b + "_" + n, Transform3D(ba * Basis(Vector3.BACK, float(d[k * 2 + 1]) * sg), pa + ba * (((j[b] as Vector3) - (j[a] as Vector3)) * me)), Vector3.ONE * me)
+	if j.has("pola"):
+		var ba := mb * Basis(Vector3.UP, -float(d[6]) * sg) * Basis(Vector3.RIGHT, float(d[8]))
+		var pa := mp + mb * ((j.pola as Vector3) * me)
+		_osso("pola_" + n, Transform3D(ba, pa), Vector3.ONE * me)
+		_osso("polb_" + n, Transform3D(ba * Basis(Vector3.UP, -float(d[7]) * sg), pa + ba * (((j.polb as Vector3) - (j.pola as Vector3)) * me)), Vector3.ONE * me)
+
+
+## Segura uma coisa de verdade: o meio da palma vai ao ponto, os dedos apontam para "dedos" e a palma olha para "palma"
+## (direções no mundo). pose = nome em MAO ou os nove ângulos. Chame a cada quadro enquanto estiver segurando.
+func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Variant = "segura") -> void:
+	var d := dedos.normalized()
+	var p := (palma - d * palma.dot(d)).normalized()
+	_agarra[i] = {"dedos": d, "palma": p, "pose": MAO[pose] if pose is String else pose, "t": 3}
+	hold[i] = ponto - (d * 0.052 + p * _palma_g) * body.global_basis.get_scale().x
+
+
+func agarrando(i: int) -> bool:
+	return _agarra[i] != null
+
+
+## Altura do tampo (ou da borda) embaixo de um ponto do mundo; -INF = fora da mesa.
+static func altura_mesa(m: Dictionary, p: Vector3) -> float:
+	var x := absf(p.x)
+	var z := absf(p.z)
+	var a: float = m.a
+	var b: float = m.b
+	var f: float = m.fora
+	if m.get("quadrada", false):
+		if x > a + f or z > b + f:
+			return -INF
+		return m.y if x < a and z < b else m.y + m.topo
+	if Vector2(x / (a + f), z / (b + f)).length() > 1.0:
+		return -INF
+	return m.y if Vector2(x / (a - m.dentro), z / (b - m.dentro)).length() < 1.0 else m.y + m.topo
+
+
+## Gestos feitos com a mão virada de verdade (roda de gestos da mesa).
+const GESTOS_MAO := ["joinha", "dedo", "apontar", "degola", "pirado"]
+
+
+const MAO_CASCO := [0.0, 0.0, 0.0, 0.0, 1.45, 1.5, 0.0, 0.0, 0.0]
+
+
+func _mao_do_gesto() -> int:   # com a garrafa na direita, o gesto sai com a esquerda
+	return 0 if carry != null and cartas == null else 1
+
+
+func _gesto_mao() -> void:
+	if not gesture in GESTOS_MAO or _arms.size() < 2 or esq == null:
+		return
+	if gesture == "apontar" and _gest_at == null:
+		return
+	var i := _mao_do_gesto()
+	if hold[i] != null and not _pousada[i] and _agarra[i] == null:   # a mão está presa em outra coisa
+		return
+	_pousada[i] = false
+	var lado := -1.0 if i == 0 else 1.0
+	var x := body.global_transform
+	var o: Vector3 = arm_pivots[i].position
+	var t := _gest_t
+	var entra := smoothstep(0.0, 0.22, t)
+	var g := x.basis.orthonormalized()
+	var fora := g.x * lado
+	var casco: bool = not (_juntas[i] as Dictionary).has("pola")   # duas unhas e nenhum polegar: uma fica em pé, a outra dobra
+	var bicudo := 0.055 if queixo != null else 0.0                 # focinho grande: a mão vai mais para o lado
+	match gesture:
+		"joinha":
+			agarra(i, x * (o + Vector3((0.02 + bicudo) * lado, 0.03 + 0.07 * entra + maxf(0.0, sin(t * 9.0)) * 0.02 * entra, -0.28)), g.y - g.z * 0.3 if casco else -g.z - fora * 0.25, -fora, MAO_CASCO if casco else MAO.joinha)
+		"dedo":   # sobe de uma vez, treme de leve
+			var pulo := entra + sin(clampf(t / 0.35, 0.0, 1.0) * PI) * 0.35
+			agarra(i, x * (o + Vector3((0.01 + bicudo) * lado, 0.0 + 0.11 * pulo + sin(t * 13.0) * 0.006, -0.28)), g.y - g.z * 0.12, g.z, MAO_CASCO if casco else MAO.dedo)
+		"apontar":
+			var ombro := x * o
+			var d := ((_gest_at as Vector3) - ombro).normalized()
+			agarra(i, ombro + d * (0.24 + 0.09 * entra + sin(t * 10.0) * 0.012), d, Vector3.DOWN - fora * 0.35, "aponta")
+		"degola":   # mão reta cruzando na frente do pescoço
+			var p := smoothstep(0.28, 0.72, t)
+			agarra(i, x * Vector3(lerpf(0.15, -0.13, p) * lado, _pescoco_y() + 0.005 - bicudo, -0.17 - bicudo - 0.03 * sin(p * PI)), -fora - g.z * 0.25, Vector3.DOWN, [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.3, 0.2, 0.1])
+			if head_fx != null:
+				head_fx.rotation.z = lerpf(head_fx.rotation.z, 0.22 * lado * p, 0.2)
+		"pirado":   # o dedo gira do lado da cabeça
+			var a := t * 10.0
+			agarra(i, x * Vector3((_cabeca_x() + 0.075 + cos(a) * 0.022) * lado, _pescoco_y() + 0.24 + sin(a) * 0.028, -0.1), -fora * 0.9 + g.y * 0.55 + g.z * 0.1, -g.z * -0.4 - g.y - fora * 0.4, "aponta")
+			if head_fx != null:
+				head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(t * 5.0) * 0.1, 0.2)
+
+
+var _solta_gesto := -1
+var _cara_boca := 0.0      # boca aberta pelo gesto (soma com a fala)
+var _com_cara := false
+
+
+## O rosto acompanha o gesto: [humor, olho esquerdo (largura e altura), olho direito, boca].
+func _cara_do_gesto(delta: float) -> void:
+	var t := _gest_t
+	var ativo := gesture in GESTOS_MAO and mole == null and not _popping
+	if not ativo and not _com_cara:
+		return
+	var e := Vector2.ONE
+	var d := Vector2.ONE
+	_cara_boca = 0.0
+	if ativo:
+		match gesture:
+			"joinha":   # sorriso e uma piscadela
+				_humor = "feliz"
+				_cara_boca = 0.32
+				d = Vector2(1.05, 0.08) if t > 0.45 and t < 0.85 else Vector2(1.0, 0.92)
+				e = Vector2(1.06, 1.06)
+			"dedo":   # olhos apertados, boca falando desaforo
+				_humor = "bravo"
+				e = Vector2(1.04, 0.58)
+				d = e
+				_cara_boca = 0.12 + maxf(0.0, sin(t * 15.0)) * 0.4
+			"apontar":   # uma sobrancelha lá em cima
+				_humor = "desconfiado"
+				e = Vector2(1.08, 1.12)
+				d = Vector2(1.0, 0.68)
+				_cara_boca = 0.3 * smoothstep(0.1, 0.3, t)
+			"degola":   # aperta os olhos e, na passada, põe a língua para fora
+				_humor = "bravo"
+				var p := smoothstep(0.28, 0.72, t)
+				e = Vector2(1.05, lerpf(0.5, 0.3, p))
+				d = Vector2(1.05, lerpf(0.5, 1.1, p))
+				_cara_boca = 0.4 * smoothstep(0.55, 0.8, t)
+			"pirado":   # um olho arregalado, o outro miúdo, os dois rodando, boca aberta
+				_humor = "doido"
+				var on := sin(t * 7.0) * 0.12
+				e = Vector2.ONE * (1.24 + on)
+				d = Vector2.ONE * (0.8 - on)
+				_cara_boca = 0.55 + sin(t * 9.0) * 0.2
+				var h := head_fx.global_transform
+				olhar_para(h * Vector3(cos(t * 9.0) * 1.1, 0.25 + sin(t * 9.0) * 0.9, -1.2), 0.1)
+		_humor_ate = _t + 0.25
+	var k := clampf(delta * 16.0, 0.0, 1.0)
+	var falta := 0.0
+	for i in eyes.size():
+		var alvo: Vector2 = e if (eyes[i].get_meta("base") as Vector3).x < 0.0 else d
+		var q := Vector3(alvo.x, alvo.y, 1.0)
+		eyes[i].scale = (eyes[i].scale as Vector3).lerp(q, k)
+		falta = maxf(falta, (eyes[i].scale as Vector3).distance_to(Vector3.ONE))
+	_com_cara = ativo or falta > 0.01
+	if not _com_cara:
+		for x in eyes:
+			x.scale = Vector3.ONE
+
+
+## Falando, as mãos ajudam: cada palavra puxa um gesto que combina com ela.
+const GESTICULA := [
+	["pirado", ["doido", "doida", "maluco", "maluca", "louco", "louca", "pirado", "juizo", "endoid"]],
+	["degola", ["ja era", "acabou pra", "acabou para", "vou te", "despenar", "depenar", "pescoco", "seu fim", "adeus"]],
+	["joinha", ["valeu", "beleza", "joia", "parabens", "tamo junto", "bem jogado", "isso ai", "show de", "mandou bem", "boa jogada", "combinado", "obrigad"]],
+	["ombros", ["sei la", "fazer o que", "nao sei", "quem sabe", "tanto faz", "paciencia", "acontece"]],
+	["pensar", ["hmm", "sera que", "deixa eu ver", "deixa eu pensar", "pensando", "acho que", "calma ai"]],
+	["susto", ["socorro", "misericordia", "que isso", "eita", "vixe", "ai meu", "credo"]],
+	["comemorar", ["ganhei", "e meu", "e nosso", "viva", "uhul", "campeao"]],
+	["apontar", ["voce", "oce", " tu ", " seu ", "ei ", "olha so"]]]
+
+
+func gesticula(texto: String, secs := 1.5) -> void:
+	if gesture != "" or emote != "" or _busy or mole != null or esq == null or armado or walk_speed > 0.3 or bebado > 0.6 or carry != null:
+		return
+	if (hold[1] != null and not _pousada[1]) or int(arm_pose[1]) != 0:
+		return
+	var t := preload("res://scripts/conversa.gd").limpa(texto)
+	for g in GESTICULA:
+		if not (g[1] as Array).any(func(p): return t.contains(p)):
+			continue
+		if g[0] == "apontar":
+			if _quem == null or not is_instance_valid(_quem) or randf() < 0.45:
+				return
+			gesto("apontar", clampf(secs, 1.0, 1.7), _quem.olhos_mundo() if _quem.has_method("olhos_mundo") else (_quem as Node3D).global_position)
+		elif g[0] in ["joinha", "degola", "pirado", "pensar", "ombros"] or hold[0] == null or _pousada[0]:   # estes usam uma mão só ou as duas livres
+			if g[0] in ["ombros"] and hold[0] != null and not _pousada[0]:
+				return
+			gesto(g[0], clampf(secs, 1.1, 1.8))
+		return
+
+
+func _pescoco_y() -> float:
+	return (body.global_transform.affine_inverse() * head.global_position).y if head != null else 0.36
+
+
+var _cab_x := 0.0
+func _cabeca_x() -> float:   # meia largura da cabeça na altura dos olhos
+	if _cab_x <= 0.0 and head != null:
+		_cab_x = 0.17
+		for m in head.find_children("*", "MeshInstance3D", true, false):
+			var cx: AABB = head.global_transform.affine_inverse() * (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
+			if cx.size.x > 0.2 and cx.size.x < 0.6:
+				_cab_x = maxf(_cab_x, minf(cx.end.x, 0.26))
+	return _cab_x
+
+
+func _gesto_usa(i: int) -> bool:
+	if gesture == "":
+		return false
+	if gesture in GESTOS_MAO and esq != null:
+		return i == _mao_do_gesto()
+	var h: Variant = hold[i]
+	hold[i] = null
+	var usa := _hand_goal(i, -1.0 if i == 0 else 1.0) != null
+	hold[i] = h
+	return usa
+
+
+## Sentado e sem fazer nada: a palma descansa em cima do tampo (nunca dentro dele).
+func _pousa_maos() -> void:
+	var esc := body.global_basis.get_scale().x
+	var fr := -global_basis.orthonormalized().z
+	var dir := global_basis.orthonormalized().x
+	for i in 2:
+		var livre: bool = not _gesto_usa(i) and emote == "" and not _busy and mole == null and int(arm_pose[i]) == 0
+		if i == 0 and cartas != null or i == 1 and carry != null:
+			livre = false
+		if not livre or (hold[i] != null and not _pousada[i]):
+			if _pousada[i]:
+				_pousada[i] = false
+				if not (i == 0 and cartas != null):
+					hold[i] = null
+			continue
+		var d := (fr + dir * (0.22 if i == 0 else -0.22)).normalized()
+		var w: Vector3 = body.global_transform * (arm_pivots[i].position + hand_points[i]) + dir * (-1.0 if i == 0 else 1.0) * float(mesa.get("abre", 0.0))
+		var h := -INF
+		for q in [-0.03, 0.0, 0.04, 0.08, 0.12]:
+			h = maxf(h, altura_mesa(mesa, w + d * q * esc))
+		if h == -INF:
+			continue
+		_pousada[i] = true
+		w.y = h + 0.014
+		agarra(i, w + d * 0.052 * esc, d, Vector3.DOWN, "mesa")
+
+
+## Meio da palma agora (mundo).
+func centro_mao(i: int) -> Vector3:
+	var x: Transform3D = _mao_x[i]
+	return body.global_transform * (x * Vector3(_palma_g if i == 0 else -_palma_g, -0.052, 0))
+
+
+func _punhos(dt: float) -> void:
+	for i in 2:
+		var alvo := Quaternion.IDENTITY
+		var pose: Array = MAO.solta
+		var preso: bool = hold[i] != null
+		var ag: Variant = _agarra[i]
+		if ag == null and i == 1 and carry != null and gesture != "beber" and esq != null:   # garrafa, copo: mão de lado, dedos em volta
+			var fr := -global_basis.orthonormalized().z
+			ag = {"dedos": fr, "palma": -global_basis.orthonormalized().x, "pose": MAO.segura, "t": 3}
+		if ag != null:
+			pose = ag.pose
+			var inv := body.global_basis.orthonormalized().inverse()
+			var d: Vector3 = inv * (ag.dedos as Vector3)
+			var x: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
+			var g := Basis(x, -d, x.cross(-d)).orthonormalized()
+			var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
+			alvo = (nat.orthonormalized().inverse() * g).get_rotation_quaternion()
+			var ang := alvo.get_angle()
+			if ang > PI:
+				ang = TAU - ang
+			if ang > 2.1:
+				alvo = Quaternion.IDENTITY.slerp(alvo, 2.1 / ang)
+			if _agarra[i] != null:
+				_agarra[i].t -= 1
+				if _agarra[i].t <= 0:
+					_agarra[i] = null
+		else:
+			var ap := int(arm_pose[i])
+			if (ap == 5 or (gesture == "apontar" and i == 1)): pose = MAO.aponta
+			elif ap == 6 or (emote == "joinha" and i == 1): pose = MAO.joinha
+			elif ap == 4: pose = MAO.arma
+			elif emote in ["flexao", "bravo", "boxe"] or gesture == "soco": pose = MAO.punho
+			elif ap in [1, 2] or emote in ["acenar", "comemorar", "palmas", "facepalm", "empurrar"] or gesture in ["palmas", "comemorar", "susto", "rosto", "facepalm", "ombros"]: pose = MAO.aberta
+			elif preso or carry != null and i == 1: pose = MAO.segura
+		_giro[i] = (_giro[i] as Quaternion).slerp(alvo, clampf(dt * 16.0, 0.0, 1.0)).normalized()
+		var ds: Array = _dedos[i]
+		var solta := pose == MAO.solta
+		for q in 9:
+			var v := float(pose[q])
+			if solta:   # cada dedo respira no próprio tempo
+				v += sin(_t * (0.8 + q * 0.07) + i * 2.0 + q * 0.5 + _phase) * 0.07
+			elif gesture == "tamborilar" and i == 1 and q % 2 == 0 and q < 6:
+				v = 0.25 + maxf(0.0, sin(_t * 18.0 - q * 0.9)) * 0.4
+			ds[q] = lerpf(float(ds[q]), v, clampf(dt * (22.0 if ag != null else 11.0), 0.0, 1.0))
+
+
 var _cru: Array = []
 var _visto: Array = []
 var _desvio: Array = [Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY]
@@ -342,7 +713,21 @@ func braco_pontos(i: int) -> Array:
 	return [ap.position, e, e + b, e + b + b.normalized() * 0.075]
 
 
-## Tira o ponto (com raio r) de dentro do tronco e da cabeça. Espaço do corpo.
+## Focinho, bico ou tromba: [centro, raios] no espaço da cabeça (medidos nos modelos do Blender).
+const FOCINHO := {
+	"tartaruga": [Vector3(0, 0.14, -0.12), Vector3(0.1, 0.08, 0.1)], "guaxinim": [Vector3(0, 0.13, -0.17), Vector3(0.065, 0.055, 0.105)],
+	"coruja": [Vector3(0, 0.15, -0.17), Vector3(0.04, 0.06, 0.09)], "buldogue": [Vector3(0, 0.11, -0.13), Vector3(0.13, 0.09, 0.11)],
+	"gata": [Vector3(0, 0.11, -0.12), Vector3(0.08, 0.06, 0.09)], "ziriguidum": [Vector3(0, 0.12, -0.12), Vector3(0.11, 0.08, 0.1)],
+	"jonento": [Vector3(0, 0.11, -0.13), Vector3(0.16, 0.13, 0.15)], "jubisco": [Vector3(0, 0.14, -0.17), Vector3(0.07, 0.06, 0.13)],
+	"coaxo": [Vector3(0, 0.1, -0.1), Vector3(0.15, 0.1, 0.12)], "porco": [Vector3(0, 0.17, -0.15), Vector3(0.09, 0.075, 0.105)],
+	"galinha": [Vector3(0, 0.2, -0.17), Vector3(0.045, 0.04, 0.09)], "jacare": [Vector3(0, 0.14, -0.2), Vector3(0.12, 0.09, 0.185)],
+	"capivara": [Vector3(0, 0.14, -0.13), Vector3(0.125, 0.11, 0.12)], "caramelo": [Vector3(0, 0.15, -0.17), Vector3(0.075, 0.08, 0.105)],
+	"burro": [Vector3(0, 0.11, -0.14), Vector3(0.115, 0.1, 0.125)], "preguica": [Vector3(0, 0.14, -0.11), Vector3(0.09, 0.08, 0.1)],
+	"tucano": [Vector3(0, 0.19, -0.24), Vector3(0.055, 0.085, 0.19)], "ovelha": [Vector3(0, 0.13, -0.12), Vector3(0.085, 0.07, 0.09)],
+	"chihuahua": [Vector3(0, 0.15, -0.15), Vector3(0.06, 0.05, 0.095)], "macaco": [Vector3(0, 0.12, -0.12), Vector3(0.13, 0.09, 0.11)], "bruna": [Vector3(0, 0.13, -0.16), Vector3(0.1, 0.075, 0.11)]}
+
+
+## Tira o ponto (com raio r) de dentro do tronco, da cabeça e do focinho. Espaço do corpo.
 func fora_do_corpo(p: Vector3, r: float) -> Vector3:
 	var q := chest.transform.affine_inverse() * p + Vector3(0, PEITO_Y * _grosso.y, 0)
 	var y := q.y / _grosso.y
@@ -362,6 +747,15 @@ func fora_do_corpo(p: Vector3, r: float) -> Vector3:
 	var h := (p - c) / rh
 	if h.length() < 1.0:
 		p = c + (h.normalized() if h.length() > 0.01 else Vector3.FORWARD) * rh
+	var f: Array = FOCINHO.get(str(look.get("id", "")), []) if not _globos.is_empty() else []
+	if not f.is_empty():   # o focinho vira junto com a cabeça
+		var x := head.transform * head_fx.transform
+		var rf: Vector3 = f[1] + Vector3.ONE * r
+		var l: Vector3 = (x.affine_inverse() * p - f[0]) / rf
+		if l.length() < 1.0:
+			if l.y < 0.35:   # a mão foge para baixo e para a frente, nunca por dentro da cabeça
+				l += Vector3(0, -0.35, -0.15)
+			p = x * ((l.normalized() if l.length() > 0.01 else Vector3.DOWN) * rf + f[0])
 	return p
 
 
@@ -484,16 +878,7 @@ func _mola(delta: float) -> void:
 		pv += ((alvo - (_pulso[i] as Vector2)) * 190.0 - pv * 13.0) * dt
 		_pulso_v[i] = pv
 		_pulso[i] = ((_pulso[i] as Vector2) + pv * dt).limit_length(0.75)
-		var fecha := 0.32 + sin(_t * 0.9 + i * 2.0 + _phase) * 0.12   # solta: dedos meio dobrados, mexendo de leve
-		if preso and int(arm_pose[i]) != 5:
-			fecha = 0.8
-		elif int(arm_pose[i]) in [5, 6] or emote in ["joinha", "flexao", "bravo"] or gesture in ["soco", "apontar"]:
-			fecha = 1.0
-		elif int(arm_pose[i]) in [1, 2] or emote in ["acenar", "comemorar", "palmas", "facepalm"] or gesture in ["palmas", "comemorar", "susto", "rosto", "facepalm", "ombros"]:
-			fecha = 0.02
-		elif gesture == "tamborilar" and i == 1:
-			fecha = 0.3 + sin(_t * 18.0) * 0.25
-		_dedos[i] = lerpf(_dedos[i], fecha, clampf(dt * 9.0, 0.0, 1.0))
+	_punhos(dt)
 
 
 ## Cabeça modelada no Blender (tools/blender_cabecas.py): olhos, sobrancelhas, orelhas e chapéu são peças separadas.
@@ -502,7 +887,7 @@ const HEAD_FIT := {
 	"tartaruga": [0.4, 0.95], "guaxinim": [0.385, 1.0], "coruja": [0.385, 1.08], "buldogue": [0.365, 1.02], "gata": [0.385, 1.0],
 	"ziriguidum": [0.375, 1.0], "jonento": [0.4, 0.85], "jubisco": [0.385, 0.95], "coaxo": [0.45, 0.85, 0.02], "porco": [0.385, 1.05],
 	"galinha": [0.385, 0.82], "jacare": [0.44, 0.8, 0.05], "capivara": [0.37, 0.85], "caramelo": [0.39, 0.95], "burro": [0.4, 0.8],
-	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85]}
+	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0]}
 
 
 static func _head_scene(id: String) -> PackedScene:
@@ -527,6 +912,8 @@ func _head_model() -> bool:
 	var id := str(look.id)
 	var root := _head_scene(id).instantiate() as Node3D
 	head_fx.add_child(root)
+	if species() == "critter":   # cigarro aceso no canto da boca
+		smoke_from = Vector3(-0.134, 0.155, -0.33)
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		var small := mi.name.begins_with("Pupila")
@@ -551,6 +938,9 @@ func _head_model() -> bool:
 		var p := e.find_child("Pupila_" + s, true, false) as Node3D
 		p.set_meta("range", e.mesh.get_aabb().size.x * 0.13)
 		pupils.append(p)
+		var globo := Olhos.montar(e, p, _mat.bind(false))
+		if not globo.is_empty():
+			_globos.append(globo)
 		for pair in [["Sobr_", brows], ["Orelha_", ears]]:
 			var n := root.find_child(pair[0] + s, true, false) as Node3D
 			if n != null:
@@ -560,7 +950,19 @@ func _head_model() -> bool:
 	var b := root.find_child("Boca", true, false) as Node3D
 	mouth_wide = b.scale.x
 	_hide_mouth = true
-	_mouth(b.position + Vector3(0, 0, 0.004))
+	_mouth(b.position + Vector3(0, 0, 0.012))
+	queixo = root.find_child("Cabeca", true, false) as MeshInstance3D
+	_forma_boca = queixo.find_blend_shape_by_name("abre") if queixo != null else -1
+	if _forma_boca < 0:
+		queixo = null
+	_sorriso = root.find_child("Sorriso", true, false) as Node3D
+	_cabeca = root
+	var lg := MeshInstance3D.new()   # linguinha no fundo da boca
+	lg.mesh = mouth.mesh
+	lg.material_override = _mat(Color(0.95, 0.42, 0.48), false)
+	lg.scale = Vector3(0.62, 0.42, 0.7)
+	lg.position = Vector3(0, -0.026, -0.018)
+	mouth.add_child(lg)
 	var fit: Array = HEAD_FIT.get(id, [0.38, 1.0])
 	var hat := str(look.get("hat", ""))
 	var own := root.find_child("Chapeu", true, false) as Node3D
@@ -690,6 +1092,26 @@ func _part(parent: Node3D, name: String, cols: Dictionary, a: Vector3, b := Vect
 	return mi
 
 
+## 1ª pessoa: a câmera (que não desenha a camada 2) vê o corpo e os braços, menos a cabeça e o rabo.
+func olhos(sim: bool) -> void:
+	if sim == nos_olhos:
+		return
+	nos_olhos = sim
+	for c in [_outline] + _contornos:
+		c.grow_amount = 0.0022 if sim else 0.007
+	if not sim:
+		_apply_layer(self)
+		return
+	var antes := layer
+	layer = 1
+	_apply_layer(self)
+	layer = 2
+	_apply_layer(head)
+	if tail != null:
+		_apply_layer(tail)
+	layer = antes
+
+
 func _apply_layer(n: Node) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = layer
@@ -705,7 +1127,7 @@ const FORMA := {
 	"cat": ["fina", "pata", "pata"], "lion": ["forte", "pata", "pata"], "hippo": ["gordo", "pata", "pata"], "critter": ["fina", "pata", "pata"],
 	"frog": ["pera", "ra", "ra"], "pig": ["redondo", "casco", "casco"], "chicken": ["pera", "pena", "ave"], "gator": ["forte", "escama", "garra"],
 	"capybara": ["redondo", "pata", "pata"], "dog": ["normal", "pata", "pata"], "donkey": ["fina", "casco", "casco"], "sloth": ["pera", "garra", "garra"],
-	"toucan": ["fina", "pena", "ave"]}
+	"toucan": ["fina", "pena", "ave"], "sheep": ["redondo", "casco", "casco"], "chihuahua": ["fina", "pata", "pata"], "monkey": ["normal", "pata", "pata"], "dachshund": ["normal", "pata", "pata"]}
 ## Formato → [escala da roupa por cima, largura dos ombros, grossura dos braços e pernas]
 const MEDIDA := {"gordo": [Vector3(1.5, 1, 1.62), 1.34, 1.42], "redondo": [Vector3(1.22, 1, 1.36), 1.14, 1.16], "pera": [Vector3(1.08, 1, 1.08), 0.98, 1.0], "forte": [Vector3(1.14, 1, 1.18), 1.16, 1.24],
 	"fina": [Vector3(0.94, 1, 0.95), 0.95, 0.9], "normal": [Vector3(1.03, 1, 1.05), 1.0, 1.04]}
@@ -722,14 +1144,16 @@ func _build_body() -> void:
 	var skin: Color = look.get("skin", Color.WHITE)
 	var shirt: Color = look.get("shirt", Color.GRAY)
 	var sp := species()
-	var dressed := look.has("camisa") or look.has("roupa") or look.has("estampa")   # a pessoa escolheu a roupa
+	var dressed := look.has("camisa") or look.has("roupa") or look.has("estampa") or look.has("desenho")   # a pessoa escolheu a roupa
 	if look.has("camisa"):
 		shirt = Roupas.cor(look.camisa)
-	var kind := str(look.get("roupa", ""))
+	var kind := Roupas.tipo(look)
 	if kind == "sem":
 		shirt = skin
+	if kind in ["terno", "farda"]:
+		shirt = Roupas.cor_traje(look)
 	var arm: Color = skin if sp != "human" or dressed else shirt
-	var naked: bool = sp == "frog" and not dressed   # sapo sem camisa: corpo verde com barriga clara
+	var naked: bool = (sp in ["frog", "chihuahua"] and not dressed and kind == "") or (kind == "nu" and sp != "human")   # ao natural: só pelo, com a barriga mais clara
 	if naked:
 		shirt = skin
 	# corpo modelado no Blender (tools/blender_corpo.py): cada material recebe a cor do personagem
@@ -746,11 +1170,14 @@ func _build_body() -> void:
 	var cols := {"gola": shirt.darkened(0.22), "camisa": shirt, "calca": pants, "cinto": Color(0.1, 0.07, 0.05), "botao": Color(0.95, 0.85, 0.5),
 		"manga": shirt, "pele": arm, "luva": Color(0.98, 0.98, 0.96), "sapato": shoe, "sola": shoe.darkened(0.45)}
 	if naked and not look.has("calca"):   # sapo pelado: só uma bermudinha
-		cols["calca"] = skin.darkened(0.35)
+		cols["calca"] = skin
+	if naked and not look.has("sapato") and not bird and sp != "frog":
+		cols["sapato"] = skin.darkened(0.12)
+		cols["sola"] = skin.darkened(0.45)
 	if kind == "regata":
 		cols["manga"] = arm
 	var arm_cols := cols.duplicate()
-	if kind in ["longa", "terno"]:
+	if kind in ["longa", "terno", "farda", "padrao"]:
 		arm_cols["pele"] = shirt
 	var leg_cols := cols.duplicate()
 	if kind == "saia":
@@ -760,14 +1187,26 @@ func _build_body() -> void:
 	if soft:
 		cols["barriga"] = skin.lerp(Color(1, 0.96, 0.86), 0.6) if kind == "sem" and sp != "human" else shirt
 		cols["_estampa"] = kind != "sem" and not naked
-		cols["pele"] = skin
-		cols["braco"] = shirt if kind in ["longa", "terno"] else arm
-		cols["perna"] = skin if kind == "saia" or naked else cols["calca"]
+		cols["pele"] = look.get("pata", skin) if not look.has("pele") else skin   # patas de outra cor
+		cols["braco"] = shirt if kind in ["longa", "terno", "farda"] else arm
+		cols["perna"] = skin if kind == "saia" or (naked and not look.has("calca")) else cols["calca"]
 		if naked:
-			cols["barriga"] = Color(0.86, 0.92, 0.55)
+			cols["barriga"] = {"frog": Color(0.86, 0.92, 0.55), "chihuahua": Color(0.98, 0.94, 0.88), "toucan": Color(1, 0.97, 0.85), "gator": Color(0.85, 0.9, 0.55), "tortoise": Color(0.85, 0.83, 0.5),
+				"monkey": Color(0.96, 0.78, 0.58), "bulldog": Color(0.96, 0.88, 0.74), "sheep": Color(0.99, 0.95, 0.88)}.get(sp, skin.lerp(Color(1, 0.96, 0.86), 0.55))
 			cols["gola"] = skin
+			cols["camisa"] = skin
+			cols["manga"] = skin
 		if kind == "sem":
 			cols["gola"] = skin
+		if _de_traje:
+			var farda := kind == "farda"
+			cols.merge({"_farda": farda, "calca": Roupas.cor(look.calca) if look.has("calca") else shirt.darkened(0.12), "lapela": shirt.darkened(0.22 if not farda else 0.12),
+				"social": Color(0.97, 0.97, 0.96), "gola": Color(0.97, 0.97, 0.96), "braco": Color(0.97, 0.97, 0.96), "lenco": Color(0.97, 0.97, 0.96) if not farda else shirt,
+				"gravata": Roupas.cor(look.cor_pescoco) if look.has("cor_pescoco") else Color(0.08, 0.08, 0.1) if not Roupas.mafioso(look) else Color(0.86, 0.1, 0.14), "botao": Color(0.12, 0.12, 0.14) if not farda else shirt}, true)
+			cols["perna"] = cols["calca"]
+			if Roupas.mafioso(look):
+				cols["lenco"] = Color(0.86, 0.1, 0.14)
+				cols["lapela"] = Color(0.075, 0.075, 0.1)
 		if not standing:
 			_grosso = Vector3(1.14, 1.4, 1.14)
 		_build_chibi(cols)
@@ -792,12 +1231,12 @@ func _build_body() -> void:
 		_ball(over, 0.12, skin.lerp(Color(1, 0.96, 0.86), 0.6), Vector3(0, 0.27, -0.058), Vector3(0.95, 1.35, 0.68), false)
 	if not soft and forma.is_empty() and sp == "hippo":   # um pouco mais largo, mas sem virar bola
 		torso.scale = Vector3(1.12, 1.0, 1.1)
-	if naked and not soft:
+	if naked and not soft and sp == "frog":
 		_ball(over, 0.13, Color(0.86, 0.92, 0.55), Vector3(0, 0.3, -0.06), Vector3(0.95, 1.3, 0.62), false)   # barriga clara
 		for k in 7:   # pintinhas nas costas
 			var a := k * 1.7
 			_ball(over, 0.016, skin.darkened(0.3), Vector3(sin(a) * 0.12, 0.22 + k * 0.045, 0.115), Vector3.ONE, false)
-	if sp == "lion" and not dressed:   # casaco de pele e correntão de ouro
+	if sp == "lion" and not dressed and not _new_model():   # casaco de pele e correntão de ouro
 		for k in 9:
 			var a := PI * (0.15 + 0.7 * k / 8.0)
 			_ball(over, 0.065, Color(0.45, 0.32, 0.22), Vector3(cos(a) * 0.17, 0.5 - sin(a) * 0.02, -0.03 - sin(a) * 0.1))
@@ -842,6 +1281,7 @@ func _build_body() -> void:
 		if soft:
 			ap.add_child(sup)
 		var fat := Vector3(med[2], 1, med[2])
+		_palma_g = 0.029 * maxf(1.0, sqrt(float(med[2])))
 		sup.basis = sup.basis.scaled_local(fat)
 		var hp := Node3D.new()       # antebraço e mão
 		hp.position = elbow - o
@@ -931,6 +1371,9 @@ func _build_body() -> void:
 	body.add_child(tail)
 	if not forma.is_empty():   # rabo liso modelado no Blender
 		if ResourceLoader.exists("res://assets/models/corpo_rabo_%s.glb" % sp):
+			if look.has("pata"):   # o rabo é da cor do corpo, não das patas
+				cols = cols.duplicate()
+				cols["pele"] = look.get("skin", Color.WHITE)
 			var rb := _part(tail, "rabo_" + sp, cols, Vector3.ZERO)
 			if not standing:
 				rb.position.y = 0.02
@@ -1191,6 +1634,8 @@ func _mouth(pos: Vector3) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mouth.material_override = m
 	mouth.position = pos
+	_boca_y = pos.y
+	_boca_z = pos.z
 	mouth.scale = Vector3(mouth_wide, 0.06, 0.4)
 	head_fx.add_child(mouth)
 
@@ -1207,29 +1652,62 @@ func _glasses(ex: float, ey: float, er: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if cartas != null and not _busy and mole == null:   # dedos atrás das cartas, polegar na frente
+		var f: Transform3D = cartas
+		agarra(0, f.origin + f.basis.y * 0.012 - f.basis.z * 0.004, f.basis.y + f.basis.x * 0.55, f.basis.z, "cartas")
+		_tinha_cartas = true
+	elif _tinha_cartas:
+		_tinha_cartas = false
+		hold[0] = null
+	if not mesa.is_empty():
+		_pousa_maos()
+	if auto_olhos:
+		var cam := get_viewport().get_camera_3d()
+		olhos(cam != null and cam.cull_mask & 2 == 0 and cam.global_position.distance_to(head.global_position) < 0.75)
+	if emote == "dormir":   # deitado de costas: os pés ficam no ponto do boneco
+		rotation.x = PI / 2
 	_passo_dt = delta
 	if _cru.size() == 4:   # volta ao ponto da animação (sem o desvio da colisão)
 		for i in 2:
 			arm_pivots[i].quaternion = _cru[i * 2]
 			elbow_pivots[i].quaternion = _cru[i * 2 + 1]
+	_cara_do_gesto(delta)
 	_move_pupils(delta)
 	if gesture != "":
 		_gest_t += delta
 		if _gest_t >= _gest_secs:
 			gesture = ""
-	if standing:
-		_animate_standing(delta)
+			if _agarra[1] != null or _agarra[0] != null:   # solta a mão do gesto
+				for i in 2:
+					if _solta_gesto == i:
+						hold[i] = null
+						_agarra[i] = null
+			_solta_gesto = -1
+		elif gesture in GESTOS_MAO and mole == null:
+			_solta_gesto = _mao_do_gesto()
+			_gesto_mao()
+	if mole != null:
+		_cai_mole(delta)
 	else:
-		_animate_seated(delta)
+		if _volta > 0.0:   # levantando: a animação corre limpa por baixo e o corpo sai do chão devagar até ela
+			_poe_pose(_limpa)
+		if standing:
+			_animate_standing(delta)
+		else:
+			_animate_seated(delta)
+		if _volta > 0.0:
+			_limpa = _tira_pose()
+			_volta = maxf(0.0, _volta - delta / LEVANTA)
+			_poe_pose(_mistura(_caida, _limpa, smoothstep(0.0, 1.0, 1.0 - _volta)))
 	for i in 2:
 		if fingers[i].size() == 2:
-			fingers[i][0].visible = int(arm_pose[i]) == 5 or (gesture == "apontar" and i == 1)
-			fingers[i][1].visible = int(arm_pose[i]) == 6 or (emote == "joinha" and i == 1)
+			fingers[i][0].visible = esq == null and int(arm_pose[i]) == 5 or (esq == null and gesture == "apontar" and i == 1)
+			fingers[i][1].visible = esq == null and int(arm_pose[i]) == 6 or (esq == null and emote == "joinha" and i == 1)
 	if carry != null and is_instance_valid(carry):   # garrafa em pé na mão; no gole ela vira para a boca
 		var sip := sin(PI * clampf(_gest_t / _gest_secs, 0.0, 1.0)) if gesture == "beber" else 0.0
 		carry_tilt = lerpf(carry_tilt, sip * 2.0, clampf(delta * 14.0, 0.0, 1.0))
 		var b3 := global_basis.orthonormalized() * Basis(Vector3.RIGHT, carry_tilt)
-		carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), palm(1) - b3.y * carry_grip * 1.15)
+		carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), (centro_mao(1) if esq != null else palm(1)) - b3.y * carry_grip * 1.15)
 	if tail != null:   # rabo abana devagar
 		tail.rotation.y = sin(_t * 1.9 + _phase) * 0.18
 	if not _busy:
@@ -1245,12 +1723,34 @@ func _process(delta: float) -> void:
 				tw.tween_property(e, "scale:y", 1.0, 0.07)
 	if mouth != null:
 		var level := mic_level
-		if Time.get_ticks_msec() / 1000.0 < _talk_until:
-			level = maxf(level, absf(sin(_t * 17.0)) * 0.75)
-		var target := 0.06 + level * 0.9
-		mouth.scale.y = lerpf(mouth.scale.y, target, clampf(delta * 20.0, 0.0, 1.0))
-		if face_quad != null or _hide_mouth:
-			mouth.visible = mouth.scale.y > 0.1
+		var agora := Time.get_ticks_msec() / 1000.0
+		var k := int((agora - _fala_t0) * _fala_ritmo)
+		if not _fala_env.is_empty() and k >= 0 and k < _fala_env.size():   # fala gravada: a boca segue o volume de verdade
+			level = maxf(level, _fala_env[k] / 255.0)
+		elif agora < _talk_until:
+			level = maxf(level, absf(sin(_t * 17.0)) * (0.45 + 0.3 * sin(_t * 5.3)))
+		level = maxf(level, _cara_boca)
+		_susto_boca = maxf(0.0, _susto_boca - delta)
+		if _susto_boca > 0.0:
+			level = 1.0
+		_abre = lerpf(_abre, level, clampf(delta * (26.0 if level > _abre else 18.0), 0.0, 1.0))
+		if queixo != null:
+			queixo.set_blend_shape_value(_forma_boca, _abre)
+			mouth.visible = false
+			_cabeca.rotation.x = _abre * float(INCLINA.get(str(look.get("id", "")), 0.12))   # fantoche: a cabeça joga para trás e o queixo não entra no peito
+		else:
+			mouth.scale.y = 0.06 + _abre * (0.72 if _hide_mouth else 1.05)
+			if _hide_mouth:   # cara lisa: abre para baixo a partir da linha do sorriso
+				mouth.scale.x = mouth_wide * (1.0 - 0.3 * _abre)
+				mouth.position.y = _boca_y - 0.05 * mouth.scale.y * 0.6
+				mouth.rotation.x = -0.5   # acompanha o queixo, que recua
+				mouth.scale.z = 0.24
+				mouth.position.z = _boca_z + 0.016 * _abre
+				_cabeca.rotation.x = _abre * 0.07
+			if face_quad != null or _hide_mouth:
+				mouth.visible = mouth.scale.y > 0.13
+		if _sorriso != null:
+			_sorriso.visible = _abre < 0.09
 	_animate_extras(delta)
 	if esq != null:
 		_mola(delta)
@@ -1264,6 +1764,13 @@ func _process(delta: float) -> void:
 			st.tween_property(p, "position", smoke_from + Vector3(randf_range(-0.03, 0.03), 0.22, 0.02), 1.4)
 			st.parallel().tween_property(p, "scale", Vector3.ONE * 2.5, 1.4)
 			st.tween_callback(p.queue_free)
+
+
+## A fala gravada que começou agora: "env" é o volume dela (0..255, 25 por segundo no tom normal).
+func boca_da_fala(env: PackedByteArray, ritmo := 1.0) -> void:
+	_fala_env = env
+	_fala_t0 = Time.get_ticks_msec() / 1000.0
+	_fala_ritmo = 25.0 * ritmo
 
 
 ## Sobrancelhas acompanham o humor, orelhas balançam, hélice gira, asas batem.
@@ -1284,6 +1791,12 @@ func _animate_extras(delta: float) -> void:
 				tilt = -0.5
 			"susto": up = 0.055
 			"feliz": up = 0.03
+			"desconfiado":
+				up = 0.045 if i == 0 else -0.012
+				tilt = -0.15 if i == 0 else 0.35
+			"doido":
+				up = 0.05 if i == 0 else 0.005
+				tilt = -0.35
 		var b: Node3D = brows[i]
 		b.position = b.position.lerp((b.get_meta("base") as Vector3) + Vector3(0, up, 0), k)
 		b.rotation.z = lerpf(b.rotation.z, (b.get_meta("rot") as Vector3).z + tilt * side, k)
@@ -1307,6 +1820,123 @@ func humor(name: String, secs := 2.0) -> void:
 	_humor_ate = _t + secs
 
 
+# ---------------------------------------------------------------- corpo mole (mole.gd)
+
+const Mole := preload("res://scripts/mole.gd")
+const LEVANTA := 0.9      # segundos para sair do chão
+var mole: Mole = null
+var _volta := 0.0         # 1 → 0 enquanto levanta
+var _limpa: Array = []
+var _caida: Array = []
+var _mole_fora: Array[RID] = []
+signal pancada(forca: float)
+
+
+## Larga o corpo: vel = velocidade do golpe (m/s); onde = ponto do mundo que levou o golpe. "limite" segura quem cai em cena sem colisão (ver mole.gd).
+func amolece(vel: Vector3, piso := 0.0, limite := Callable(), fora: Array[RID] = [], onde := Vector3.INF) -> void:
+	if mole != null:
+		mole.empurra(vel, onde)
+		return
+	if emote != "":
+		stop_emote()
+	gesture = ""
+	_limpa = _tira_pose()
+	var g := body.global_transform.orthonormalized()
+	var esc := global_basis.get_scale().x
+	var pt := PackedVector3Array()
+	pt.resize(15)
+	var poe := func(i: int, v: Vector3) -> void: pt[i] = g.origin + g.basis * (v * esc)
+	poe.call(Mole.QUADRIL, Vector3.ZERO)
+	poe.call(Mole.PEITO, Vector3(0, 0.3, 0))
+	poe.call(Mole.CABECA, head.position + Vector3(0, 0.2, 0))
+	for i in 2:
+		var ap: Node3D = arm_pivots[i]
+		var cot: Vector3 = ap.position + ap.basis.orthonormalized() * (_arms[i].elbow as Vector3)
+		poe.call(Mole.OMB_E + i, ap.position)
+		poe.call(Mole.COT_E + i, cot)
+		poe.call(Mole.MAO_E + i, cot + ap.basis.orthonormalized() * elbow_pivots[i].basis.orthonormalized() * (_arms[i].hand as Vector3))
+		if leg_pivots.size() == 2:
+			var lp: Node3D = leg_pivots[i]
+			var jo: Vector3 = lp.position + lp.basis.orthonormalized() * (knee_pivots[i] as Node3D).position
+			poe.call(Mole.COXA_E + i, lp.position)
+			poe.call(Mole.JOE_E + i, jo)
+			poe.call(Mole.PE_E + i, jo + lp.basis.orthonormalized() * knee_pivots[i].basis.orthonormalized() * Vector3(0, -0.16, 0))
+	mole = Mole.new()
+	mole.limite = limite
+	mole.comeca(pt, esc, vel, piso, onde)
+	_mole_fora = fora
+	_volta = 0.0
+	humor("susto", 3.0)
+	_pop_eyes(1.0)
+
+
+## Onde o corpo caído está (chão embaixo do quadril).
+func onde_caiu() -> Vector3:
+	return Vector3(mole.p[0].x, mole.chao, mole.p[0].z) if mole != null else global_position
+
+
+## Fim da queda. Antes de chamar, ponha o boneco (o nó) onde ele vai ficar em pé.
+func levanta() -> void:
+	if mole == null:
+		return
+	_poe_mole()   # o nó pode ter mudado de lugar: recalcula o corpo a partir dele
+	mole = null
+	_caida = _tira_pose()
+	_volta = 1.0
+
+
+func _tira_pose() -> Array:
+	var l: Array = [body.position, body.quaternion]
+	for n in [head_fx] + arm_pivots + elbow_pivots + leg_pivots + knee_pivots:
+		l.append((n as Node3D).quaternion.normalized())
+	return l
+
+
+func _poe_pose(l: Array) -> void:
+	if l.is_empty():
+		return
+	body.position = l[0]
+	body.quaternion = l[1]
+	var k := 2
+	for n in [head_fx] + arm_pivots + elbow_pivots + leg_pivots + knee_pivots:
+		(n as Node3D).quaternion = l[k]
+		k += 1
+
+
+func _mistura(x: Array, y: Array, f: float) -> Array:
+	var l: Array = [(x[0] as Vector3).lerp(y[0], f)]
+	for i in range(1, x.size()):
+		l.append((x[i] as Quaternion).slerp(y[i], f))
+	return l
+
+
+func _cai_mole(delta: float) -> void:
+	mole.anda(delta, get_world_3d() if is_inside_tree() else null, _mole_fora)
+	if mole.bateu > 1.5:
+		pancada.emit(mole.bateu)
+	_poe_mole()
+
+
+func _poe_mole() -> void:
+	var gb := mole.corpo_base()
+	var pai := body.get_parent_node_3d().global_transform
+	body.position = pai.affine_inverse() * mole.p[Mole.QUADRIL]
+	body.quaternion = (pai.basis.orthonormalized().inverse() * gb).get_rotation_quaternion()
+	var inv := gb.inverse()
+	var dir := func(i: int, j: int) -> Vector3: return (inv * (mole.p[j] - mole.p[i])).normalized()
+	var mb := Quaternion.from_euler(peito)
+	head_fx.quaternion = mb.inverse() * _turn(Vector3.UP, dir.call(Mole.PEITO, Mole.CABECA))
+	_peito_alvo = Vector3.ZERO
+	for i in 2:
+		var q1 := _turn(_arms[i].elbow, dir.call(Mole.OMB_E + i, Mole.COT_E + i))
+		arm_pivots[i].quaternion = q1
+		elbow_pivots[i].quaternion = _turn(_arms[i].hand, q1.inverse() * (dir.call(Mole.COT_E + i, Mole.MAO_E + i) as Vector3))
+		if leg_pivots.size() == 2:
+			var q2 := _turn((knee_pivots[i] as Node3D).position, dir.call(Mole.COXA_E + i, Mole.JOE_E + i))
+			leg_pivots[i].quaternion = q2
+			knee_pivots[i].quaternion = _turn(Vector3.DOWN, q2.inverse() * (dir.call(Mole.JOE_E + i, Mole.PE_E + i) as Vector3))
+
+
 ## Em pé: anda balançando braços e pernas, ginga o corpo; parado respira e olha em volta;
 ## braços levantados pelo jogador (Q/E) e emotes por cima.
 func _animate_standing(delta: float) -> void:
@@ -1314,7 +1944,7 @@ func _animate_standing(delta: float) -> void:
 		return
 	arm_kick = move_toward(arm_kick, 0.0, delta * 3.0)
 	var moving := walk_speed > 0.1
-	if emote in DANCES:
+	if _coreo():
 		if moving or sitting:
 			stop_emote()
 		else:
@@ -1371,7 +2001,7 @@ func _animate_standing(delta: float) -> void:
 		if not pose.is_empty():   # parado: pé plantado, joelho dobra sozinho quando o quadril mexe
 			var alvo: Vector3 = body.transform.affine_inverse() * (Vector3(leg.position.x * 1.06, body_y - 0.262, 0) + (pose.feet[i] as Vector3))
 			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), alvo, Vector3(0.2 * side, 0, -1), k)
-			if _hand_goal(i, side) == null and int(arm_pose[i]) == 0 and pose.hands[i] != null and arm_kick <= 0.0:
+			if _hand_goal(i, side) == null and int(arm_pose[i]) == 0 and pose.hands[i] != null and not armado and arm_kick <= 0.0:
 				var h: Vector3 = pose.hands[i]
 				var po: Vector3 = pose.pole[i]
 				_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
@@ -1488,7 +2118,9 @@ func _animate_seated(delta: float) -> void:
 		_peito_alvo = Vector3(sin(_t * 1.5 + _phase) * 0.02 - lean * 0.5, sin(_t * 0.43 + _phase) * 0.07, sin(_t * 0.61 + _phase * 2.0) * 0.05)
 	if not _busy:
 		body.rotation.z = lerpf(body.rotation.z, (sin(_t * 1.5 + _phase) + sin(_t * 2.6) * 0.4) * bebado * 0.14, k)
-		body.rotation.x = lerpf(body.rotation.x, -lean, k)
+		_debruca = lerpf(_debruca, _alcance, clampf(delta * 8.0, 0.0, 1.0))
+		_alcance = 0.0
+		body.rotation.x = lerpf(body.rotation.x, -lean - _debruca, k)
 
 
 ## Onde a mão deve estar agora, no espaço do corpo (ou null = solta).
@@ -1548,13 +2180,30 @@ func gesto(name: String, secs := 1.4, at: Variant = null) -> void:
 
 
 ## Leva a mão ao ponto (espaço do corpo). Longe demais: o braço estica (até 3x) e afina.
+var _alcance := 0.0      # quanto o corpo se inclina para a mão chegar longe (some sozinho)
+var _debruca := 0.0
+
+
 func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 	var a: Vector3 = _arms[i].elbow
 	var b: Vector3 = _arms[i].hand
+	if not mesa.is_empty() and _agarra[i] == null:   # gesto em cima da mesa: a mão não entra no tampo
+		var w: Vector3 = body.global_transform * goal
+		var fr := -global_basis.orthonormalized().z
+		w.y = maxf(w.y, maxf(altura_mesa(mesa, w), maxf(altura_mesa(mesa, w + fr * 0.06), altura_mesa(mesa, w + fr * 0.12))) + (0.05 if gesture == "jogar" else 0.09))
+		goal = body.global_transform.affine_inverse() * w
 	var need := (goal - arm_pivots[i].position).length() / ((a.length() + b.length()) * 0.98)
-	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 3.0), k))
+	var limite := 3.0
+	if not mesa.is_empty():   # na mesa o braço quase não estica: quem chega mais perto é o corpo, que se inclina
+		limite = 1.1
+		_alcance = maxf(_alcance, clampf(need - 1.0, 0.0, 1.0) * 0.45)
+	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, limite), k))
 	var f: float = _arms[i].f
-	_reach(arm_pivots[i], elbow_pivots[i], a * f, b * f, goal, Vector3(0.9 * side, -0.8, 0.25), k)
+	var polo := Vector3(0.9 * side, -0.8, 0.25)
+	if not mesa.is_empty():   # mão no tampo: cotovelo para o lado; mão no alto (cartas): cotovelo caído
+		var alto := smoothstep(0.08, 0.2, (body.global_transform * goal).y - float(mesa.y))
+		polo = Vector3(0.9 * side, 0.05, 0.3).lerp(Vector3(0.75 * side, -0.9, 0.1), alto)
+	_reach(arm_pivots[i], elbow_pivots[i], a * f, b * f, goal, polo, k)   # na mesa o cotovelo abre para o lado
 
 
 func _set_stretch(i: int, f: float) -> void:
@@ -1582,19 +2231,30 @@ func play_emote(name: String) -> void:
 	stop_emote()
 	emote = name
 	_emote_t = 0.0
-	if name in DANCES:   # entra na batida: quem dança junto fica no mesmo tempo
+	if Dancas.BPM.has(name):   # entra na batida: quem dança junto fica no mesmo tempo
 		_beat0 = fposmod(Time.get_ticks_msec() / 1000.0 * Dancas.BPM[name] / 60.0, 1.0)
 		if name == "frevo":
 			_umbrella()
-	Net.after(self, DANCE_SECS if name in DANCES else 2.4, func():
+	var dura := 2.4
+	if name == "dormir":   # deitado até levantar
+		return
+	if name in DANCES or Mov.tem(name):
+		dura = DANCE_SECS if name in DANCES or Mov.repete(name) else maxf(Mov.duracao(name), 2.05)
+	Net.after(self, dura, func():
 		if emote == name and _emote_t > 2.0:
 			stop_emote())
+
+
+func _coreo() -> bool:
+	return emote != "" and (emote in DANCES or Mov.tem(emote))
 
 
 func stop_emote() -> void:
 	if emote == "":
 		return
-	var was_dance := emote in DANCES
+	if emote == "dormir":
+		rotation.x = 0.0
+	var was_dance := _coreo()
 	emote = ""
 	if _prop != null:
 		_prop.queue_free()
@@ -1614,6 +2274,9 @@ func stop_emote() -> void:
 func _dance(delta: float) -> void:
 	if _busy:
 		return
+	if Mov.tem(emote):
+		_movimento(delta)
+		return
 	var p := Dancas.pose(emote, _beat0 + _emote_t * Dancas.BPM[emote] / 60.0)
 	var k := clampf(delta * lerpf(8.0, 26.0, clampf(_emote_t * 2.0, 0.0, 1.0)), 0.0, 1.0)   # começa macio, depois firme na batida
 	body.position = body.position.lerp(Vector3(0, body_y, 0) + p.hip, k)
@@ -1632,6 +2295,36 @@ func _dance(delta: float) -> void:
 		var h: Vector3 = p.hands[i]
 		var po: Vector3 = p.pole
 		if esq != null:   # dança desenhada no corpo magro: nos largos a mão acompanha o ombro
+			h.x += maxf(0.0, absf((_shoulder[i] as Vector3).x) - 0.145) * (1.3 if h.x > 0.05 else 0.4)
+			h.z *= _fundo(h) if h.z < 0.0 else 1.0
+		_set_stretch(i, 1.0)
+		_reach(arm_pivots[i], elbow_pivots[i], _arms[i].elbow, _arms[i].hand,
+			Vector3(h.x * side, h.y, h.z), Vector3(po.x * side, po.y, po.z), k)
+
+
+## Movimento capturado (movimentos.gd): mesma ideia da dança, com o corpo inteiro podendo girar e sair do chão.
+func _movimento(delta: float) -> void:
+	var t := _emote_t
+	if Mov.repete(emote):
+		t += _beat0 * 2.0
+	var p := Mov.pose(emote, t)
+	if p.is_empty():
+		return
+	var k := clampf(delta * lerpf(9.0, 34.0, clampf(_emote_t * 3.0, 0.0, 1.0)), 0.0, 1.0)
+	body.position = body.position.lerp(Vector3(0, body_y, 0) + p.hip, k)
+	body.quaternion = body.quaternion.slerp(p.rot, k)
+	if head_fx != null:
+		head_fx.quaternion = head_fx.quaternion.slerp(p.head, k)
+	_peito_alvo = Vector3(0, clampf(p.giro, -0.5, 0.5), 0)
+	var to_body := body.transform.affine_inverse()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var foot: Vector3 = to_body * (Vector3(0.09 * side, body_y - 0.264, 0) + p.feet[i])
+		foot.x = side * maxf(foot.x * side, -0.01 if absf(foot.z) > 0.06 else 0.04)
+		_reach(leg_pivots[i], knee_pivots[i], Vector3(0.005 * side, -0.16, 0), Vector3(0, -0.16, 0), foot, Vector3(0.2 * side, 0, -1), k)
+		var h: Vector3 = p.hands[i]
+		var po: Vector3 = p.poles[i]
+		if esq != null:
 			h.x += maxf(0.0, absf((_shoulder[i] as Vector3).x) - 0.145) * (1.3 if h.x > 0.05 else 0.4)
 			h.z *= _fundo(h) if h.z < 0.0 else 1.0
 		_set_stretch(i, 1.0)
@@ -1785,26 +2478,89 @@ func _emote_body() -> void:
 			talk(0.1)
 
 
-## Pupilas seguem a câmera (você). Se a câmera estiver atrás da cabeça, os olhos passeiam.
+## Para onde os olhos vão. A cena pode mandar (olhar_para); senão o boneco escolhe sozinho: quem está falando,
+## quem está mais perto na frente dele ou, sem mais ninguém, a câmera.
+func olhar_para(ponto: Vector3, secs := 0.4) -> void:
+	_foco = ponto
+	_foco_ate = _t + secs
+
+
+## Meio dos olhos no mundo (é para cá que os outros olham).
+func olhos_mundo() -> Vector3:
+	return head_fx.global_transform * Vector3(0, 0.24, -0.1)
+
+
+## Rosto de quem está jogando neste computador: o boneco dele na 3ª pessoa, a câmera na 1ª.
+static func rosto_jogador(no: Node) -> Vector3:
+	var cam := no.get_viewport().get_camera_3d()
+	for b in no.get_tree().get_nodes_in_group("boneco"):
+		if b.layer == 2 and b.head_fx != null and (cam == null or b.olhos_mundo().distance_to(cam.global_position) > 0.6):
+			return b.olhos_mundo()
+	return cam.global_position if cam != null else Vector3.INF
+
+
+func _falando() -> bool:
+	return mic_level > 0.12 or Time.get_ticks_msec() / 1000.0 < _talk_until
+
+
+## Escolhe um rosto interessante (de vez em quando troca).
+func _acha_foco() -> void:
+	_quem = null
+	var frente := -head_fx.global_basis.z.normalized()
+	var de := olhos_mundo()
+	var melhor := 0.0
+	for b in get_tree().get_nodes_in_group("boneco"):
+		if b == self or not b.is_visible_in_tree() or b.head_fx == null:
+			continue
+		var d: Vector3 = b.olhos_mundo() - de
+		var dist := d.length()
+		if dist > 7.0 or dist < 0.05 or d.dot(frente) < dist * 0.35:
+			continue
+		var nota := (d.dot(frente) / dist) / (0.8 + dist) * randf_range(0.6, 1.4) * (3.0 if b._falando() else 1.0)
+		if nota > melhor:
+			melhor = nota
+			_quem = b
+	_tem_gente = _quem != null or get_tree().get_nodes_in_group("boneco").size() > 1
+
+
+## Os olhos vão até o alvo aos saltinhos, como olho de verdade, cada um com a sua conta (de perto ficam vesguinhos).
 func _move_pupils(delta: float) -> void:
-	if pupils.is_empty() or layer == 2:
+	if pupils.is_empty() or not is_inside_tree():
 		return
 	_wander_t -= delta
-	if _wander_t <= 0.0:   # olhadinhas rápidas para os lados de vez em quando
-		_wander_t = randf_range(0.8, 2.6)
-		_wander = Vector2(randf_range(-0.7, 0.7), randf_range(-0.4, 0.4))
+	if _wander_t <= 0.0:
+		_wander_t = randf_range(1.2, 3.2)
+		_wander = Vector2(randf_range(-0.6, 0.6), randf_range(-0.3, 0.25))
+		_distrai = randf() < 0.15   # olhadinha para o nada
+		if _distrai:
+			_wander_t = randf_range(0.35, 0.8)
+		_acha_foco()
+	var alvo := Vector3.INF
+	if _foco != Vector3.INF and _t < _foco_ate:
+		alvo = _foco
+	elif _quem != null and is_instance_valid(_quem) and _quem.is_inside_tree():
+		alvo = _quem.olhos_mundo()
+	elif not _tem_gente:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			alvo = cam.global_position
+	var k := 1.0 - exp(-delta * 18.0)
+	var inv := head_fx.global_transform.affine_inverse()
+	var local := inv * alvo - Vector3(0, 0.24, 0) if alvo != Vector3.INF else Vector3(0, 0, 1)
+	var ve := not _distrai and local.length() > 0.1 and local.normalized().z < -0.25   # está na frente do rosto?
+	for i in _globos.size():
+		var o: Dictionary = _globos[i]
+		var u: Vector2 = _wander + o.torto   # à toa, cada bicho fica com a vesguice dele
+		if ve:
+			u = Olhos.ponto(o, (inv * alvo - head_fx.to_local((o.olho as Node3D).get_parent().global_transform * (o.olho.get_meta("base") as Vector3))).normalized())
+		Olhos.mira(o, u, k)
+	if not _globos.is_empty():
+		return
 	var goal := _wander
-	var cam := get_viewport().get_camera_3d()
-	if cam != null and not eyes.is_empty():
-		var e: Node3D = eyes[0]
-		var local := e.global_transform.affine_inverse() * cam.global_position
+	if ve:
 		var dir := local.normalized()
-		if dir.z < -0.15:   # câmera na frente do rosto: olha para ela
-			goal = Vector2(dir.x, dir.y) / maxf(0.35, -dir.z) * 0.9
-			if randf() < 0.004:
-				_wander_t = 0.4
-	goal = goal.limit_length(1.0)
-	_gaze = _gaze.lerp(goal, clampf(delta * 14.0, 0.0, 1.0))
+		goal = Vector2(dir.x, dir.y) / maxf(0.35, -dir.z) * 0.9
+	_gaze = _gaze.lerp(goal.limit_length(1.0), k)
 	for p in pupils:
 		var r: float = p.get_meta("range", 0.02)
 		p.position = Vector3(_gaze.x * r, _gaze.y * r, 0)
@@ -1818,13 +2574,18 @@ func talk(secs: float) -> void:
 # ---------------------------------------------------------------- reações (física de desenho)
 
 func react(kind: String) -> void:
+	if kind.begins_with("mao:"):   # gesto da roda: quem mostra é o gestos_mesa.gd
+		return
 	match kind:
 		"win", "palmas", "rir", "tell_good": humor("feliz", 2.6)
 		"lose": humor(["triste", "bravo"].pick_random(), 2.6)
 		"bust", "tell_bad", "fold", "nervoso": humor("triste", 2.2)
 		"shock", "olho": humor("susto", 1.4)
 		"raise", "allin": humor("bravo", 1.8)
-	if hold[0] == null and hold[1] == null:   # as mãos acompanham
+	if kind == "ultima":   # "ÚLTIMA CARTA!": braço para cima e berro
+		gesto("comemorar", 1.6)
+		_hop(0.12, 1.18)
+	elif (hold[0] == null or _pousada[0] or _tinha_cartas) and (hold[1] == null or _pousada[1]):   # as mãos acompanham
 		match kind:
 			"win": gesto("comemorar", 2.4)
 			"lose": gesto(["rosto", "facepalm", "soco"].pick_random(), 1.8)
@@ -1934,11 +2695,7 @@ func _pop_eyes(t: float) -> void:
 		tw.set_trans(Tween.TRANS_BACK)
 		tw.tween_property(e, "scale", Vector3.ONE, 0.25)
 		tw.parallel().tween_property(e, "position", base, 0.25)
-	if mouth != null:   # queixo cai
-		var mt := create_tween()
-		mt.tween_property(mouth, "scale:y", 1.6, 0.15)
-		mt.tween_interval(t * 0.6)
-		mt.tween_property(mouth, "scale:y", 0.06, 0.2)
+	_susto_boca = t * 0.6 + 0.15   # queixo cai
 	Net.after(self, t + 0.4, func(): _popping = false)
 
 
@@ -1955,54 +2712,61 @@ func _deflate() -> void:
 	_drop(Color(0.5, 0.8, 1.0), Vector3(0.13, 0.4, -0.08))   # gota de suor
 
 
-## Vitória: sobe em cima da mesa, esbugalha os olhos, dá um mortal para trás e volta para a cadeira.
+## Vitória: pula em cima da mesa, dá um mortal para trás de verdade, dança um pouco e volta para a cadeira.
+## O boneco sentado tem as pernas dobradas na cadeira; por isso quem sobe é um dublê igualzinho, em pé.
 func _victory() -> void:
+	if standing or not body.visible or get_parent() == null:
+		_win()
+		return
 	_busy = true
-	var home := position
-	var top := home + Vector3(0, 0.78, -0.55)   # pés em cima do tampo da mesa
-	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	_squash_to(tw, 0.7, 0.1)                          # agacha
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "position", home.lerp(top, 0.5) + Vector3(0, 0.45, 0), 0.22)
-	tw.parallel().tween_property(body, "scale", Vector3(0.82, 1.35, 0.82), 0.22)
-	tw.set_ease(Tween.EASE_IN)
-	tw.tween_property(self, "position", top, 0.18)   # pousa na mesa
-	_squash_to(tw, 0.65, 0.06)
-	tw.tween_callback(func(): _pop_eyes(1.6))         # olhos saltam
-	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.35)
-	# mortal para trás
-	tw.set_trans(Tween.TRANS_QUAD)
-	_squash_to(tw, 0.7, 0.08)
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "position:y", top.y + 0.55, 0.3)
-	tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.25, 0.85), 0.3)
-	var axis := "rotation:x"   # mortal para trás (padrão)
-	match species():
-		"cat", "raccoon", "critter": axis = "rotation:y"   # pirueta
-		"owl", "lion": axis = "rotation:z"                # estrela de lado
-	tw.parallel().tween_property(body, axis, TAU * 0.5, 0.3).from(0.0)
-	tw.set_ease(Tween.EASE_IN)
-	tw.tween_property(self, "position:y", top.y, 0.3)
-	tw.parallel().tween_property(body, axis, TAU, 0.3)
-	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
+	var d: Node3D = (get_script() as GDScript).new()
+	d.standing = true
+	d.setup(look, layer)
+	get_parent().add_child(d)
+	var casa := position + basis * Vector3(0, 0.2, 0)
+	var topo := position + basis * Vector3(0, MESA_Y, -0.62)
+	d.position = casa
+	d.rotation = rotation
+	d.mic_level = 0.0
+	body.visible = false
+	var pula := func(de: Vector3, ate: Vector3, alto: float) -> Callable:
+		return func(f: float) -> void:
+			d.position = de.lerp(ate, f) + Vector3(0, sin(f * PI) * alto, 0)
+	var tw := d.create_tween()
+	_estica(tw, d, 0.72, 0.1)
+	tw.tween_method(pula.call(casa, topo, 0.45), 0.0, 1.0, 0.42)
+	tw.parallel().tween_property(d, "scale", scale * Vector3(0.88, 1.15, 0.88), 0.2)
+	_estica(tw, d, 0.74, 0.07)
+	_estica(tw, d, 1.0, 0.14)
 	tw.tween_callback(func():
-		body.rotation = Vector3.ZERO
-		_confetti()
-		if species() == "hippo" or species() == "frog":   # barriga balança / pulinhos extras
-			_wobble())
-	_squash_to(tw, 0.7, 0.06)
-	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
-	tw.tween_interval(1.0)
-	# volta para a cadeira
-	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(self, "position", home.lerp(top, 0.5) + Vector3(0, 0.35, 0), 0.25)
-	tw.tween_property(self, "position", home, 0.2)
-	_squash_to(tw, 0.75, 0.06)
-	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
-	tw.tween_callback(func(): _busy = false)
+		d.play_emote("mortal")
+		d._pop_eyes(1.2))
+	tw.tween_interval(Mov.duracao("mortal") * 0.82)
+	tw.tween_callback(d._confetti)
+	_estica(tw, d, 0.78, 0.07)
+	_estica(tw, d, 1.0, 0.2)
+	tw.tween_callback(func(): d.play_emote(["comemorar", "flexao", "twist", "requebra", "agachadinho", "cossaco"].pick_random()))
+	tw.tween_interval(1.7)
+	tw.tween_callback(d.stop_emote)
+	_estica(tw, d, 0.78, 0.1)
+	tw.tween_method(pula.call(topo, casa, 0.3), 0.0, 1.0, 0.36)
+	tw.tween_callback(func():
+		body.visible = true
+		_busy = false
+		d.queue_free())
+	# saiu da mesa no meio da festa: o boneco sentado reaparece mesmo assim
+	d.tree_exiting.connect(func():
+		if is_instance_valid(self) and body != null:
+			body.visible = true
+			_busy = false)
+
+
+const MESA_Y := 0.78   # altura do tampo em relação ao boneco sentado
+
+
+## Amassa ou estica o dublê inteiro, a partir dos pés.
+func _estica(tw: Tween, d: Node3D, y: float, secs: float) -> void:
+	tw.tween_property(d, "scale", scale * Vector3(1.0 / sqrt(y), y, 1.0 / sqrt(y)), secs)
 
 
 func _confetti() -> void:
