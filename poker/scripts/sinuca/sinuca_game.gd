@@ -26,9 +26,11 @@ const CUSHION := 0.82    # quanto a tabela devolve numa batida fraca (forte devo
 const BALL_E := 0.95     # quanto a batida entre bolas devolve
 const MAX_SPEED := 6.5   # abertura forte
 const MAX_TIP := 0.5     # até onde o taco acerta fora do centro (fração do raio; mais que isso ele escorrega)
-const POCKET_R := 0.062
-const JAW_C := 0.085      # a tabela acaba a esta distância do canto (boca da caçapa)
-const JAW_S := 0.068      # e a esta distância do meio, nas caçapas do meio
+const POCKET_R := 0.05
+const FUNDO_C := 0.03     # o centro da caçapa do canto fica para fora do canto do pano
+const FUNDO_S := 0.045    # e o da caçapa do meio, para fora da tabela
+const JAW_C := 0.07       # a tabela acaba a esta distância do canto (boca da caçapa)
+const JAW_S := 0.052      # e a esta distância do meio, nas caçapas do meio
 const HEAD := Vector2(-W / 4, 0)     # onde a branca volta
 const FOOT := Vector2(W / 4, 0)      # ponta do triângulo
 
@@ -69,8 +71,15 @@ func _init(player_names: Array) -> void:
 
 
 static func pockets() -> Array:
-	return [Vector2(-W / 2, -H / 2), Vector2(0, -H / 2 - 0.04), Vector2(W / 2, -H / 2),
-		Vector2(-W / 2, H / 2), Vector2(0, H / 2 + 0.04), Vector2(W / 2, H / 2)]
+	var x := W / 2 + FUNDO_C
+	var y := H / 2 + FUNDO_C
+	var m := H / 2 + FUNDO_S
+	return [Vector2(-x, -y), Vector2(0, -m), Vector2(x, -y), Vector2(-x, y), Vector2(0, m), Vector2(x, y)]
+
+
+## Onde mirar para cair: o meio da boca, um pouco para dentro da mesa.
+static func bocas() -> Array:
+	return pockets().map(func(p): return Vector2(p.x * (1.0 - 0.02 / absf(p.x)) if absf(p.x) > 0.1 else 0.0, p.y - signf(p.y) * 0.02))
 
 
 ## Bordas das bocas: pontas das tabelas, abrindo para dentro da caçapa. Lista de [a, b].
@@ -81,9 +90,9 @@ static func jaws() -> Array:
 	if _jaws.is_empty():
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
-				_jaws.append([Vector2(sx * (W / 2 - JAW_C), sy * H / 2), Vector2(sx * (W / 2 - JAW_C + 0.035), sy * (H / 2 + 0.06))])
-				_jaws.append([Vector2(sx * W / 2, sy * (H / 2 - JAW_C)), Vector2(sx * (W / 2 + 0.06), sy * (H / 2 - JAW_C + 0.035))])
-				_jaws.append([Vector2(sx * JAW_S, sy * H / 2), Vector2(sx * (JAW_S - 0.012), sy * (H / 2 + 0.06))])
+				_jaws.append([Vector2(sx * (W / 2 - JAW_C), sy * H / 2), Vector2(sx * (W / 2 - JAW_C + 0.046), sy * (H / 2 + 0.05))])
+				_jaws.append([Vector2(sx * W / 2, sy * (H / 2 - JAW_C)), Vector2(sx * (W / 2 + 0.05), sy * (H / 2 - JAW_C + 0.046))])
+				_jaws.append([Vector2(sx * JAW_S, sy * H / 2), Vector2(sx * (JAW_S - 0.006), sy * (H / 2 + 0.055))])
 	return _jaws
 
 
@@ -534,7 +543,7 @@ func bot_shot(i: int) -> Array:
 		var to: Vector2 = FOOT - pos[0]
 		return [to.angle() + randf_range(-0.02, 0.02), 1.0]
 	for b in targets(team):
-		for pk in pockets():
+		for pk in bocas():
 			var to_pocket: Vector2 = (pk - pos[b])
 			var ghost: Vector2 = pos[b] - to_pocket.normalized() * 2.0 * R
 			var aim: Vector2 = ghost - pos[0]

@@ -2,6 +2,7 @@
 ## Modos (Net.mode): SOLO, HOST ou CLIENT, igual ao blackjack. O host sorteia o número e manda para todos;
 ## cada tela anima a roda e a bolinha até cair nele.
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -134,6 +135,7 @@ func _ready() -> void:
 		n.add_child(tag)
 		tags[s] = tag
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
 		n.add_child(vo)
@@ -790,7 +792,7 @@ func _toggle_view() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE: options.visible = not options.visible
 			KEY_V: _toggle_view()
 			KEY_ENTER, KEY_SPACE: if not btn_ready.disabled and board.visible: btn_ready.pressed.emit()

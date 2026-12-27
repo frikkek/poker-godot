@@ -1,6 +1,7 @@
 ## Mesa da Cartada Maluca: mesa redonda para até 8, cada um vê a própria mão embaixo da tela.
 ## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda cartada_game.gd e manda a cada um só a própria mão.
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -127,6 +128,7 @@ func _ready() -> void:
 		tag.position = Vector3(0, 1.45, 0)
 		n.add_child(tag)
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		tags.append(tag)
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
@@ -863,7 +865,7 @@ func _toggle_view() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE:
 				if pick_panel.visible:
 					pick_panel.visible = false

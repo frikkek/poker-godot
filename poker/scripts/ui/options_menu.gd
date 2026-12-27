@@ -8,12 +8,10 @@ const Customize := preload("res://scripts/ui/customize.gd")
 const T := preload("res://scripts/ui/ui_theme.gd")
 const ABAS := [["Som", "speaker-high"], ["Jogadores", "users-three"], ["Microfone", "microphone"], ["Tela", "monitor"],
 	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"]]
-const TECLAS := [
-	["No salão", [["W A S D", "andar"], ["Shift", "correr"], ["Espaço", "pular"], ["Mouse", "olhar"], ["V", "1ª ou 3ª pessoa"],
-		["F", "mexer no que está perto"], ["C", "sentar e levantar"], ["B (segurar)", "roda de emotes"], ["Q / E (segurar)", "levantar a mão"], ["Botão do meio", "apontar para um bicho, amigo ou lugar"], ["F num bicho", "pedir: me segue, fica parado, dança..."],
-		["I", "mochila"], ["M", "ir direto para um lugar da casa"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["0", "câmera: rodinha dá zoom, R faz selfie"], ["F9", "foto da tela em qualquer lugar"], ["R", "recarregar"], ["J", "próxima música"]]],
-	["Nas mesas", [["Q (segurar)", "gestos com a mão"], ["B (segurar)", "emotes"], ["V", "trocar a câmera"], ["Setas ou botão direito", "olhar em volta"], ["U", "gritar ÚLTIMA! na Cartada"], ["Botão do olho", "só assistir: um bicho joga por você"], ["F9", "tirar foto"], ["Esc", "estas configurações"]]],
-]
+const Teclas := preload("res://scripts/teclas.gd")
+const GRUPOS := [["salao", "No salão"], ["mesa", "Nas mesas"]]
+const FIXAS := [["Mouse", "olhar"], ["Botão do meio", "apontar para um bicho, amigo ou lugar"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["Setas ou botão direito", "olhar em volta nas mesas"],
+	["Botão do olho", "só assistir: um bicho joga por você"], ["F9", "foto da tela em qualquer lugar"], ["F11", "tela cheia"], ["Esc", "estas configurações"]]
 
 var mic_meter: ProgressBar
 var mic_hint: Label
@@ -119,6 +117,9 @@ func fecha() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if is_visible_in_tree() and _pega_tecla(e):
+		get_viewport().set_input_as_handled()
+		return
 	if is_visible_in_tree() and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		fecha()
@@ -137,6 +138,7 @@ func _process(_delta: float) -> void:
 
 func abre(i: int) -> void:
 	aba = i
+	_espera = []
 	_titulo.text = ABAS[i][0]
 	mic_meter = null
 	mic_hint = null
@@ -252,6 +254,7 @@ func _tela() -> void:
 	_escolha("Tamanho da janela", "só no modo janela", res, Settings.resolution, func(i): Settings.resolution = i)
 	_escolha("Qualidade", "baixe se o jogo travar", ["Baixa", "Média", "Alta"], Settings.quality, func(i): Settings.quality = i)
 	_escolha("Limite de quadros", "menos quadros esquenta menos o PC", Settings.LIMITES_FPS, Settings.limite_fps, func(i): Settings.limite_fps = i)
+	_liga("Nome em cima da cabeça", "tecla N liga e desliga na hora", Settings.mostra_nomes, Settings.nomes)
 	_liga("Mostrar quadros por segundo", "", Settings.mostra_fps, func(on): Settings.mostra_fps = on)
 	var r := _linha("Pasta das fotos", Settings.fotos.pasta())
 	var escolher := T.botao("Escolher", "house", T.BLUE, 15)
@@ -260,7 +263,7 @@ func _tela() -> void:
 	var abrir := T.botao("Abrir", "eye", Color(0.36, 0.34, 0.39), 15)
 	abrir.pressed.connect(func(): Settings.fotos.abre_pasta())
 	r.add_child(abrir)
-	_nota("F9 tira uma foto em qualquer tela. No salão tem a câmera na mochila (tecla 0), com zoom e selfie.")
+	_nota("F9 tira uma foto em qualquer tela. No salão, o celular (tecla 4) tem câmera com zoom, selfie e galeria.")
 	_nota("Placa de vídeo em uso: %s" % RenderingServer.get_video_adapter_name())
 
 
@@ -299,30 +302,90 @@ func _controles() -> void:
 
 
 func _teclas() -> void:
-	for g in TECLAS:
-		var l := Label.new()
-		l.text = g[0]
-		l.add_theme_color_override("font_color", T.GOLD)
-		_conteudo.add_child(l)
-		var grade := GridContainer.new()
-		grade.columns = 2
-		grade.add_theme_constant_override("h_separation", 18)
-		grade.add_theme_constant_override("v_separation", 6)
-		_conteudo.add_child(grade)
-		for t in g[1]:
-			var pc := PanelContainer.new()
-			pc.add_theme_stylebox_override("panel", _caixa(Color(1, 1, 1, 0.09), 7, 10, 3))
-			var k := Label.new()
-			k.text = t[0]
-			k.add_theme_font_size_override("font_size", 16)
-			pc.add_child(k)
-			pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			grade.add_child(pc)
-			var d := Label.new()
-			d.text = t[1]
-			d.add_theme_font_size_override("font_size", 16)
-			d.add_theme_color_override("font_color", Color(0.82, 0.79, 0.75))
-			grade.add_child(d)
+	_espera = []
+	_nota("Clique numa tecla e aperte a nova. Se ela já for de outra ação, as duas trocam. Esc cancela.")
+	for g in GRUPOS:
+		_titulo_grupo(g[1])
+		var grade := _grade_teclas()
+		for a in Teclas.ACOES[g[0]]:
+			var b := Button.new()
+			b.text = Teclas.nome(a[0], g[0])
+			b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_ALWAYS if a[0] == KEY_SPACE else Node.AUTO_TRANSLATE_MODE_DISABLED
+			b.custom_minimum_size = Vector2(120, 32)
+			b.focus_mode = Control.FOCUS_NONE
+			b.add_theme_font_size_override("font_size", 16)
+			var mudou: bool = Teclas.atual(a[0], g[0]) != a[0]
+			b.add_theme_stylebox_override("normal", _caixa(Color(0.85, 0.6, 0.15, 0.35) if mudou else Color(1, 1, 1, 0.1), 7, 10, 3))
+			b.add_theme_stylebox_override("hover", _caixa(Color(1, 1, 1, 0.22), 7, 10, 3))
+			b.pressed.connect(func():
+				if not _espera.is_empty() and is_instance_valid(_espera[2]):
+					_espera[2].text = Teclas.nome(_espera[0], _espera[1])
+				_espera = [a[0], g[0], b]
+				b.text = "Aperte...")
+			grade.add_child(b)
+			_texto_tecla(grade, a[1])
+	_titulo_grupo("Sempre iguais")
+	var fixas := _grade_teclas()
+	for t in FIXAS:
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", _caixa(Color(1, 1, 1, 0.05), 7, 10, 3))
+		var k := Label.new()
+		k.text = t[0]
+		k.add_theme_font_size_override("font_size", 16)
+		pc.add_child(k)
+		pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		fixas.add_child(pc)
+		_texto_tecla(fixas, t[1])
+	var volta := T.botao("Voltar às teclas de fábrica", "arrow-u-up-left", Color(0.2, 0.19, 0.23), 15)
+	volta.pressed.connect(func():
+		Teclas.padrao()
+		Settings.save_settings()
+		abre(aba))
+	_conteudo.add_child(volta)
+
+
+func _titulo_grupo(t: String) -> void:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_color_override("font_color", T.GOLD)
+	_conteudo.add_child(l)
+
+
+func _grade_teclas() -> GridContainer:
+	var grade := GridContainer.new()
+	grade.columns = 2
+	grade.add_theme_constant_override("h_separation", 18)
+	grade.add_theme_constant_override("v_separation", 6)
+	_conteudo.add_child(grade)
+	return grade
+
+
+func _texto_tecla(grade: GridContainer, t: String) -> void:
+	var d := Label.new()
+	d.text = t
+	d.add_theme_font_size_override("font_size", 16)
+	d.add_theme_color_override("font_color", Color(0.82, 0.79, 0.75))
+	grade.add_child(d)
+
+
+## Esperando a tecla nova: a próxima que apertarem vale (Esc desiste).
+func _pega_tecla(e: InputEvent) -> bool:
+	if _espera.is_empty() or not (e is InputEventKey and e.pressed and not e.echo):
+		return false
+	var k := int(e.keycode)
+	if k != KEY_ESCAPE:
+		if (k >= KEY_1 and k <= KEY_9) or k in [KEY_F9, KEY_F11, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_TAB, KEY_META, 0]:
+			Net.toast("Essa tecla já tem dono fixo. Escolha outra.", 2.5)
+			return true
+		Teclas.muda(_espera[0], k, _espera[1])
+		Settings.save_settings()
+	var y := _rolagem.scroll_vertical
+	abre(aba)
+	_rolagem.set_deferred("scroll_vertical", y)
+	return true
+
+
+var _espera: Array = []   # [tecla de fábrica, grupo, botão]
 
 
 # ---------------------------------------------------------------- peças

@@ -3,6 +3,7 @@
 ## Cenário: piso de madeira em chevron, cortinas vermelhas, bar com bebidas, poltronas,
 ## luminárias de pé, estátua, jukebox e luz volumétrica em cima das mesas.
 extends Node3D
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -22,11 +23,9 @@ const Casa := preload("res://scripts/casa.gd")
 const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
 	["pistola", "🔫", "Pistola de pólvora", "Pinta o alvo de pólvora: ele cai e levanta em 3 s."],
 	["escopeta", "💥", "Espingarda de 2 canos", "Dois tiros de pólvora que se espalham; recarrega sozinha (ou R)."],
-	["celular", "📱", "Celular", "Liga e escreve para amigos e bichos. Tem Blocos e Cobrinha."],
-	["sax", "🎷", "Saxofone", "Toque com as letras do teclado."], ["flauta", "🎵", "Flauta", "Toque com as letras do teclado."],
-	["ocarina", "🏺", "Ocarina", "Toque com as letras do teclado."], ["escaleta", "🎹", "Escaleta", "Teclado de sopro: aceita acordes."],
-	["keytar", "🎸", "Keytar", "Teclado de pendurar: aceita acordes."],
-	["camera", "📷", "Câmera", "Clique tira a foto (PNG), rodinha dá zoom, R vira para a selfie."]]
+	["celular", "📱", "Celular", "Liga e escreve para amigos e bichos. Tem câmera, Blocos e Cobrinha."],
+	["instrumentos", "🎸", "Instrumentos", "Violão, keytar, bateria, sopros: segure e escolha na rodinha."]]
+const RodaInstr := preload("res://scripts/roda_instr.gd")
 const Celular := preload("res://scripts/celular.gd")
 const Instrumentos := preload("res://scripts/instrumentos.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -50,7 +49,6 @@ var third := false
 var yaw := 0.0
 var pitch := -0.15
 var _aponta_cd := 0
-var foto: Node                   # camera_item.gd
 var ordens: Control             # painel de pedidos aos bichos (tecla F)
 var mapa: Control               # "Ir para..." (tecla M)
 var tables: Array = []          # [{pos, game, name}]
@@ -83,12 +81,14 @@ var arma: Node3D                   # pistola ou escopeta nas mãos do meu boneco
 var _gun_cd := 0.0
 var hotbar: HBoxContainer
 var inv_panel: PanelContainer
+var roda_i: RodaInstr              # rodinha de instrumentos (segurar 5)
 var wheel: RodaEmotes              # roda de emotes (segurar B)
 const SalasJogos := preload("res://scripts/casa_jogos.gd")
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
 var roster := {}          # host: {peer_id: [nome, visual]}
 var npc_ids: Array = []
+var eventos: Node                # coisas que acontecem do nada (bicho_eventos.gd)
 var remotes := {}         # peer_id → {node, toon, target, yaw, emote}
 var up_states := {}       # host: último estado de cada amigo
 var _send_t := 0.0
@@ -117,6 +117,9 @@ func _ready() -> void:
 	add_child(casa)
 	_player()
 	casa.setup(self)
+	eventos = preload("res://scripts/bicho_eventos.gd").new()
+	eventos.lobby = self
+	add_child(eventos)
 	som = preload("res://scripts/acustica.gd").new()
 	add_child(som)
 	som.setup(self)
@@ -148,16 +151,16 @@ func _ready() -> void:
 		return
 	var idx := args.find("--shot")
 	if idx != -1 and idx + 1 < args.size():
+		if args.has("--baixo"):   # teste: olhando para a própria barriga
+			Net.after(self, 1.0, func(): pitch = float(args[args.find("--baixo") + 1]))
 		if args.has("--third"):
 			_toggle_view()
 		if args.has("--foto"):   # teste: --foto <pasta> [selfie]
-			_equip("camera")
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-			foto.selfie = args.has("--selfie")
-			Net.after(self, 1.8, func():
-				foto.pose()
-				await get_tree().create_timer(0.4).timeout
-				await Settings.fotos.tira([foto.modelo] + ([] if foto.selfie or third else [toon]), args[args.find("--foto") + 1]))
+			Settings.pasta_fotos = args[args.find("--foto") + 1]
+			_equip("celular")
+			cel._vai("camera")
+			cel.foto.selfie = args.has("--selfie")
+			Net.after(self, 1.8, cel.foto.clica)
 		if args.has("--mapa"):
 			mapa.abre()
 		var at := args.find("--at")   # teste: --at x,z,yaw_graus
@@ -201,6 +204,10 @@ func _ready() -> void:
 					npcs[0].intent = "casa"
 					npcs[0]._arrived = true
 					npcs[0]._usa_programa()
+		if args.has("--rodai"):   # teste: roda de instrumentos
+			roda_i.abre()
+			roda_i._vec = Vector2(80, 30)
+			roda_i._pinta()
 		if args.has("--wheel"):   # teste: roda aberta numa aba
 			wheel.aba = int(args[args.find("--wheel") + 1])
 			wheel.enche()
@@ -699,12 +706,17 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 			add_child(wh)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
 	var seats := 4 if game in ["domino", "pavio"] else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else (0 if game == "sinuca" else 6)))
-	if game == "blackjack" or game == "roulette":   # banca/crupiê em pé do outro lado
+	if game == "blackjack":   # o Seu Maçã, o mesmo dealer de dentro do jogo
+		var maca: Node3D = preload("res://scripts/maca.gd").new()
+		maca.position = pos + Vector3(0, 0, -1.12)
+		maca.rotation.y = PI
+		add_child(maca)
+	elif game == "roulette":   # crupiê em pé do outro lado
 		var dealer := Toon.new()
 		dealer.standing = true
-		dealer.setup(Chars.by_id("ziriguidum" if game == "blackjack" else "gata"), 1)
+		dealer.setup(Chars.by_id("gata"), 1)
 		dealer.scale = Vector3.ONE * 1.25
-		dealer.position = pos + Vector3(0, 0, -1.0 if game == "blackjack" else -1.1)
+		dealer.position = pos + Vector3(0, 0, -1.1)
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
@@ -752,16 +764,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	fm.edge_fade = 0.6
 	fog.material = fm
 	add_child(fog)
-	var sign := Label3D.new()
-	sign.text = title
-	sign.font_size = 48
-	sign.pixel_size = 0.0035
-	sign.modulate = Color(1, 0.85, 0.4)
-	sign.outline_size = 10
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.fixed_size = false
-	sign.position = pos + Vector3(0, 2.0, 0)
-	sign.add_to_group("rotulo")
+	var sign: Node3D = preload("res://scripts/plaquinha.gd").nova(title, 0.07, true, 0.2)   # pendurada na luminária
+	sign.position = pos + Vector3(0, 1.9, 0)
 	add_child(sign)
 	tables.append({"pos": pos, "game": game, "name": title})
 	for k in range(antes, get_child_count()):
@@ -931,6 +935,13 @@ func _set_layer(n: Node, layer: int) -> void:
 		_set_layer(c, layer)
 
 
+## Gesto com a mão no salão (a roda do B): a mão livre faz, mesmo segurando o celular na outra.
+func _gesto_mao(t: Node3D, g: String) -> void:
+	if t.emote != "":
+		t.stop_emote()
+	t.gesto(g, 2.6, t.to_global(Vector3(0, 1.1, -2.0)))
+
+
 func _toggle_view() -> void:
 	third = not third
 	camera.cull_mask = 0xFFFFF if third else (0xFFFFF & ~2)
@@ -945,26 +956,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and pause_panel.visible:
 			_close_pause()
 		return
-	if event is InputEventKey and not event.pressed and event.keycode == KEY_B:
+	if event is InputEventKey and not event.pressed and Teclas.de(event) == KEY_B:
 		var em := wheel.fecha() if wheel != null else ""
-		if em != "":
+		if em == "ragdoll":   # larga o corpo na direção em que estava indo
+			var v := Vector3(player.velocity.x, 0, player.velocity.z)
+			var lado := -Basis(Vector3.UP, yaw).z if v.length() < 0.5 else v.normalized()
+			_knock_me(lado * (1.6 + v.length() * 1.4) + Vector3(0, 0.6, 0))
+		elif em.begins_with("mao:"):
+			_gesto_mao(toon, em.substr(4))
+			Net.lobby_event_send("gesto", [em.substr(4)])
+		elif em != "":
 			toon.play_emote(em)
 		return
 	if wheel != null and wheel.evento(event):
 		return
+	if roda_i != null and roda_i.evento(event, KEY_1 + ITEMS.size() - 1):
+		return
 	if ordens != null and ordens.tecla(event):
 		return
 	if mapa != null and mapa.visible:
-		if event is InputEventKey and event.pressed and event.keycode in [KEY_M, KEY_ESCAPE]:
+		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_M, KEY_ESCAPE]:
 			mapa.fecha()
-		return
-	if foto != null and foto.evento(event):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		if arma != null:
 			arma.tremida = (arma.tremida + event.relative * 0.0012).limit_length(0.12)
-		pitch = clampf(pitch - event.relative.y * 0.003, -1.2, 1.0)
+		pitch = clampf(pitch - event.relative.y * 0.003, -1.35, 1.0)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -972,7 +990,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				inv_panel.visible = false
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:   # estica ou encolhe a mão levantada
 			for i in 2:
-				if Input.is_key_pressed([KEY_Q, KEY_E][i]):
+				if Teclas.segura([KEY_Q, KEY_E][i]):
 					_reach[i] = clampf(_reach[i] + (0.09 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.09), 0.3, 1.15)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_aponta()
@@ -980,14 +998,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			var fwd := -camera.global_basis.z
 			_throw_anim()
 			toys.drop(fwd * 7.5 + Vector3(0, 2.4, 0) + player.velocity * 0.6)
-		elif event.button_index == MOUSE_BUTTON_LEFT and held != null and not Input.is_key_pressed(KEY_Q) and not Input.is_key_pressed(KEY_E):
+		elif event.button_index == MOUSE_BUTTON_LEFT and held != null and not Teclas.segura(KEY_Q) and not Teclas.segura(KEY_E):
 			_throw_bottle()
-		elif event.button_index == MOUSE_BUTTON_RIGHT and held != null and not Input.is_key_pressed(KEY_E):
+		elif event.button_index == MOUSE_BUTTON_RIGHT and held != null and not Teclas.segura(KEY_E):
 			_drink()
 		elif event.button_index == MOUSE_BUTTON_LEFT and item in ARMAS and held == null:
 			_fire()
 	elif event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match Teclas.de(event):
 			KEY_V: _toggle_view()
 			KEY_SPACE: _jump()
 			KEY_C: _toggle_sit()
@@ -1004,27 +1022,41 @@ func _unhandled_input(event: InputEvent) -> void:
 					op.act.call()
 			KEY_B: wheel.abre()
 			KEY_M: mapa.abre()
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _equip(str(ITEMS[event.keycode - KEY_1][0]))
-			KEY_0: _equip("camera" if item != "camera" else "")
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5: _equip(str(ITEMS[event.keycode - KEY_1][0]))
 			KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				pause_panel.visible = true
 
 
+## 1ª pessoa: os olhos ficam na frente do rosto, não no meio do pescoço. Quanto mais olha para baixo, mais o
+## boneco se inclina: dá para ver a barriga e os pés. O corpo acompanha o olhar.
+func _olhos(delta: float) -> void:
+	if third:
+		return
+	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
+	if not my_seat.is_empty():
+		f = minf(f, 0.24)
+	var alvo := cam_pivot.basis.inverse() * (Basis(Vector3.UP, cam_pivot.rotation.y) * Vector3(0, 0, -f))
+	spring.position = spring.position.lerp(alvo, clampf(delta * 18.0, 0.0, 1.0)) if spring.position.length() < 0.5 else alvo
+	if my_seat.is_empty() and (toon.emote == "" or toon.walk_speed > 0.1 or cel.foto.selfie) and not stunned:
+		toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
+
+
 func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	_olhos(delta)
 	var input := Vector2.ZERO
 	if not stunned and armario == null and (pause_panel == null or not (pause_panel.visible or options.visible)):
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") if item != "celular" else Vector2.ZERO   # no celular, as setas são dele
 		if cel.digitando:
 			input = Vector2.ZERO
 		elif instr.meu() == "":   # tocando, as letras são notas: anda nas setas
-			if Input.is_key_pressed(KEY_A): input.x -= 1
-			if Input.is_key_pressed(KEY_D): input.x += 1
-			if Input.is_key_pressed(KEY_W): input.y -= 1
-			if Input.is_key_pressed(KEY_S): input.y += 1
+			if Teclas.segura(KEY_A): input.x -= 1
+			if Teclas.segura(KEY_D): input.x += 1
+			if Teclas.segura(KEY_W): input.y -= 1
+			if Teclas.segura(KEY_S): input.y += 1
 		elif my_seat.has("piano"):
 			input = Vector2.ZERO
 		input = input.limit_length(1.0)
@@ -1037,11 +1069,13 @@ func _physics_process(delta: float) -> void:
 			_hands(delta)
 			_net_tick(delta)
 			_move_remotes(delta)
-			hint.text = _held_hint()
+			hint.text = Teclas.dica(_held_hint())
 			return
 	var basis := Basis(Vector3.UP, yaw)
 	var dir := basis * Vector3(input.x, 0, input.y)
-	var speed := RUN if Input.is_key_pressed(KEY_SHIFT) else WALK
+	var speed := RUN if Teclas.segura(KEY_SHIFT) else WALK
+	if eventos.queimando():
+		speed = RUN * 1.35
 	var tipsy := Bebida.nivel()
 	var roll := _sway(delta)
 	if tipsy > 0.05:   # bêbado: mais devagar, demora para começar e parar e puxa para os lados
@@ -1060,7 +1094,7 @@ func _physics_process(delta: float) -> void:
 		if up > 0.0:
 			player.velocity.y = up
 	cam_pivot.rotation = Vector3(pitch, yaw, roll)
-	if dir.length() > 0.1:   # corpo vira para onde anda (com balancinho)
+	if dir.length() > 0.1 and third:   # corpo vira para onde anda (com balancinho)
 		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 10.0)
 	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
 	_net_tick(delta)
@@ -1070,11 +1104,11 @@ func _physics_process(delta: float) -> void:
 	_anim_gun(delta)
 	# uma dica curta de cada vez
 	var op := _option()
-	hint.text = str(op.get("hint", ""))
+	hint.text = Teclas.dica(str(op.get("hint", "")))
 	if hint.text == "":
-		hint.text = _held_hint()
+		hint.text = Teclas.dica(_held_hint())
 	if not _free_seat().is_empty() and held == null:
-		hint.text += ("   " if hint.text != "" else "") + "[C] Sentar"
+		hint.text += ("   " if hint.text != "" else "") + Teclas.dica("[C] Sentar")
 
 
 func _held_hint() -> String:
@@ -1122,7 +1156,6 @@ func _jump() -> void:
 		_stand_up()
 	elif player.is_on_floor():
 		player.velocity.y = 3.3
-		toon.stop_emote()
 
 
 ## Balanço da cabeça de quem bebeu (e, de vez em quando, um soluço).
@@ -1135,7 +1168,7 @@ func _sway(delta: float) -> float:
 	if _hic_t <= 0.0:
 		_hic_t = randf_range(5.0, 11.0)
 		toys.popup("hic!", player.global_position + Vector3(0, 1.75, 0) - toon.global_basis.z * (0.0 if third else 1.0), Color(0.75, 1, 0.7))
-		pitch = clampf(pitch + 0.05 * f, -1.2, 1.0)
+		pitch = clampf(pitch + 0.05 * f, -1.35, 1.0)
 		if f > 0.8 and my_seat.is_empty() and randf() < 0.4 and Net.mode != Net.Mode.CLIENT:
 			_knock_me(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.6)   # tropeça nas próprias pernas
 	var t := Time.get_ticks_msec() / 1000.0
@@ -1170,14 +1203,12 @@ func _hands(delta: float) -> void:
 				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
 			continue
 		var dedo: bool = i == 1 and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and held == null and toys.holding < 0 and my_seat.is_empty()
-		var up: bool = (Input.is_key_pressed(keys[i]) or dedo) and not busy
+		var up: bool = (Teclas.segura(keys[i]) or dedo) and not busy
 		var goal := Vector3.INF
 		if i == 1 and toys.holding >= 0:
 			goal = hand_point(1, maxf(0.5, _reach[1]) if up else 0.5) - Vector3(0, 0.1, 0)
 		elif up:
 			goal = hand_point(i)
-		elif item == "camera" and my_seat.is_empty():
-			goal = foto.mao(i)
 		elif i == 1 and held != null:   # garrafa na frente do peito, no canto da tela
 			var by := Basis(Vector3.UP, yaw if not third else toon.rotation.y)
 			goal = player.global_position + Vector3(0, EYE - 0.3 + minf(pitch, 0.3) * 0.25, 0) + by * Vector3(0.24, 0, -0.5)
@@ -1648,6 +1679,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.position = Vector3(0, 1.45, 0)
 	tag.add_to_group("rotulo")
+	tag.add_to_group("nomes")
 	body.add_child(tag)
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
@@ -1686,12 +1718,6 @@ func _on_states(states: Dictionary) -> void:
 				c.top_level = true
 				r.toon.carry = c
 				r.toon.carry_grip = 0.0 if it == "dardo" else 0.09
-			elif it == "camera":
-				var c: Node3D = preload("res://scripts/camera_item.gd").cria()
-				r.node.add_child(c)
-				c.top_level = true
-				r.toon.carry = c
-				r.toon.carry_grip = 0.045
 		r.toon.bebado = float(st[10]) if st.size() > 10 else 0.0
 		r.voice.drunk(r.toon.bebado > 0.3)
 		r["hands"] = [st[11], st[12]] if st.size() > 12 else [null, null]
@@ -1903,6 +1929,11 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"resposta":   # host avisa: um bicho respondeu a alguém
 			if Net.is_client() and data.size() == 3 and int(data[0]) >= 0 and int(data[0]) < npcs.size():
 				_responde(npcs[int(data[0])], str(data[1]).left(20), str(data[2]).left(160))
+		"gesto":
+			if data.size() == 1 and remotes.has(_from) and str(data[0]) in Toon.GESTOS_MAO:
+				_gesto_mao(remotes[_from].toon, str(data[0]))
+		"bicho_ev":
+			eventos.recebe(data, _from)
 		"toca":
 			if data.size() == 3:
 				_clap_fx(Vector3(data[0], data[1], data[2]))
@@ -2087,7 +2118,11 @@ func _play_at(stream: AudioStream, at: Vector3, max_secs := 0.0, vol_db := 0.0) 
 
 func _build_wheel(layer: CanvasLayer) -> void:
 	wheel = RodaEmotes.new()
+	wheel.maos = true
 	layer.add_child(wheel)
+	roda_i = RodaInstr.new()
+	layer.add_child(roda_i)
+	roda_i.escolheu.connect(_equip)
 
 
 ## Garrafa quebrando: cacos de vidro que voam e somem.
@@ -2146,14 +2181,7 @@ func _make_icons() -> void:
 	vp.add_child(t)
 	cam.position = Vector3(0.35, 0.85, 2.7)
 	cam.look_at(Vector3(0, 0.75, 0))
-	var moments := {"desmaiar": 1.6, "acenar": 0.55, "robo": 1.5, "agachadinho": 2.2, "samba": 0.8, "forro": 1.0,
-		"frevo": 0.85, "passinho": 0.7, "ginga": 1.0, "disco": 1.4, "deslize": 0.9, "galinha": 0.7, "onda": 0.9, "comemorar": 0.3, "chorar": 0.8, "bravo": 0.5, "sapateado": 0.8, "twist": 1.4, "caldeirao": 1.0, "egipcio": 1.6,
-		"mergulho": 1.0, "patinete": 1.2, "charme": 1.3, "corda": 1.0, "requebra": 1.0, "passarinho": 1.6, "macarena": 1.6, "lambada": 1.2, "salsa": 1.0, "cossaco": 1.0, "charleston": 0.9, "breque": 1.0,
-		"chao": 1.2, "boxe": 1.7, "nadar": 0.9, "moinho": 1.8, "mortal": 0.62, "estrela": 1.4, "gargalhada": 2.2, "aviao": 1.2, "cambalhota": 0.7, "chute": 0.9}
 	var ids: Array = ["acenar"]
-	for tab in EMOTE_TABS:
-		for e in tab[1]:
-			ids.append(e[0])
 	for k in ids.size():
 		var id: String = ids[k]
 		t.stop_emote()
@@ -2161,7 +2189,7 @@ func _make_icons() -> void:
 		t.body.scale = Vector3.ONE
 		await get_tree().create_timer(0.5).timeout
 		t.play_emote(id)
-		await get_tree().create_timer(float(moments.get(id, 0.7))).timeout
+		await get_tree().create_timer(0.55).timeout
 		await RenderingServer.frame_post_draw
 		var img := vp.get_texture().get_image()
 		img.convert(Image.FORMAT_RGBA8)
@@ -2173,7 +2201,7 @@ func _make_icons() -> void:
 		var sq := Image.create(side, side, false, Image.FORMAT_RGBA8)
 		sq.blit_rect(img, used, Vector2i((side - used.size.x) / 2, (side - used.size.y) / 2))
 		sq.resize(128, 128, Image.INTERPOLATE_LANCZOS)
-		sq.save_png(dir.path_join(("item_maos" if k == 0 else "emote_" + id) + ".png"))
+		sq.save_png(dir.path_join(("item_maos") + ".png"))
 	t.queue_free()
 	# pistola: foto de lado, colorida
 	var g := Pistola.make()
@@ -2210,7 +2238,7 @@ func _build_inventory(layer: CanvasLayer) -> void:
 		var p := PanelContainer.new()
 		p.custom_minimum_size = Vector2(64, 52)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := _icon("item_" + (str(ITEMS[i][0]) if ITEMS[i][0] != "" else "maos"))
+		var icon := _icon("item_" + str({"": "maos", "instrumentos": "violao"}.get(ITEMS[i][0], ITEMS[i][0])))
 		if icon != null:
 			var tr := TextureRect.new()
 			tr.texture = icon
@@ -2251,7 +2279,7 @@ func _build_inventory(layer: CanvasLayer) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var d := Label.new()
-		var ic := _icon("item_" + (str(ITEMS[i][0]) if ITEMS[i][0] != "" else "maos"))
+		var ic := _icon("item_" + str({"": "maos", "instrumentos": "violao"}.get(ITEMS[i][0], ITEMS[i][0])))
 		if ic != null:
 			var tr := TextureRect.new()
 			tr.texture = ic
@@ -2268,8 +2296,8 @@ func _build_inventory(layer: CanvasLayer) -> void:
 		b.text = "Segurar"
 		var id: String = ITEMS[i][0]
 		b.pressed.connect(func():
-			_equip(id)
-			_toggle_inventory())
+			_toggle_inventory()
+			_equip(id))
 		row.add_child(b)
 		box.add_child(row)
 	_update_hotbar()
@@ -2284,7 +2312,7 @@ func _toggle_inventory() -> void:
 
 func _update_hotbar() -> void:
 	for i in hotbar.get_child_count():
-		var on: bool = ITEMS[i][0] == item
+		var on: bool = ITEMS[i][0] == item or ITEMS[i][0] == "instrumentos" and RodaInstr.tem(item)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.35, 0.22, 0.08, 0.85) if on else Color(0, 0, 0, 0.45)
 		sb.border_color = Color(1, 0.8, 0.35) if on else Color(1, 1, 1, 0.25)
@@ -2294,6 +2322,9 @@ func _update_hotbar() -> void:
 
 
 func _equip(id: String) -> void:
+	if id == "instrumentos":
+		roda_i.abre()
+		return
 	if id == item:
 		return
 	if id != "" and toys.holding >= 0:
@@ -2306,7 +2337,6 @@ func _equip(id: String) -> void:
 	instr.guarda(0)
 	instr.pega(0, id)
 	cel.mostra(id == "celular")
-	foto.mostra(id == "camera")
 	if arma != null:
 		arma.queue_free()
 		arma = null
@@ -2333,8 +2363,8 @@ func _anim_gun(delta: float) -> void:
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
 	_passo_t += delta * (4.0 + v * 2.4)
 	_passo_a = lerpf(_passo_a, clampf(v / 5.0, 0.0, 1.0), clampf(delta * 8.0, 0.0, 1.0))
-	if foto != null and foto.ligada and foto.selfie:   # selfie: olha para a lente
-		toon.mira_olhos(toon.olhos_mundo(), (foto.lente() - toon.olhos_mundo()).normalized())
+	if cel != null and cel.foto.selfie:   # selfie: olha para a lente
+		toon.mira_olhos(toon.olhos_mundo(), (cel.foto.cam.global_position - toon.olhos_mundo()).normalized())
 	else:
 		toon.mira_olhos(camera.global_position if not third else toon.olhos_mundo(), -camera.global_basis.z)
 	_olho_t -= delta
@@ -2559,6 +2589,7 @@ func _hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hint = Label.new()
+	hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # já vem na língua e com a tecla da pessoa
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.position.y = -104
@@ -2601,9 +2632,6 @@ func _hud() -> void:
 	cart.add_child(fic)
 	_build_wheel(layer)
 	_build_inventory(layer)
-	foto = preload("res://scripts/camera_item.gd").new()
-	add_child(foto)
-	foto.setup(self, layer)
 	mapa = preload("res://scripts/mapa_salao.gd").new()
 	layer.add_child(mapa)
 	mapa.monta(self)

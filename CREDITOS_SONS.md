@@ -26,3 +26,9 @@ Todos os sons gravados de `poker/assets/sons` são CC0 (domínio público: uso l
 - **Tiros da pistola e da espingarda:** gravações de verdade da [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), CC0, cortadas por `tools/cortar_sons_gravados.py`.
 - **Descarga e torneira:** [Various Sound Effects](https://opengameart.org/content/various-sound-effects), de laleksic, CC0. **Grilos do quintal:** [crickets ambient noise](https://opengameart.org/content/crickets-ambient-noise-loopable), CC0.
 - **Recarga, portas e outros sons da casa:** feitos por código em `tools/gerar_sons_armas.py`, `gerar_sons_porta.py` e `gerar_sons_casa.py`.
+
+## Instrumentos (violão e baterias)
+- **Violão**: FreePats, Spanish Classical Guitar (CC0) — https://freepats.zenvoid.org/Guitar/acoustic-guitar.html
+- **Bateria normal**: Big Rusty Drums, Karoryfer Samples (CC0) — https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+- **Bateria jazz**: Swirly Drums, Karoryfer Samples (CC0) — https://github.com/sfzinstruments/karoryfer.swirly-drums
+- **Bateria eletrônica, percussão e keytar**: sintetizadas aqui (`tools/gerar_lead_pads.py`).

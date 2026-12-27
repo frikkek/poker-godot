@@ -1,4 +1,4 @@
-## Celular flip: liga e manda mensagem para amigos e bichos, tem Blocos, Cobrinha e capa de várias cores.
+## Celular flip: liga e manda mensagem para amigos e bichos, tem câmera, galeria, Blocos, Cobrinha e capa de várias cores.
 ## Setas (ou rodinha) escolhem, Enter (ou clique) confirma, Backspace (ou botão direito) volta. WASD continua andando.
 ## Entre amigos, o recado vai só para quem é (o host entrega); a voz da ligação é o próprio chat de voz, sem distância.
 extends Node
@@ -14,13 +14,14 @@ const L := 240.0
 const A := 290.0
 const TOPO := 24.0
 const CORES := ["d93542", "f07a2a", "f2c230", "4cae4f", "18a5a0", "2f6fe0", "7a4fd0", "e85aa8", "f3f0e8", "8d949e", "26262c", "8a5a34"]
-const MENU := [["Ligar", "ligar"], ["Mensagens", "sms"], ["Blocos", "blocos"], ["Cobrinha", "cobrinha"], ["Cor", "cor"], ["Guardar", "guardar"]]
+const MENU := [["Ligar", "ligar"], ["Mensagens", "sms"], ["Câmera", "camera"], ["Fotos", "fotos"], ["Blocos", "blocos"], ["Cobrinha", "cobrinha"], ["Cor", "cor"], ["Pasta", "pasta"], ["Guardar", "guardar"]]
 
 static var mensagens := {}      # contato → [[é meu?, texto]...]
 static var nao_lidas := {}      # contato → quantas
 
 var lobby: Node3D
 var vp: SubViewport
+var foto: Node                  # cel_camera.gd
 var tela: Control
 var vista: Node3D
 var pagina := "inicio"
@@ -58,6 +59,9 @@ func setup(l: Node3D) -> void:
 		var lp := AudioEffectLowPassFilter.new()
 		lp.cutoff_hz = 3600.0
 		AudioServer.add_bus_effect(b, lp)
+	foto = preload("res://scripts/cel_camera.gd").new()
+	add_child(foto)
+	foto.setup(l, self)
 	_fonte = Tema.body_font()
 	_titulo = Tema.title_font()
 	_toque = AudioStreamPlayer.new()
@@ -383,6 +387,7 @@ func mostra(on: bool) -> void:
 	if on == (vista != null):
 		return
 	if not on:
+		foto.liga(false)
 		desliga()
 		guarda(0)
 		vista.queue_free()
@@ -410,6 +415,7 @@ func mostra(on: bool) -> void:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	(vista.find_child("Tela", true, false) as MeshInstance3D).material_override = m
 	lobby.camera.add_child(vista)
+	lobby._set_layer(vista, foto.FORA)
 	_vista_p = Vector3(0, -0.6, -0.4)
 	vista.position = _vista_p
 	vista.scale = Vector3.ONE * 1.35
@@ -459,6 +465,10 @@ func _poe_vista(delta: float) -> void:
 	_bate_t -= delta
 	var alvo := Vector3(0, -0.128, -0.34) if perto else Vector3(0, -0.142, -0.4)   # no meio da tela, com as duas mãos
 	_vista_p = _vista_p.lerp(alvo, clampf(delta * 11.0, 0.0, 1.0))
+	if foto.selfie:   # braço esticado, com uma mão só
+		alvo = Vector3(0.23, -0.1, -0.56)
+	elif foto.ligada:
+		alvo = Vector3(0, -0.105, -0.34)
 	vista.position = _vista_p + lobby.balanco() * 0.7
 	vista.rotation = Vector3(-0.18, 0, 0)
 	(vista.find_child("Tampa", true, false) as Node3D).rotation.x = lerpf(-PI * 0.97, 0.16, k)   # abre com um estalo
@@ -489,6 +499,11 @@ func _segura(dono: int, d: Dictionary) -> void:
 	var x := n.global_transform
 	if dono == 0 and vista != null and vista.visible:
 		x = vista.global_transform
+	if dono == 0 and foto.selfie:
+		var os := x.basis.orthonormalized()
+		t.hold[0] = null
+		t.agarra(1, x * Vector3(0.043, 0.02, -0.013), os * Vector3(-0.55, 1, -0.05), os * Vector3(-0.2, 0, 1), _polegares(1))
+		return
 	elif orelha:   # uma mão só, por fora do aparelho
 		var o := x.basis.orthonormalized()
 		t.agarra(1, x * Vector3(0.004, 0.03, -0.013), o * Vector3(-0.15, 1, 0), o * Vector3(0, 0, 1), [0.25, 0.45, 0.25, 0.45, 0.25, 0.5, 0.9, 0.5, 0.0])
@@ -523,8 +538,8 @@ func _input(e: InputEvent) -> void:
 	var foi := true
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		match e.button_index:
-			MOUSE_BUTTON_WHEEL_UP: _tecla("cima")
-			MOUSE_BUTTON_WHEEL_DOWN: _tecla("baixo")
+			MOUSE_BUTTON_WHEEL_UP: _tecla("esq" if pagina in ["inicio", "cor"] else "cima")   # nas grades a rodinha passa por tudo, um por um
+			MOUSE_BUTTON_WHEEL_DOWN: _tecla("dir" if pagina in ["inicio", "cor"] else "baixo")
 			MOUSE_BUTTON_LEFT: _tecla("ok")
 			MOUSE_BUTTON_RIGHT: _tecla("volta")
 			_: foi = false
@@ -583,6 +598,9 @@ func _manda() -> void:
 
 func _vai(p: String) -> void:
 	pagina = p
+	foto.liga(p == "camera")
+	if p == "fotos":
+		foto.le_galeria()
 	sel = 0
 	digitando = false
 	texto = ""
@@ -598,20 +616,28 @@ func _tecla(k: String) -> void:
 	match pagina:
 		"inicio":
 			match k:
-				"cima": sel = posmod(sel - 2, 6)
-				"baixo": sel = posmod(sel + 2, 6)
-				"esq": sel = posmod(sel - 1, 6)
-				"dir": sel = posmod(sel + 1, 6)
+				"cima": sel = posmod(sel - 3, 9)
+				"baixo": sel = posmod(sel + 3, 9)
+				"esq": sel = posmod(sel - 1, 9)
+				"dir": sel = posmod(sel + 1, 9)
 				"volta": lobby._equip("")
 				"ok":
 					var m: String = MENU[sel][1]
 					match m:
 						"guardar": lobby._equip("")
+						"pasta": Settings.fotos.abre_pasta()
 						"blocos": _novo_blocos()
 						"cobrinha": _nova_cobra()
 						_: _vai(m)
 					if m == "cor":
 						sel = maxi(0, CORES.find(Settings.cor_celular))
+		"camera":
+			if k == "volta": _vai("inicio")
+			else: foto.tecla(k)
+		"fotos":
+			if k == "volta": _vai("inicio")
+			elif not foto.arquivos.is_empty():
+				sel = clampi(sel + (1 if k in ["dir", "baixo"] else -1 if k in ["esq", "cima"] else 0), 0, foto.arquivos.size() - 1)
 		"ligar", "sms":
 			var l := contatos()
 			if k == "cima": sel = posmod(sel - 1, l.size())
@@ -865,6 +891,8 @@ func _desenha() -> void:
 		"conversa": _d_conversa(cor)
 		"chamada": _d_chamada(cor)
 		"cor": _d_cor()
+		"camera": _d_camera()
+		"fotos": _d_fotos()
 		"blocos": _d_blocos()
 		"cobrinha": _d_cobra()
 	tela.draw_rect(Rect2(0, 0, L, TOPO - 4), Color(0, 0, 0, 0.45))
@@ -878,18 +906,18 @@ func _desenha() -> void:
 
 
 func _d_inicio(cor: Color) -> void:
-	for k in 6:
-		var r := Rect2(12 + (k % 2) * 112, TOPO + 8 + (k / 2) * 84, 104, 76)
+	for k in 9:
+		var r := Rect2(8 + (k % 3) * 76, TOPO + 6 + (k / 3) * 86, 72, 80)
 		var on := k == sel
 		_caixa(r, cor.lerp(Color.BLACK, 0.25) if on else Color(1, 1, 1, 0.09), 10, Color.WHITE if on else Color.TRANSPARENT)
-		_icone(MENU[k][1], r.position + Vector2(52, 30))
-		_t(r.position.x, r.position.y + 67, MENU[k][0], 15, Color.WHITE, 104, HORIZONTAL_ALIGNMENT_CENTER)
+		_icone(MENU[k][1], r.position + Vector2(36, 32))
+		_t(r.position.x, r.position.y + 71, MENU[k][0], 13, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER)
 	var n := 0
 	for c in nao_lidas:
 		n += nao_lidas[c]
 	if n > 0:
-		tela.draw_circle(Vector2(214, TOPO + 18), 10, Color(0.95, 0.2, 0.2))
-		_t(204, TOPO + 23, str(n), 13, Color.WHITE, 20, HORIZONTAL_ALIGNMENT_CENTER)
+		tela.draw_circle(Vector2(148, TOPO + 14), 10, Color(0.95, 0.2, 0.2))
+		_t(138, TOPO + 19, str(n), 13, Color.WHITE, 20, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _icone(k: String, c: Vector2) -> void:
@@ -902,6 +930,19 @@ func _icone(k: String, c: Vector2) -> void:
 		"sms":
 			tela.draw_rect(Rect2(c - Vector2(18, 12), Vector2(36, 24)), b)
 			tela.draw_polyline([c + Vector2(-17, -11), c + Vector2(0, 3), c + Vector2(17, -11)], Color(0.2, 0.2, 0.3), 2.5)
+		"camera":
+			_caixa(Rect2(c - Vector2(18, 10), Vector2(36, 24)), b, 5)
+			tela.draw_rect(Rect2(c + Vector2(-7, -15), Vector2(14, 6)), b)
+			tela.draw_circle(c + Vector2(0, 2), 8.5, Color(0.2, 0.2, 0.3))
+			tela.draw_circle(c + Vector2(0, 2), 4.5, Color(0.45, 0.75, 1))
+		"fotos":
+			_caixa(Rect2(c - Vector2(18, 14), Vector2(36, 28)), b, 4)
+			tela.draw_rect(Rect2(c - Vector2(15, 11), Vector2(30, 22)), Color(0.4, 0.7, 0.95))
+			tela.draw_circle(c + Vector2(8, -5), 3.5, Color(1, 0.9, 0.4))
+			tela.draw_colored_polygon([c + Vector2(-15, 11), c + Vector2(-4, -4), c + Vector2(4, 6), c + Vector2(8, 1), c + Vector2(15, 11)], Color(0.3, 0.65, 0.3))
+		"pasta":
+			_caixa(Rect2(c - Vector2(17, 13), Vector2(16, 10)), Color(0.9, 0.65, 0.2), 3)
+			_caixa(Rect2(c - Vector2(17, 9), Vector2(34, 23)), Color(1, 0.8, 0.35), 4)
 		"blocos":
 			for q in [[Vector2(-18, 2), 0], [Vector2(-6, 2), 3], [Vector2(6, 2), 3], [Vector2(-6, -10), 3], [Vector2(-18, -10), 0], [Vector2(6, -10), 5]]:
 				tela.draw_rect(Rect2(c + q[0], Vector2(11, 11)), PCOR[q[1]])
@@ -923,6 +964,35 @@ func _cara(c: String, em: Vector2, r: float) -> void:   # bolinha com a cor e a 
 		cor = Chars.by_id(c).get("shirt", cor)
 	tela.draw_circle(em, r, cor)
 	_t(em.x - r, em.y + r * 0.42, _nome(c).replace("Dona ", "").replace("Prof. ", "").replace("Vó ", "").left(1), int(r * 1.25), Color.WHITE, r * 2, HORIZONTAL_ALIGNMENT_CENTER, _titulo)
+
+
+func _d_camera() -> void:
+	if foto.vp == null:
+		return
+	var r := Rect2(0, TOPO - 4, L, A - TOPO + 4)
+	tela.draw_texture_rect(foto.vp.get_texture(), r, false)
+	for k in [1, 2]:   # terços
+		tela.draw_line(Vector2(L * k / 3.0, r.position.y), Vector2(L * k / 3.0, A), Color(1, 1, 1, 0.16), 1.0)
+		tela.draw_line(Vector2(0, r.position.y + r.size.y * k / 3.0), Vector2(L, r.position.y + r.size.y * k / 3.0), Color(1, 1, 1, 0.16), 1.0)
+	tela.draw_circle(Vector2(L / 2, A - 20), 13, Color(1, 1, 1, 0.9), false, 2.5)
+	tela.draw_circle(Vector2(L / 2, A - 20), 9.5, Color.WHITE)
+	_caixa(Rect2(6, A - 30, 44, 20), Color(0, 0, 0, 0.5), 9)
+	_t(6, A - 15, "%.1fx" % foto.zoom, 13, Color.WHITE, 44, HORIZONTAL_ALIGNMENT_CENTER)
+	_caixa(Rect2(L - 66, A - 30, 60, 20), Color(0, 0, 0, 0.5), 9)
+	_t(L - 66, A - 15, "Selfie" if foto.selfie else "Trás", 13, Color(1, 0.85, 0.4) if foto.selfie else Color.WHITE, 60, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _d_fotos() -> void:
+	if foto.arquivos.is_empty():
+		_t(0, 150, "Nenhuma foto ainda", 16, Color.WHITE, L, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var f: Texture2D = foto.figura(sel)
+	if f != null:
+		var area := Vector2(L - 12, A - TOPO - 34)
+		var e := minf(area.x / f.get_width(), area.y / f.get_height())
+		var tam := f.get_size() * e
+		tela.draw_texture_rect(f, Rect2(Vector2(L / 2 - tam.x / 2, TOPO + 4 + (area.y - tam.y) / 2), tam), false)
+	_t(0, A - 10, "%d / %d" % [sel + 1, foto.arquivos.size()], 14, Color(1, 1, 1, 0.8), L, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _d_contatos(cor: Color) -> void:

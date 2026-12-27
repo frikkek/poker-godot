@@ -109,14 +109,9 @@ func setup(l: Node3D) -> void:
 	button.position = BOTAO
 	add_child(button)
 	_solid(_cyl_shape(0.2, 0.8), BOTAO + Vector3(0, 0.4, 0))
-	var sign := Label3D.new()
-	sign.text = "NÃO APERTE"
-	sign.font_size = 40
-	sign.pixel_size = 0.0025
-	sign.outline_size = 10
-	sign.modulate = Color(1, 0.85, 0.3)
-	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sign.position = BOTAO + Vector3(0, 1.05, 0)
+	var sign: Node3D = preload("res://scripts/plaquinha.gd").nova("NÃO\nAPERTE", 0.052)   # presa no pedestal, virada para o salão
+	sign.position = BOTAO + Vector3(0, 0.52, 0.17)
+	sign.rotation.x = -0.12
 	add_child(sign)
 	for p in CACA:
 		_machine(p)

@@ -17,6 +17,8 @@ var options := Control.new()
 var inv_panel := Control.new()
 var wheel := Control.new()
 var armario: Node
+func balanco() -> Vector3:
+	return Vector3.ZERO
 func _set_layer(n: Node, layer: int) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = layer

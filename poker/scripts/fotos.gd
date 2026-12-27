@@ -1,4 +1,4 @@
-## Fotos do jogo em PNG: F9 em qualquer tela, ou a câmera da mochila no salão. A pasta é escolhida em Configurações > Tela.
+## Fotos do jogo em PNG: F9 em qualquer tela, ou o aplicativo Câmera do celular no salão. A pasta é escolhida em Configurações > Tela.
 ## Vive dentro do Settings (autoload), então funciona também nas mesas.
 extends Node
 
@@ -77,6 +77,11 @@ func tira(some: Array = [], onde := "") -> String:
 		if is_instance_valid(n):
 			n.visible = true
 	ocupada = false
+	return await guarda(img, onde)
+
+
+## Grava a imagem na pasta, com o clarão e a miniatura no canto.
+func guarda(img: Image, onde := "") -> String:
 	if img == null or img.is_empty():
 		Net.toast("Não deu para tirar a foto.", 3.0)
 		return ""

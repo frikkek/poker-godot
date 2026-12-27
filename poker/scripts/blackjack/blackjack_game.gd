@@ -88,6 +88,17 @@ static func value(hand: Array) -> Array:
 	return [total, aces > 0]
 
 
+## O total escrito para o jogador. Com um Ás ainda valendo 11, mostra os dois valores ("6 ou 16"): ele pode virar 1.
+static func escrito(hand: Array, ainda_joga := true) -> String:
+	var v := value(hand)
+	return "%d ou %d" % [int(v[0]) - 10, v[0]] if ainda_joga and v[1] and int(v[0]) < 21 else str(v[0])
+
+
+## O Ás acabou de deixar de valer 11 com a última carta?
+static func as_virou(hand: Array) -> bool:
+	return hand.size() > 2 and value(hand.slice(0, -1))[1] and int(value(hand)[0]) < int(value(hand.slice(0, -1))[0]) + minf(10, value([hand[-1]])[0])
+
+
 static func is_blackjack(hand: Array) -> bool:
 	return hand.size() == 2 and value(hand)[0] == 21
 

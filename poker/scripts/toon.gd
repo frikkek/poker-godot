@@ -33,6 +33,8 @@ const MAO := {"solta": [0.22, 0.35, 0.32, 0.45, 0.42, 0.55, 0.35, 0.2, 0.0], "ab
 	"dedo": [1.5, 1.6, 0.0, 0.0, 1.5, 1.6, 0.95, 0.8, -0.2],
 	"joinha": [1.45, 1.6, 1.45, 1.6, 1.45, 1.6, -0.1, -0.1, 0.75], "segura": [0.75, 0.95, 0.78, 1.0, 0.82, 1.05, 0.85, 0.55, 0.0],
 	"arma": [0.5, 0.9, 1.15, 1.35, 1.2, 1.4, 0.7, 0.4, 0.2], "tecla": [0.2, 0.55, 0.2, 0.57, 0.2, 0.6, 0.2, 0.3, 0.15], "fino": [0.95, 1.05, 1.0, 1.1, 1.05, 1.15, 0.7, 0.4, 0.0],
+	"telha": [0.85, 0.75, 0.88, 0.78, 0.92, 0.8, 0.1, 0.35, 0.3], "taco": [1.05, 1.25, 1.08, 1.28, 1.12, 1.3, 0.75, 0.5, 0.1], "paz": [0.0, 0.03, 0.0, 0.03, 1.5, 1.6, 1.0, 0.8, -0.2], "rock": [0.0, 0.03, 1.5, 1.6, 0.0, 0.03, 1.0, 0.8, -0.2], "ok": [0.95, 0.95, 0.12, 0.12, 0.02, 0.06, 0.75, 0.55, 0.05],
+	"ponte": [0.3, 0.62, 0.22, 0.5, 0.3, 0.6, 0.05, 0.1, 0.35],
 	"tubo": [0.5, 0.7, 0.52, 0.72, 0.55, 0.75, 0.55, 0.3, 0.1], "mesa": [0.02, 0.08, 0.03, 0.09, 0.05, 0.12, 0.15, 0.1, 0.15], "cartas": [0.12, 0.2, 0.14, 0.24, 0.2, 0.3, 1.0, 0.45, 0.1], "concha": [0.28, 0.42, 0.3, 0.45, 0.34, 0.5, 0.35, 0.25, 0.25]}
 var _dedos: Array = [MAO.solta.duplicate(), MAO.solta.duplicate()]
 var _juntas: Array = [{}, {}]        # junta → posição de descanso, no espaço da mão
@@ -41,6 +43,7 @@ var _agarra: Array = [null, null]    # o que a mão está segurando: {dedos, pal
 var _giro: Array = [Quaternion.IDENTITY, Quaternion.IDENTITY]   # punho virado para segurar direito
 var _palma_g := 0.029                # do osso até a pele da palma
 var _mao_x: Array = [Transform3D(), Transform3D()]              # mão agora (espaço do corpo)
+var _mao_e := [1.0, 1.0]             # tamanho da mão agora
 var _pe_rola: Array = [0.0, 0.0]     # tornozelo no passo (negativo = ponta para baixo)
 var _pan := 0.0                      # barriga que balança
 var _pan_v := 0.0
@@ -377,6 +380,7 @@ func _ossos() -> void:
 		var mp: Vector3 = el + eb * (b * f)
 		_osso("mao_" + n, Transform3D(mb, mp), Vector3.ONE * me)
 		_mao_x[i] = Transform3D(mb, mp)
+		_mao_e[i] = me
 		_poe_dedos(i, n, mb, mp, me)
 		var pes: Transform3D
 		if standing:
@@ -387,8 +391,7 @@ func _ossos() -> void:
 			_osso("coxa_" + n, Transform3D(lp.basis * Basis(_turn(Vector3.DOWN, knee_pivots[i].position)), lp.position), Vector3.ONE)
 			_osso("canela_" + n, Transform3D(kb, kn), Vector3.ONE)
 			# o tornozelo compensa: o pé tenta ficar paralelo ao chão
-			var plano := body.basis.orthonormalized().inverse() * Basis(Vector3.UP, lp.rotation.y)
-			pes = Transform3D(Basis(kb.get_rotation_quaternion().slerp(plano.get_rotation_quaternion(), 0.0 if sitting or emote == "mortal" else 0.75)) * Basis(Vector3.RIGHT, _pe_rola[i]), ft)
+			pes = Transform3D(_tornozelo(i, kb, kn - ft, ft) * Basis(Vector3.RIGHT, _pe_rola[i]), ft)
 		else:
 			var q: Array = _pernas[i]
 			_osso("coxa_" + n, _eixo(q[0], q[1] - q[0]), Vector3(g.x, (q[0] as Vector3).distance_to(q[1]) / PERNA, g.z))
@@ -400,6 +403,32 @@ func _ossos() -> void:
 		_osso("ponta_" + n, Transform3D(pes.basis * Basis(Vector3.RIGHT, maxf(0.0, -float(_pe_rola[i])) * 0.8), pes * (Vector3(0, -0.05, -0.07) * pesc)), pesc)
 		if not _pe_nos.is_empty():
 			(_pe_nos[i] as Node3D).transform = pes
+
+
+## Para onde o pé aponta. No chão ele fica deitado, virado para onde o quadril olha; no ar acompanha a canela, com a ponta
+## caída, como um pé de verdade. O tornozelo tem limite: nunca dobra para trás.
+func _tornozelo(i: int, kb: Basis, canela: Vector3, ft: Vector3) -> Basis:
+	if sitting:
+		return kb
+	var s := canela.normalized()
+	var ex := Vector3.RIGHT.rotated(Vector3.UP, (0.13 if i == 0 else -0.13))
+	var x := ex - s * ex.dot(s)
+	x = x.normalized() if x.length() > 0.15 else kb.x.normalized()
+	var solto := Basis(x, s, x.cross(s))
+	var cima := body.basis.orthonormalized().inverse() * Vector3.UP
+	var u := ex - cima * ex.dot(cima)
+	if mole != null or u.length() < 0.2:
+		return solto * Basis(Vector3.RIGHT, -0.35)
+	u = u.normalized()
+	var plano := Basis(u, cima, u.cross(cima))
+	var alto := (body.transform * ft).y - (body_y - 0.264)
+	var pisa := 1.0 - smoothstep(0.03, 0.11, alto)
+	pisa = maxf(pisa, 0.85 if walk_speed > 0.05 and _passo_livre() else 0.0) * smoothstep(-0.1, 0.35, s.dot(cima))
+	var no_ar := (solto * Basis(Vector3.RIGHT, -0.45)).get_rotation_quaternion()
+	var alvo := no_ar.slerp(plano.get_rotation_quaternion(), pisa)
+	var sq := solto.get_rotation_quaternion()
+	var ang := sq.angle_to(alvo)
+	return Basis(sq.slerp(alvo, 1.15 / ang) if ang > 1.15 else alvo)
 
 
 ## Cada dedo fecha para o lado da palma (+X na esquerda, -X na direita); o polegar passa por cima dela.
@@ -433,6 +462,29 @@ func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Varian
 	hold[i] = ponto - (d * 0.052 + p * _palma_g) * body.global_basis.get_scale().x
 
 
+## Mão numa arma: o indicador passa por fora, dobra e a ponta entra na frente do gatilho; os outros fecham no cabo.
+## gat = frente do gatilho (no meio da arma), frente = para onde o dedo corre, lado = meia largura da arma ali.
+func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado: float, pose: Array, aperta := 0.0) -> void:
+	var j: Dictionary = _juntas[i]
+	if not j.has("d0a") or not j.has("d1a"):   # casco: só encosta
+		agarra(i, gat - frente.normalized() * 0.05 - palma.normalized() * lado, frente, palma, pose)
+		return
+	var d := frente.normalized()
+	var p := (palma - d * palma.dot(d)).normalized()
+	var x := p * (1.0 if i == 0 else -1.0)
+	var mb := Basis(x, -d, x.cross(-d))
+	var e: float = float(_mao_e[i]) * body.global_basis.get_scale().x
+	var l1: float = (j.d0b as Vector3).distance_to(j.d0a) * e
+	var l2 := l1 * 0.92
+	var a := asin(clampf((lado - l2 + 0.004 * e) / l1, 0.0, 0.85))
+	var no := gat + d * (0.0145 * e - l1 * cos(a)) - p * (l1 * sin(a) + l2 - 0.004 * e)
+	var q: Array = pose.duplicate()
+	q[0] = a
+	q[1] = PI / 2 - a + aperta
+	_agarra[i] = {"dedos": d, "palma": p, "pose": q, "t": 3}
+	hold[i] = no - mb * ((j.d0a as Vector3) * e)
+
+
 func agarrando(i: int) -> bool:
 	return _agarra[i] != null
 
@@ -454,14 +506,14 @@ static func altura_mesa(m: Dictionary, p: Vector3) -> float:
 
 
 ## Gestos feitos com a mão virada de verdade (roda de gestos da mesa).
-const GESTOS_MAO := ["joinha", "dedo", "apontar", "degola", "pirado"]
+const GESTOS_MAO := ["joinha", "negativo", "ok", "paz", "rock", "apontar", "para", "vem", "xiu", "beijo", "dinheiro", "pirado", "degola", "dedo"]
 
 
 const MAO_CASCO := [0.0, 0.0, 0.0, 0.0, 1.45, 1.5, 0.0, 0.0, 0.0]
 
 
 func _mao_do_gesto() -> int:   # com a garrafa na direita, o gesto sai com a esquerda
-	return 0 if carry != null and cartas == null else 1
+	return 0 if (carry != null or _agarra[1] != null and not _pousada[1]) and cartas == null else 1
 
 
 func _gesto_mao() -> void:
@@ -485,6 +537,26 @@ func _gesto_mao() -> void:
 	match gesture:
 		"joinha":
 			agarra(i, x * (o + Vector3((0.02 + bicudo) * lado, 0.03 + 0.07 * entra + maxf(0.0, sin(t * 9.0)) * 0.02 * entra, -0.28)), g.y - g.z * 0.3 if casco else -g.z - fora * 0.25, -fora, MAO_CASCO if casco else MAO.joinha)
+		"negativo":   # polegar para baixo, desce duas vezes
+			agarra(i, x * (o + Vector3((0.03 + bicudo) * lado, 0.1 * entra - absf(sin(minf(t, 1.0) * TAU)) * 0.03, -0.28)), -g.y + g.z * 0.2 if casco else -g.z - fora * 0.3, fora, MAO_CASCO if casco else MAO.joinha)
+		"ok", "paz", "rock", "para":   # palma para quem está vendo
+			var bal := {"paz": sin(t * 7.0) * 0.16, "rock": sin(t * 12.0) * 0.12, "ok": sin(t * 5.0) * 0.05}.get(gesture, 0.0) as float
+			var pra_frente := (smoothstep(0.1, 0.24, t) * 0.07 if gesture == "para" else 0.0) + (absf(sin(t * 12.0)) * 0.02 if gesture == "rock" else 0.0)
+			agarra(i, x * (o + Vector3((0.055 + bicudo) * lado, 0.05 + 0.12 * entra, -0.24 - pra_frente)), g.y - g.z * 0.12 + g.x * bal, -g.z, MAO.aberta if casco or gesture == "para" else MAO[gesture])
+		"vem":   # palma para cima, os dedos chamam
+			var f := 0.5 - 0.5 * cos(t * 9.0)
+			agarra(i, x * (o + Vector3((0.0 + bicudo) * lado, 0.03 + 0.06 * entra, -0.27 + f * 0.03)), -g.z + g.y * (0.35 + f * 0.3), g.y + g.z * 0.6, [f * 1.1, f * 1.2, f * 1.15, f * 1.25, f * 1.2, f * 1.3, 0.1, 0.1, 0.2])
+		"xiu":   # dedo em pé na frente da boca
+			var bo: Vector3 = x.affine_inverse() * (mouth.global_position if mouth != null else head.global_position)
+			agarra(i, x * (bo + Vector3(0.012 * lado, -0.045, -0.05 - 0.05 * (1.0 - entra))), g.y - fora * 0.1 + g.z * 0.1, -fora + g.z * 0.25, MAO_CASCO if casco else MAO.aponta)
+		"beijo":   # encosta os dedos na boca e solta o beijo no ar
+			var bo: Vector3 = x.affine_inverse() * (mouth.global_position if mouth != null else head.global_position)
+			var sai := smoothstep(0.55, 0.95, t)
+			var perto := bo + Vector3(0.02 * lado, -0.05, -0.045)
+			agarra(i, x * perto.lerp(o + Vector3(0.03 * lado, 0.14, -0.31), sai), (g.y - fora * 0.25).lerp(-g.z + g.y * 0.35, sai), g.z.lerp(g.y, sai), [lerpf(0.45, 0.0, sai), lerpf(0.4, 0.05, sai), lerpf(0.45, 0.0, sai), lerpf(0.4, 0.05, sai), lerpf(0.45, 0.0, sai), lerpf(0.4, 0.05, sai), 0.3, 0.2, 0.1])
+		"dinheiro":   # polegar esfrega nos dedos
+			var f := sin(t * 14.0) * 0.16
+			agarra(i, x * (o + Vector3((0.02 + bicudo) * lado, 0.06 + 0.09 * entra, -0.27)), g.y - g.z * 0.55 - fora * 0.2, g.z * 0.6 - fora * 0.6 + g.y * 0.3, [0.85 + f, 0.85, 0.9 + f, 0.85, 1.35, 1.4, 0.8 - f, 0.45, 0.0])
 		"dedo":   # sobe de uma vez, treme de leve
 			var pulo := entra + sin(clampf(t / 0.35, 0.0, 1.0) * PI) * 0.35
 			agarra(i, x * (o + Vector3((0.01 + bicudo) * lado, 0.0 + 0.11 * pulo + sin(t * 13.0) * 0.006, -0.28)), g.y - g.z * 0.12, g.z, MAO_CASCO if casco else MAO.dedo)
@@ -525,6 +597,41 @@ func _cara_do_gesto(delta: float) -> void:
 				_cara_boca = 0.32
 				d = Vector2(1.05, 0.08) if t > 0.45 and t < 0.85 else Vector2(1.0, 0.92)
 				e = Vector2(1.06, 1.06)
+			"negativo":
+				_humor = "triste"
+				e = Vector2(1.0, 0.62)
+				d = e
+				_cara_boca = 0.05
+			"ok", "vem":
+				_humor = "feliz"
+				_cara_boca = 0.22
+				e = Vector2(1.04, 1.04)
+				d = Vector2(1.0, 0.8)
+			"paz", "rock":
+				_humor = "feliz"
+				_cara_boca = 0.45 + (absf(sin(t * 12.0)) * 0.25 if gesture == "rock" else 0.0)
+				e = Vector2(1.06, 0.5) if gesture == "rock" else Vector2(1.05, 1.05)
+				d = e
+			"para":
+				_humor = "bravo"
+				e = Vector2(1.08, 0.85)
+				d = e
+			"xiu":
+				_humor = "desconfiado"
+				_cara_boca = 0.04
+				e = Vector2(1.05, 0.66)
+				d = Vector2(1.05, 1.02)
+			"beijo":   # olhos fechadinhos, bico, e abre quando manda
+				_humor = "feliz"
+				var s := smoothstep(0.55, 0.9, t)
+				_cara_boca = 0.12 * (1.0 - s) + 0.3 * s
+				e = Vector2(1.04, lerpf(0.1, 1.05, s))
+				d = Vector2(1.04, lerpf(0.1, 0.12 if t < 1.3 else 1.0, s))
+			"dinheiro":
+				_humor = "desconfiado"
+				_cara_boca = 0.28
+				e = Vector2(1.05, 0.7)
+				d = Vector2(1.1, 1.12)
 			"dedo":   # olhos apertados, boca falando desaforo
 				_humor = "bravo"
 				e = Vector2(1.04, 0.58)
@@ -568,6 +675,10 @@ const GESTICULA := [
 	["pirado", ["doido", "doida", "maluco", "maluca", "louco", "louca", "pirado", "juizo", "endoid"]],
 	["degola", ["ja era", "acabou pra", "acabou para", "vou te", "despenar", "depenar", "pescoco", "seu fim", "adeus"]],
 	["joinha", ["valeu", "beleza", "joia", "parabens", "tamo junto", "bem jogado", "isso ai", "show de", "mandou bem", "boa jogada", "combinado", "obrigad"]],
+	["dinheiro", ["dinheiro", "grana", "ficha", "me deve", "paga ", "banca"]],
+	["xiu", ["silencio", "fala baixo", "segredo", "nao conta"]],
+	["para", ["para com isso", "nem vem", "calma", "opa opa", "chega"]],
+	["vem", ["vem ca", "chega mais", "pode vir", "vem pra", "bora"]],
 	["ombros", ["sei la", "fazer o que", "nao sei", "quem sabe", "tanto faz", "paciencia", "acontece"]],
 	["pensar", ["hmm", "sera que", "deixa eu ver", "deixa eu pensar", "pensando", "acho que", "calma ai"]],
 	["susto", ["socorro", "misericordia", "que isso", "eita", "vixe", "ai meu", "credo"]],
@@ -588,7 +699,7 @@ func gesticula(texto: String, secs := 1.5) -> void:
 			if _quem == null or not is_instance_valid(_quem) or randf() < 0.45:
 				return
 			gesto("apontar", clampf(secs, 1.0, 1.7), _quem.olhos_mundo() if _quem.has_method("olhos_mundo") else (_quem as Node3D).global_position)
-		elif g[0] in ["joinha", "degola", "pirado", "pensar", "ombros"] or hold[0] == null or _pousada[0]:   # estes usam uma mão só ou as duas livres
+		elif g[0] in GESTOS_MAO or g[0] in ["pensar", "ombros"] or hold[0] == null or _pousada[0]:   # estes usam uma mão só ou as duas livres
 			if g[0] in ["ombros"] and hold[0] != null and not _pousada[0]:
 				return
 			gesto(g[0], clampf(secs, 1.1, 1.8))
@@ -1667,11 +1778,87 @@ func _glasses(ex: float, ey: float, er: float) -> void:
 
 # ---------------------------------------------------------------- vida (respirar, piscar, boca)
 
+## Correndo em pânico: braços para o alto, boca aberta e, se for o caso, fogo na bunda com fumaça atrás.
+var _panico := 0.0
+
+
+func panico(secs: float, com_fogo := false) -> void:
+	_panico = secs
+	if emote != "":
+		stop_emote()
+	humor("susto", secs)
+	_pop_eyes(minf(secs, 1.6))
+	if not com_fogo:
+		return
+	var tras := Node3D.new()
+	body.add_child(tras)
+	tras.position = Vector3(0, 0.22, 0.17)
+	for k in 3:   # labaredas iguais às da fogueira
+		var q := QuadMesh.new()
+		var alto: float = [0.42, 0.3, 0.27][k]
+		q.size = Vector2(alto * 0.68, alto)
+		q.center_offset = Vector3(0, alto / 2, 0)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/chama.gdshader")
+		m.set_shader_parameter("semente", k * 0.37)
+		m.set_shader_parameter("ritmo", 1.3 + k * 0.1)
+		var f := MeshInstance3D.new()
+		f.mesh = q
+		f.material_override = m
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		f.position = Vector3([0.0, -0.09, 0.1][k], -0.05, [0.03, 0.0, 0.01][k])
+		tras.add_child(f)
+		Net.after(f, secs, f.queue_free)
+	var p := CPUParticles3D.new()   # fumacinha
+	p.amount = 12
+	p.lifetime = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.05
+	p.direction = Vector3(0, 1, 0.5)
+	p.spread = 14.0
+	p.gravity = Vector3(0, 0.5, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.7
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.35))
+	c.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = c
+	var g := Gradient.new()
+	g.set_color(0, Color(0.07, 0.06, 0.06, 0.55))
+	g.set_color(1, Color(0.12, 0.12, 0.12, 0.0))
+	p.color_ramp = g
+	var bola := _sphere_mesh(0.06)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.vertex_color_use_as_albedo = true
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bola.material = mt
+	p.mesh = bola
+	p.position.y = 0.25
+	tras.add_child(p)
+	Net.after(p, secs + 0.8, func(): p.emitting = false)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1, 0.5, 0.15)
+	l.light_energy = 0.35
+	l.omni_range = 1.6
+	l.position = Vector3(0, 0.1, 0.35)
+	tras.add_child(l)
+	Net.after(l, secs, l.queue_free)
+	Net.after(tras, secs + 2.2, tras.queue_free)
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if _panico > 0.0:
+		_panico -= delta
+		for i in 2:
+			if mole != null or carry != null and i == 1 or cartas != null:
+				continue
+			var lado := -1.0 if i == 0 else 1.0
+			hold[i] = to_global(Vector3(lado * (0.33 + 0.07 * sin(_t * 17.0 + i * 2.0)), 0.97 + 0.07 * cos(_t * 21.0 + i), -0.12)) if _panico > 0.0 else null
 	if cartas != null and not _busy and mole == null:   # dedos atrás das cartas, polegar na frente
 		var f: Transform3D = cartas
-		agarra(0, f.origin + f.basis.y * 0.012 - f.basis.z * 0.004, f.basis.y + f.basis.x * 0.55, f.basis.z, "cartas")
+		agarra(0, f.origin - f.basis.y * 0.026 - f.basis.x * 0.006 - f.basis.z * 0.011, f.basis.y + f.basis.x * 0.5, f.basis.z, "cartas")   # a mão pega só o pé do leque: o polegar não tapa os números
 		_tinha_cartas = true
 	elif _tinha_cartas:
 		_tinha_cartas = false
@@ -1955,6 +2142,39 @@ func _poe_mole() -> void:
 			knee_pivots[i].quaternion = _turn(Vector3.DOWN, q2.inverse() * (dir.call(Mole.JOE_E + i, Mole.PE_E + i) as Vector3))
 
 
+var para_ao_andar := false   # os bichos param o emote para andar; gente dança andando
+var _pernas_dt := 0.0
+
+
+## Dá para dar passos agora? Nas acrobacias e no chão as pernas são do emote.
+func _passo_livre() -> bool:
+	return emote == "" or not emote in ["bravo", "desmaiar", "mortal", "flexao", "estrela", "cambalhota", "moinho", "chute", "aviao", "nadar", "breque", "chao", "dormir", "mergulho"] and body.transform.basis.y.y > 0.8
+
+
+## Um pé no passo: pisa de calcanhar, fica no chão, rola na ponta e volta por cima.
+func _pisa(i: int, amp: float, k: float) -> void:
+	var side := -1.0 if i == 0 else 1.0
+	var leg := leg_pivots[i]
+	var u := fposmod(_walk_phase / TAU + (0.27 if i == 0 else 0.77), 1.0)
+	var larga := lerpf(0.04, 0.165, amp)
+	var pz: float
+	var py := 0.0
+	var rola := 0.0
+	if u < 0.55:   # no chão, indo para trás
+		var w := u / 0.55
+		pz = lerpf(-larga, larga, w)
+		rola = lerpf(0.4, 0.0, clampf(w * 5.0, 0.0, 1.0)) - smoothstep(0.62, 1.0, w) * 0.75
+		py = smoothstep(0.62, 1.0, w) * 0.03
+	else:   # no ar, voltando para a frente
+		var w := (u - 0.55) / 0.45
+		pz = lerpf(larga, -larga, w * w * (3.0 - 2.0 * w))
+		py = 0.03 * (1.0 - w) + sin(PI * w) * lerpf(0.035, 0.085, amp)
+		rola = lerpf(-0.75, 0.4, smoothstep(0.0, 0.9, w))
+	var pisa: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - 0.262 + py, pz)
+	_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), pisa, Vector3(0.12 * side, 0, -1), k)
+	_pe_rola[i] = rola * lerpf(0.6, 1.0, amp)
+
+
 ## Em pé: anda balançando braços e pernas, ginga o corpo; parado respira e olha em volta;
 ## braços levantados pelo jogador (Q/E) e emotes por cima.
 func _animate_standing(delta: float) -> void:
@@ -1962,15 +2182,21 @@ func _animate_standing(delta: float) -> void:
 		return
 	arm_kick = move_toward(arm_kick, 0.0, delta * 3.0)
 	var moving := walk_speed > 0.1
-	if _coreo():
-		if moving or sitting:
-			stop_emote()
-		else:
-			_emote_t += delta
-			_dance(delta)
-			return
+	if moving and para_ao_andar and emote != "":
+		stop_emote()
 	_walk_phase += delta * (5.0 + walk_speed * 2.6) if moving else 0.0
 	var amp := clampf(walk_speed / 3.0, 0.0, 1.0)
+	if _coreo():
+		if sitting:
+			stop_emote()
+		else:   # dançando e andando: o corpo dança, as pernas dão os passos
+			_emote_t += delta
+			_dance(delta)
+			_pernas_dt = move_toward(_pernas_dt, 1.0 if moving and _passo_livre() else 0.0, delta * 6.0)
+			if _pernas_dt > 0.0 and esq != null and not _busy:
+				for i in 2:
+					_pisa(i, amp, _pernas_dt)
+			return
 	var sw := sin(_walk_phase)
 	var k := clampf(delta * 12.0, 0.0, 1.0)
 	var passo: Array = Poses.ANDAR.get(str(look.get("id", "")), [1.0, 1.0, 1.0, 0.05]) if esq != null else [1.0, 1.0, 1.0, 0.0]
@@ -1997,25 +2223,8 @@ func _animate_standing(delta: float) -> void:
 		var side := -1.0 if i == 0 else 1.0
 		var leg := leg_pivots[i]
 		_pe_rola[i] = lerpf(_pe_rola[i], 0.0, k)
-		if esq != null and moving and not sitting and emote == "":   # passo: o pé pisa de calcanhar, fica no chão, rola na ponta e volta por cima
-			var u := fposmod(_walk_phase / TAU + (0.27 if i == 0 else 0.77), 1.0)
-			var larga := lerpf(0.04, 0.165, amp)
-			var pz: float
-			var py := 0.0
-			var rola := 0.0
-			if u < 0.55:   # no chão, indo para trás
-				var w := u / 0.55
-				pz = lerpf(-larga, larga, w)
-				rola = lerpf(0.4, 0.0, clampf(w * 5.0, 0.0, 1.0)) - smoothstep(0.62, 1.0, w) * 0.75
-				py = smoothstep(0.62, 1.0, w) * 0.03
-			else:   # no ar, voltando para a frente
-				var w := (u - 0.55) / 0.45
-				pz = lerpf(larga, -larga, w * w * (3.0 - 2.0 * w))
-				py = 0.03 * (1.0 - w) + sin(PI * w) * lerpf(0.035, 0.085, amp)
-				rola = lerpf(-0.75, 0.4, smoothstep(0.0, 0.9, w))
-			var pisa: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - 0.262 + py, pz)
-			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), pisa, Vector3(0.12 * side, 0, -1), clampf(delta * 22.0, 0.0, 1.0))
-			_pe_rola[i] = rola * lerpf(0.6, 1.0, amp)
+		if esq != null and moving and not sitting and _passo_livre():   # passo: o pé pisa de calcanhar, fica no chão, rola na ponta e volta por cima
+			_pisa(i, amp, clampf(delta * 22.0, 0.0, 1.0))
 		if not pose.is_empty():   # parado: pé plantado, joelho dobra sozinho quando o quadril mexe
 			var alvo: Vector3 = body.transform.affine_inverse() * (Vector3(leg.position.x * 1.06, body_y - 0.262, 0) + (pose.feet[i] as Vector3))
 			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), alvo, Vector3(0.2 * side, 0, -1), k)
@@ -2026,9 +2235,9 @@ func _animate_standing(delta: float) -> void:
 				_reach(arm_pivots[i], elbow_pivots[i], _arms[i].elbow, _arms[i].hand, chest.transform * (Vector3((h.x + _largo(h)) * side, h.y, h.z * _fundo(h)) - Vector3(0, PEITO_Y, 0)),
 					Vector3(po.x * side, po.y, po.z), clampf(delta * 9.0, 0.0, 1.0))
 				continue
-		if pose.is_empty() and not (esq != null and moving and not sitting and emote == ""):
+		if pose.is_empty() and not (esq != null and moving and not sitting and _passo_livre()):
 			leg.rotation.y = lerpf(leg.rotation.y, 0.0, k)
-		if not pose.is_empty() or (esq != null and moving and not sitting and emote == ""):
+		if not pose.is_empty() or (esq != null and moving and not sitting and _passo_livre()):
 			pass
 		elif sitting:   # sentado: coxa na horizontal, canela para baixo, pés balançando de leve
 			leg.rotation.x = lerpf(leg.rotation.x, PI / 2, k)
@@ -2249,6 +2458,12 @@ func palm(i: int) -> Vector3:
 
 func play_emote(name: String) -> void:
 	stop_emote()
+	if name == "ragdoll":   # corpo mole: cai largado, fica um pouco no chão e levanta
+		if standing and mole == null:
+			var g := global_basis.orthonormalized()
+			amolece(g * Vector3(randf_range(-0.8, 0.8), 1.4, randf_range(0.6, 1.5)), chao_mole if is_finite(chao_mole) else global_position.y)
+			Net.after(self, 2.1, levanta)
+		return
 	emote = name
 	_emote_t = 0.0
 	if Dancas.BPM.has(name):   # entra na batida: quem dança junto fica no mesmo tempo
@@ -2805,6 +3020,7 @@ func _victory() -> void:
 
 ## Emote na mesa de jogo: sobe na própria cadeira (dublê em pé), faz o emote e senta de novo. As cartas esperam na mesa.
 var duble: Node3D
+var chao_mole := INF    # chão de quem está em cima da cadeira (emote ragdoll)
 var _largou := 0.0      # 0 = cartas na mão, 1 = cartas deitadas na mesa
 
 
@@ -2826,13 +3042,14 @@ func emote_na_mesa(nome: String) -> void:
 	var casa := position + basis * Vector3(0, 0.2, 0)
 	var topo := position + basis * Vector3(0, ASSENTO_Y, 0.02)
 	d.position = casa
+	d.chao_mole = global_position.y
 	body.visible = false
 	var tw := d.create_tween()
 	_estica(tw, d, 0.76, 0.09)
 	tw.tween_method(func(f: float): d.position = casa.lerp(topo, f) + Vector3(0, sin(f * PI) * 0.22, 0), 0.0, 1.0, 0.26)
 	tw.parallel().tween_property(d, "scale", scale, 0.2)
 	tw.tween_callback(d.play_emote.bind(nome))
-	tw.tween_interval(4.2 if nome in DANCES or Mov.repete(nome) else (maxf(Mov.duracao(nome), 1.6) if Mov.tem(nome) else 2.3))
+	tw.tween_interval(3.2 if nome == "ragdoll" else 4.2 if nome in DANCES or Mov.repete(nome) else (maxf(Mov.duracao(nome), 1.6) if Mov.tem(nome) else 2.3))
 	tw.tween_callback(d.stop_emote)
 	_estica(tw, d, 0.8, 0.12)
 	tw.tween_method(func(f: float): d.position = topo.lerp(casa, f) + Vector3(0, sin(f * PI) * 0.1, 0), 0.0, 1.0, 0.2)

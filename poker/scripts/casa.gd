@@ -53,6 +53,7 @@ var _portas: Array = []
 var _vistas := ""             # salas à mostra agora
 var salas_jogos: Node3D
 var _fogos: Array = []
+var fogueira := Vector3.INF      # onde fica o fogo que queima quem pisa
 var _onde := ""
 var _espelho: SubViewport
 var _esp_cam: Camera3D
@@ -679,7 +680,7 @@ func _banheiro() -> void:
 	_espelho = SubViewport.new()
 	_espelho.size = Vector2i(768, 294)
 	_espelho.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_espelho.msaa_3d = Viewport.MSAA_2X
+	_espelho.msaa_3d = lobby.get_viewport().msaa_3d   # igual à tela: outra suavização obriga a placa a compilar tudo de novo (travava ao entrar)
 	add_child(_espelho)
 	_esp_cam = Camera3D.new()
 	_espelho.add_child(_esp_cam)

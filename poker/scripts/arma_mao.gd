@@ -5,6 +5,7 @@ extends Node3D
 
 const Sfx := preload("res://scripts/sfx.gd")
 const RECARGA := 1.55
+const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]   # os dedos no cabo (o indicador é calculado)
 
 var t: Node3D                     # o boneco que segura
 var tipo := "pistola"
@@ -128,12 +129,12 @@ func passo(delta: float) -> void:
 	if olhos and cam != null:
 		_anda += delta * (4.0 + veloc * 2.4)
 		var w := clampf(veloc / 5.0, 0.0, 1.0)
-		var p := Vector3(0.115, -0.185, -0.3) if dois else Vector3(0.15, -0.15, -0.44)
+		var p := Vector3(0.13, -0.22, -0.34) if dois else Vector3(0.17, -0.19, -0.5)
 		p += Vector3(cos(_anda * 0.5) * 0.012, -absf(sin(_anda * 0.5)) * 0.016, 0) * w
 		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.003 - (1.0 - sobe) * 0.3, _coice * (0.12 if dois else 0.09))
 		p += Vector3(-0.03, 0.045, -0.02) * aberta
 		var r := Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35)
-		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (0.8 if dois else 0.85)), p)
+		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (1.0 if dois else 1.12)), p)
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := (-b.z).lerp(mira, clampf(mira.length(), 0.0, 1.0)).normalized() if mira.length() > 0.05 else -b.z
@@ -156,13 +157,14 @@ func passo(delta: float) -> void:
 
 func _maos(x: Transform3D) -> void:
 	var b := x.basis.orthonormalized()
+	var e := x.basis.get_scale().x
 	if tipo != "escopeta":
-		t.agarra(1, x * Vector3(0.013, -0.052, 0.126), b * Vector3(-0.3, -0.3, -1), b * Vector3(-1, 0, 0.1), "arma")
+		t.agarra_gatilho(1, x * Vector3(0, -0.047, 0.029), b * Vector3(0, -0.8, -1), b * Vector3(-1, 0, 0), 0.031 * e, CABO, _coice * 0.25)
 		return
-	t.agarra(1, x * Vector3(0.024, -0.024, 0.112), b * Vector3(0, -0.42, -1), b * Vector3(-1, 0, 0), "arma")
+	t.agarra_gatilho(1, x * Vector3(0, -0.042, 0.041), b * Vector3(0, -0.65, -1), b * Vector3(-1, 0, 0), 0.047 * e, CABO, _coice * 0.25)
 	var c := x * modelo.transform * _canos.transform   # a mão da telha acompanha os canos abrindo
 	var cb := c.basis.orthonormalized()
-	t.agarra(0, c * Vector3(-0.006, -0.03, -0.115), cb * Vector3(0.75, 0.05, -0.7), cb * Vector3(0, 1, 0), "tubo")
+	t.agarra(0, c * Vector3(-0.004, -0.003, -0.075), cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0), "telha")
 
 
 # ---------------------------------------------------------------- escopeta: abre, cospe, recarrega, fecha

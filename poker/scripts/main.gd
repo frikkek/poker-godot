@@ -4,6 +4,7 @@
 ## Visual retrô: o 3D é desenhado em baixa resolução (pixels grandes) e com poucas cores.
 ## Controles: botões embaixo | botão direito + mouse = virar a cabeça | Esc = opções.
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -698,7 +699,7 @@ func _rostos() -> Array:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var my_turn: bool = not state.is_empty() and state.to_act == my_seat and not state.hand_over
-		match event.keycode:
+		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE:
 				options.visible = not options.visible
 			KEY_V:
@@ -807,10 +808,10 @@ var _mexe := {}   # lugar na tela → mexe_cartas.gd
 func _mexe_de(v: int) -> MexeCartas:
 	if not _mexe.has(v) or _mexe[v].t != toons[v]:
 		var m := MexeCartas.new(toons[v])
-		m.raio = 0.055
+		m.raio = 0.085
 		m.meio = 0.055
 		m.alto = 0.125
-		m.largo = 0.3
+		m.largo = 0.4
 		m.grosso = 0.0045
 		_mexe[v] = m
 	return _mexe[v]
@@ -818,8 +819,8 @@ func _mexe_de(v: int) -> MexeCartas:
 
 ## Carta j na mão, em descanso (deitada no próprio espaço: por isso o quarto de volta).
 func _carta_parada(j: int) -> Transform3D:
-	var b := Basis(Vector3.BACK, (0.5 - j) * 0.3)
-	return Transform3D(b * Basis(Vector3.RIGHT, PI / 2), b.y * 0.055 + Vector3(0, 0, j * 0.0045))
+	var b := Basis(Vector3.BACK, (0.5 - j) * 0.4)
+	return Transform3D(b * Basis(Vector3.RIGHT, PI / 2), b.y * 0.085 + Vector3(0, -0.03, j * 0.0045))
 
 
 ## Depois que as cartas pousam na mão, os dedos passam a mexer nelas.
@@ -1385,6 +1386,7 @@ func _build_stickman(v: int, s: Node3D) -> void:
 		seat_nodes[v].add_child(tag)
 		name_tags[v] = tag
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 
 
 ## Troca o boneco da posição visual "v" (bicho do clube ou humano). Devolve true se trocou.

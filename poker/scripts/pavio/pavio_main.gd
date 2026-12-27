@@ -1,6 +1,7 @@
 ## Mesa do Pavio Curto (até 4): um bacamarte de fuligem no meio, cartuchos cheios e secos embaralhados e truques na frente de cada um.
 ## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda pavio_game.gd; ninguém mais recebe a ordem dos cartuchos.
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -125,6 +126,7 @@ func _ready() -> void:
 		tag.position = Vector3(0, 1.5, 0)
 		n.add_child(tag)
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		tags.append(tag)
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
@@ -1043,7 +1045,7 @@ func _anda_arma(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE:
 				if _pendente != "":
 					_pendente = ""

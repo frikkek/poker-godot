@@ -16,13 +16,13 @@ import blender_modelos as bm
 
 W, H = 2.24, 1.12
 R = 0.028
-JAW_C, JAW_S = 0.085, 0.068
+JAW_C, JAW_S = 0.07, 0.052
+FUNDO_C, FUNDO_S = 0.03, 0.045
 NOSE = 0.036                 # altura do bico da tabela
 RAIL = 0.055                 # profundidade da tabela (pano)
 FRAME = 0.135                # madeira em volta
 TOP = 0.046                  # altura da madeira acima do pano
-POCKETS = [(sx * W / 2, sy * H / 2) for sx in (-1, 1) for sy in (-1, 1)] + [(0, sy * (H / 2 + 0.04)) for sy in (-1, 1)]
-HOLES = [(x * 1.0 + math.copysign(0.014, x), y + math.copysign(0.014, y), 0.066) for x, y in POCKETS[:4]] + [(0, y + math.copysign(0.012, y), 0.058) for _, y in POCKETS[4:]]
+HOLES = [(sx * (W / 2 + FUNDO_C), sy * (H / 2 + FUNDO_C), 0.06) for sx in (-1, 1) for sy in (-1, 1)] + [(0, sy * (H / 2 + FUNDO_S), 0.0535) for sy in (-1, 1)]
 
 
 def mesh(name, verts, faces, m, bevel=0.0, segs=2, smooth=False):
@@ -70,6 +70,22 @@ def cushion(a0, a1, b0, b1, side, axis, m):
     return mesh("tabela", vs, fs, m, 0.0025, 3, smooth=True)
 
 
+def faixa(x, y, out, span, r0, r1, z0, z1, m, n=48):
+    """Pedaço de anel com grossura, de r0 a r1 e de z0 a z1."""
+    vs, fs = [], []
+    for k in range(n + 1):
+        t = out + span * (2 * k / n - 1)
+        for rr, z in ((r0, z0), (r0, z1), (r1, z1), (r1, z0)):
+            vs.append((x + math.cos(t) * rr, y + math.sin(t) * rr, z))
+    for k in range(n):
+        for q in range(4):
+            fs.append((k * 4 + q, k * 4 + (q + 1) % 4, k * 4 + 4 + (q + 1) % 4, k * 4 + 4 + q))
+    fs += [(0, 1, 2, 3), tuple(n * 4 + q for q in (3, 2, 1, 0))]
+    o = mesh("faixa", vs, fs, m, 0.0018, 2, smooth=True)
+    o.data.set_sharp_from_angle(angle=math.radians(40))
+    return o
+
+
 def main():
     bm.clear()
     felt = bm.mat("feltro", (0.05, 0.36, 0.16), 0.95)
@@ -85,14 +101,14 @@ def main():
     drill(slab, HOLES)
 
     # tabelas: compridas (2 de cada lado) e curtas
-    g = 0.035
+    g, gm = 0.0506, 0.006
     for s in (-1, 1):
         for d in (-1, 1):
             a, b = sorted([d * JAW_S, d * (W / 2 - JAW_C)])
             if d > 0:
-                cushion(a, b, a - 0.012, b + g, s, "x", cloth)
+                cushion(a, b, a - gm, b + g, s, "x", cloth)
             else:
-                cushion(a, b, a - g, b + 0.012, s, "x", cloth)
+                cushion(a, b, a - g, b + gm, s, "x", cloth)
         cushion(-(H / 2 - JAW_C), H / 2 - JAW_C, -(H / 2 - JAW_C + g), H / 2 - JAW_C + g, s, "y", cloth)
 
     # moldura de madeira com o vão das caçapas recortado
@@ -107,22 +123,28 @@ def main():
     bpy.context.view_layer.objects.active = frame
     bpy.ops.object.modifier_apply(modifier=md.name)
     bpy.data.objects.remove(c, do_unlink=True)
-    drill(frame, [(x, y, r + 0.011) for x, y, r in HOLES])
     md = frame.modifiers.new("bevel", "BEVEL")
     md.width = 0.012
     md.segments = 4
     md.limit_method = "ANGLE"
     md.angle_limit = math.radians(50)
+    bpy.ops.object.modifier_apply(modifier=md.name)
+    drill(frame, [(x, y, r + 0.011) for x, y, r in HOLES])
+    frame.data.shade_smooth()
+    frame.data.set_sharp_from_angle(angle=math.radians(35))
+    md = frame.modifiers.new("n", "WEIGHTED_NORMAL")
+    md.keep_sharp, md.weight = True, 100
 
     # caçapas: copo preto, boquilha de couro só do lado de fora, latão por cima e redinha
     for i, (x, y, r) in enumerate(HOLES):
-        bm.lathe([(r + 0.012, TOP - 0.01), (r + 0.002, TOP - 0.014), (r + 0.001, -0.03), (r - 0.004, -0.09), (r * 0.7, -0.125), (0.0, -0.13)], (x, y, 0), black, steps=40)
+        bm.lathe([(r + 0.0005, -0.0006), (r - 0.0015, -0.003), (r - 0.002, -0.03), (r - 0.004, -0.12), (r * 0.7, -0.17), (0.0, -0.175)], (x, y, 0), black, steps=40)
         out = math.atan2(math.copysign(1, y), math.copysign(1, x) if abs(x) > 0.1 else 0)
-        span = math.radians(118 if i < 4 else 78)
-        arc = [(x + math.cos(out + t) * (r + 0.006), y + math.sin(out + t) * (r + 0.006), TOP + 0.001) for t in [span * (k / 20 - 1) for k in range(41)]]
-        bm.tube(arc, 0.0105, bm.LEATHER)
-        arc2 = [(x + math.cos(out + t) * (r + 0.0225), y + math.sin(out + t) * (r + 0.0225), TOP + 0.0005) for t in [span * 0.93 * (k / 20 - 1) for k in range(41)]]
-        bm.tube(arc2, 0.0055, bm.BRASS)
+        span = math.radians(104 if i < 4 else 74)
+        fundo = [[(x + math.cos(out + t) * (r + 0.0095), y + math.sin(out + t) * (r + 0.0095), z) for t in [span * 1.04 * (k / 30 - 1) for k in range(61)]] for z in (-0.004, TOP)]
+        mesh("fundo", fundo[0] + fundo[1], [(k, k + 1, k + 62, k + 61) for k in range(60)], black)
+        # cantoneira: couro na beirada e uma chapa de latão lisa por cima da madeira
+        faixa(x, y, out, span, r + 0.0085, r + 0.019, TOP - 0.02, TOP + 0.0035, bm.LEATHER)
+        faixa(x, y, out, span, r + 0.0195, r + 0.031, TOP - 0.02, TOP + 0.0022, bm.BRASS)
         for k in range(12):   # redinha embaixo da mesa
             for tw in (-1, 1):
                 pts = []

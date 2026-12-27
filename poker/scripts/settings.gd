@@ -60,6 +60,7 @@ var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos 
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos textos (idioma.gd)
+var mostra_nomes := true  # nome em cima da cabeça de cada um (tecla N)
 var talk_level := 1        # quanto os bichos do clube falam
 var bot_voice := 1         # 0 resmungo; 1 falada (TTS); 2 bichês (sílabas sintetizadas); 3 falada esquisita
 var palavroes := true      # bichos falam palavrão quando perdem, levam tiro...
@@ -251,6 +252,9 @@ static func _desenha_padrao() -> Image:
 
 
 func _ready() -> void:
+	get_tree().node_added.connect(func(n: Node):
+		if n is Label3D and n.is_in_group("nomes"):
+			n.layers = int(mostra_nomes))
 	fotos = preload("res://scripts/fotos.gd").new()
 	add_child(fotos)
 	for bus in ["Music", "SFX", "Voice"]:
@@ -321,6 +325,8 @@ func load_settings() -> void:
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
 	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	mostra_nomes = bool(cfg.get_value("game", "mostra_nomes", mostra_nomes))
+	preload("res://scripts/teclas.gd").le(cfg)
 	idioma = "en" if str(cfg.get_value("game", "idioma", idioma)) == "en" else "pt"
 	bot_voice = cfg.get_value("game", "bot_voice3", bot_voice)
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
@@ -377,7 +383,9 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
 	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("game", "mostra_nomes", mostra_nomes)
 	cfg.set_value("game", "idioma", idioma)
+	preload("res://scripts/teclas.gd").grava(cfg)
 	cfg.set_value("game", "bot_voice3", bot_voice)
 	cfg.set_value("game", "palavroes", palavroes)
 	cfg.set_value("player", "character", character)
@@ -696,6 +704,23 @@ func apply_devices() -> void:
 		AudioServer.input_device = idv
 
 ## F11 (ou Alt+Enter) em qualquer tela: alterna janela ↔ tela cheia.
+## Nome em cima da cabeça: liga e desliga na hora, no salão e nas mesas (camada 0 = nenhuma câmera desenha).
+func nomes(on: bool) -> void:
+	mostra_nomes = on
+	for l in get_tree().get_nodes_in_group("nomes"):
+		l.layers = int(on)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo or get_tree().get_first_node_in_group("nomes") == null:
+		return
+	var cena := get_tree().current_scene
+	if preload("res://scripts/teclas.gd").de(event, "salao" if cena != null and cena.scene_file_path.ends_with("lobby.tscn") else "mesa") == KEY_N:
+		nomes(not mostra_nomes)
+		save_settings()
+		Net.toast("Nomes ligados" if mostra_nomes else "Nomes escondidos", 1.4)
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed):

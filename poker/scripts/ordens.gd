@@ -1,5 +1,6 @@
 ## Falar com um bicho sem microfone: tecla F olhando para ele abre os pedidos (os mesmos que ele entende por voz).
 extends PanelContainer
+const Teclas := preload("res://scripts/teclas.gd")
 
 const UITema := preload("res://scripts/ui/ui_theme.gd")
 const LISTA := [["Me segue", "segue", "sneaker"], ["Fica parado", "fica", "hand"], ["Vem cá", "vem", "user-circle"], ["Senta aí", "senta", "house"], ["Dança", "danca", "music-notes"],
@@ -69,7 +70,7 @@ func tecla(e: InputEvent) -> bool:
 	if not visible:
 		return false
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode in [KEY_ESCAPE, KEY_F]:
+		if Teclas.de(e) in [KEY_ESCAPE, KEY_F]:
 			fecha()
 		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + LISTA.size():
 			escolhe(e.keycode - KEY_1)

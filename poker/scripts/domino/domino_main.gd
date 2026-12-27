@@ -3,6 +3,7 @@
 ## O host controla o jogo (domino_game.gd) e manda para cada um só as próprias peças.
 ## Você vê de trás da sua cabeça; as suas peças ficam na bandeja de baixo (clique para jogar).
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -124,6 +125,7 @@ func _ready() -> void:
 		s.add_child(tag)
 		tags[v] = tag
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
 		s.add_child(vo)
@@ -878,7 +880,7 @@ func _toggle_view() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		options.visible = not options.visible
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_V:
+	elif event is InputEventKey and event.pressed and not event.echo and Teclas.de(event, "mesa") == KEY_V:
 		_toggle_view()
 	elif third_person and orbit.handle(event):
 		pass

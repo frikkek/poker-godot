@@ -51,6 +51,15 @@ func _placa(pai: Node3D, texto: String, em: Vector3, giro: float, c: Color, tam 
 	return l
 
 
+## Placa de madeira na parede (a frente olha para o giro).
+func _tabua(pai: Node3D, texto: String, em: Vector3, giro: float, letra := 0.1) -> Node3D:
+	var p: Node3D = preload("res://scripts/plaquinha.gd").nova(texto, letra)
+	p.position = em + Basis(Vector3.UP, giro).z * 0.012
+	p.rotation.y = giro
+	pai.add_child(p)
+	return p
+
+
 func _corredor() -> void:
 	var pai: Node3D = casa.salas["jogos"]
 	for j in JOGOS:
@@ -65,11 +74,11 @@ func _corredor() -> void:
 		casa._quadro("jogos", k % 4, Vector3(x, 1.55, -11.07), 0.0, 0.85)
 		if k % 2 == 0:
 			casa._peca(pai, "vaso_planta", Vector3(x, 0, -9.25), 0.0, 0.95)
-	_placa(pai, "QUINTAL", Vector3(-17.83, 2.3, -10.0), PI / 2, Color(0.6, 0.95, 0.5))
+	_tabua(pai, "QUINTAL", Vector3(-17.83, 2.3, -10.0), PI / 2)
 	for x in [-7.5, 7.5]:
-		_placa(pai, "SALÃO", Vector3(x, 2.3, -9.03), PI, Color(1, 0.82, 0.4))
+		_tabua(pai, "SALÃO", Vector3(x, 2.3, -9.03), PI)
 		if casa.lobby.has_node("Cenario"):
-			var l := _placa(casa.lobby, "SALAS DE JOGOS", Vector3(x, 2.42, -8.3), 0.0, Color(1, 0.82, 0.4), 110)
+			var l := _tabua(casa.lobby, "SALAS DE JOGOS", Vector3(x, 2.36, -8.3), 0.0, 0.11)
 			l.reparent(casa.lobby.get_node("Cenario"))
 
 
@@ -89,7 +98,7 @@ func _sala(j: String) -> void:
 	casa._quadro(j, k % 4, Vector3(m.x, 1.7, -17.56), 0.0, 1.1)
 	casa._quadro(j, (k + 1) % 4, Vector3(m.x - 2.86, 1.6, -14.6), PI / 2, 0.8)
 	casa._quadro(j, (k + 2) % 4, Vector3(m.x + 2.86, 1.6, -14.6), -PI / 2, 0.8)
-	_placa(pai, "SAÍDA", Vector3(m.x, 2.25, -11.345), PI, Color(0.5, 1, 0.55), 40)
+	_tabua(pai, "SAÍDA", Vector3(m.x, 2.25, -11.345), PI, 0.07)
 	casa.programa(j, m + Vector3(0, 0, 2.3), m, "olhar")
 
 
@@ -124,7 +133,7 @@ func _quintal() -> void:
 	casa.caixa(pai, Vector3(0.9, 0.12, r.size.y), Vector3(xp - 0.3, 3.24, c.y), Mat.wood(Color(0.3, 0.16, 0.09)))
 	for z in [-16.5, -4.0]:
 		casa._janela(s, Vector3(xp - 0.1, 1.6, z), -PI / 2)
-	_placa(pai, "POR-CARIA", Vector3(xp - 0.14, 2.6, -10.0), -PI / 2, Color(1, 0.75, 0.3), 80)
+	_tabua(pai, "POR-CARIA", Vector3(xp - 0.14, 2.6, -10.0), -PI / 2, 0.16)
 	casa._luzinha(pai, Vector3(xp - 0.8, 2.6, -10.0), Color(1, 0.8, 0.5), 1.4, 5.0)
 	# cerca em volta e parede invisível alta
 	for k in 10:
@@ -147,6 +156,7 @@ func _quintal() -> void:
 	casa.caixa(pai, Vector3(1.5, 0.026, 5.0), Vector3(-23.8, 0.0, -13.2), ped)
 	# fogueira com troncos em volta
 	casa.movel(s, "casa_fogueira", fog)
+	casa.fogueira = fog
 	casa._fogo(s, fog + Vector3(0, 0.06, 0), 0.34, 2.2)
 	casa._fogos[-1][1].omni_range = 6.5
 	for k in 4:

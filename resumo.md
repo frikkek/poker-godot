@@ -318,3 +318,18 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
   - Continuam em português: as vozes gravadas, o que os bichos entendem no microfone, os cartazes e o desenho do pano da roleta.
   - Texto novo no jogo = linha nova em `idioma_en.gd`; `tests/idioma_teste.tscn -- <cena>` lista o que faltou.
 - **Rede:** `PROTOCOL = 7`: todos precisam da 0.19.0 para jogar juntos.
+
+## v0.20.0 (27/12) — primeira parte da lista grande
+- **Celular:** câmera embutida (`cel_camera.gd`), com zoom, selfie e galeria. Na selfie dá para fazer gestos e emotes. A rodinha passa por todos os itens.
+- **Emotes:** ícones próprios (`tools/gerar_icones_emotes.py`), "Boneco mole" (ragdoll), pés refeitos (`toon._tornozelo`) e **emotes andando** (`toon._pisa`: o corpo dança e as pernas dão os passos).
+- **Gestos com a mão:** 14, com aba "Mãos" na roda do salão (B) e na roda das mesas (Q).
+- **Instrumentos:** rodinha (`roda_instr.gd`, tecla 5), violão, bateria de mesa de 7 pads com 4 timbres (`tools/gerar_bateria.py`), keytar de lead. Tocando, os números e letras não trocam de item.
+- **Pegada:** pistola, espingarda e taco segurados direito, dedo no gatilho; as cartas são seguradas pelo pé do leque.
+- **Blackjack:** o Dealer maçã aparece no salão. Mão com Ás mostra os dois valores ("6 ou 16") e avisa quando o Ás passa a valer 1. Conta conferida com 20 mil mãos.
+- **Sinuca:** caçapas fechadas, sem o círculo no meio.
+- **Bichos:** eventos do nada (`bicho_eventos.gd`): emote, dança em grupo, surto gritando, pega-ladrão, desmaio, risada e bunda na fogueira (você também queima). Falas mais naturais.
+- **Salão:** textos flutuantes viraram plaquinhas (`plaquinha.gd`). Tecla **N** mostra ou esconde os nomes.
+- **Outros:** teclas trocáveis (`teclas.gd`), 1ª pessoa que vê a barriga, banheiro sem travada. PROTOCOL 8.
+
+### Falta da lista (0.21.0)
+1. Área subterrânea. 2. Pavio Curto sombrio e analógico. 3. Salão de jogos aberto e temático (não um corredor). 4. Mapa de fora gigante com pista de kart. 5. Pula-pula no quintal e pista de dança com jukebox que toca música do PC para os amigos.

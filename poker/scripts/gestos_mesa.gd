@@ -2,13 +2,17 @@
 ## Gestos com a mão nos jogos de mesa: segure Q (ou clique na mãozinha), escolha e solte. Quem estava embaixo do mouse é o alvo:
 ## ele fica sabendo e, se for bicho, responde. O host confere e manda para todos ("mao:<gesto>:<alvo>" pelo Net.toon_event).
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Falas := preload("res://scripts/falas.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
 const RodaEmotes := preload("res://scripts/roda_emotes.gd")
-const LISTA := [["joinha", "Joinha"], ["apontar", "Apontar"], ["pirado", "Pirado"], ["degola", "Já era!"], ["dedo", "Dedo do meio"]]
-const AVISO := {"apontar": "%s apontou para você", "joinha": "%s fez joinha para você", "dedo": "%s te mostrou o dedo do meio", "degola": "%s te ameaçou", "pirado": "%s te chamou de pirado"}
-const RAIO := 92.0
+const LISTA := [["joinha", "Joinha"], ["ok", "Perfeito"], ["paz", "Paz e amor"], ["rock", "Rock"], ["beijo", "Mandar beijo"], ["vem", "Vem cá"], ["apontar", "Apontar"], ["dinheiro", "Dinheiro"],
+	["xiu", "Silêncio"], ["para", "Pode parar"], ["pirado", "Pirado"], ["negativo", "Negativo"], ["degola", "Já era!"], ["dedo", "Dedo do meio"]]
+const AVISO := {"apontar": "%s apontou para você", "joinha": "%s fez joinha para você", "dedo": "%s te mostrou o dedo do meio", "degola": "%s te ameaçou", "pirado": "%s te chamou de pirado",
+	"ok": "%s achou perfeito o que você fez", "paz": "%s te desejou paz e amor", "rock": "%s curtiu com você", "beijo": "%s te mandou um beijo", "vem": "%s te chamou para a briga", "dinheiro": "%s está cobrando você",
+	"xiu": "%s mandou você ficar quieto", "para": "%s mandou você parar", "negativo": "%s não gostou do que você fez"}
+const RAIO := 165.0
 
 var cena: Node
 var aberta := false
@@ -54,37 +58,38 @@ func _ready() -> void:
 	_roda.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_roda.visible = false
 	add_child(_roda)
-	var fundo := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.03, 0.04, 0.78)
-	sb.set_corner_radius_all(145)
-	sb.border_color = Color(1, 0.85, 0.4, 0.6)
-	sb.set_border_width_all(3)
-	fundo.add_theme_stylebox_override("panel", sb)
-	fundo.size = Vector2(290, 290)
-	fundo.position = -fundo.size / 2
-	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_roda.add_child(fundo)
+	_roda.draw.connect(func():   # fatias, como nas outras rodas
+		var n := LISTA.size()
+		for i in n:
+			var c := -PI / 2 + TAU * i / n
+			var m := PI / n - 0.013
+			var pts := PackedVector2Array()
+			for q in 9:
+				pts.append(Vector2.from_angle(c - m + 2.0 * m * q / 8) * (217.0 if i == escolha else 210.0))
+			for q in 9:
+				pts.append(Vector2.from_angle(c + m - 2.0 * m * q / 8) * 112.0)
+			_roda.draw_colored_polygon(pts, Color(0.86, 0.22, 0.2, 0.95) if i == escolha else Color(0.06, 0.05, 0.07, 0.86))
+		_roda.draw_circle(Vector2.ZERO, 106.0, Color(0.06, 0.05, 0.07, 0.9), true, -1.0, true))
 	for i in LISTA.size():
 		var t := TextureRect.new()
-		var p := "res://assets/icons/gesto_%s.png" % LISTA[i][0]
+		var p := "res://assets/icons/gesto_%s.svg" % LISTA[i][0]
 		if ResourceLoader.exists(p):
 			t.texture = load(p)
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.size = Vector2(76, 76)
+		t.size = Vector2(66, 66)
 		t.pivot_offset = t.size / 2
 		t.position = Vector2.from_angle(-PI / 2 + TAU * i / LISTA.size()) * RAIO - t.size / 2
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_roda.add_child(t)
 		_figs.append(t)
 	_nome = Label.new()
-	_nome.size = Vector2(110, 70)
+	_nome.size = Vector2(180, 90)
 	_nome.position = -_nome.size / 2
 	_nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_nome.add_theme_font_size_override("font_size", 17)
+	_nome.add_theme_font_size_override("font_size", 21)
 	_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_roda.add_child(_nome)
 	emotes = RodaEmotes.new()
@@ -174,10 +179,10 @@ func _pinta() -> void:
 		escolha = int(fposmod(_vec.angle() + PI / 2 + PI / LISTA.size(), TAU) / (TAU / LISTA.size())) % LISTA.size()
 	for i in _figs.size():
 		_figs[i].scale = Vector2.ONE * (1.22 if i == escolha else 1.0)
-		_figs[i].modulate = Color.WHITE if i == escolha else Color(1, 1, 1, 0.75)
+	_roda.queue_redraw()
 	var para := "" if alvo < 0 else "\npara " + _nome_de(alvo)
 	_nome.text = (LISTA[escolha][1] if escolha >= 0 else "Gestos") + para
-	_nome.modulate = Color(1, 0.88, 0.5) if escolha >= 0 else Color(1, 1, 1, 0.7)
+	_nome.modulate = Color.WHITE if escolha >= 0 else Color(1, 1, 1, 0.7)
 
 
 func _nome_de(seat: int) -> String:
@@ -188,13 +193,13 @@ func _nome_de(seat: int) -> String:
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventKey and e.keycode == KEY_Q and not e.echo:
+	if e is InputEventKey and Teclas.de(e, "mesa") == KEY_Q and not e.echo:
 		var foco := get_viewport().gui_get_focus_owner()
 		if e.pressed and not (foco is LineEdit or foco is TextEdit):
 			abre(true)
 		elif not e.pressed and _tecla:
 			fecha()
-	if e is InputEventKey and e.keycode == KEY_B and not e.echo:
+	if e is InputEventKey and Teclas.de(e, "mesa") == KEY_B and not e.echo:
 		var foco := get_viewport().gui_get_focus_owner()
 		if e.pressed and not aberta and _joga() and not (foco is LineEdit or foco is TextEdit) and not _b_e_do_jogo():
 			emotes.abre()
@@ -219,7 +224,7 @@ func _input(e: InputEvent) -> void:
 		if e.keycode == KEY_ESCAPE:
 			fecha(false)
 			get_viewport().set_input_as_handled()
-		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + LISTA.size():
+		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + mini(9, LISTA.size()):
 			escolha = e.keycode - KEY_1
 			fecha()
 			get_viewport().set_input_as_handled()
@@ -263,7 +268,7 @@ func _mostra_espelho(d: Node3D) -> void:
 	moldura.add_child(caixa)
 	var sv := SubViewport.new()
 	sv.world_3d = d.get_world_3d()
-	sv.msaa_3d = Viewport.MSAA_2X
+	sv.msaa_3d = get_viewport().msaa_3d
 	caixa.add_child(sv)
 	var c := Camera3D.new()
 	c.fov = 42
@@ -311,6 +316,10 @@ func _faz(seat: int, g: String, quem: int) -> void:
 			"dedo": volta = ["dedo", "", "degola"].pick_random()
 			"pirado": volta = ["pirado", ""].pick_random()
 			"apontar": volta = ["apontar", ""].pick_random()
+			"paz", "rock", "ok", "beijo", "negativo": volta = [g, ""].pick_random()
+			"vem": volta = ["vem", "para", "xiu"].pick_random()
+			"xiu", "para": volta = ["", "ok", "dedo"].pick_random()
+			"dinheiro": volta = ["negativo", "", "dinheiro"].pick_random()
 		if volta != "":
 			mostra(quem, volta, seat)
 			Net.broadcast_toon(quem, "mao:%s:%d" % [volta, seat], "")

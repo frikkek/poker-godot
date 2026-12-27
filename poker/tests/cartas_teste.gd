@@ -17,6 +17,12 @@ func _ready() -> void:
 	await get_tree().create_timer(3.4).timeout
 	for n in sc.find_children("*", "CanvasLayer", true, false):
 		n.visible = false
+	if a.has("eu"):   # a minha mão, pelos meus olhos, de perto
+		await get_tree().create_timer(2.0).timeout
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.get_region(Rect2i(im.get_width() * 3 / 10, im.get_height() / 2, im.get_width() * 4 / 10, im.get_height() / 2)).save_png(a[1])
+		return get_tree().quit()
 	var c := Camera3D.new()
 	sc.camera.get_parent().add_child(c)
 	c.top_level = true

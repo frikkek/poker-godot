@@ -2,25 +2,32 @@
 extends Control
 
 const ABAS := [
-	["Gestos", [["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"],
-		["magia", "🔮 Magia"], ["empurrar", "🧱 Parede invisível"]]],
-	["Brasil", [["samba", "🪘 Samba"], ["forro", "🪗 Forró"], ["frevo", "☂ Frevo"], ["passinho", "👟 Passinho"], ["ginga", "🥋 Ginga"], ["lambada", "💃 Lambada"], ["agachadinho", "🍑 Agachadinho"],
-		["onda", "🌊 Onda"], ["requebra", "🔥 Requebra"], ["passarinho", "🐤 Passarinho"]]],
-	["Clássicos", [["disco", "🕺 Discoteca"], ["twist", "🌪 Twist"], ["macarena", "🙆 Macarena"], ["charleston", "🎩 Charleston"], ["salsa", "🌶 Salsa"], ["cossaco", "🪆 Dança russa"], ["egipcio", "🐫 Egípcio"],
-		["sapateado", "👞 Sapateado"], ["deslize", "🌙 Deslize"], ["robo", "🤖 Robô"]]],
-	["Festa", [["galinha", "🐔 Galinha"], ["caldeirao", "🍲 Caldeirão"], ["mergulho", "🤿 Mergulho"], ["charme", "😎 Charme"], ["corda", "🧸 Boneco de corda"], ["balanco", "🎵 Balanço"], ["patinete", "🛴 Patinete"],
-		["breque", "🧢 Breque"], ["chao", "🌀 Pé no chão"]]],
-	["Acrobacia", [["mortal", "🤸 Mortal"], ["estrela", "⭐ Estrela"], ["cambalhota", "🥎 Cambalhota"], ["moinho", "🌬 Moinho"], ["chute", "🦵 Voadora"], ["aviao", "✈ Aviãozinho"], ["boxe", "🥊 Boxe"]]],
-	["Zoeira", [["gargalhada", "🤣 Gargalhada"], ["rir", "😂 Rir"], ["facepalm", "🤦 Não acredito"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"], ["nadar", "🏊 Nadar no seco"],
-		["sorrateiro", "🥷 Sorrateiro"], ["esteira", "🏃 Esteira"]]],
+	["Gestos", [["acenar", "Acenar"], ["comemorar", "Comemorar"], ["palmas", "Palmas"], ["joinha", "Joinha"], ["pensar", "Pensar"], ["flexao", "Músculo"],
+		["magia", "Magia"], ["empurrar", "Parede invisível"]]],
+	["Brasil", [["samba", "Samba"], ["forro", "Forró"], ["frevo", "Frevo"], ["passinho", "Passinho"], ["ginga", "Ginga"], ["lambada", "Lambada"], ["agachadinho", "Agachadinho"],
+		["onda", "Onda"], ["requebra", "Requebra"], ["passarinho", "Passarinho"]]],
+	["Clássicos", [["disco", "Discoteca"], ["twist", "Twist"], ["macarena", "Macarena"], ["charleston", "Charleston"], ["salsa", "Salsa"], ["cossaco", "Dança russa"], ["egipcio", "Egípcio"],
+		["sapateado", "Sapateado"], ["deslize", "Deslize"], ["robo", "Robô"]]],
+	["Festa", [["galinha", "Galinha"], ["caldeirao", "Caldeirão"], ["mergulho", "Mergulho"], ["charme", "Charme"], ["corda", "Boneco de corda"], ["balanco", "Balanço"], ["patinete", "Patinete"],
+		["breque", "Breque"], ["chao", "Pé no chão"]]],
+	["Acrobacia", [["mortal", "Mortal"], ["estrela", "Estrela"], ["cambalhota", "Cambalhota"], ["moinho", "Moinho"], ["chute", "Voadora"], ["aviao", "Aviãozinho"], ["boxe", "Boxe"]]],
+	["Zoeira", [["gargalhada", "Gargalhada"], ["rir", "Rir"], ["facepalm", "Não acredito"], ["chorar", "Chorar"], ["bravo", "Bravo"], ["ragdoll", "Boneco mole"], ["desmaiar", "Desmaiar"], ["nadar", "Nadar no seco"],
+		["sorrateiro", "Sorrateiro"], ["esteira", "Esteira"]]],
 ]
 
+## Só no salão: os gestos com a mão entram na roda (nas mesas eles têm a roda do Q).
+const MAOS := [["Mãos", [["mao:joinha", "Joinha"], ["mao:negativo", "Negativo"], ["mao:ok", "Perfeito"], ["mao:paz", "Paz e amor"], ["mao:rock", "Rock"], ["mao:beijo", "Mandar beijo"], ["mao:xiu", "Silêncio"],
+	["mao:vem", "Vem cá"], ["mao:para", "Pode parar"], ["mao:dinheiro", "Dinheiro"], ["mao:pirado", "Pirado"], ["mao:degola", "Já era!"], ["mao:dedo", "Dedo do meio"]]]]
+var maos := false
+var abas: Array = ABAS
 var aba := 0
 var escolha := -1
 var _vec := Vector2.ZERO
 var _figs: Array[Control] = []
-var _titulo: Label
 var _nome: Label              # nome do emote no meio da roda
+var _abas: Array[Label] = []
+const RAIO := 158.0
+const COR := [Color("f0483e"), Color("2f9e55"), Color("8a5cf0"), Color("e8792b"), Color("2f8fe0"), Color("d9488b"), Color("c79a2a")]
 
 
 static func existe(nome: String) -> bool:
@@ -30,25 +37,24 @@ static func existe(nome: String) -> bool:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	visible = false
+	abas = ABAS + MAOS if maos else ABAS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.03, 0.04, 0.7)
-	sb.set_corner_radius_all(195)
-	sb.border_color = Color(1, 0.85, 0.4, 0.6)
-	sb.set_border_width_all(3)
-	bg.add_theme_stylebox_override("panel", sb)
-	bg.size = Vector2(390, 390)
-	bg.position = Vector2(-195, -195)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	_titulo = Label.new()
-	_titulo.add_theme_font_size_override("font_size", 14)
-	_titulo.add_theme_constant_override("outline_size", 6)
-	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_titulo.size = Vector2(420, 30)
-	_titulo.position = Vector2(-210, -232)
-	add_child(_titulo)
+	var x := 0.0
+	for k in abas.size():   # abas em cima, cada uma com o seu número
+		var l := Label.new()
+		l.text = "%d  %s" % [k + 1, tr(abas[k][0])]
+		l.add_theme_font_size_override("font_size", 16)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 30.0
+		l.size = Vector2(w, 32)
+		l.position = Vector2(x, -264)
+		x += w + 6.0
+		add_child(l)
+		_abas.append(l)
+	for l in _abas:
+		l.position.x -= x / 2
 	_nome = Label.new()
 	_nome.size = Vector2(170, 90)
 	_nome.position = Vector2(-85, -45)
@@ -63,39 +69,44 @@ func _ready() -> void:
 	enche()
 
 
+## Fatias de anel, como na rodinha de instrumentos.
+func _draw() -> void:
+	var n := _figs.size()
+	for i in n:
+		var c := -PI / 2 + TAU * i / n
+		var m := PI / n - 0.015
+		var pts := PackedVector2Array()
+		for q in 13:
+			pts.append(Vector2.from_angle(c - m + 2.0 * m * q / 12) * (218.0 if i == escolha else 211.0))
+		for q in 13:
+			pts.append(Vector2.from_angle(c + m - 2.0 * m * q / 12) * 97.0)
+		draw_colored_polygon(pts, Color(COR[aba], 0.95) if i == escolha else Color(0.06, 0.05, 0.07, 0.86))
+	draw_circle(Vector2.ZERO, 91.0, Color(0.06, 0.05, 0.07, 0.9), true, -1.0, true)
+
+
 ## Põe os emotes da aba atual em volta da roda.
 func enche() -> void:
 	for l in _figs:
 		l.queue_free()
 	_figs.clear()
-	var list: Array = ABAS[aba][1]
+	var list: Array = abas[aba][1]
 	for i in list.size():
-		var a := -PI / 2 + TAU * i / list.size()
-		var l: Control
-		var p := "res://assets/icons/emote_%s.png" % list[i][0]
-		if ResourceLoader.exists(p):   # silhueta do boneco fazendo a pose
-			var tr := TextureRect.new()
-			tr.texture = load(p)
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			l = tr
-		else:
-			var lb := Label.new()
-			lb.text = str(list[i][1]).split(" ")[0]
-			lb.add_theme_font_size_override("font_size", 30)
-			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l = lb
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.size = Vector2(62, 62)
-		l.pivot_offset = l.size / 2
-		l.position = Vector2(cos(a), sin(a)) * 140.0 - l.size / 2
-		add_child(l)
-		_figs.append(l)
-	var parts: Array = []
-	for k in ABAS.size():
-		parts.append(("● %s" if k == aba else "%s") % ABAS[k][0])
-	_titulo.text = "   ".join(parts)
+		var tr_ := TextureRect.new()
+		tr_.texture = load("res://assets/icons/emote_%s.svg" % list[i][0] if not str(list[i][0]).begins_with("mao:") else "res://assets/icons/gesto_%s.svg" % str(list[i][0]).substr(4))
+		tr_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr_.size = Vector2(70, 70)
+		tr_.pivot_offset = tr_.size / 2
+		tr_.position = Vector2.from_angle(-PI / 2 + TAU * i / list.size()) * RAIO - tr_.size / 2
+		add_child(tr_)
+		_figs.append(tr_)
+	for k in _abas.size():
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(COR[k], 0.95) if k == aba else Color(0.06, 0.05, 0.07, 0.8)
+		sb.set_corner_radius_all(16)
+		_abas[k].add_theme_stylebox_override("normal", sb)
+		_abas[k].modulate.a = 1.0 if k == aba else 0.75
 	_pinta()
 
 
@@ -110,7 +121,7 @@ func fecha() -> String:
 	if not visible:
 		return ""
 	visible = false
-	return str(ABAS[aba][1][escolha][0]) if escolha != -1 else ""
+	return str(abas[aba][1][escolha][0]) if escolha != -1 else ""
 
 
 ## Mouse escolhe; rodinha, Tab e números trocam a aba. Devolve se usou o evento.
@@ -127,10 +138,10 @@ func evento(e: InputEvent) -> bool:
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: nt -= 1
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_TAB: nt += 1
-		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + ABAS.size(): nt = e.keycode - KEY_1
+		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + abas.size(): nt = e.keycode - KEY_1
 	if nt == aba:
 		return false
-	aba = posmod(nt, ABAS.size())
+	aba = posmod(nt, abas.size())
 	enche()
 	return true
 
@@ -141,8 +152,7 @@ func _pinta() -> void:
 	if _vec.length() > 30.0 and n > 0:
 		escolha = int(fposmod(_vec.angle() + PI / 2 + PI / n, TAU) / (TAU / n)) % n
 	for i in n:
-		_figs[i].scale = Vector2.ONE * (1.25 if i == escolha else 1.0)
-		_figs[i].modulate = Color(1, 0.85, 0.4) if i == escolha else Color(1, 1, 1, 0.85)
-	var nome := str(ABAS[aba][1][escolha][1]) if escolha != -1 else ""
-	_nome.text = nome.substr(nome.find(" ") + 1) if nome != "" else str(ABAS[aba][0])
-	_nome.modulate = Color(1, 0.88, 0.5) if nome != "" else Color(1, 1, 1, 0.55)
+		_figs[i].scale = Vector2.ONE * (1.2 if i == escolha else 1.0)
+	_nome.text = str(abas[aba][1][escolha][1]) if escolha != -1 else str(abas[aba][0])
+	_nome.modulate = Color.WHITE if escolha != -1 else Color(1, 1, 1, 0.55)
+	queue_redraw()

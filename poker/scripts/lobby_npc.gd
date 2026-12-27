@@ -120,6 +120,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	toon.setup(Chars.by_id(look_id), 1)
 	toon.scale = Vector3.ONE * 1.25
 	add_child(toon)
+	toon.para_ao_andar = true
 	_tag = Label3D.new()
 	_tag.text = str(Chars.by_id(look_id).get("name", ""))
 	_tag.font_size = 36
@@ -128,6 +129,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_tag.position = Vector3(0, 1.45, 0)
 	_tag.add_to_group("rotulo")
+	_tag.add_to_group("nomes")
 	add_child(_tag)
 	look = look_id
 	_say = Label3D.new()
@@ -189,7 +191,7 @@ func party(secs: float) -> void:
 
 
 func busy() -> bool:
-	return down or intent in ["conversa", "acenar", "seguir", "parado", "foge"]
+	return down or intent in ["conversa", "acenar", "seguir", "parado", "foge", "panico", "fogo"]
 
 
 # ---------------------------------------------------------------- intenções (host)
@@ -378,6 +380,32 @@ func assusta(onde: Vector3) -> void:
 	target = pois.casa.solto(global_position + f.normalized() * randf_range(3.5, 5.5)) if pois.has("casa") else global_position + f.normalized() * 3.0
 	face_to = onde
 	toon.react("shock")
+
+
+var _panico := 0.0
+var _presa: Node3D = null
+
+
+## Sai correndo sem rumo (ou atrás de alguém).
+func entra_em_panico(secs: float, presa: Node3D = null) -> void:
+	_larga_tudo("panico", secs)
+	_panico = secs
+	_presa = presa
+	target = _corre_para()
+
+
+func _corre_para() -> Vector3:
+	if is_instance_valid(_presa):
+		return _presa.global_position
+	var a := randf() * TAU
+	return pois.casa.solto(global_position + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, 6.0))
+
+
+## Vai se esquentar perto demais da fogueira.
+func vai_no_fogo(onde: Vector3) -> void:
+	_larga_tudo("fogo", 1.5)
+	target = pois.casa.solto(onde + (global_position - onde).slide(Vector3.UP).normalized() * 1.1)
+	face_to = onde
 
 
 ## Escolhe um assento livre a até 9 m: vai até o lado de fora dele e senta.
@@ -605,6 +633,14 @@ func _physics_process(delta: float) -> void:
 	solidao = clampf(solidao + (-delta / 10.0 if intent == "conversa" and _arrived else delta / 110.0), 0.0, 1.0)
 	if intent == "seguir":
 		_segue(delta)
+	elif intent == "panico":
+		_panico -= delta
+		if _panico <= 0.0:
+			_presa = null
+			_choose_intent()
+		elif _arrived or is_instance_valid(_presa) and target.distance_to(_presa.global_position) > 1.0:
+			_arrived = false
+			target = _corre_para()
 	_greet_cd -= delta
 	_check_greet()
 	var to := target - global_position
@@ -632,6 +668,8 @@ func _physics_process(delta: float) -> void:
 				pace = clampf(lider.global_position.distance_to(global_position) * 1.05, SPEED, 3.9) if is_instance_valid(lider) else pace
 			elif intent == "foge":
 				pace = 3.2
+			elif intent == "panico":
+				pace = 3.5 if is_instance_valid(_presa) else 3.8
 			velocity = dir * pace
 			toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
 			toon.walk_speed = pace
@@ -645,7 +683,9 @@ func _physics_process(delta: float) -> void:
 					_rota_de = Vector3.INF
 				if intent != "seguir" and _stuck > 2.0:
 					_stuck = 0.0
-					if intent == "conversa":
+					if intent == "panico":
+						_arrived = true
+					elif intent == "conversa":
 						_arrived = true   # conversa de onde parou mesmo
 					elif _mandado:   # pediram: dá um passo por cima do que está no caminho em vez de desistir
 						var ate: Vector3 = target if _rota.is_empty() else _rota[0]
@@ -661,6 +701,9 @@ func _physics_process(delta: float) -> void:
 			if f.length() > 0.05:
 				toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-f.x, -f.z), delta * 4.0)
 		_do_intent(delta)
+		if intent == "fogo" and _stay < 0.8:   # dá aquele passinho a mais e senta no fogo
+			global_position = global_position.move_toward(Vector3(face_to.x, global_position.y, face_to.z), delta * 1.4)
+			return
 	if toon.sitting or toon.emote == "dormir":   # sentado: fica parado no assento (sem física)
 		return
 	velocity.y = -2.0
@@ -722,7 +765,7 @@ func _do_intent(delta: float) -> void:
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
-	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "foge"]:
+	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "foge", "panico", "fogo"]:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

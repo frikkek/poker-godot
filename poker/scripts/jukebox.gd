@@ -2,6 +2,7 @@
 ## Aqui é só o móvel: o disco, as luzes e o nome. Quem toca é musica.gd, que não morre ao trocar de cena.
 ## Tecla J = próxima música (só para quem apertou).
 extends Node3D
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Musica := preload("res://scripts/musica.gd")
 const TUBE_COLORS := [Color(1, 0.25, 0.2), Color(1, 0.75, 0.15), Color(0.2, 0.9, 0.5), Color(0.25, 0.6, 1), Color(0.85, 0.3, 1)]
@@ -26,11 +27,11 @@ func _ready() -> void:
 
 
 func _set_title(t: String) -> void:
-	label.text = "♪ " + t
+	label.text = "♪ " + (t if t.length() < 30 else t.left(28).strip_edges() + "…")
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_J:
+	if e is InputEventKey and e.pressed and not e.echo and Teclas.de(e) == KEY_J:
 		player.proxima()
 
 
@@ -271,12 +272,9 @@ func _build() -> void:
 	glow.shadow_enabled = true
 	add_child(glow)
 	# nome da música
-	label = Label3D.new()
-	label.position = Vector3(0, H + 0.18, 0.1)
-	label.font_size = 40
-	label.pixel_size = 0.0016
-	label.outline_size = 12
-	label.modulate = Color(1, 0.9, 0.6)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.add_to_group("rotulo")
-	add_child(label)
+	var placa: Node3D = preload("res://scripts/plaquinha.gd").nova(" ", 0.055, false, 0.0, Color(1, 0.9, 0.6), 0.86)   # letreiro em cima, com o nome da música
+	placa.position = Vector3(0, H + 0.075, 0.1)
+	add_child(placa)
+	label = placa.get_node("Texto")
+	label.font = null
+	label.width = 0.82 / label.pixel_size

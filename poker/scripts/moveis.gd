@@ -11,6 +11,16 @@ static func model(name: String) -> Node3D:
 		return null
 	var n := (load(path) as PackedScene).instantiate() as Node3D
 	Mat.apply_to(n)
+	if name == "sinuca_mesa":   # dentro da caçapa é escuro de verdade: nenhuma luz bate no fundo
+		var escuro := StandardMaterial3D.new()
+		escuro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		escuro.albedo_color = Color(0.012, 0.008, 0.007)
+		escuro.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				var m := (mi as MeshInstance3D).mesh.surface_get_material(i)
+				if m != null and m.resource_name == "cacapa":
+					(mi as MeshInstance3D).set_surface_override_material(i, escuro)
 	return n
 
 

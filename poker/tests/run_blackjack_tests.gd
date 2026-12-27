@@ -27,6 +27,35 @@ func _init() -> void:
 	check(BJ.value(["Ks", "Qd", "2c"])[0] == 22, "K + Q + 2 = 22 (estoura)")
 	check(BJ.value(["As", "As", "As", "As", "7c"])[0] == 21, "4 ases + 7 = 21")
 
+	# todas as cartas do baralho e mãos sorteadas, contra uma conta feita de outro jeito (experimenta cada Ás como 1 e como 11)
+	var real := {"A": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "T": 10, "J": 10, "Q": 10, "K": 10}
+	var certas := 0
+	var todas := []
+	for rk in real:
+		for np in "shdc":
+			todas.append(rk + np)
+			certas += int(BJ.value([rk + np])[0] == (11 if rk == "A" else real[rk]))
+	check(certas == 52, "as 52 cartas valem o que mostram")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var erros := 0
+	for _q in 20000:
+		var h := []
+		for _k in rng.randi_range(1, 8):
+			h.append(todas[rng.randi() % 52])
+		var ases := h.filter(func(x): return x[0] == "A").size()
+		var soma := 0
+		for x in h:
+			soma += real[x[0]]
+		var melhor := soma
+		for q in ases + 1:
+			if soma + q * 10 <= 21:
+				melhor = soma + q * 10
+		erros += int(BJ.value(h)[0] != melhor)
+	check(erros == 0, "20 mil mãos sorteadas com o total certo")
+	check(BJ.escrito(["As", "5d"]) == "6 ou 16" and BJ.escrito(["As", "5d"], false) == "16" and BJ.escrito(["As", "Kd"]) == "21", "Ás mostra os dois valores")
+	check(BJ.as_virou(["As", "5d", "8c"]) and not BJ.as_virou(["As", "5d", "2c"]) and not BJ.as_virou(["As", "5d", "8c", "2h"]) and not BJ.as_virou(["9s", "5d", "8c"]), "avisa só quando o Ás passa a valer 1")
+
 	# apostas
 	var g := BJ.new(["Ana", "Bicho"], 7)
 	check(g.phase == "bet", "começa apostando")

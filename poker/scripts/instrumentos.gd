@@ -15,7 +15,32 @@ const LISTA := {
 	"flauta": {"nome": "Flauta", "min": 60, "max": 96, "z": 60, "db": -6.0, "solta": 120.0},
 	"ocarina": {"nome": "Ocarina", "min": 65, "max": 93, "z": 60, "db": -7.0, "solta": 120.0},
 	"escaleta": {"nome": "Escaleta", "min": 53, "max": 96, "z": 60, "db": -8.0, "solta": 140.0, "tec": 60},
-	"keytar": {"nome": "Keytar", "min": 24, "max": 96, "z": 48, "db": -4.0, "solta": 70.0, "tec": 48}}
+	"keytar": {"nome": "Keytar", "min": 24, "max": 96, "z": 48, "db": -4.0, "solta": 150.0, "tec": 48},
+	"violao": {"nome": "Violão", "min": 28, "max": 86, "z": 40, "db": -3.0, "solta": 38.0},
+	"bateria": {"nome": "Bateria eletrônica", "min": 36, "max": 83, "z": 36, "db": -2.0, "solta": 0.0}}
+## Bateria: cada tecla é uma almofada, na mesma posição em que ela está no aparelho (e o bumbo no pé). Números trocam os timbres.
+## As notas vão de 16 em 16: 36 eletrônica (e percussão), 52 normal, 68 jazz.
+const _KIT := {KEY_Q: 46, KEY_W: 41, KEY_E: 42, KEY_R: 47, KEY_A: 37, KEY_S: 38, KEY_D: 43, KEY_X: 39, KEY_SPACE: 36}
+static var KITS := [_KIT, _sobe(_KIT, 16), _sobe(_KIT, 32), {KEY_Q: 51, KEY_W: 49, KEY_E: 50, KEY_R: 45, KEY_A: 40, KEY_S: 44, KEY_D: 48, KEY_X: 39, KEY_SPACE: 36}]
+const KIT_NOME := ["Eletrônica", "Normal", "Jazz", "Percussão"]
+
+
+static func _sobe(k: Dictionary, quanto: int) -> Dictionary:
+	var d := {}
+	for t in k:
+		d[t] = int(k[t]) + quanto
+	return d
+
+
+static func _peca(nota: int) -> int:   # a mesma peça em qualquer timbre (36 = bumbo)
+	return 36 + (nota - 36) % 16
+
+
+const PAD_NOME := ["Bumbo", "Caixa", "Chimbal", "Aberto", "Palma", "Tom 1", "Tom 2", "Surdo", "Aro", "Sino", "Prato", "Condução", "Grave", "Tamborim", "Cuíca", "Ei!"]
+const NOTA_PAD := {46: 0, 51: 0, 47: 1, 45: 1, 41: 2, 49: 2, 42: 3, 50: 3, 37: 4, 40: 4, 43: 5, 48: 5, 38: 6, 39: 6, 44: 6}   # nota → almofada (a 36 é o pedal)
+const PAD_ONDE := [Vector3(-0.128, 0.042, -0.086), Vector3(0.128, 0.042, -0.086), Vector3(-0.057, 0.031, -0.026), Vector3(0.057, 0.031, -0.026),
+	Vector3(-0.122, 0.031, 0.066), Vector3(0.122, 0.031, 0.066), Vector3(0, 0.031, 0.078)]   # igual a PADS de tools/blender_itens.py
+var kit := 0
 const VOZES := 64
 const PIANO_AT := Vector3(13.6, 0, 6.8)
 const LARG_BRANCA := 1.262 / 52.0
@@ -69,6 +94,10 @@ static func _acha(inst: String, nota: int) -> Array:   # [gravação, tom]
 		for f in ResourceLoader.list_directory("res://assets/instrumentos/" + inst):
 			if f.ends_with(".ogg"):
 				d[int(f.get_basename())] = load("res://assets/instrumentos/%s/%s" % [inst, f])
+		if inst == "keytar":   # o lead segura enquanto a tecla estiver apertada: de 1 s a 3 s ele se repete sem emenda
+			for n in d:
+				(d[n] as AudioStreamOggVorbis).loop = true
+				(d[n] as AudioStreamOggVorbis).loop_offset = 1.0
 		_streams[inst] = d
 	var melhor := -1
 	for n: int in _streams[inst]:
@@ -140,7 +169,7 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	if _inst.get(dono, "") != inst:
 		para(dono)
 		_inst[dono] = inst
-	if not inst in ["piano", "keytar", "escaleta"]:   # sopro: uma nota de cada vez
+	if not inst in ["piano", "keytar", "escaleta", "violao", "bateria"]:   # sopro: uma nota de cada vez
 		for n in _apertadas.get(dono, {}).keys():
 			solta(dono, n)
 	if not _apertadas.has(dono):
@@ -149,6 +178,18 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	var a := _acha(inst, nota)
 	if a[0] == null:
 		return
+	if inst == "bateria" and _peca(nota) == 38:   # o chimbal fechado cala o aberto
+		for w in _vozes:
+			if w.dono == dono and _peca(w.nota) == 39:
+				w.solta = 400.0
+	if _na_mao.has(dono):
+		var dn: Dictionary = _na_mao[dono]
+		dn["bateu"] = [_ultimo_ms(), nota]
+		if inst == "bateria" and NOTA_PAD.has(_peca(nota)):   # cada baqueta cuida do seu lado; no meio, a que não bateu por último
+			var pd: int = NOTA_PAD[_peca(nota)]
+			var qual := 1 - int(dn.get("qual", 0)) if pd == 6 else (0 if (PAD_ONDE[pd] as Vector3).x < 0.0 else 1)
+			dn["qual"] = qual
+			dn["mao%d" % qual] = [_ultimo_ms(), pd]
 	var v := _voz_livre(dono, nota)
 	var p: AudioStreamPlayer3D = v.p
 	v.dono = dono
@@ -166,6 +207,10 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	p.play()
 	_ultimo = Time.get_ticks_msec() / 1000.0
 	_ult_pos = onde
+
+
+func _ultimo_ms() -> int:
+	return Time.get_ticks_msec()
 
 
 func _fonte(dono: int, inst: String) -> Vector3:
@@ -204,6 +249,8 @@ func solta(dono: int, nota: int) -> void:
 
 
 func _abafa(dono: int, nota: int) -> void:
+	if _inst.get(dono, "") == "bateria":   # batida não se segura
+		return
 	if _inst.get(dono, "") == "piano" and nota >= 90:   # as cordas agudas do piano não têm abafador
 		return
 	for v in _vozes:
@@ -434,10 +481,21 @@ static func modelo(id: String) -> Node3D:
 					sm.emission_enabled = true
 					sm.emission = sm.albedo_color
 					sm.emission_energy_multiplier = 0.8
+				"visor_l":
+					sm.emission_enabled = true
+					sm.emission = Color(1, 0.1, 0.08)
+					sm.emission_energy_multiplier = 1.6
+				"borracha":
+					sm.roughness = 0.85
 				"tecla_branca", "tecla_preta", "cor_ocarina", "cor_keytar", "cor_capa", "ebonite":
 					sm.roughness = 0.2
 				_:
 					sm.roughness = 0.45
+	if id == "bateria":   # guardadas: as baquetas descansam cruzadas em cima
+		for i in 2:
+			var b := n.get_node_or_null("BAQ%d" % i) as Node3D
+			if b != null:
+				b.transform = Transform3D(Basis.from_euler(Vector3(-0.12, 0.5 if i == 1 else -0.35, 0)), Vector3(0.03 if i == 1 else -0.04, 0.046, -0.03))
 	return n
 
 
@@ -459,6 +517,10 @@ func _encaixe(t: Node3D, id: String) -> Array:
 	var frente: float = 0.17 * t._fundo(Vector3(0.05, 0.4, -0.2)) + 0.05 + maxf(0.0, t._fundo(Vector3(0.05, 0.4, -0.2)) - 1.0) * 0.12   # keytar: pendurada na frente da barriga
 	if t.species() == "hippo":
 		frente += 0.045
+	if id == "violao":
+		return [t.body, Transform3D(Basis(Vector3(0, 0, 1), -0.3) * Basis(Vector3.RIGHT, -1.38) * Basis(Vector3.UP, 0.16), Vector3(0.0, 0.08, -frente - 0.035))]
+	if id == "bateria":
+		return [t.body, Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3(0.0, 0.055, -frente - 0.115))]
 	return [t.body, Transform3D(Basis(Vector3(0, 0, 1), -0.42) * Basis(Vector3.RIGHT, -1.2) * Basis(Vector3.UP, 0.12), Vector3(0.0, 0.1, -frente))]
 
 
@@ -518,13 +580,15 @@ func _livra(t: Node3D, n: Node3D, id: String) -> Transform3D:
 
 
 ## Como ele aparece na 1ª pessoa, preso na câmera.
-const TAMANHO := {"sax": Vector3.ONE * 1.12, "flauta": Vector3(1, 1.5, 1.5), "ocarina": Vector3.ONE * 1.6, "escaleta": Vector3.ONE, "keytar": Vector3.ONE}
+const TAMANHO := {"sax": Vector3.ONE * 1.12, "flauta": Vector3(1, 1.5, 1.5), "ocarina": Vector3.ONE * 1.6, "escaleta": Vector3.ONE, "keytar": Vector3.ONE, "violao": Vector3.ONE * 0.95, "bateria": Vector3.ONE * 0.95}
 const TELA := {
 	"sax": [Vector3(0.02, -0.12, -0.16), Vector3(0.62, 0.1, 0.16)],
 	"flauta": [Vector3(-0.07, -0.14, -0.3), Vector3(0.5, 0.25, -0.1)],
 	"ocarina": [Vector3(0.0, -0.17, -0.2), Vector3(0.35, 0, 0)],
 	"escaleta": [Vector3(-0.2, -0.17, -0.33), Vector3(0.75, 0.06, -0.06)],
-	"keytar": [Vector3(0.0, -0.21, -0.4), Vector3(0.8, 0.05, -0.12)]}
+	"keytar": [Vector3(0.0, -0.21, -0.4), Vector3(0.8, 0.05, -0.12)],
+	"violao": [Vector3(0.02, -0.2, -0.42), Vector3(0.55, 0.08, -0.14)],
+	"bateria": [Vector3(0.0, -0.165, -0.46), Vector3(0.85, 0, 0)]}
 
 
 ## O mesmo traço preto dos bonecos em volta do instrumento.
@@ -565,7 +629,7 @@ func pega(dono: int, id: String) -> void:
 		lobby.camera.add_child(v)
 		v.visible = not lobby.third
 		d.tela = v
-	if id in ["sax", "keytar"]:
+	if id in ["sax", "keytar", "violao", "bateria"]:
 		d["correia"] = _correia(t, n, id, dono == 0)
 	_na_mao[dono] = d
 
@@ -600,8 +664,12 @@ func _estica(d: Dictionary, t: Node3D) -> void:
 		var s := -1.0 if k == 0 else 1.0
 		var ombro: Vector3 = t.arm_pivots[k].position * Vector3(0.62, 1, 1) + Vector3(0, 0.035, -0.03)
 		var pino := Vector3(0, -0.15, -0.13) if d.id == "sax" else Vector3(-0.53 if k == 0 else 0.37, 0, 0)
+		if d.id == "violao":
+			pino = Vector3(-0.38, -0.02, 0) if k == 0 else Vector3(0.24, -0.04, 0)
+		elif d.id == "bateria":
+			pino = Vector3(0.188 * s, 0, -0.06)
 		var ate: Vector3 = t.body.global_transform.affine_inverse() * (d.no.global_transform * pino)
-		if d.id == "keytar" and k == 1:   # passa por trás: do ombro esquerdo até a ponta de baixo
+		if d.id in ["keytar", "violao"] and k == 1:   # passa por trás: do ombro esquerdo até a ponta de baixo
 			ombro = t.arm_pivots[1].position * Vector3(0.9, 0.86, 1) + Vector3(0, 0, -0.02)
 		var v := ate - ombro
 		if v.length() > 0.01:
@@ -623,6 +691,26 @@ func guarda(dono: int) -> void:
 		t.hold = [null, null]
 
 
+## Baquetas agora, no espaço do instrumento: a origem é a ponta e o cabo vai para +Z. Batem na almofada e voltam para o ar.
+func _baquetas(d: Dictionary) -> Array:
+	var l: Array = []
+	for i in 2:
+		var b: Array = d.get("mao%d" % i, [-9999, 2 + i])
+		var q := clampf((Time.get_ticks_msec() - int(b[0])) / 170.0, 0.0, 1.0)
+		var onde: Vector3 = PAD_ONDE[int(b[1])]
+		var ant: Vector3 = d.get("bx%d" % i, onde)
+		onde = ant.lerp(onde, 1.0 - exp(-45.0 * get_process_delta_time())) if int(d.get("bq", -1)) != Engine.get_process_frames() else ant
+		d["bx%d" % i] = onde
+		var ponta := onde + Vector3(0, 0.003 + 0.05 * sin(minf(q * 1.25, 1.0) * PI * 0.5) * (1.0 - 0.45 * smoothstep(0.7, 1.0, q)), 0)
+		var lado := -1.0 if i == 0 else 1.0
+		var cabo := Vector3(lado * 0.105 + onde.x * 0.45, onde.y + 0.055, onde.z * 0.6 + 0.2)
+		var z := (cabo - ponta).normalized()
+		var x := Vector3.UP.cross(z).normalized()
+		l.append(Transform3D(Basis(x, z.cross(x), z), ponta))
+	d["bq"] = Engine.get_process_frames()
+	return l
+
+
 ## As mãos no espaço do instrumento: [esquerda, direita], cada uma [onde encosta o meio da palma, para onde vão os dedos,
 ## para onde olha a palma, ângulos dos dedos]. Nos teclados a direita anda até a nota.
 func _dedos(d: Dictionary, dono: int) -> Array:
@@ -636,6 +724,23 @@ func _dedos(d: Dictionary, dono: int) -> Array:
 			[Vector3(0.345, -0.026, 0.021), Vector3(-0.15, 1, -0.1), Vector3(0, 0, -1), _sopra("fino", chaves >> 1)]]
 		"ocarina": return [[Vector3(-0.058, -0.04, -0.066), Vector3(0.35, 0.25, -1), Vector3(0.3, 1, 0), _sopra("concha", chaves)],
 			[Vector3(0.068, -0.034, -0.08), Vector3(-0.35, 0.25, -1), Vector3(-0.3, 1, 0), _sopra("concha", chaves >> 1)]]
+		"violao":   # a esquerda corre no braço até a nota, a direita passa nas cordas
+			var u := 0.0 if notas.is_empty() else clampf((float(notas[-1]) - 34.0) / 44.0, 0.0, 1.0)
+			d["casa"] = lerpf(d.get("casa", 0.2), u, 0.25) if not notas.is_empty() else float(d.get("casa", 0.2))
+			var q := clampf((Time.get_ticks_msec() - int(d.get("bateu", [-9999])[0])) / 190.0, 0.0, 1.0)
+			var rasga := sin(q * PI) * 0.05
+			return [[Vector3(-0.345 + 0.2 * float(d.casa), -0.018, 0.008), Vector3(0.1, 0.75, -0.65), Vector3(0, 0.65, 0.75), "segura" if not notas.is_empty() else "tubo"],
+				[Vector3(0.075, 0.036, 0.085 - rasga), Vector3(-0.42, -0.25, -1), Vector3(0, -1, 0.15), "fino"]]
+		"bateria":   # as mãos seguram as baquetas; quem anda até a almofada é a ponta (ver _baquetas)
+			var ps: Array = []
+			for i in 2:
+				var x: Transform3D = _baquetas(d)[i]
+				var eixo := x.basis.z.normalized()
+				var dentro := Vector3(1.0 if i == 0 else -1.0, 0, 0)
+				# como baterista: palma para dentro e para baixo, polegar do lado da ponta, dedos fechando por baixo do cabo
+				var dedos := (-eixo * 0.62 + Vector3.DOWN * 0.78 - dentro * 0.18).normalized()
+				ps.append([x * Vector3(0, 0, 0.185), dedos, (dentro * 0.8 + Vector3.DOWN * 0.45).normalized(), "fino"])
+			return ps
 	var base: int = LISTA[d.id].tec
 	var k := 12.0
 	if not notas.is_empty():
@@ -735,12 +840,47 @@ func _process(delta: float) -> void:
 		if t.emote != "" or t.get("mole") != null and t.mole != null:
 			continue
 		var de: Node3D = d.tela if d.tela != null and d.tela.visible else d.no
-		_leva(t, dono, de.global_transform, _dedos(d, dono), delta, d.id in ["keytar", "escaleta"])
+		_leva(t, dono, de.global_transform, _dedos(d, dono), delta, d.id in ["keytar", "escaleta", "violao"])
 	_maos_no_piano(delta)
 	_interface()
 
 
 func _teclinhas(d: Dictionary, dono: int, delta: float) -> void:
+	if d.id == "bateria":
+		var bq := _baquetas(d)
+		for no in [d.no, d.tela]:
+			if no == null:
+				continue
+			for k in 9:
+				var p := no.get_node_or_null("BAQ%d" % (k - 7) if k > 6 else "R%d" % k) as Node3D
+				if p == null:
+					continue
+				if k > 6:
+					p.transform = bq[k - 7]
+					continue
+				var f := 0.0
+				for i in 2:
+					var m: Array = d.get("mao%d" % i, [-9999, -1])
+					if int(m[1]) == k:
+						f = maxf(f, 1.0 - clampf((Time.get_ticks_msec() - int(m[0])) / 120.0, 0.0, 1.0))
+				p.position.y = -0.003 * f
+				if no == d.tela and dono == 0:   # 1ª pessoa: a letra de cada tecla fica na própria almofada
+					var l := p.get_node_or_null("letra") as Label3D
+					if l == null:
+						l = Label3D.new()
+						l.name = "letra"
+						l.pixel_size = 0.00033
+						l.font_size = 56
+						l.outline_size = 0
+						l.position = PAD_ONDE[k] + Vector3(0, 0.0015, -0.027 if k > 1 else -0.017)
+						l.rotation.x = -PI / 2
+						l.layers = (p as VisualInstance3D).layers if p is VisualInstance3D else 1
+						p.add_child(l)
+					for t in KITS[kit]:
+						if NOTA_PAD.get(_peca(KITS[kit][t]), -1) == k and t != KEY_X:
+							l.text = OS.get_keycode_string(t)
+					l.modulate = Color(1, 0.35, 0.3).lerp(Color(1, 1, 1, 0.55), 1.0 - f)
+		return
 	if not LISTA[d.id].has("tec"):
 		return
 	var baixo := {}
@@ -853,9 +993,10 @@ func _input(e: InputEvent) -> void:
 	if not e is InputEventKey:
 		return
 	var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
-	if DO.has(k) and not (e.ctrl_pressed or e.alt_pressed):
+	var pads := id == "bateria"
+	if (KITS[kit] if pads else DO).has(k) and not (e.ctrl_pressed or e.alt_pressed):
 		if e.pressed and not e.echo:
-			var nota: int = int(LISTA[id].z) + int(DO[k]) + oitava * 12
+			var nota: int = int(KITS[kit][k]) if pads else int(LISTA[id].z) + (-4 if id == "violao" else 0) + int(DO[k]) + oitava * 12
 			if _minhas.has(k):
 				_eu(id, _minhas[k], 0.0)
 			_minhas[k] = nota
@@ -868,12 +1009,17 @@ func _input(e: InputEvent) -> void:
 			if not n in _minhas.values():
 				_eu(id, n, 0.0)
 		get_viewport().set_input_as_handled()
-	elif k == KEY_SPACE:
+	elif k == KEY_SPACE and not pads:
 		if not e.echo:
 			pedal(0, e.pressed)
 			Net.lobby_event_send("pedal", [e.pressed])
 		get_viewport().set_input_as_handled()
 	elif e.pressed and not e.echo:
+		if pads:   # o A é a caixa: a câmera fica no T; 1 e 2 trocam os sons
+			if k >= KEY_1 and k < KEY_1 + KITS.size():
+				_larga_tudo()
+				kit = k - KEY_1
+			k = {KEY_T: KEY_A}.get(k, 0 if k in [KEY_PAGEUP, KEY_PAGEDOWN] else k)
 		match k:
 			KEY_TAB:
 				_efs.visible = not _efs.visible
@@ -891,8 +1037,9 @@ func _input(e: InputEvent) -> void:
 				oitava = clampi(oitava + (1 if k == KEY_PAGEUP else -1), -3, 3)
 			KEY_K:
 				_teclado.visible = not _teclado.visible
-			_:
-				return
+			_:   # tocando, número e letra que sobram não trocam o que está na mão
+				if not (k >= KEY_0 and k <= KEY_9 or k >= KEY_A and k <= KEY_Z):
+					return
 		get_viewport().set_input_as_handled()
 
 
@@ -1016,13 +1163,40 @@ func _interface() -> void:
 			avisa_efeito()
 	if on:
 		var id := meu()
-		_titulo.text = "%s   ·   oitava %+d (rodinha)   ·   Espaço: pedal%s   ·   Tab: efeitos   ·   F: %s" % [LISTA[id].nome, oitava, " ●" if _pedais.get(0, false) else "", "levantar" if id == "piano" else "guardar"]
+		if id == "bateria":
+			_titulo.text = "Bateria   ·   1 a 4: timbre (%s)   ·   Tab: efeitos   ·   T: câmera   ·   F: guardar" % tr(KIT_NOME[kit])
+		else:
+			_titulo.text = "%s   ·   oitava %+d (rodinha)   ·   Espaço: pedal%s   ·   Tab: efeitos   ·   A: câmera   ·   F: %s" % [LISTA[id].nome, oitava, " ●" if _pedais.get(0, false) else "", "levantar" if id == "piano" else "guardar"]
+		_teclado.custom_minimum_size = Vector2(380, 218 if lobby.third else 30) if id == "bateria" else Vector2(17 * 34, 84)
 		_teclado.queue_redraw()
 
 
 ## Duas oitavas e pouco, com a letra de cada tecla.
 func _desenha() -> void:
 	var f := ThemeDB.fallback_font
+	if meu() == "bateria":
+		for k in KITS[kit]:   # o desenho do aparelho, com a tecla em cada almofada
+			var n: int = _peca(KITS[kit][k])
+			var aceso: bool = _minhas.has(k)
+			var baixo := 194.0 if lobby.third else 4.0
+			if k == KEY_SPACE or k == KEY_X:
+				var cx := Rect2(178, baixo, 140, 22) if k == KEY_SPACE else Rect2(62, baixo, 108, 22)
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(0.86, 0.22, 0.2) if aceso else Color(0.12, 0.12, 0.14, 0.92)
+				sb.set_corner_radius_all(8)
+				_teclado.draw_style_box(sb, cx)
+				_teclado.draw_string(f, cx.position + Vector2(0, 16), ("%s  %s" % [tr("Espaço") if k == KEY_SPACE else "X", tr(PAD_NOME[n - 36])]), HORIZONTAL_ALIGNMENT_CENTER, cx.size.x, 12)
+				continue
+			if not lobby.third:   # as letras já estão no aparelho
+				continue
+			var o: Vector3 = PAD_ONDE[NOTA_PAD[n]]
+			var c := Vector2(190 + o.x * 1030, 92 + o.z * 800)
+			var raio := 39.0 if NOTA_PAD[n] in [0, 1, 6] else 46.0
+			_teclado.draw_circle(c, raio, Color(0.17, 0.17, 0.2, 0.95), true, -1, true)
+			_teclado.draw_circle(c, raio - 4.0, Color(0.86, 0.22, 0.2) if aceso else Color(0.045, 0.045, 0.055), true, -1, true)
+			_teclado.draw_string(f, c + Vector2(-raio, 3), OS.get_keycode_string(k), HORIZONTAL_ALIGNMENT_CENTER, raio * 2, 20)
+			_teclado.draw_string(f, c + Vector2(-raio, 19), tr(PAD_NOME[n - 36]), HORIZONTAL_ALIGNMENT_CENTER, raio * 2, 11, Color(1, 1, 1, 0.75))
+		return
 	var w := 34.0
 	var letras := {}
 	for k in DO:

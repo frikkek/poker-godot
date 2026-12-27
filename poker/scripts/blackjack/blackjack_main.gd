@@ -2,11 +2,13 @@
 ## Modos (Net.mode): SOLO (você + bichos), HOST (você hospeda; amigos + bichos), CLIENT (entrou na mesa de alguém).
 ## O host roda as regras (blackjack_game.gd) e manda a visão para todos (a carta virada da banca vai como "").
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
 const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
+const Idioma := preload("res://scripts/idioma.gd")
 const BJ := preload("res://scripts/blackjack/blackjack_game.gd")
 const CardArt := preload("res://scripts/poker/card_art.gd")
 const Cards := preload("res://scripts/poker/cards.gd")
@@ -127,6 +129,7 @@ func _ready() -> void:
 		n.add_child(tag)
 		tags[s] = tag
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.3, -0.1)
 		n.add_child(vo)
@@ -573,7 +576,7 @@ func _draw_cards() -> void:
 		cm.scale = Vector3.ONE * 1.3   # a banca está longe: carta maior para ler daqui
 		_voa(cm, "d_%d%s" % [k, "" if str(d[k]) == "" else "v"], _chegou.has("d_%d" % k))
 	var gi := order.find(my_seat)
-	_leque(leque_meu, ps[gi].hand if gi >= 0 else [], str(gi), 104.0, int(ps[gi].value) if gi >= 0 else 0, "VOCÊ")
+	_leque(leque_meu, ps[gi].hand if gi >= 0 else [], str(gi), 104.0, int(ps[gi].value) if gi >= 0 else 0, "VOCÊ", gi >= 0 and str(ps[gi].state) not in ["stood", "bust", "blackjack"] and str(state.phase) == "play")
 	_leque(leque_dealer, d, "d", 78.0, int(state.dealer_value) if not d.is_empty() else 0, "DEALER")
 
 
@@ -582,7 +585,7 @@ var leque_meu: Control
 var leque_dealer: Control
 
 
-func _leque(onde: Control, mao: Array, chave: String, larg: float, valor: int, titulo: String) -> void:
+func _leque(onde: Control, mao: Array, chave: String, larg: float, valor: int, titulo: String, joga := false) -> void:
 	for f in onde.get_children():
 		f.queue_free()
 	if mao.is_empty():
@@ -606,12 +609,20 @@ func _leque(onde: Control, mao: Array, chave: String, larg: float, valor: int, t
 			ultima = maxf(ultima, falta)
 			t.modulate.a = 0.0
 			t.create_tween().tween_property(t, "modulate:a", 1.0, 0.12).set_delay(falta)
-	var l := _label("%s  %d" % [titulo, valor] if valor > 0 else titulo, 24)
+	var l := _label("%s  %s" % [tr(titulo), Idioma.t(BJ.escrito(mao, joga)) if not "" in mao else str(valor)] if valor > 0 else titulo, 24)
 	l.add_theme_font_override("font", UITheme.title_font())
 	l.add_theme_color_override("font_color", UITheme.RED.lightened(0.25) if valor > 21 else (UITheme.GOLD if onde == leque_meu else UITheme.INK))
 	l.add_theme_constant_override("outline_size", 9)
 	l.position = Vector2(x0, -larg * 1.4 - 34.0 if onde == leque_meu else -4.0)
 	onde.add_child(l)
+	if joga and BJ.as_virou(mao):   # o total caiu? foi o Ás: explica na hora
+		var av := _label("O Ás agora vale 1 (com 11 passaria de 21)", 17)
+		av.add_theme_constant_override("outline_size", 7)
+		av.position = l.position + Vector2(0, -26)
+		onde.add_child(av)
+		if ultima > 0.0:
+			av.modulate.a = 0.0
+			av.create_tween().tween_property(av, "modulate:a", 1.0, 0.12).set_delay(ultima)
 	if ultima > 0.0:
 		l.modulate.a = 0.0
 		l.create_tween().tween_property(l, "modulate:a", 1.0, 0.12).set_delay(ultima)
@@ -766,7 +777,7 @@ func _update_player_bar() -> void:
 				"bust": pill = "BUST"
 				"blackjack": pill = "BLACKJACK"
 				"stood": pill = "STAND %d" % int(p.value)
-				_: pill = "%d" % int(p.value)
+				_: pill = BJ.escrito(p.hand)
 		var turn: bool = phase == "play" and int(state.to_act) == gi
 		_bar_entry(str(p.name), pill, "%d" % int(p.chips), turn, str(p.state) == "bust")
 
@@ -896,7 +907,7 @@ func _toggle_view() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
+		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE: options.visible = not options.visible
 			KEY_L: log_box.visible = not log_box.visible
 			KEY_V: _toggle_view()

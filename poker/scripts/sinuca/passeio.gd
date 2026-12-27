@@ -2,6 +2,7 @@
 ## É só brincadeira visual: mexe nos bonecos e nunca na mira, no taco, nas bolas ou na vez.
 ## Posições vão pelo canal das cabeças (com yaw + 100 para não se confundir com a mira); tiros, por lobby_event "bala".
 extends Node3D
+const Teclas := preload("res://scripts/teclas.gd")
 
 const SG := preload("res://scripts/sinuca/sinuca_game.gd")
 const Pistola := preload("res://scripts/pistola.gd")
@@ -175,7 +176,7 @@ func _anda(delta: float) -> void:
 		for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 			if Input.is_physical_key_pressed(k[0]):
 				dir += k[1]
-	move(dir.limit_length(1.0), Input.is_key_pressed(KEY_SHIFT), delta)
+	move(dir.limit_length(1.0), Teclas.segura(KEY_SHIFT), delta)
 
 
 func move(dir: Vector2, corre: bool, delta: float) -> void:

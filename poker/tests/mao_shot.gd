@@ -1,4 +1,4 @@
-## Com "gestos" depois do png: cada bicho fazendo os cinco gestos da mesa, com a cara que combina.
+## Com "gestos" depois do png: cada bicho fazendo os gestos da mesa, com a cara que combina.
 ## Folha das mãos: uma linha por bicho, uma coluna por pose. Uso: res://tests/mao_shot.tscn -- <png> [bicho ...]
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
@@ -71,16 +71,16 @@ func _gestos(png: String, ids: Array) -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 0.95
 	add_child(cam)
-	var folha := Image.create(384 * 5, 384 * ids.size(), false, Image.FORMAT_RGB8)
+	var folha := Image.create(300 * 14, 300 * ids.size(), false, Image.FORMAT_RGB8)
 	for r in ids.size():
-		for c in 5:
+		for c in 14:
 			var t := Toon.new()
 			t.standing = true
 			t.setup(Chars.by_id(ids[r]), 1)
 			add_child(t)
 			for _f in 6:
 				await get_tree().process_frame
-			t.gesto(["joinha", "apontar", "pirado", "degola", "dedo"][c], 9.0, t.global_position + Vector3(0.5, 1.1, -3))
+			t.gesto(Toon.GESTOS_MAO[c], 9.0, t.global_position + Vector3(0.5, 1.1, -3))
 			while t._gest_t < 0.95:
 				await get_tree().process_frame
 			var m: Vector3 = t.head.global_position + Vector3(0, 0.06, 0)
@@ -90,8 +90,8 @@ func _gestos(png: String, ids: Array) -> void:
 			im.convert(Image.FORMAT_RGB8)
 			var q := mini(im.get_width(), im.get_height())
 			im = im.get_region(Rect2i((im.get_width() - q) / 2, (im.get_height() - q) / 2, q, q))
-			im.resize(384, 384, Image.INTERPOLATE_LANCZOS)
-			folha.blit_rect(im, Rect2i(0, 0, 384, 384), Vector2i(c * 384, r * 384))
+			im.resize(300, 300, Image.INTERPOLATE_LANCZOS)
+			folha.blit_rect(im, Rect2i(0, 0, 300, 300), Vector2i(c * 300, r * 300))
 			t.queue_free()
 	folha.save_png(png)
 	get_tree().quit()

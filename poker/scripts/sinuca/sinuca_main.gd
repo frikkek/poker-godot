@@ -7,6 +7,7 @@
 ## - V troca a câmera: mira / de cima / em volta da mesa (com o botão direito gira e dá para ver a cara de todo mundo). Modos SOLO, HOST e CLIENT como nas outras mesas:
 ## o host valida a tacada, todo mundo anima igual e o host manda as posições finais.
 extends Control
+const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -138,6 +139,7 @@ func _ready() -> void:
 		h.add_child(tag)
 		tags[s] = tag
 		tag.add_to_group("rotulo")
+		tag.add_to_group("nomes")
 		var vo: Node3D = preload("res://scripts/voice_out.gd").new()
 		vo.position = Vector3(0, 1.2, 0)
 		h.add_child(vo)
@@ -796,12 +798,12 @@ func _process(delta: float) -> void:
 		power = clampf(_charge_t / CHARGE_TIME, 0.0, 1.0)   # enche até o máximo e fica lá
 	if _my_turn() and not charging:   # A/D (ou setas) giram a mira; Shift = devagar
 		var turn_dir := Input.get_axis("ui_left", "ui_right")
-		if Input.is_physical_key_pressed(KEY_A):
+		if Teclas.segura(KEY_A, "mesa"):
 			turn_dir -= 1.0
-		if Input.is_physical_key_pressed(KEY_D):
+		if Teclas.segura(KEY_D, "mesa"):
 			turn_dir += 1.0
 		if turn_dir != 0.0:
-			aim = wrapf(aim + turn_dir * delta * (0.15 if Input.is_key_pressed(KEY_SHIFT) else 0.9), -PI, PI)
+			aim = wrapf(aim + turn_dir * delta * (0.15 if Teclas.segura(KEY_SHIFT, "mesa") else 0.9), -PI, PI)
 	_update_mouse_mode()
 	tip_pad.visible = _my_turn() and not placing
 	tip_pad.queue_redraw()
@@ -823,7 +825,7 @@ func _process(delta: float) -> void:
 					var hole := mi.position
 					for pk in SG.pockets():
 						if Vector2(mi.position.x, mi.position.z).distance_to(pk) < 0.16:
-							hole = Vector3(pk.x * (1.0 + 0.012 / maxf(absf(pk.x), 0.012) if absf(pk.x) > 0.1 else 1.0), 0, pk.y + signf(pk.y) * 0.012)
+							hole = Vector3(pk.x, 0, pk.y)
 					mi.position = Vector3(lerpf(mi.position.x, hole.x, minf(delta * 14.0, 1.0)), TABLE_Y + SG.R - f * f * 0.12, lerpf(mi.position.z, hole.z, minf(delta * 14.0, 1.0)))
 					mi.visible = f < 1.0
 				continue
@@ -896,7 +898,14 @@ func _place_players(delta: float) -> void:
 				look = target - back
 			if t != null:
 				var on_cue := cue.visible and h.position.distance_to(target) < 0.35
-				t.hold = [cue.to_global(Vector3(0, -0.012, 0.24)), cue.to_global(Vector3(0, -0.012, minf(1.0, maxf(d, 0.62) + 0.3)))] if on_cue else [null, null]
+				if on_cue:   # a esquerda faz a ponte no pano, do lado do taco; a direita fecha no cabo
+					var lado_d := Vector3(back.z, 0, -back.x)   # direita de quem taca
+					var ponte := cue.to_global(Vector3(0, 0, 0.27))
+					t.agarra(0, Vector3(ponte.x, TABLE_Y + 0.012, ponte.z) - lado_d * 0.05, -back + lado_d * 0.22, Vector3.DOWN, "ponte")
+					var cabo := cue.to_global(Vector3(0, 0, minf(1.02, maxf(d, 0.62) + 0.32)))
+					t.agarra(1, cabo + lado_d * 0.014, Vector3.DOWN - back * 0.15, -lado_d, "taco")
+				else:
+					t.hold = [null, null]
 				t.lean = lerpf(t.lean, 0.42 if on_cue else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		elif t != null:
 			t.hold = [null, null]
@@ -1066,7 +1075,7 @@ func _cancel_shot() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and not event.echo:
 		if event.pressed:
-			match event.keycode:
+			match Teclas.de(event, "mesa"):
 				KEY_ESCAPE:
 					if charging:
 						_cancel_shot()
@@ -1083,7 +1092,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						charging = true
 						_by_key = true
 						_charge_t = 0.0
-		elif event.keycode == KEY_SPACE and charging and _by_key:
+		elif Teclas.de(event, "mesa") == KEY_SPACE and charging and _by_key:
 			charging = false
 			if _my_turn():
 				_shoot_mine()
@@ -1112,9 +1121,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			tip = (tip + Vector2(rel.x, -rel.y) * 0.006).limit_length(1.0)
 		elif captured:
-			var k := (0.0006 if Input.is_key_pressed(KEY_SHIFT) else 0.0035) * (0.4 + Settings.mouse_sensitivity)
+			var k := (0.0006 if Teclas.segura(KEY_SHIFT, "mesa") else 0.0035) * (0.4 + Settings.mouse_sensitivity)
 			aim = wrapf(aim + rel.x * k, -PI, PI)
-			if not Input.is_key_pressed(KEY_SHIFT):
+			if not Teclas.segura(KEY_SHIFT, "mesa"):
 				cam_h = clampf(cam_h + rel.y * 0.0012, 0.12, 1.1)
 		elif use_top:   # vista de cima: a mira aponta para o cursor
 			_aim_at_cursor(event.position)

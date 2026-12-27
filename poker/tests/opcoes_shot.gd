@@ -16,6 +16,29 @@ func _ready() -> void:
 		o.abre(i)
 		await get_tree().create_timer(0.25).timeout
 		get_viewport().get_texture().get_image().save_png("%s%d.png" % [base, i])
+	# troca de teclas: clica em "pular", aperta K; depois o K pula e o Espaço não
+	const Teclas := preload("res://scripts/teclas.gd")
+	o.abre(7)
+	o._espera = [KEY_SPACE, "salao", Button.new()]
+	var k := InputEventKey.new()
+	k.keycode = KEY_K
+	k.pressed = true
+	Input.parse_input_event(k)
+	await get_tree().create_timer(0.2).timeout
+	var esp := InputEventKey.new()
+	esp.keycode = KEY_SPACE
+	print("OPCOES: K virou pular -> ", "OK" if Teclas.de(k) == KEY_SPACE and Teclas.de(esp) == 0 and Teclas.de(esp, "mesa") == KEY_SPACE else "FALHOU")
+	Teclas.muda(KEY_F, KEY_C, "salao")
+	print("OPCOES: F e C trocaram -> ", "OK" if Teclas.nome(KEY_F) == "C" and Teclas.nome(KEY_C) == "F" and Teclas.dica("[F] Pegar  [C] Sentar") == "[C] Pegar  [F] Sentar" else "FALHOU")
+	var cfg := ConfigFile.new()
+	Teclas.grava(cfg)
+	var antes := Teclas.trocas.duplicate(true)
+	Teclas.le(cfg)
+	print("OPCOES: guarda e lê -> ", "OK" if Teclas.trocas == antes else "FALHOU")
+	o.abre(7)
+	await get_tree().create_timer(0.2).timeout
+	get_viewport().get_texture().get_image().save_png("%steclas.png" % base)
+	Teclas.padrao()
 	var fechou := [false]
 	o.closed.connect(func(): fechou[0] = true)
 	var e := InputEventKey.new()
