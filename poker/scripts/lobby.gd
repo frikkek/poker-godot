@@ -103,7 +103,7 @@ func _ready() -> void:
 	_environment()
 	_room()
 	_bar(BAR_AT)
-	for t in [["poker", "Poker Texas Hold'em"], ["domino", "Dominó"], ["blackjack", "Blackjack (21)"], ["roulette", "Roleta"], ["cartada", "Cartada Maluca (até 8)"], ["sinuca", "Sinuca (1x1 ou 2x2)"]]:
+	for t in [["poker", "Poker Texas Hold'em"], ["domino", "Dominó"], ["blackjack", "Blackjack (21)"], ["roulette", "Roleta"], ["cartada", "Cartada Maluca (até 8)"], ["sinuca", "Sinuca (1x1 ou 2x2)"], ["pavio", "Pavio Curto (até 4)"]]:
 		_table_spot(SalasJogos.mesa(t[0]) / SET, t[0], t[1])   # cada jogo na sua sala (casa_jogos.gd)
 	_decor()
 	_shrink_scenery()
@@ -678,6 +678,10 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	elif game == "cartada":
 		_model("mesa_cartada", pos)
 		_collider(Vector3(2.4, 0.9, 2.4), pos + Vector3(0, 0.45, 0))
+	elif game == "pavio":
+		_model("pavio_mesa", pos, 0.0, 1.12)
+		_model("pavio_bacamarte", pos + Vector3(-0.05, 0.89, 0), 0.7, 1.25)
+		_collider(Vector3(1.9, 0.9, 1.9), pos + Vector3(0, 0.45, 0))
 	else:
 		_model("mesa_poker", pos)
 		if false:   # (a roleta agora tem a roda no próprio modelo)
@@ -694,7 +698,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 			wh.position = pos + Vector3(0, 0.82, 0)
 			add_child(wh)
 		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
-	var seats := 4 if game == "domino" else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else (0 if game == "sinuca" else 6)))
+	var seats := 4 if game in ["domino", "pavio"] else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else (0 if game == "sinuca" else 6)))
 	if game == "blackjack" or game == "roulette":   # banca/crupiê em pé do outro lado
 		var dealer := Toon.new()
 		dealer.standing = true
@@ -704,11 +708,11 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
-		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)
+		var a := TAU * k / seats + (PI / 4 if seats == 4 else 0.0)
 		if game in ["blackjack", "roulette"]:   # cadeiras em arco, do lado dos jogadores
 			a = PI / 2 + (2 - k) * 0.55
-		var rx := 1.25 if game == "domino" else 1.85
-		var rz := 1.25 if game == "domino" else 1.45
+		var rx := 1.25 if game == "domino" else (1.5 if game == "pavio" else 1.85)
+		var rz := 1.25 if game == "domino" else (1.5 if game == "pavio" else 1.45)
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
@@ -1944,7 +1948,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "pavio"]:
 				_start_table(str(data[0]))
 
 

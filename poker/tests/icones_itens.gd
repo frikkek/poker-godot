@@ -22,12 +22,13 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.position = Vector3(0, 0, 3)
 	vp.add_child(cam)
-	for it in [["celular", Vector3(8, 25, 12)], ["sax", Vector3(5, 65, 0)], ["flauta", Vector3(35, 0, 35)], ["ocarina", Vector3(40, 180, 25)], ["escaleta", Vector3(55, 0, 30)], ["keytar", Vector3(70, 0, -35)], ["pistola", Vector3(0, 90, 0)], ["escopeta", Vector3(0, 90, 0)], ["camera", Vector3(12, 155, 0)]]:
+	for it in [["celular", Vector3(8, 25, 12)], ["sax", Vector3(5, 65, 0)], ["flauta", Vector3(35, 0, 35)], ["ocarina", Vector3(40, 180, 25)], ["escaleta", Vector3(55, 0, 30)], ["keytar", Vector3(70, 0, -35)], ["pistola", Vector3(0, 90, 0)], ["escopeta", Vector3(0, 90, 0)], ["camera", Vector3(12, 155, 0)], ["pavio_olho", Vector3(25, 12, 0)], ["pavio_manivela", Vector3(-28, 150, 0)], ["pavio_pimenta", Vector3(-65, 180, 0)], ["pavio_panela", Vector3(38, 20, 0)],
+			["pavio_bolo", Vector3(-38, 215, 0)], ["pavio_ima", Vector3(72, 0, 20)], ["pavio_espelho", Vector3(80, 0, 25)], ["pavio_sineta", Vector3(15, 0, -18)], ["pavio_bacamarte", Vector3(0, 90, 0)]]:
 		var so := OS.get_cmdline_user_args()   # nomes = só esses
 		if so.size() > 0 and not str(it[0]) in so:
 			continue
 		var g := Node3D.new()
-		var n: Node3D = preload("res://scripts/pistola.gd").make(it[0]) if it[0] in ["pistola", "escopeta"] else (preload("res://scripts/camera_item.gd").cria() if it[0] == "camera" else Instr.modelo(it[0]))
+		var n: Node3D = preload("res://scripts/pistola.gd").make(it[0]) if it[0] in ["pistola", "escopeta"] else (preload("res://scripts/camera_item.gd").cria() if it[0] == "camera" else (load("res://assets/models/%s.glb" % it[0]).instantiate() if str(it[0]).begins_with("pavio_") else Instr.modelo(it[0])))
 		Instr._contorno(n)
 		g.add_child(n)
 		if it[0] == "flauta":

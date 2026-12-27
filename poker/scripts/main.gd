@@ -2328,7 +2328,8 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 		return
 	var p: PanelContainer = bubbles[v]
 	var l: Label = p.get_child(0)
-	l.text = _wrap(text, 26)
+	l.text = _wrap(preload("res://scripts/idioma.gd").t(text), 26)
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	p.size = Vector2.ZERO
 	p.reset_size()
 	p.visible = true

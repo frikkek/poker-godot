@@ -170,6 +170,13 @@ func _ready() -> void:
 	ver.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ver.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	up_row.add_child(ver)
+	var lin_btn := UITheme.botao("English" if Settings.idioma == "pt" else "Português", "globe-hemisphere-west", Color(0.2, 0.19, 0.23), 14)
+	lin_btn.tooltip_text = "Idioma / Language"
+	lin_btn.pressed.connect(func():
+		Settings.muda_idioma("en" if Settings.idioma == "pt" else "pt")
+		lin_btn.text = "English" if Settings.idioma == "pt" else "Português"
+		Settings.apply())
+	up_row.add_child(lin_btn)
 	var up_btn := UITheme.botao("Procurar atualização", "arrow-clockwise", Color(0.2, 0.19, 0.23), 14)
 	up_row.add_child(up_btn)
 	updater = Updater.new()
@@ -270,7 +277,7 @@ func _show_rooms(rooms: Array) -> void:
 			c.queue_free()
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
-		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada", "sinuca": "Sinuca"}.get(str(r.get("game", "poker")), "Mundo")
+		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada", "sinuca": "Sinuca", "pavio": "Pavio Curto"}.get(str(r.get("game", "poker")), "Mundo")
 		var b := UITheme.botao("%s de %s   %d/%d" % [kind, r.name, r.players, r.get("max", 12)], "globe-hemisphere-west", UITheme.BLUE, 16)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = str(r.ip)

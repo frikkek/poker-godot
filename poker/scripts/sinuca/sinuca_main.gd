@@ -1187,7 +1187,7 @@ func _build_tip_pad(layer: CanvasLayer) -> void:
 			forca.draw_style_box(Hud.caixa(c, 9), Rect2(4, z.y - 4 - h, z.x - 8, h))
 		for k in [0.25, 0.5, 0.75]:
 			forca.draw_line(Vector2(5, z.y * (1.0 - k)), Vector2(z.x - 5, z.y * (1.0 - k)), Color(1, 1, 1, 0.3), 1.0)
-		var txt := "%d%%" % roundi(power * 100.0) if power > 0.0 else "Força"
+		var txt := "%d%%" % roundi(power * 100.0) if power > 0.0 else tr("Força")
 		var f := font
 		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		forca.draw_string_outline(f, Vector2(z.x / 2 - w / 2, -8), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 6, Color.BLACK)

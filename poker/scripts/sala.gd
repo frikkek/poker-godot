@@ -104,14 +104,14 @@ static func _decor(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 	var rs: Vector2 = cfg.get("tapete_tam", Vector2(5.0, 5.0))
 	_plane(world, rs, Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 0.006, 0)), rug_m)
 	# cartazes: o do jogo no fundo, os outros pelas paredes
-	var names := ["poker", "blackjack", "domino", "roleta", "cartada", "sinuca"]
+	var names := ["poker", "blackjack", "domino", "roleta", "cartada", "sinuca", "pavio"]
 	names.erase(cfg.jogo)
 	names.push_front(cfg.jogo)
 	var spots := [[0, 0.3], [2, -0.22], [3, 0.22], [2, 0.24], [3, -0.24], [1, 0.0]]
 	if cfg.get("juke", Vector3.ZERO).x < 0:
 		spots[0] = [0, -0.02]
 	var walls := _walls(size)
-	for i in names.size():
+	for i in mini(names.size(), spots.size()):
 		var w: Array = walls[spots[i][0]]
 		var b := Basis(Vector3.UP, w[1])
 		var off: float = float(spots[i][1]) * float(w[2])

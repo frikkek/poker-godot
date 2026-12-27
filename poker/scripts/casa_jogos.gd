@@ -3,11 +3,12 @@
 extends Node3D
 
 const Mat := preload("res://scripts/materiais.gd")
-const JOGOS := ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca"]
+const JOGOS := ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "pavio"]
 const MESA_Z := -14.75
 const PLACAS := {"poker": ["POKER", "até 8 · bichos completam a mesa", Color(1, 0.35, 0.3)], "domino": ["DOMINÓ", "até 4", Color(1, 0.75, 0.3)],
 	"blackjack": ["BLACKJACK", "até 5 contra a banca", Color(0.45, 0.65, 1)], "roulette": ["ROLETA", "até 5", Color(0.35, 0.95, 0.85)],
-	"cartada": ["CARTADA MALUCA", "até 8", Color(0.85, 0.5, 1)], "sinuca": ["SINUCA", "1x1 ou 2x2", Color(0.65, 0.95, 0.4)]}
+	"cartada": ["CARTADA MALUCA", "até 8", Color(0.85, 0.5, 1)], "sinuca": ["SINUCA", "1x1 ou 2x2", Color(0.65, 0.95, 0.4)],
+	"pavio": ["PAVIO CURTO", "até 4 · só sobra um", Color(1, 0.6, 0.25)]}
 const GOL := Vector3(-28.0, 0, -18.6)
 
 var casa: Node3D
@@ -59,7 +60,7 @@ func _corredor() -> void:
 		_placa(pai, p[0], Vector3(x, 2.43, -11.015), 0.0, p[2], 58 if str(p[0]).length() < 12 else 44)
 		_placa(pai, p[1], Vector3(x, 2.23, -11.015), 0.0, Color(1, 0.95, 0.85), 22)
 		casa._luzinha(pai, Vector3(x, 2.3, -10.2), Color(1, 0.82, 0.6), 0.9, 3.6)
-	for x in [-12.0, -6.0, 0.0, 6.0, 12.0]:   # entre as portas: quadro e planta
+	for x in [-12.0, -6.0, 0.0, 6.0, 12.0, 18.0]:   # entre as portas: quadro e planta
 		var k := int(x / 6.0) + 2
 		casa._quadro("jogos", k % 4, Vector3(x, 1.55, -11.07), 0.0, 0.85)
 		if k % 2 == 0:

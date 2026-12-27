@@ -3,7 +3,7 @@ extends PanelContainer
 
 const UITema := preload("res://scripts/ui/ui_theme.gd")
 const Salas := preload("res://scripts/casa_jogos.gd")
-const JOGOS := [["Poker", "poker", "spade"], ["Dominó", "domino", "dice-five"], ["Blackjack", "blackjack", "club"], ["Roleta", "roulette", "record"], ["Cartada Maluca", "cartada", "cards"], ["Sinuca", "sinuca", "number-circle-eight"]]
+const JOGOS := [["Poker", "poker", "spade"], ["Dominó", "domino", "dice-five"], ["Blackjack", "blackjack", "club"], ["Roleta", "roulette", "record"], ["Cartada Maluca", "cartada", "cards"], ["Sinuca", "sinuca", "number-circle-eight"], ["Pavio Curto", "pavio", "target"]]
 ## nome, ícone, onde (x, z), giro em graus (0 = olhando para o fundo)
 const LUGARES := [["Salão", "house", Vector2(0, 2.8), 0.0], ["Quintal", "globe-hemisphere-west", Vector2(-19.6, -10), 90.0], ["Sala de música", "music-notes", Vector2(13.4, 3.6), -90.0],
 	["Cozinha", "beer-stein", Vector2(22.2, 1.6), -120.0], ["Faroeste", "target", Vector2(-6, 10.4), 180.0], ["Porão da roleta-russa", "eye", Vector2(7.5, 9.9), 180.0]]

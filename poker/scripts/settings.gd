@@ -59,6 +59,7 @@ var visual := {}           # resto do guarda-roupa: {rosto, pescoco, costas, rou
 var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos (só muda na sua tela)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
+var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos textos (idioma.gd)
 var talk_level := 1        # quanto os bichos do clube falam
 var bot_voice := 1         # 0 resmungo; 1 falada (TTS); 2 bichês (sílabas sintetizadas); 3 falada esquisita
 var palavroes := true      # bichos falam palavrão quando perdem, levam tiro...
@@ -83,7 +84,7 @@ const FICHAS_PATH := "user://fichas.cfg"
 const FICHAS_INICIO := 2000
 const FICHAS_MIN := 100          # abaixo disso o clube empresta
 const FICHAS_EMPRESTIMO := 500
-const PREMIO := {"domino": 200, "cartada": 200, "sinuca": 200}
+const PREMIO := {"domino": 200, "cartada": 200, "sinuca": 200, "pavio": 200}
 var fichas := FICHAS_INICIO
 var fichas_recorde := FICHAS_INICIO
 var salvar_fichas := true        # os testes desligam, para não mexer na carteira de verdade
@@ -272,6 +273,10 @@ func _ready() -> void:
 			ch.set_voice_depth_ms(v, 6.0)
 		AudioServer.add_bus_effect(bi, ch)
 	load_settings()
+	var li := OS.get_cmdline_user_args().find("--idioma")   # "-- --idioma en": testes e fotos
+	if li != -1:
+		idioma = OS.get_cmdline_user_args()[li + 1]
+	muda_idioma(idioma)
 	preload("res://scripts/sfx.gd").aquece()
 	ouvido = preload("res://scripts/ouvido.gd").new()
 	add_child(ouvido)
@@ -316,6 +321,7 @@ func load_settings() -> void:
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
 	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	idioma = "en" if str(cfg.get_value("game", "idioma", idioma)) == "en" else "pt"
 	bot_voice = cfg.get_value("game", "bot_voice3", bot_voice)
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
 	character = str(cfg.get_value("player", "character", character))
@@ -371,6 +377,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
 	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("game", "idioma", idioma)
 	cfg.set_value("game", "bot_voice3", bot_voice)
 	cfg.set_value("game", "palavroes", palavroes)
 	cfg.set_value("player", "character", character)
@@ -400,6 +407,12 @@ func save_settings() -> void:
 
 
 ## Aplica volumes e tela, salva e avisa quem estiver ouvindo (ex.: a mesa redesenha as cartas).
+## Troca a língua de todos os textos na hora.
+func muda_idioma(l: String) -> void:
+	idioma = l
+	load("res://scripts/idioma.gd").usa(l)
+
+
 func apply() -> void:
 	_set_volume("Master", master_volume)
 	_set_volume("Music", music_volume)

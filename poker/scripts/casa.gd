@@ -19,13 +19,14 @@ const SALAS := {
 	"cozinha": [Rect2(21, 0, 6, 8.8), ALTURA, "xadrez", 2.0, "azulejo_branco", 1.3, Color(1, 0.94, 0.82), 1.5],
 	"faroeste": [Rect2(-12, 8.8, 12, 13.2), 5.0, "areia", 3.0, "tabuas", 2.4, Color(1, 0.88, 0.66), 2.6],
 	"fundos": [Rect2(1, 8.8, 10, 8.2), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.62, 0.36), 0.9],
-	"jogos": [Rect2(-18, -11.2, 36, 2.4), ALTURA, "carpete", 2.4, "papel_creme", 1.6, Color(1, 0.84, 0.62), 0.5],
+	"jogos": [Rect2(-18, -11.2, 42, 2.4), ALTURA, "carpete", 2.4, "papel_creme", 1.6, Color(1, 0.84, 0.62), 0.5],
 	"poker": [Rect2(-18, -17.7, 6, 6.5), ALTURA, "carpete", 2.4, "papel_vinho", 1.6, Color(1, 0.78, 0.55), 0.9],
 	"domino": [Rect2(-12, -17.7, 6, 6.5), ALTURA, "tabuas_claras", 2.4, "papel_mostarda", 1.6, Color(1, 0.84, 0.6), 0.9],
 	"blackjack": [Rect2(-6, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_noite", 1.6, Color(0.95, 0.85, 0.8), 1.0],
 	"roulette": [Rect2(0, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_petroleo", 1.6, Color(1, 0.86, 0.66), 1.0],
 	"cartada": [Rect2(6, -17.7, 6, 6.5), ALTURA, "xadrez", 1.8, "papel_roxo", 1.6, Color(1, 0.84, 0.8), 1.0],
 	"sinuca": [Rect2(12, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_oliva", 1.6, Color(1, 0.84, 0.6), 1.0],
+	"pavio": [Rect2(18, -17.7, 6, 6.5), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 1.1],
 	"quintal": [Rect2(-38, -20, 20, 22), 6.0, "grama", 3.0, "tijolo", 1.8, Color(0.55, 0.62, 1.0), 0.5]}
 ## Portas: [sala, sala, centro (x, z), a parede é um plano de x fixo?, largura, tipo]
 const PORTAS := [
@@ -38,6 +39,7 @@ const PORTAS := [
 	["jogos", "poker", Vector2(-15, -11.2), false, 1.3, "dupla"], ["jogos", "domino", Vector2(-9, -11.2), false, 1.3, "dupla"],
 	["jogos", "blackjack", Vector2(-3, -11.2), false, 1.3, "dupla"], ["jogos", "roulette", Vector2(3, -11.2), false, 1.3, "dupla"],
 	["jogos", "cartada", Vector2(9, -11.2), false, 1.3, "dupla"], ["jogos", "sinuca", Vector2(15, -11.2), false, 1.3, "dupla"],
+	["jogos", "pavio", Vector2(21, -11.2), false, 1.3, "dupla"],
 	["jogos", "quintal", Vector2(-18, -10), true, 1.5, "dupla"]]
 const LIVROS := ["Como perder tudo e continuar sorrindo", "Blefe para iniciantes", "Dominó: a pedra que faltava", "Receitas com milho, vol. 9", "A capivara e o silêncio", "Matemática das fichas",
 	"Vinte e um motivos para parar no vinte", "O taco e a bola: uma história de amor", "Poesias de um tucano fardado", "Meu primo é um guaxinim"]

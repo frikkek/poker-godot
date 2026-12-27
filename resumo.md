@@ -287,9 +287,9 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 ## Lotes combinados (pedido de 2026-12-27, riscar ao terminar)
 **0.17.1, defeitos (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.17.1):** Esc não fecha as opções e tela de configurações refeita (com volume por jogador); cartas do blackjack difíceis de ver; itens parados enquanto as mãos mexem (têm de seguir a mão); tiro no bicho que toca piano e ele fica maluco; altura da tábua do tiro ao alvo; roleta-russa com todos se olhando; fogo e água da cozinha e do banheiro; olhos dos jogadores se mexendo; emotes dentro dos jogos; cigarro para qualquer um; otimizar e conferir GPU NVIDIA/AMD.
 **0.18.0, salão (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.18.0):** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
-**0.18.1, bonecos e sons (FEITA em 2026-12-27):** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
-**0.19.0:** jogo novo da espingarda (2 a 4); textos em inglês.
-**A estudar:** compartilhar a tela e ver vídeos na TV da sala; hospedagem mais estável; diminuir o download (427 MB).
+**0.18.1, bonecos e sons (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.18.1):** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
+**0.19.0 (FEITA em 2026-12-27):** jogo novo da espingarda (2 a 4); textos em inglês.
+**A estudar:** compartilhar a tela e ver vídeos na TV da sala; hospedagem mais estável; diminuir o download (460 MB).
 **Vozes de pessoas reais por IA (tipo LivePix):** não usar sem autorização da pessoa.
 
 ## v0.18.0 (2026-12-27): salas de jogo, quintal, pedidos aos bichos e câmera
@@ -308,3 +308,13 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Estátua do leão** refeita (`tools/blender_estatua.py`).
 - **Sons:** pistola e espingarda usam gravações de armas reais (CC0), torneira e descarga gravadas, grilos no quintal: `tools/cortar_sons_gravados.py`.
 - **Rede:** `PROTOCOL = 6` (quem tem a versão antiga não conhece os bichos novos).
+
+## v0.19.0 (2026-12-27): Pavio Curto e jogo em inglês
+- **Pavio Curto** (2 a 4, sala nova no fim do corredor): bacamarte de fuligem com cartuchos cheios e secos embaralhados. Seco em você = joga de novo; cheio = perde uma das 4 ferraduras. 8 truques (olho de vidro, manivela, pimenta, panela, bolo de fubá, ímã, espelho, sineta). Leva a partida quem ganhar 2 rodadas; prêmio de 200 fichas. Nome, regras, itens e modelos próprios.
+  - Regras em `scripts/pavio/pavio_game.gd` (sem cena, 23 testes); mesa em `pavio_main.gd`. O host nunca manda a ordem dos cartuchos: só o que cada um espiou.
+  - Cada tela guarda os estados que chegam e mostra uma cena por vez (tiro, truque, carga); o host espera a cena acabar antes de os bichos jogarem.
+  - Modelos: `tools/blender_pavio.py`; ícones: `tests/icones_itens.tscn`; cartaz: `tools/gerar_sala.py`.
+- **Inglês:** Configurações > Tela > Idioma, ou o botão no menu. `idioma.gd` é uma `Translation` que traduz na hora de mostrar, inclusive frases com nomes e números; o código e a rede continuam em português, então cada amigo escolhe a sua língua na mesma mesa. Textos em `idioma_en.gd`; legendas das falas em `idioma_en_falas.gd`. Quem não usa Windows em português começa em inglês.
+  - Continuam em português: as vozes gravadas, o que os bichos entendem no microfone, os cartazes e o desenho do pano da roleta.
+  - Texto novo no jogo = linha nova em `idioma_en.gd`; `tests/idioma_teste.tscn -- <cena>` lista o que faltou.
+- **Rede:** `PROTOCOL = 7`: todos precisam da 0.19.0 para jogar juntos.

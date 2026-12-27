@@ -66,7 +66,7 @@ func _run() -> void:
 		var c := get_tree().current_scene
 		await get_tree().create_timer(1.0).timeout
 		if me == "A1":
-			await get_tree().create_timer(9.0 if jogo in ["domino", "sinuca"] else 4.0).timeout
+			await get_tree().create_timer(9.0 if jogo in ["domino", "sinuca", "pavio"] else 4.0).timeout
 			Net.leave()
 		elif me == "A4" and c.kinds.size() == 4:
 			check(c.my_seat == -1, "estou assistindo")

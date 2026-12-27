@@ -835,7 +835,11 @@ func _joga(delta: float) -> void:
 
 # ---------------------------------------------------------------- tela
 
+const Idioma := preload("res://scripts/idioma.gd")
+
+
 func _t(x: float, y: float, s: String, tam := 15, c := Color.WHITE, larg := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT, f: Font = null) -> void:
+	s = Idioma.t(s)
 	tela.draw_string(f if f != null else _fonte, Vector2(x, y), s, al, larg, tam, c)
 
 
@@ -970,7 +974,7 @@ func _d_conversa(cor: Color) -> void:
 		y -= 26
 	var l: Array = mensagens.get(com, [])
 	for k in range(l.size() - 1 - sel, -1, -1):
-		var ls := _linhas(l[k][1], 15, 160)
+		var ls := _linhas(l[k][1] if l[k][0] else Idioma.t(l[k][1]), 15, 160)
 		var w := 0.0
 		for s in ls:
 			w = maxf(w, _fonte.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)

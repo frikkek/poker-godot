@@ -53,6 +53,11 @@ func _run() -> void:
 				if g.phase == "bet" and not g.players[me].ready:
 					sc._mine("ready")
 					mine += 1
+			"pavio":
+				if g.phase == "play" and g.turn == me and not sc._mostrando:
+					var m: Array = g.bot_move(me)
+					sc._mine(m[0], m[1], m[2])
+					mine += 1
 			"sinuca":
 				if g.phase == "aim" and g.turn == me:
 					if g.ball_in_hand:

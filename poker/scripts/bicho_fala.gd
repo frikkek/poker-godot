@@ -70,7 +70,8 @@ static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	var secs := clampf(1.6 + text.length() * 0.055, 2.0, 4.5)
 	var l := Label3D.new()
 	l.name = "Balao"
-	l.text = _wrap(text, 24)
+	l.text = _wrap(preload("res://scripts/idioma.gd").t(text), 24)
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.font_size = 48
 	l.pixel_size = 0.0025
 	l.add_to_group("rotulo")   # encolhe perto da câmera (settings.gd)

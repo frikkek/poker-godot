@@ -28,7 +28,7 @@ static func _ler(nome: String) -> Dictionary:
 
 
 static func repete(nome: String) -> bool:
-	return _ler(nome).repete
+	return tem(nome) and _ler(nome).repete
 
 
 static func duracao(nome: String) -> float:

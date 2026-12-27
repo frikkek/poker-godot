@@ -342,6 +342,7 @@ func _pinta() -> void:
 	var f: Font = _painel.get_theme_default_font()
 	var w := _painel.size.x
 	var centro := func(t: String, y: float, tam: int, c: Color):
+		t = tr(t)
 		var l := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 		_painel.draw_string_outline(f, Vector2(w / 2 - l / 2, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, 8, Color(0.08, 0.04, 0.03, 0.9))
 		_painel.draw_string(f, Vector2(w / 2 - l / 2, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c)

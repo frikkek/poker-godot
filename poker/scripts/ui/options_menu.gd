@@ -243,6 +243,8 @@ func _microfone() -> void:
 
 
 func _tela() -> void:
+	_escolha("Idioma", "os bichos continuam falando português; a legenda aparece na sua língua", ["Português", "English"], 1 if Settings.idioma == "en" else 0,
+		func(i): Settings.muda_idioma("en" if i == 1 else "pt"))
 	_escolha("Modo", "F11 também alterna", ["Janela", "Tela cheia", "Exclusiva"], Settings.window_mode, func(i): Settings.window_mode = i)
 	var res: Array = []
 	for r in Settings.RESOLUTIONS:

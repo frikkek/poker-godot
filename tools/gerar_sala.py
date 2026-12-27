@@ -251,12 +251,24 @@ def p_sinuca(d, cx, cy, S, im):
     d.ellipse([cx - 105, cy - 128, cx - 55, cy - 92], fill=(120, 120, 126))
 
 
+def p_pavio(d, cx, cy, S, im):
+    i = Image.open(os.path.join(OUT, "..", "icons", "item_pavio_bacamarte.png")).convert("RGBA").resize((620, 620), Image.LANCZOS).rotate(24, resample=Image.BICUBIC, expand=True)
+    pts = []
+    for k in range(28):   # estouro atrás do cano
+        a, q = 2 * math.pi * k / 28, 330 if k % 2 else 205
+        pts.append((cx + math.cos(a) * q, cy + math.sin(a) * q))
+    d.polygon(pts, fill=(250, 190, 60))
+    d.ellipse([cx - 180, cy - 180, cx + 180, cy + 180], fill=(252, 226, 150))
+    im.paste(i, (int(cx - i.width / 2), int(cy - i.height / 2)), i)
+
+
 poster("poker", "POKER", "Noite de blefe no POR-CARIA", (126, 24, 30), (150, 40, 38), p_poker)
 poster("blackjack", "BLACKJACK", "Vinte e um ou nada", (18, 74, 52), (28, 96, 66), p_bj)
 poster("domino", "DOMINÓ", "Quem bate, bate com gosto", (70, 40, 92), (92, 56, 114), p_domino)
 poster("roleta", "ROLETA", "Faites vos jeux, sô!", (22, 38, 88), (36, 56, 114), p_roleta)
 poster("cartada", "CARTADA", "Ficou com uma? Avisa!", (40, 30, 48), (60, 46, 70), p_cartada)
 poster("sinuca", "SINUCA", "Bola oito na caçapa do canto", (20, 84, 46), (32, 108, 60), p_sinuca)
+poster("pavio", "PAVIO CURTO", "Cheio ou seco? Só tem um jeito de saber", (92, 40, 16), (120, 56, 22), p_pavio)
 sh = Image.new("RGB", (6 * 300, 410 + 400), (20, 20, 20))
 for i, p in enumerate(["poker", "blackjack", "domino", "roleta", "cartada", "sinuca"]):
     sh.paste(Image.open(os.path.join(OUT, "cartaz_%s.png" % p)).resize((290, 399)), (5 + i * 300, 5))

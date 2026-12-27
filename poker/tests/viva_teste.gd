@@ -1,5 +1,5 @@
 ## Mesa viva: bichos entrando e saindo no meio, "assistir" e rodadas seguidas sem travar, nos 5 jogos de rodada.
-## Uso: --headless --path poker res://tests/viva_teste.tscn -- domino|blackjack|roulette|cartada|sinuca|main
+## Uso: --headless --path poker res://tests/viva_teste.tscn -- domino|blackjack|roulette|cartada|sinuca|pavio|main
 extends Node
 const Viva := preload("res://scripts/mesa_viva.gd")
 var falhas := 0
@@ -32,6 +32,8 @@ func _run() -> void:
 		Viva.troca(m, m.my_seat)
 		ok(m.kinds[m.my_seat] == "you", "voltei para a minha cadeira")
 		return fim(m)
+	if m._free_seat() == -1:   # mesa cheia: abre uma vaga para o teste
+		m._remove_bot()
 	m._start_match()
 	ok(m.game != null, "partida começou com %d" % m.order.size())
 	Viva.troca(m, m.my_seat)
