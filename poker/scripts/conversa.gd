@@ -43,6 +43,8 @@ static func entende(texto: String) -> Array:
 			if p.length() > tam and sem_nome.contains(" " + p + " "):
 				tam = p.length()
 				melhor = a[0]
+	if melhor in Banco.ORDENS and quem == "" and Banco.TODOS.any(func(w): return t.contains(" " + w + " ")):
+		quem = "*"   # "todo mundo me segue"
 	return [melhor, quem, palavras >= 2, "xingo" if nome in Banco.XINGA_BICHO else "comum" if nome in Banco.COMUNS else ""]
 
 
@@ -98,6 +100,9 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		var agora := Time.get_ticks_msec() / 1000.0
 		var lista: Array = bichos.call(de)
 		if lista.is_empty():
+			return
+		if assunto in Banco.ORDENS and cena.has_method("ordem"):   # pedido: cumpre na hora
+			cena.ordem(lista, quem, assunto, de)
 			return
 		var nomes := quem.split(",", false)
 		var alvo: Array = lista[0]

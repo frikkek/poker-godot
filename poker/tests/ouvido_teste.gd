@@ -16,7 +16,7 @@ func _ready() -> void:
 	for t in [["oi pessoal", "oi", ""], ["boa noite vó cida", "oi", "tartaruga"], ["tudo bem com você", "tudobem", ""], ["joga logo juca", "pressa", "guaxinim"],
 			["me empresta uma ficha", "emprestimo", ""], ["conta uma piada aí", "piada", ""], ["você joga muito", "elogio", ""], ["vou te ganhar", "provoca", ""],
 			["qual é o seu nome", "quem", ""], ["valeu demais", "obrigado", ""], ["bento", "", "buldogue"], ["a cadeira azul quebrou", "", ""], ["cala a boca", "xinga", ""], ["perdi tudo que azar", "azar", ""], ["ei galinha", "", "galinha"], ["fala cachorrinho", "", "caramelo,chihuahua"], ["o jacaré tá com fome", "fome", "jacare"],
-			["seu burro", "", "burro"], ["meu time ganhou o jogo", "futebol", ""], ["ovelhinha que horas são", "horas", "ovelha"], ["roda o tambor da roleta russa", "russa", ""], ["macaquinho toca piano", "piano", "macaco"], ["eu não fui na casa dele hoje cedo", "", ""]]:
+			["seu burro", "", "burro"], ["meu time ganhou o jogo", "futebol", ""], ["ovelhinha que horas são", "horas", "ovelha"], ["roda o tambor da roleta russa", "russa", ""], ["macaquinho toca piano", "toca", "macaco"], ["me segue", "segue", ""], ["todo mundo me segue", "segue", "*"], ["galera fica parado aí", "fica", "*"], ["fica aqui bento", "fica", "buldogue"], ["vem comigo juca", "segue", "guaxinim"], ["senta aí", "senta", ""], ["dança comigo", "danca", ""], ["pode ir embora", "solta", ""], ["para de me seguir", "solta", ""], ["eu não fui na casa dele hoje cedo", "", ""]]:
 		var e := C.entende(t[0])
 		ok(e[0] == t[1] and e[1] == t[2], "“%s” → %s" % [t[0], str(e)])
 	for c in C.Chars.LIST:

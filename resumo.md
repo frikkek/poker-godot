@@ -285,9 +285,18 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 5. Personagens novos: coelho e pato.
 
 ## Lotes combinados (pedido de 2026-12-27, riscar ao terminar)
-**0.17.1, defeitos (FEITO em 2026-12-27):** Esc não fecha as opções e tela de configurações refeita (com volume por jogador); cartas do blackjack difíceis de ver; itens parados enquanto as mãos mexem (têm de seguir a mão); tiro no bicho que toca piano e ele fica maluco; altura da tábua do tiro ao alvo; roleta-russa com todos se olhando; fogo e água da cozinha e do banheiro; olhos dos jogadores se mexendo; emotes dentro dos jogos; cigarro para qualquer um; otimizar e conferir GPU NVIDIA/AMD.
-**0.18.0, salão:** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
+**0.17.1, defeitos (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.17.1):** Esc não fecha as opções e tela de configurações refeita (com volume por jogador); cartas do blackjack difíceis de ver; itens parados enquanto as mãos mexem (têm de seguir a mão); tiro no bicho que toca piano e ele fica maluco; altura da tábua do tiro ao alvo; roleta-russa com todos se olhando; fogo e água da cozinha e do banheiro; olhos dos jogadores se mexendo; emotes dentro dos jogos; cigarro para qualquer um; otimizar e conferir GPU NVIDIA/AMD.
+**0.18.0, salão (FEITA em 2026-12-27):** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
 **0.18.1, bonecos e sons:** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
 **0.19.0:** jogo novo da espingarda (2 a 4); textos em inglês.
 **A estudar:** compartilhar a tela e ver vídeos na TV da sala; hospedagem mais estável; diminuir o download (427 MB).
 **Vozes de pessoas reais por IA (tipo LivePix):** não usar sem autorização da pessoa.
+
+## v0.18.0 (2026-12-27): salas de jogo, quintal, pedidos aos bichos e câmera
+- **Salas:** `casa_jogos.gd`: corredor e uma sala por jogo, cada uma com sua cor; ao sair de uma partida você volta na sala dela. Só é desenhado o que dá para ver pelas portas abertas (`casa._mostra`). `mapa_salao.gd` (tecla M): "Ir para…".
+- **Quintal:** fogueira, gol que grita, balanços, churrasqueira, piquenique, varal de luzes. No salão: pista de dança com globo.
+- **Mesas vivas:** `mesa_viva.gd` (Viva): amigo entra no meio e pega o lugar de um bicho, ou assiste; bichos chegam e vão embora entre as rodadas; botão do olho põe um bicho jogando por você.
+- **Bichos obedecem:** `ordens.gd` (F num bicho), voz ("fulano, me segue", "todo mundo dança") e `lobby_npc.obedece`. Eles têm sede, cansaço e solidão e escolhem o que fazer por isso; correm de tiro. Botão do meio aponta e eles respondem.
+- **Câmera:** `fotos.gd` (F9 em qualquer tela, PNG) e `camera_item.gd` (item 0, zoom, selfie). Pasta em Configurações > Tela; padrão Imagens/POR-CARIA.
+- **Rede:** `PROTOCOL = 5`: todos precisam da 0.18.0 para jogar juntos.
+- **Testes novos:** `viva_teste`, `online_meio`, `pedidos_teste`.

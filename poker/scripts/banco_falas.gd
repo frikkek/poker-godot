@@ -3,7 +3,17 @@
 extends RefCounted
 
 ## [assunto, reação do boneco, palavras que puxam o assunto (sem acento)]. Vence a expressão mais longa da frase.
+## Pedidos que eles cumprem no salão (lobby_npc.gd, obedece()).
+const ORDENS := ["segue", "fica", "vem", "senta", "danca", "toca", "solta"]
+const TODOS := ["todo mundo", "todos", "todas", "galera", "pessoal", "gente", "bichos", "bicharada", "voces"]
 const ASSUNTOS := [
+	["segue", "joinha", ["me segue", "me siga", "segue eu", "segue me", "vem comigo", "venha comigo", "vem atras de mim", "me acompanha", "me acompanhe", "bora comigo", "anda comigo", "vamos comigo", "vem junto", "vem junto comigo", "me sigam", "venham comigo", "me seguem", "pode me seguir", "me segue ai"]],
+	["fica", "joinha", ["fica parado", "fica parada", "fica ai", "fica aqui", "fique parado", "fique parada", "fique ai", "fique aqui", "para ai", "pare ai", "parado", "parada", "nao se mexe", "nao se mexa", "nao sai dai", "me espera", "me espera aqui", "espera ai", "espera aqui", "fiquem parados", "fiquem ai", "fiquem aqui", "parados", "estatua", "congela"]],
+	["vem", "", ["vem ca", "vem aqui", "vem ate aqui", "chega aqui", "chega mais", "venha ca", "venha aqui", "venham ca", "venham aqui", "cola aqui", "encosta aqui"]],
+	["senta", "", ["senta", "senta ai", "senta aqui", "sente se", "pode sentar", "sentem", "sentem se", "descansa ai"]],
+	["danca", "", ["danca", "danca ai", "danca comigo", "dance", "dancem", "faz uma danca", "mostra o passinho", "bora dancar", "vamos dancar", "quero ver dancar", "dancar", "dancando", "rebola", "forro", "samba", "funk", "passinho"]],
+	["toca", "", ["toca piano", "toca o piano", "toca no piano", "toca um piano", "toca piano ai", "vai tocar piano", "toca uma musica no piano"]],
+	["solta", "", ["pode ir", "pode ir embora", "ta liberado", "ta liberada", "liberado", "esta liberado", "para de me seguir", "pare de me seguir", "nao me segue", "nao me segue mais", "nao me siga", "chega de me seguir", "pode sair", "dispensado", "vai passear", "podem ir", "faz o que quiser"]],
 	["oi", "", ["oi", "ola", "e ai", "eai", "bom dia", "boa tarde", "boa noite", "opa", "salve", "fala galera", "fala ai", "coe", "cheguei", "oi gente", "fala pessoal", "boa", "e ai pessoal", "tudo certo ai", "hello", "ola pessoal"]],
 	["tudobem", "", ["tudo bem", "tudo bom", "como voce esta", "como voce ta", "como ce ta", "como vai", "beleza", "tranquilo", "suave", "firmeza", "ta tudo bem", "como voces estao", "tudo joia", "como ta", "como vai voce", "tudo certo", "voce ta bem"]],
 	["quem", "", ["quem e voce", "quem e tu", "seu nome", "teu nome", "como voce se chama", "se apresenta", "quem es tu", "de onde voce", "de onde tu", "quem sao voces", "qual seu nome", "qual o seu nome", "como e seu nome", "quem e esse", "voce e quem", "de onde voce e", "de onde voce vem"]],
@@ -16,7 +26,6 @@ const ASSUNTOS := [
 	["piada", "rir", ["piada", "conta uma", "me faz rir", "fala uma coisa engracada", "engracado", "conta uma piada", "outra piada", "me conta uma piada", "fala uma piada", "conta outra"]],
 	["musica", "", ["musica", "jukebox", "canta", "cantar", "toca uma", "som", "que musica e essa", "troca a musica", "aumenta a musica", "abaixa a musica", "gosto dessa musica", "sertanejo", "pagode", "rock", "funk pesado"]],
 	["bebida", "", ["cerveja", "beber", "bebida", "cachaca", "pinga", "drink", "bar", "bebado", "suco", "agua", "cafe", "me ve uma", "uma gelada", "refrigerante", "vinho", "whisky", "vodka", "caipirinha", "to bebado", "bora beber"]],
-	["danca", "palmas", ["danca", "dancar", "dancando", "rebola", "forro", "samba", "funk", "vamos dancar", "danca ai", "faz uma danca", "passinho"]],
 	["blefe", "olho", ["blefe", "blefando", "blefou", "mentira", "mentiroso", "mentindo", "suas cartas", "sua mao", "trapaca", "trapaceando", "roubando", "ladrao", "voce ta blefando", "ta mentindo", "que carta voce tem", "o que voce tem na mao", "me mostra as cartas", "mostra a mao", "voce ta roubando", "roubou"]],
 	["emprestimo", "nervoso", ["me empresta", "empresta", "emprestado", "me da ficha", "me da uma ficha", "me da dinheiro", "dinheiro", "ficha", "fichas"]],
 	["obrigado", "", ["obrigado", "obrigada", "valeu", "brigado", "agradeco", "muito obrigado", "muito obrigada", "te agradeco", "tamo junto"]],
@@ -87,6 +96,13 @@ const FRACOS := ["sim", "nao", "porque", "nossa", "espera", "novos", "feliz", "f
 
 ## Falas gerais: cada bicho usa um terço (Falas.parte), para não repetir entre eles.
 const RESPOSTAS := {
+	"segue": ["Tô colado em você, chefe!", "Vai na frente que eu protejo a retaguarda.", "Bora! Pra onde a gente vai?", "Seguindo! Só não corre muito.", "Aonde você for, eu vou. Menos pagar conta.", "Partiu aventura!"],
+	"fica": ["Parado igual estátua. Mas respirando.", "Daqui eu não saio, daqui ninguém me tira.", "Beleza, fico guardando o lugar.", "Tá bom, mas não demora, hein?", "Virei poste. Pode ir.", "Quietinho aqui. Nem pisco."],
+	"vem": ["Já tô indo!", "Chegando! O que foi?", "Opa, me chamou?", "Tô chegando, calma!", "Voando! Quer dizer, andando.", "Espera que eu tô a caminho."],
+	"senta": ["Aí sim! Minhas pernas agradecem.", "Sentar é comigo mesmo.", "Não precisa pedir duas vezes.", "Boa ideia, tava cansado.", "Só se a cadeira for macia.", "Lugar garantido!"],
+	"toca": ["Deixa comigo, eu sou quase famoso.", "Vou tocar aquela que eu sei. A única.", "Silêncio, que o artista vai trabalhar.", "Com licença, piano, chegou o talento.", "Aceito gorjeta, viu?", "Essa é pra você!"],
+	"solta": ["Liberdade! Vou dar uma volta.", "Valeu! Qualquer coisa, grita.", "Foi bom te seguir. Tchau!", "Até que enfim, tava com sede.", "Beleza, vou cuidar da vida.", "Fui! Me chama depois."],
+	"apontou": ["Eu? O que foi que eu fiz?", "Aponta pra lá, que isso dá azar!", "Foi ele! Eu nem tava aqui.", "Que foi? Tem alface no meu dente?", "Oi, é comigo mesmo?", "Minha mãe disse que apontar é feio."],
 	"tudobem": ["Tudo ótimo, tirando as minhas fichas.", "Melhor agora que você perguntou.", "Tô bem. Minha carteira é que tá na UTI.", "Tudo certo. E você, veio perder também?", "Tudo na paz. A guerra é só na mesa.", "Mais ou menos. Mais pra menos.", "Tô ótimo! Dormi uma hora e perdi três.", "Firme igual gelatina.", "Vou levando. Quem me leva é o azar.", "Tudo joia! Falsa, mas joia.", "Bem! Só dói quando eu olho o saldo.", "Melhor que ontem, pior que amanhã."],
 	"elogio": ["Obrigado! Fala de novo, só que mais alto.", "Eu sei, mas é bom ouvir.", "Para, que eu fico vermelho!", "Você tem bom gosto. Já o baralho, não sei.", "Elogio não vale ficha, mas eu aceito.", "Isso! Alguém nessa mesa enxerga!", "Ai, para! Mentira, continua.", "Vou emoldurar isso que você falou.", "Finalmente alguém com visão!", "Você também é brabo. Menos que eu.", "Tá querendo ficha emprestada, né?", "Assim eu até deixo você ganhar. Mentira."],
 	"xinga": ["Olha a boca! Tem ficha ouvindo.", "Isso tudo é inveja?", "Nossa, beijou a mãe com essa boca?", "Anotei. Vou cobrar em ficha.", "Magoou. Mentira, nem doeu.", "Grita mais, que a carta melhora.", "Quem fala é o espelho!", "Já ouvi pior. Da minha própria avó.", "Tá nervosinho? Quer um suco?", "Repete, que eu gravei só a metade.", "Uau, que poeta!", "Desconto isso na próxima rodada."],

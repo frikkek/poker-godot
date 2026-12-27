@@ -192,4 +192,86 @@ tabuas("tabuas_claras", (178, 130, 84))
 areia()
 deserto()
 quadros()
+
+
+def damasco(nome, fundo, fio, n=4):   # papel de parede com medalhões e filete
+    T = 512
+    im = Image.new("RGB", (T, T), fundo)
+    d = ImageDraw.Draw(im)
+    p = T / n
+    for i in range(-1, n + 1):
+        for j in range(-1, n + 1):
+            cx, cy = (i + 0.5 + (0.5 if j % 2 else 0)) * p, (j + 0.5) * p
+            for k in range(8):
+                a = k * math.pi / 4
+                r = p * (0.2 if k % 2 else 0.3)
+                x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+                d.ellipse((x - 9, y - 9, x + 9, y + 9), outline=fio, width=3)
+            d.ellipse((cx - p * 0.16, cy - p * 0.2, cx + p * 0.16, cy + p * 0.2), outline=fio, width=4)
+            d.polygon([(cx, cy - p * 0.12), (cx + p * 0.08, cy), (cx, cy + p * 0.12), (cx - p * 0.08, cy)], fill=fio)
+    salva(nome, grao(im, 2.5))
+
+
+def mancha(nome, c, forca, fios=0, claro=None):   # grama e terra
+    T = 512
+    a = np.zeros((T, T, 3)) + np.array(c, float)
+    for q, f in ((8, 1.0), (32, 0.6), (128, 0.4)):
+        g = rng.random((q, q))
+        g = np.pad(g, 1, mode="wrap")
+        b = np.asarray(Image.fromarray((g * 255).astype("uint8")).resize((T + 2 * T // q, T + 2 * T // q), Image.BICUBIC)).astype(float)
+        b = b[T // q:T // q + T, T // q:T // q + T]
+        a += (b[..., None] - 127) / 127 * forca * f
+    im = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+    d = ImageDraw.Draw(im)
+    for _ in range(fios):
+        x, y, h, i = random.randrange(T), random.randrange(T), random.randint(7, 18), random.randint(-5, 5)
+        k = random.randint(-22, 34)
+        cor = tuple(max(0, min(255, int(v + k))) for v in (claro or c))
+        for dx in (0, -T, T):
+            for dy in (0, -T, T):
+                d.line((x + dx, y + dy, x + i + dx, y - h + dy), fill=cor, width=2)
+    salva(nome, im)
+
+
+def pedras(nome, cor, rejunte, n=7):
+    T = 512
+    pts = [((i + 0.5 + random.uniform(-0.32, 0.32)) * T / n, (j + 0.5 + random.uniform(-0.32, 0.32)) * T / n) for i in range(n) for j in range(n)]
+    yy, xx = np.mgrid[0:T, 0:T]
+    d1, d2, qual = np.full((T, T), 1e9), np.full((T, T), 1e9), np.zeros((T, T), int)
+    for k, (x, y) in enumerate(pts):
+        dx, dy = np.abs(xx - x), np.abs(yy - y)
+        r = np.hypot(np.minimum(dx, T - dx), np.minimum(dy, T - dy))
+        m = r < d1
+        d2 = np.where(m, d1, np.minimum(d2, r)); qual = np.where(m, k, qual); d1 = np.where(m, r, d1)
+    tom = np.array([random.uniform(-20, 20) for _ in pts])[qual]
+    a = np.array(cor, float) + tom[..., None]
+    k = np.clip((d2 - d1) / 7, 0, 1)[..., None]
+    a = a * k + np.array(rejunte, float) * (1 - k) - np.clip(12 - (d2 - d1), 0, 12)[..., None]
+    salva(nome, grao(Image.fromarray(np.clip(a, 0, 255).astype("uint8")), 5))
+
+
+def carpete(nome, fundo, a1, a2):   # carpete de cassino
+    T = 512
+    im = Image.new("RGB", (T, T), fundo)
+    d = ImageDraw.Draw(im)
+    for i in range(3):
+        for j in range(3):
+            x, y = i * T / 2, j * T / 2
+            for r, cor in ((118, a1), (96, fundo), (70, a2), (48, fundo), (20, a1)):
+                d.ellipse((x - r, y - r, x + r, y + r), fill=cor)
+            x, y = x + T / 4, y + T / 4
+            d.polygon([(x, y - 60), (x + 60, y), (x, y + 60), (x - 60, y)], fill=a2)
+            d.polygon([(x, y - 38), (x + 38, y), (x, y + 38), (x - 38, y)], fill=fundo)
+    salva(nome, grao(im, 6))
+
+
+damasco("papel_vinho", (86, 18, 26), (128, 48, 40))
+damasco("papel_noite", (24, 32, 66), (58, 76, 128))
+damasco("papel_petroleo", (18, 66, 74), (44, 112, 116))
+damasco("papel_roxo", (62, 30, 82), (110, 66, 134))
+damasco("papel_oliva", (74, 80, 40), (118, 122, 70))
+damasco("papel_mostarda", (158, 106, 36), (196, 146, 66))
+mancha("grama", (62, 112, 48), 16, 5200, (72, 128, 52))
+pedras("pedras", (150, 142, 130), (84, 92, 66))
+carpete("carpete", (92, 20, 30), (176, 122, 44), (40, 24, 58))
 print(sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024, "KB")

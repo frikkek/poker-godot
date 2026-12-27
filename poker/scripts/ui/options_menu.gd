@@ -10,9 +10,9 @@ const ABAS := [["Som", "speaker-high"], ["Jogadores", "users-three"], ["Microfon
 	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"]]
 const TECLAS := [
 	["No salão", [["W A S D", "andar"], ["Shift", "correr"], ["Espaço", "pular"], ["Mouse", "olhar"], ["V", "1ª ou 3ª pessoa"],
-		["F", "mexer no que está perto"], ["C", "sentar e levantar"], ["B (segurar)", "roda de emotes"], ["Q / E (segurar)", "levantar a mão; clique aponta"],
-		["I", "mochila"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["R", "recarregar"], ["J", "próxima música"]]],
-	["Nas mesas", [["Q (segurar)", "gestos com a mão"], ["B (segurar)", "emotes"], ["V", "trocar a câmera"], ["Setas ou botão direito", "olhar em volta"], ["U", "gritar ÚLTIMA! na Cartada"], ["Esc", "estas configurações"]]],
+		["F", "mexer no que está perto"], ["C", "sentar e levantar"], ["B (segurar)", "roda de emotes"], ["Q / E (segurar)", "levantar a mão"], ["Botão do meio", "apontar para um bicho, amigo ou lugar"], ["F num bicho", "pedir: me segue, fica parado, dança..."],
+		["I", "mochila"], ["M", "ir direto para um lugar da casa"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["0", "câmera: rodinha dá zoom, R faz selfie"], ["F9", "foto da tela em qualquer lugar"], ["R", "recarregar"], ["J", "próxima música"]]],
+	["Nas mesas", [["Q (segurar)", "gestos com a mão"], ["B (segurar)", "emotes"], ["V", "trocar a câmera"], ["Setas ou botão direito", "olhar em volta"], ["U", "gritar ÚLTIMA! na Cartada"], ["Botão do olho", "só assistir: um bicho joga por você"], ["F9", "tirar foto"], ["Esc", "estas configurações"]]],
 ]
 
 var mic_meter: ProgressBar
@@ -251,6 +251,14 @@ func _tela() -> void:
 	_escolha("Qualidade", "baixe se o jogo travar", ["Baixa", "Média", "Alta"], Settings.quality, func(i): Settings.quality = i)
 	_escolha("Limite de quadros", "menos quadros esquenta menos o PC", Settings.LIMITES_FPS, Settings.limite_fps, func(i): Settings.limite_fps = i)
 	_liga("Mostrar quadros por segundo", "", Settings.mostra_fps, func(on): Settings.mostra_fps = on)
+	var r := _linha("Pasta das fotos", Settings.fotos.pasta())
+	var escolher := T.botao("Escolher", "house", T.BLUE, 15)
+	escolher.pressed.connect(func(): Settings.fotos.escolhe_pasta(func(): abre(3)))
+	r.add_child(escolher)
+	var abrir := T.botao("Abrir", "eye", Color(0.36, 0.34, 0.39), 15)
+	abrir.pressed.connect(func(): Settings.fotos.abre_pasta())
+	r.add_child(abrir)
+	_nota("F9 tira uma foto em qualquer tela. No salão tem a câmera na mochila (tecla 0), com zoom e selfie.")
 	_nota("Placa de vídeo em uso: %s" % RenderingServer.get_video_adapter_name())
 
 

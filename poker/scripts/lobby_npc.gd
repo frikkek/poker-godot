@@ -94,6 +94,14 @@ var prog := {}                   # programa da casa que está fazendo (casa.gd)
 var _usando := ""                # torneira ou fogão que este bicho ligou
 var _rota: Array = []            # quinas do caminho até o alvo
 var _rota_de := Vector3.INF
+var lider: Node3D = null         # quem este bicho está seguindo
+var cansaco := randf() * 0.6     # vontades (0 a 1): sentar, beber, conversar
+var sede := randf() * 0.6
+var solidao := randf() * 0.6
+var _antes := ""
+var _pensa := 0.0
+var _passo := Vector3.ZERO
+var _passo_t := 0.0
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -180,7 +188,7 @@ func party(secs: float) -> void:
 
 
 func busy() -> bool:
-	return down or intent == "conversa" or intent == "acenar"
+	return down or intent in ["conversa", "acenar", "seguir", "parado", "foge"]
 
 
 # ---------------------------------------------------------------- intenções (host)
@@ -196,36 +204,175 @@ func _choose_intent() -> void:
 	face_to = Vector3.INF
 	partner = null
 	talking = false
-	var r := randf()
 	var tables: Array = pois.get("tables", [])
-	if r < 0.22 and _pick_seat():
+	# vontades: quem anda muito quer sentar, quem está com sede vai ao bar, quem ficou sozinho procura conversa
+	var pesos := {"sentar": 0.35 + cansaco * 1.8, "mesa": 0.28, "bar": 0.2 + sede * 1.6, "conversa": 0.3 + solidao * 1.8, "casa": 0.8, "visita": 0.45, "passear": 0.25}
+	if _antes in pesos:   # não repete o que acabou de fazer
+		pesos[_antes] *= 0.2
+	while not pesos.is_empty():
+		var soma := 0.0
+		for k in pesos:
+			soma += pesos[k]
+		var x := randf() * soma
+		var qual := ""
+		for k in pesos:
+			qual = k
+			x -= pesos[k]
+			if x <= 0.0:
+				break
+		if _tenta(qual, tables):
+			_antes = qual
+			return
+		pesos.erase(qual)
+	intent = "passear"
+	target = global_position
+	_stay = 1.0
+
+
+func _tenta(qual: String, tables: Array) -> bool:
+	match qual:
+		"sentar":
+			return _pick_seat()
+		"mesa":
+			if tables.is_empty():
+				return false
+			intent = "mesa"
+			var c: Vector3 = tables.pick_random()
+			var ang := randf() * TAU
+			target = c + Vector3(cos(ang), 0, sin(ang)) * randf_range(1.75, 2.0)
+			face_to = c
+			_stay = randf_range(7.0, 15.0)
+			return true
+		"bar":
+			if not pois.has("bar"):
+				return false
+			intent = "bar"
+			var b: Vector3 = pois.bar
+			target = b + Vector3(0, 0, randf_range(-1.8, 1.8))
+			face_to = target + Vector3(-1, 0, 0)
+			_stay = randf_range(9.0, 18.0)
+			_sip_t = randf_range(1.5, 3.0)
+			sede = 0.0
+			return true
+		"conversa":
+			return _start_chat()
+		"casa":
+			return pois.has("casa") and _programa()
+		"visita":   # vai ver outra sala
+			if not pois.has("casa"):
+				return false
+			intent = "passear"
+			target = pois.casa.lugar(pois.casa.SALAS.keys().pick_random())
+			_stay = randf_range(3.0, 9.0)
+			return true
+	intent = "passear"
+	target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
+	_stay = randf_range(0.5, 3.0)
+	return true
+
+
+# ---------------------------------------------------------------- pedidos dos jogadores ("me segue", "fica parado"...)
+
+func pode_ouvir() -> bool:
+	if down or prog.get("tipo", "") == "tiro":   # no meio de um jogo não larga
+		return false
+	return salao == null or salao.russa.fase == "espera" or not salao.russa.cadeiras.has(seat)
+
+
+## Cumpre um pedido. "dono" é o boneco de quem pediu. Devolve false se não deu.
+func obedece(pedido: String, dono: Node3D) -> bool:
+	if down or not is_instance_valid(dono):
+		return false
+	if toon.emote != "":
+		toon.stop_emote()
+	lider = null
+	match pedido:
+		"segue":
+			_larga_tudo("seguir", 180.0)
+			lider = dono
+			target = global_position
+		"fica":
+			_larga_tudo("parado", 120.0)
+			target = global_position
+			_arrived = true
+			face_to = dono.global_position
+		"vem":
+			_larga_tudo("parado", 20.0)
+			var d := global_position - dono.global_position
+			d.y = 0
+			target = dono.global_position + d.normalized() * minf(1.15, d.length())
+			face_to = dono.global_position
+		"senta":
+			var perto := {}
+			var md := 9.0
+			for s in pois.get("seats", []):
+				var d: float = (s.out as Vector3).distance_to(global_position)
+				if s.who == null and not s.has("piano") and not s.has("deita") and d < md and not pois.taken.call(s):
+					md = d
+					perto = s
+			if perto.is_empty():
+				return false
+			vai_sentar(perto, 60.0)
+		"danca":
+			party(16.0)
+		"toca":
+			for g in pois.casa.programas:
+				if g.tipo == "piano" and (not is_instance_valid(g.get("quem")) or g.quem == self):
+					vai_programa(g, 20.0)
+					return true
+			return false
+		"solta":
+			_choose_intent()
+	return true
+
+
+## Atrás de quem chamou: fica a um passo e meio, corre se ficou longe e reaparece perto se a pessoa sumiu pelo mapa.
+func _segue(delta: float) -> void:
+	if not is_instance_valid(lider):
+		_choose_intent()
 		return
-	if r < 0.3 and not tables.is_empty():
-		intent = "mesa"
-		var c: Vector3 = tables.pick_random()
-		var ang := randf() * TAU
-		target = c + Vector3(cos(ang), 0, sin(ang)) * randf_range(1.55, 1.85)
-		face_to = c
-		_stay = randf_range(7.0, 15.0)
-	elif r < 0.45 and pois.has("bar"):
-		intent = "bar"
-		var b: Vector3 = pois.bar
-		target = b + Vector3(0, 0, randf_range(-1.8, 1.8))
-		face_to = target + Vector3(-1, 0, 0)
-		_stay = randf_range(9.0, 18.0)
-		_sip_t = randf_range(1.5, 3.0)
-	elif r < 0.57 and _start_chat():
-		return
-	elif r < 0.8 and pois.has("casa") and _programa():
-		return
-	elif r < 0.88 and pois.has("casa"):   # vai ver outra sala
-		intent = "passear"
-		target = pois.casa.lugar(pois.casa.SALAS.keys().pick_random())
-		_stay = randf_range(3.0, 9.0)
+	_stay = maxf(_stay, 1.0)   # não cansa de seguir
+	var fila: int = 0
+	for o in others:
+		if o == self:
+			break
+		if o.intent == "seguir" and o.lider == lider:
+			fila += 1
+	var d := lider.global_position - global_position
+	d.y = 0
+	_pensa -= delta
+	if d.length() > 13.0 or _stuck > 4.0:
+		var lados := Vector3(cos(fila * 1.3), 0, sin(fila * 1.3)) * 1.3
+		global_position = pois.casa.solto(lider.global_position + lados)
+		target = global_position
+		_stuck = 0.0
+	elif d.length() > 1.7 + fila * 0.55:
+		if _pensa <= 0.0 or _arrived:
+			_pensa = 0.35
+			var alvo := lider.global_position - d.normalized() * (1.2 + fila * 0.5)
+			if alvo.distance_to(target) > 0.4:
+				target = Vector3(alvo.x, 0, alvo.z)
+			_arrived = false
 	else:
-		intent = "passear"
-		target = Vector3(randf_range(-bounds.x, bounds.x), 0, randf_range(-bounds.y, bounds.y))
-		_stay = randf_range(0.5, 3.0)
+		_arrived = true
+		target = global_position
+	face_to = lider.global_position
+
+
+## Tiro por perto: corre para longe e reclama.
+func assusta(onde: Vector3) -> void:
+	if down or toon.sitting or not prog.is_empty() or intent in ["acenar", "foge", "sentar"] or global_position.distance_to(onde) > 6.5:
+		return
+	var seguia := lider if intent == "seguir" else null
+	if seguia != null:   # quem segue é leal: só se abaixa
+		toon.react("shock")
+		return
+	var f := global_position - onde
+	f.y = 0
+	_larga_tudo("foge", randf_range(1.5, 3.0))
+	target = pois.casa.solto(global_position + f.normalized() * randf_range(3.5, 5.5)) if pois.has("casa") else global_position + f.normalized() * 3.0
+	face_to = onde
+	toon.react("shock")
 
 
 ## Escolhe um assento livre a até 9 m: vai até o lado de fora dele e senta.
@@ -325,8 +472,10 @@ func _usa_programa() -> void:
 				toon.rotation.y = s.yaw
 				toon.sitting = true
 				_stay = salao.instr.bicho_toca(self)
-	elif t in ["fogo", "livro", "roupa"]:
+	elif t in ["fogo", "livro", "roupa", "olhar", "churrasco"]:
 		toon.play_emote("pensar")
+	elif t in ["danca", "goleiro"]:
+		toon.play_emote(Toon.DANCES.pick_random() if t == "danca" else "acenar")
 
 
 func _sit_down() -> void:
@@ -445,6 +594,11 @@ func _physics_process(delta: float) -> void:
 				toon.talk(0.5)
 		talking = net_talk
 		return
+	cansaco = clampf(cansaco + (-delta / 14.0 if toon.sitting else delta / 100.0), 0.0, 1.0)
+	sede = minf(1.0, sede + delta / 160.0)
+	solidao = clampf(solidao + (-delta / 10.0 if intent == "conversa" and _arrived else delta / 110.0), 0.0, 1.0)
+	if intent == "seguir":
+		_segue(delta)
 	_greet_cd -= delta
 	_check_greet()
 	var to := target - global_position
@@ -468,12 +622,23 @@ func _physics_process(delta: float) -> void:
 					to.y = 0
 			var dir := to.normalized().rotated(Vector3.UP, sin(Time.get_ticks_msec() / 600.0 + position.x) * 0.8 * toon.bebado)
 			var pace: float = SPEED * (1.0 - 0.45 * toon.bebado)
+			if intent == "seguir":
+				pace = clampf(lider.global_position.distance_to(global_position) * 1.05, SPEED, 3.9) if is_instance_valid(lider) else pace
+			elif intent == "foge":
+				pace = 3.2
 			velocity = dir * pace
 			toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
 			toon.walk_speed = pace
-			if get_slide_collision_count() > 0:   # preso numa cadeira/mesa: desiste
-				_stuck += delta
-				if _stuck > 1.5:
+			_passo_t += delta
+			if _passo_t > 0.4:   # preso numa cadeira ou em alguém: quase não saiu do lugar (o chão também conta como batida, por isso mede o passo)
+				var andou := Vector2(global_position.x - _passo.x, global_position.z - _passo.z).length()
+				_stuck = _stuck + _passo_t if andou < _passo_t * pace * 0.3 else 0.0
+				_passo = global_position
+				_passo_t = 0.0
+				if _stuck > 0.0 and _stuck < 1.3:   # tenta contornar por outro lado
+					_rota_de = Vector3.INF
+				if intent != "seguir" and _stuck > 2.0:
+					_stuck = 0.0
 					if intent == "conversa":
 						_arrived = true   # conversa de onde parou mesmo
 					else:
@@ -533,8 +698,9 @@ func _do_intent(delta: float) -> void:
 						partner.toon.play_emote(["rir", "pensar"].pick_random())
 					elif randf() < 0.3:
 						partner.toon.react("call")   # balança a cabeça concordando
-		"acenar":
-			pass
+		"acenar", "parado", "seguir", "foge":
+			if intent == "seguir" and randf() < 0.0008:
+				say(_papo(Falas.CADEIRA), 2.0)
 		_:
 			if randf() < 0.002 and not toon.sitting:
 				toon.play_emote(["acenar", Toon.DANCES.pick_random(), "rir", "pensar", "palmas"].pick_random())
@@ -546,7 +712,7 @@ func _do_intent(delta: float) -> void:
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
-	if _greet_cd > 0.0 or intent == "conversa" or intent == "acenar":
+	if _greet_cd > 0.0 or intent in ["conversa", "acenar", "seguir", "parado", "foge"]:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

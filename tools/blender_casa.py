@@ -628,8 +628,183 @@ def caixote():
             caixa(d, (0.6, 0.135, 0.02), (0, -0.215 + i * 0.143, 0.29 + 0.285 * s), 0.005, 1)
 
 
+# ---------------------------------------------------------------- quintal
+
+def arvore():
+    t = mat("tronco", (0.36, 0.22, 0.12))
+    tube(t, [(0, 0, -0.1), (0.04, 0.02, 0.7), (-0.05, 0, 1.5), (0.02, 0.03, 2.2)], 0.15)
+    for a, z, l in ((0.4, 1.35, 0.9), (2.5, 1.6, 0.8), (4.4, 1.5, 0.85)):
+        tube(t, [(0, 0, z), (math.cos(a) * l * 0.5, math.sin(a) * l * 0.5, z + 0.3), (math.cos(a) * l, math.sin(a) * l, z + 0.75)], 0.06)
+    for k in range(5):
+        a = k * TAU / 5
+        tube(t, [(math.cos(a) * 0.08, math.sin(a) * 0.08, 0.16), (math.cos(a) * 0.24, math.sin(a) * 0.24, 0.03), (math.cos(a) * 0.36, math.sin(a) * 0.36, -0.05)], 0.05)
+    random.seed(4)
+    for nome, c, n, dz in (("folha", (0.16, 0.42, 0.16), 15, 0), ("folha2", (0.26, 0.55, 0.2), 9, 0.28)):
+        blob("p", mat(nome, c), [((math.cos(i * 2.4) * (0.2 + 0.72 * (i / n)), math.sin(i * 2.4) * (0.2 + 0.72 * (i / n)), 2.45 + dz + random.uniform(-0.35, 0.45)), random.uniform(0.34, 0.5)) for i in range(n)], voxel=0.05, it=3)
+
+
+def arbusto():
+    random.seed(8)
+    blob("p", mat("folha", (0.18, 0.44, 0.18)), [((random.uniform(-0.45, 0.45), random.uniform(-0.18, 0.18), random.uniform(0.12, 0.42)), random.uniform(0.16, 0.25)) for _ in range(16)], voxel=0.03, it=3)
+    f = [mat("flor%d" % k, c) for k, c in enumerate(((0.95, 0.35, 0.45), (0.98, 0.85, 0.35)))]
+    for k in range(14):
+        a = k * 2.4
+        ball(f[k % 2], (math.cos(a) * 0.45, -0.24 + 0.1 * math.sin(a * 3), 0.2 + (k % 5) * 0.09), 0.032, seg=8)
+
+
+def banco_praca():
+    d, f = mat("madeira", MAD2), mat("ferro", (0.12, 0.13, 0.15))
+    for i in range(4):
+        caixa(d, (1.5, 0.09, 0.03), (0, -0.2 + i * 0.105, 0.42), 0.01)
+    for i in range(3):
+        caixa(d, (1.5, 0.028, 0.09), (0, 0.2 + i * 0.03, 0.56 + i * 0.115), 0.01, 3, (-14, 0, 0))
+    for s in (-1, 1):
+        x = 0.6 * s
+        tube(f, [(x, -0.26, 0.0), (x, -0.22, 0.22), (x, -0.24, 0.4), (x, 0.16, 0.4), (x, 0.28, 0.86)], 0.02)
+        tube(f, [(x, 0.3, 0.0), (x, 0.16, 0.2), (x, 0.14, 0.4)], 0.02)
+        tube(f, [(x, 0.21, 0.62), (x, -0.05, 0.64), (x, -0.24, 0.6), (x, -0.24, 0.4)], 0.018)
+
+
+def poste():
+    f, l = mat("ferro", (0.12, 0.13, 0.15)), mat("lampada", (1, 0.9, 0.65))
+    lathe(f, [(0, 0), (0.16, 0), (0.16, 0.05), (0.1, 0.12), (0.07, 0.3), (0.045, 0.36), (0.04, 2.3), (0.06, 2.34), (0.12, 2.42), (0.13, 2.45), (0, 2.45)], (0, 0, 0))
+    lathe(l, [(0.1, 2.45), (0.15, 2.6), (0.14, 2.76), (0.1, 2.8)], (0, 0, 0))
+    lathe(f, [(0.18, 2.79), (0.17, 2.82), (0.06, 2.92), (0.02, 2.95), (0.03, 2.98), (0, 3.02)], (0, 0, 0))
+
+
+def fogueira():
+    p, t = mat("pedra", (0.5, 0.48, 0.46)), mat("tronco", (0.33, 0.19, 0.1))
+    random.seed(6)
+    for k in range(12):
+        a = k * TAU / 12
+        blob("p", p, [((math.cos(a) * 0.52, math.sin(a) * 0.52, 0.07), (random.uniform(0.1, 0.14), random.uniform(0.09, 0.12), random.uniform(0.08, 0.12)))], voxel=0.022, it=2)
+    for k in range(6):
+        a = k * TAU / 6 + 0.3
+        tube(t, [(math.cos(a) * 0.36, math.sin(a) * 0.36, 0.04), (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.34)], 0.045)
+    lathe(mat("cinza", (0.12, 0.1, 0.1)), [(0, 0.02), (0.44, 0.015)], (0, 0, 0))
+
+
+def tronco_banco():
+    t, c = mat("tronco", (0.36, 0.22, 0.12)), mat("corte", (0.75, 0.55, 0.32))
+    lathe(t, [(0.2, -0.6), (0.21, -0.3), (0.2, 0.0), (0.212, 0.35), (0.2, 0.6)], (0, 0, 0.21), (0, 90, 0))
+    for s in (-1, 1):
+        lathe(c, [(0, 0), (0.19, 0), (0.2, -0.01)], (0.602 * s, 0, 0.21), (0, 90 * s, 0))
+        for r in (0.06, 0.12):
+            lathe(t, [(r, 0), (r + 0.008, 0.002), (r + 0.016, 0)], (0.602 * s, 0, 0.21), (0, 90 * s, 0))
+
+
+def espreguicadeira():
+    d, p, w = mat("madeira", MAD2), mat("tecido_listra", (0.2, 0.55, 0.75)), mat("tecido_branco", (0.96, 0.95, 0.9))
+    for s in (-1, 1):
+        caixa(d, (0.05, 1.7, 0.05), (0.32 * s, 0, 0.27), 0.01)
+        for y in (-0.7, 0.45):
+            caixa(d, (0.05, 0.05, 0.27), (0.32 * s, y, 0.135), 0.01)
+        caixa(d, (0.045, 0.72, 0.045), (0.3 * s, 0.6, 0.5), 0.01, 3, (40, 0, 0))
+    almofada(p, w, (0.6, 1.15, 0.09), (0, -0.25, 0.33), 0.02)
+    o = almofada(p, w, (0.6, 0.72, 0.09), (0, 0, 0), 0.02)
+    for q in [o] if o is not None else []:
+        q.rotation_euler = (math.radians(40), 0, 0)
+        q.location = (0, 0.58, 0.55)
+        bpy.context.view_layer.update()
+        q.data.transform(q.matrix_world)
+        q.rotation_euler, q.location = (0, 0, 0), (0, 0, 0)
+
+
+def guarda_sol():
+    f, a, b = mat("madeira", MAD2), mat("tecido_a", (0.88, 0.22, 0.2)), mat("tecido_b", (0.97, 0.94, 0.86))
+    lathe(mat("pedra", (0.5, 0.48, 0.46)), [(0, 0), (0.24, 0), (0.24, 0.07), (0.05, 0.1), (0, 0.1)], (0, 0, 0))
+    lathe(f, [(0.022, 0.08), (0.022, 2.3), (0.035, 2.33), (0, 2.38)], (0, 0, 0), steps=12)
+    n = 8
+    for k in range(n):
+        ln = []
+        for i in range(7):
+            r, z = 1.15 * i / 6, 2.28 - 0.42 * (i / 6) ** 1.7
+            ln.append([(math.cos(t) * r * (1 - 0.05 * math.sin((t * n / TAU % 1) * math.pi)), math.sin(t) * r * (1 - 0.05 * math.sin((t * n / TAU % 1) * math.pi)), z) for t in [TAU * (k + j / 5) / n for j in range(6)]])
+        malha(a if k % 2 else b, ln)
+        malha(a if k % 2 else b, [[(x, y, z - 0.006) for x, y, z in reversed(l)] for l in ln])
+
+
+def gol():
+    w, r = mat("esmalte", (0.95, 0.95, 0.95)), mat("rede", (0.85, 0.87, 0.9))
+    L, H, P = 1.3, 1.5, 0.75
+    tube(w, [(-L, 0, H), (L, 0, H)], 0.045)
+    for s in (-1, 1):
+        ball(w, (L * s, 0, H), 0.045)
+        tube(w, [(L * s, 0, 0), (L * s, 0, H)], 0.045)
+        tube(w, [(L * s, 0, H), (L * s, P, 0.02)], 0.02)
+        tube(w, [(L * s, P, 0.02), (L * s, 0, 0.02)], 0.02)
+    tube(w, [(-L, P, 0.02), (L, P, 0.02)], 0.02)
+    for i in range(1, 14):
+        x = -L + 2 * L * i / 14
+        tube(r, [(x, 0, H), (x, P, 0.02)], 0.006)
+    for i in range(1, 9):
+        y, z = P * i / 9, H - (H - 0.02) * i / 9
+        tube(r, [(-L, y, z), (L, y, z)], 0.006)
+        for s in (-1, 1):
+            tube(r, [(L * s, 0, z), (L * s, y, z)], 0.006)
+
+
+def churrasqueira():
+    k, a, d = mat("escuro", (0.09, 0.09, 0.1)), mat("cromado", CR), mat("madeira", MAD2)
+    c = mat("carne", (0.55, 0.24, 0.14))
+    lathe(k, [(0, 0.55), (0.18, 0.57), (0.32, 0.68), (0.36, 0.82), (0.375, 0.83), (0.34, 0.83), (0.3, 0.7), (0, 0.62)], (0, 0, 0), steps=40)
+    for q in range(3):
+        t = q * TAU / 3 + 0.5
+        tube(a, [(math.cos(t) * 0.2, math.sin(t) * 0.2, 0.62), (math.cos(t) * 0.38, math.sin(t) * 0.38, 0)], 0.016)
+    ring(a, (0, 0, 0.84), 0.345, 0.008, (0, 0, 0))
+    for i in range(11):
+        x = -0.3 + i * 0.06
+        y = math.sqrt(max(0, 0.34 ** 2 - x * x))
+        tube(a, [(x, -y, 0.84), (x, y, 0.84)], 0.005)
+    for x, y, g in ((-0.12, 0.05, 20), (0.1, 0.12, -30), (0.06, -0.12, 60)):
+        blob("p", c, [((x, y, 0.868), (0.085, 0.055, 0.022)), ((x + 0.05, y + 0.02, 0.868), (0.05, 0.04, 0.02))], voxel=0.012, it=2)
+    for i in range(4):
+        caixa(d, (0.42, 0.1, 0.022), (0.66, -0.16 + i * 0.107, 0.8), 0.006)
+    for s in (-1, 1):
+        caixa(d, (0.04, 0.04, 0.8), (0.82, 0.17 * s, 0.4), 0.006)
+    caixa(d, (0.24, 0.06, 0.025), (0.44, 0, 0.785), 0.004)
+    lathe(mat("molho", (0.8, 0.12, 0.1)), [(0, 0.81), (0.03, 0.81), (0.032, 0.92), (0.01, 0.95), (0.01, 0.98), (0, 0.98)], (0.7, 0.08, 0))
+    lathe(mat("molho2", (0.95, 0.75, 0.15)), [(0, 0.81), (0.03, 0.81), (0.032, 0.92), (0.01, 0.95), (0.01, 0.98), (0, 0.98)], (0.78, 0.05, 0))
+
+
+def mesa_piquenique():
+    d = mat("madeira", MAD2)
+    for i in range(5):
+        caixa(d, (1.7, 0.145, 0.04), (0, -0.31 + i * 0.155, 0.68), 0.01)
+    for s in (-1, 1):
+        for i in range(2):
+            caixa(d, (1.7, 0.13, 0.035), (0, (0.62 + i * 0.14) * s, 0.4), 0.01)
+        for q in (-1, 1):
+            caixa(d, (0.06, 0.09, 0.95), (0.62 * q, 0.42 * s, 0.33), 0.01, 3, (32 * s, 0, 0))
+    for q in (-1, 1):
+        caixa(d, (0.05, 1.5, 0.08), (0.62 * q, 0, 0.36), 0.01)
+
+
+def balanco():
+    f, d, c = mat("ferro_vermelho", (0.8, 0.2, 0.15)), mat("madeira", MAD2), mat("corrente", (0.6, 0.6, 0.62))
+    for s in (-1, 1):
+        for q in (-1, 1):
+            tube(f, [(1.2 * s, 0.75 * q, 0), (1.05 * s, 0, 2.1)], 0.04)
+    tube(f, [(-1.05, 0, 2.1), (1.05, 0, 2.1)], 0.045)
+    for x in (-0.5, 0.5):
+        o = [caixa(d, (0.44, 0.2, 0.035), (x, 0, 0.42), 0.01)]
+        for s in (-1, 1):
+            tube(c, [(x + 0.19 * s, 0, 0.43), (x + 0.19 * s, 0, 2.08)], 0.009)
+
+
+def cerca():
+    d = mat("madeira_clara", (0.72, 0.52, 0.34))
+    for i in range(8):
+        x = -0.875 + i * 0.25
+        malha(d, [[(x - 0.1, y, 0), (x + 0.1, y, 0), (x + 0.1, y, 1.15), (x, y, 1.27), (x - 0.1, y, 1.15), (x - 0.1, y, 0)] for y in (-0.015, 0.015)], tampas=True)
+    for z in (0.3, 0.9):
+        caixa(d, (2.0, 0.04, 0.09), (0, 0.035, z), 0.006)
+
+
+TAU = math.tau
 TUDO = {f.__name__: f for f in (privada, pia, banheira, chuveiro, cama, criado_mudo, abajur, guarda_roupa, tv, fogao, geladeira, bancada, armario, mesa_jantar, cadeira, lareira, estante_livros,
-                                piano, banco_piano, barril, cacto, feno, alvo_garrafa, alvo_lata, alvo_bandido, alvo_pato, saloon, portinhola, porta, mesa_russa, caixote)}
+                                piano, banco_piano, barril, cacto, feno, alvo_garrafa, alvo_lata, alvo_bandido, alvo_pato, saloon, portinhola, porta, mesa_russa, caixote,
+                                arvore, arbusto, banco_praca, poste, fogueira, tronco_banco, espreguicadeira, guarda_sol, gol, churrasqueira, mesa_piquenique, balanco, cerca)}
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for n, f in TUDO.items():

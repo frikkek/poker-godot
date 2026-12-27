@@ -115,3 +115,15 @@ salva("cel_fim", bipe([(480, .16), (0, .1), (480, .16), (0, .1), (480, .2)]), 0.
 salva("cel_linha", bipe([(m(x), .055) for x in (76, 79, 83, 88, 91)]), 0.5)
 salva("cel_come", bipe([(m(76), .04), (m(83), .07)]), 0.5)
 salva("cel_perdeu", bipe([(m(72), .14), (m(68), .14), (m(64), .14), (m(59), .34)]), 0.5)
+# ---- obturador da câmera: cortina abre, fecha, e a mola do filme
+n = int(SR * 0.34)
+t = np.arange(n) / SR
+g = np.random.default_rng(7).normal(0, 1, n)
+f = np.zeros(n)
+for ini, forca, dur, tom in ((0.0, 1.0, 0.012, 2300), (0.012, 0.5, 0.02, 900), (0.085, 0.9, 0.014, 1900), (0.1, 0.45, 0.03, 700)):
+    q = t - ini
+    e = np.where(q >= 0, np.exp(-np.maximum(q, 0) / dur), 0)
+    f += forca * e * (0.55 * g + 0.6 * np.sin(2 * np.pi * tom * q))
+q = t - 0.13
+f += np.where((q > 0) & (q < 0.17), 0.1 * g * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 95 * q))) * np.sin(np.pi * np.clip(q / 0.17, 0, 1)), 0)
+salva("foto", f, 0.6)

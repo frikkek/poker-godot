@@ -127,6 +127,13 @@ func setup(l: Node3D) -> void:
 	_toy("dado", Vector3(1.9, 0.3, 0.2), 0.17, 0.5, 0.35)
 	_toy("dado", Vector3(2.3, 0.3, 0.6), 0.17, 0.5, 0.35)
 	_toy("pato", Vector3(1.6, 0.4, -3.0), 0.2, 0.3, 0.6)
+	_toy("praia", Vector3(-28.0, 0.4, -14.6), 0.24, 0.16, 0.7)   # bola do quintal
+	_toy("basquete", Vector3(-29.2, 0.3, -14.2), 0.14, 0.45, 0.75)
+
+
+## As bolas soltas (o gol do quintal olha para elas).
+func bolas() -> Array:
+	return toys.filter(func(t): return t.kind in ["praia", "basquete"]).map(func(t): return t.body)
 
 
 func _toy(kind: String, at: Vector3, r: float, mass: float, bounce: float) -> void:

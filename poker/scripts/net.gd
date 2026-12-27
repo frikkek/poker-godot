@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 4   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 5   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -726,7 +726,15 @@ func start_group(g: String) -> String:
 var porta: CanvasLayer
 
 
+var veio_de := ""   # último jogo aberto: ao voltar, apareço na sala dele
+
+
 func vai(cena: String) -> void:
+	for g in SCENES:
+		if SCENES[g] == cena and g != "lobby":
+			veio_de = g
+	if cena.ends_with("menu.tscn"):
+		veio_de = ""
 	_porta().vai(cena)
 
 
@@ -740,6 +748,13 @@ func _porta() -> CanvasLayer:
 		porta = preload("res://scripts/ui/porta.gd").new()
 		get_tree().root.add_child(porta)
 	return porta
+
+
+## Vagou uma cadeira: chama de novo quem só assistia (a cena dele recarrega já sentado).
+func rechama(id: int) -> void:
+	if is_host() and _online() and multiplayer.get_peers().has(id):
+		members.erase(id)
+		_go.rpc_id(id, game)
 
 
 func _call_friends(g: String) -> void:

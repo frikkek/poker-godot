@@ -18,6 +18,8 @@ var jukebox_fonte := 0     # 0 = as da pasta da pessoa, se tiver alguma
 const LIMITES_FPS := ["Do monitor", "60", "120", "Sem limite"]
 var limite_fps := 0
 var mostra_fps := false
+var pasta_fotos := ""      # vazio = Imagens/POR-CARIA
+var fotos: Node            # fotos.gd (F9 e a câmera do salão)
 var _fps: Label
 var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
 var ouvido: Node            # reconhecedor de voz (scripts/ouvido.gd)
@@ -119,7 +121,7 @@ func premio(jogo: String) -> int:
 ## ({cadeira: fichas fora da mesa}); mesa de versão antiga não manda nada e aí a carteira não muda.
 func fichas_da_mesa(snap: Dictionary, seat: int, na_mesa: int) -> void:
 	var c: Dictionary = snap.get("carteira", {})
-	if c.has(seat):
+	if seat >= 0 and c.has(seat):
 		set_fichas(int(c[seat]) + na_mesa)
 
 
@@ -248,6 +250,8 @@ static func _desenha_padrao() -> Image:
 
 
 func _ready() -> void:
+	fotos = preload("res://scripts/fotos.gd").new()
+	add_child(fotos)
 	for bus in ["Music", "SFX", "Voice"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -325,6 +329,7 @@ func load_settings() -> void:
 	recordes = rec if rec is Dictionary else {}
 	instr_reverb = clampf(float(cfg.get_value("audio", "instr_reverb", instr_reverb)), 0.0, 1.0)
 	instr_delay = clampf(float(cfg.get_value("audio", "instr_delay", instr_delay)), 0.0, 1.0)
+	pasta_fotos = str(cfg.get_value("game", "pasta_fotos", pasta_fotos))
 	jukebox_fonte = clampi(int(cfg.get_value("audio", "jukebox_fonte", jukebox_fonte)), 0, 1)
 	sinuca_guias = clampi(int(cfg.get_value("game", "sinuca_guias", sinuca_guias)), 0, GUIAS_SINUCA.size() - 1)
 	wins = cfg.get_value("club", "wins", wins)
@@ -375,6 +380,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "felt_color", felt_color)
 	cfg.set_value("game", "sinuca_guias", sinuca_guias)
 	cfg.set_value("audio", "jukebox_fonte", jukebox_fonte)
+	cfg.set_value("game", "pasta_fotos", pasta_fotos)
 	cfg.set_value("game", "cor_celular", cor_celular)
 	cfg.set_value("game", "recordes", recordes)
 	cfg.set_value("audio", "instr_reverb", instr_reverb)

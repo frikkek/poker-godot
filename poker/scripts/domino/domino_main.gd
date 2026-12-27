@@ -4,6 +4,7 @@
 ## Você vê de trás da sua cabeça; as suas peças ficam na bandeja de baixo (clique para jogar).
 extends Control
 
+const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
 const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
@@ -149,6 +150,7 @@ func _ready() -> void:
 	Net.hook(self, Settings.changed, func(): refresh())
 	Settings.voice_chunk.connect(_on_my_voice)
 	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	Viva.liga(self)
 	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 
 	if Net.is_client():
@@ -253,6 +255,7 @@ func _after_change() -> void:
 	Net.room_players = seated
 	for id in peer_seat:
 		Net.send_state(id, _snap_for(peer_seat[id]))
+	Viva.mostra(self)
 	_set_state(_snap_for(my_seat))
 	if game == null:
 		return
@@ -262,6 +265,7 @@ func _after_change() -> void:
 		Net.after(self, NEXT_ROUND, func():
 			_next_round_at = 0.0
 			if game != null and game.round_over and game.round_number == rn and not game.match_over:
+				Viva.entre_rodadas(self)   # quem chegou no meio entra agora
 				game.start_round()
 				_after_change())
 	_watch_idle()
@@ -350,32 +354,15 @@ func _toon(seat: int, kind: String) -> void:
 
 
 func _on_peer_joined(id: int, pname: String, face_png: PackedByteArray, look: String) -> void:
-	var s := _free_seat()
-	if s == -1 and game == null:   # mesa cheia de bichos: um bicho levanta para o amigo
-		for b in [3, 1, 2]:
-			if kinds[b] == "bot":
-				s = b
-				break
-	var back: Variant = Net.take_seat(id, pname)   # caiu no meio da partida e voltou: a cadeira era dele
-	if game != null and back != null and kinds[int(back)] == "bot":
-		s = int(back)
-	elif s == -1 or game != null:
-		Net.send_reject(id, "a mesa está cheia" if game == null else "a partida já começou (espere acabar)")
-		return
-	kinds[s] = "peer"
-	names[s] = pname if pname != "" else "Amigo"
-	looks[s] = look
-	faces[s] = face_png
-	peer_seat[id] = s
-	Net.send_welcome(id, s)
-	Net.broadcast_faces(faces)
-	_after_change()
+	Viva.chega(self, id, pname, face_png, look)
 
 
 func _on_peer_left(id: int) -> void:
+	Viva.vendo(self).erase(id)
 	if not peer_seat.has(id):
 		return
 	var s: int = peer_seat[id]
+	Viva.ausentes(self).erase(s)
 	if game != null:
 		Net.keep_seat(id, str(names[s]), s)   # um bicho joga por ele até ele voltar
 	peer_seat.erase(id)
@@ -390,9 +377,13 @@ func _on_peer_left(id: int) -> void:
 				looks[s] = c.id
 				break
 	_after_change()
+	Viva.vagou(self)
 
 
 func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if action == "assistir" and peer_seat.has(id):
+		Viva.troca(self, peer_seat[id])
+		return
 	if game == null or not peer_seat.has(id):
 		return
 	var gi := _gi(peer_seat[id])
@@ -441,6 +432,7 @@ func _set_state(snap: Dictionary) -> void:
 	names = snap.names
 	looks = snap.looks
 	order = snap.order
+	Viva.aviso(self)
 	refresh()
 
 
@@ -1010,6 +1002,7 @@ func _build_hud() -> void:
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	menu_row.add_child(info_btn)
 	menu_row.add_child(preload("res://scripts/gestos_mesa.gd").botao())
+	menu_row.add_child(Viva.botao())
 	menu_row.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 	var log_panel := PanelContainer.new()

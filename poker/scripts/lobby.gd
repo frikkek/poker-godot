@@ -25,7 +25,8 @@ const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
 	["celular", "📱", "Celular", "Liga e escreve para amigos e bichos. Tem Blocos e Cobrinha."],
 	["sax", "🎷", "Saxofone", "Toque com as letras do teclado."], ["flauta", "🎵", "Flauta", "Toque com as letras do teclado."],
 	["ocarina", "🏺", "Ocarina", "Toque com as letras do teclado."], ["escaleta", "🎹", "Escaleta", "Teclado de sopro: aceita acordes."],
-	["keytar", "🎸", "Keytar", "Teclado de pendurar: aceita acordes."]]
+	["keytar", "🎸", "Keytar", "Teclado de pendurar: aceita acordes."],
+	["camera", "📷", "Câmera", "Clique tira a foto (PNG), rodinha dá zoom, R vira para a selfie."]]
 const Celular := preload("res://scripts/celular.gd")
 const Instrumentos := preload("res://scripts/instrumentos.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -48,6 +49,10 @@ var spring: SpringArm3D
 var third := false
 var yaw := 0.0
 var pitch := -0.15
+var _aponta_cd := 0
+var foto: Node                   # camera_item.gd
+var ordens: Control             # painel de pedidos aos bichos (tecla F)
+var mapa: Control               # "Ir para..." (tecla M)
 var tables: Array = []          # [{pos, game, name}]
 var seats: Array = []           # assentos do salão: {pos (mundo, altura do boneco sentado), yaw, out (onde levanta), table, who}
 var my_seat: Dictionary = {}     # onde eu estou sentado (vazio = em pé)
@@ -79,6 +84,7 @@ var _gun_cd := 0.0
 var hotbar: HBoxContainer
 var inv_panel: PanelContainer
 var wheel: RodaEmotes              # roda de emotes (segurar B)
+const SalasJogos := preload("res://scripts/casa_jogos.gd")
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
 var roster := {}          # host: {peer_id: [nome, visual]}
@@ -97,12 +103,8 @@ func _ready() -> void:
 	_environment()
 	_room()
 	_bar(BAR_AT)
-	_table_spot(Vector3(-5.0, 0, -2.2), "poker", "Poker Texas Hold'em")
-	_table_spot(Vector3(5.0, 0, -2.2), "domino", "Dominó")
-	_table_spot(Vector3(-6.5, 0, 6.0), "blackjack", "Blackjack (21)")
-	_table_spot(Vector3(6.5, 0, 6.0), "roulette", "Roleta")
-	_table_spot(Vector3(0, 0, -6.8), "cartada", "Cartada Maluca (até 8)")
-	_table_spot(Vector3(0, 0, 7.2), "sinuca", "Sinuca (1x1 ou 2x2)")
+	for t in [["poker", "Poker Texas Hold'em"], ["domino", "Dominó"], ["blackjack", "Blackjack (21)"], ["roulette", "Roleta"], ["cartada", "Cartada Maluca (até 8)"], ["sinuca", "Sinuca (1x1 ou 2x2)"]]:
+		_table_spot(SalasJogos.mesa(t[0]) / SET, t[0], t[1])   # cada jogo na sua sala (casa_jogos.gd)
 	_decor()
 	_shrink_scenery()
 	for d in bottles:
@@ -148,6 +150,16 @@ func _ready() -> void:
 	if idx != -1 and idx + 1 < args.size():
 		if args.has("--third"):
 			_toggle_view()
+		if args.has("--foto"):   # teste: --foto <pasta> [selfie]
+			_equip("camera")
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			foto.selfie = args.has("--selfie")
+			Net.after(self, 1.8, func():
+				foto.pose()
+				await get_tree().create_timer(0.4).timeout
+				await Settings.fotos.tira([foto.modelo] + ([] if foto.selfie or third else [toon]), args[args.find("--foto") + 1]))
+		if args.has("--mapa"):
+			mapa.abre()
 		var at := args.find("--at")   # teste: --at x,z,yaw_graus
 		if at != -1:
 			var v := args[at + 1].split(",")
@@ -469,15 +481,15 @@ func _room() -> void:
 	# paredes escuras com cortinas vermelhas de veludo
 	var wall := _mat(Color(0.12, 0.06, 0.06))
 	var h := 4.2
-	_box(Vector3(ROOM.x, h, 0.2), Vector3(0, h / 2, -ROOM.y / 2), wall, true)
 	var vao := Casa.PORTA_H / SET   # vãos das portas para as outras salas
-	var de := -ROOM.x / 2
-	for v in [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]:   # parede da frente: faroeste e sala dos fundos
-		var ate := minf((v[0] - v[1] / 2.0) / SET, ROOM.x / 2)
-		_box(Vector3(ate - de, h, 0.2), Vector3((de + ate) / 2, h / 2, ROOM.y / 2), wall, true)
-		if v[1] > 0.0:
-			_box(Vector3(v[1] / SET, h - vao, 0.2), Vector3(v[0] / SET, (h + vao) / 2, ROOM.y / 2), wall)
-		de = (v[0] + v[1] / 2.0) / SET
+	for lado in [[ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]], [-ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.5], [99.0, 0.0]]]]:   # frente: faroeste e porão; fundo: salas de jogos
+		var de := -ROOM.x / 2
+		for v in lado[1]:
+			var ate := minf((v[0] - v[1] / 2.0) / SET, ROOM.x / 2)
+			_box(Vector3(ate - de, h, 0.2), Vector3((de + ate) / 2, h / 2, lado[0]), wall, true)
+			if v[1] > 0.0:
+				_box(Vector3(v[1] / SET, h - vao, 0.2), Vector3(v[0] / SET, (h + vao) / 2, lado[0]), wall)
+			de = (v[0] + v[1] / 2.0) / SET
 	_box(Vector3(0.2, h, ROOM.y), Vector3(-ROOM.x / 2, h / 2, 0), wall, true)
 	var z0 := (3.52 - 0.75) / SET   # parede da direita: sala de música
 	var z1 := (3.52 + 0.75) / SET
@@ -489,9 +501,9 @@ func _room() -> void:
 	var nx := int(ROOM.x / 3.7)
 	for k in nx:   # parede do fundo e da frente
 		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
-		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 		if k in [1, nx - 2]:   # aqui ficam as portas
 			continue
+		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 	var nz := int(ROOM.y / 4.0)
 	for k in nz:   # parede da direita
@@ -519,7 +531,7 @@ func _room() -> void:
 	for k in range(1, int(ROOM.y / 5.0) + 1):
 		_box(Vector3(ROOM.x, 0.2, 0.25), Vector3(0, h - 0.11, -ROOM.y / 2 + k * ROOM.y / (int(ROOM.y / 5.0) + 1)), beam)	# rodapé dourado
 	var gold := _mat(Color(0.75, 0.55, 0.2), 0.35, 0.8)
-	_box(Vector3(ROOM.x, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
+	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
 	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
 
 
@@ -529,11 +541,20 @@ func _shrink_scenery() -> void:
 	var set_root := Node3D.new()
 	set_root.name = "Cenario"
 	set_root.scale = Vector3.ONE * SET
+	var luzes_: Array = []
+	for t in tables:   # cada mesa num nó só dela, para ir para a sala do jogo
+		var j := Node3D.new()
+		j.name = "Jogo_" + str(t.game)
+		j.scale = Vector3.ONE * SET
+		add_child(j)
 	for c in get_children():
-		if c is Node3D:
-			c.reparent(set_root, false)
+		if c is Node3D and not str(c.name).begins_with("Jogo_"):
+			c.reparent(get_node("Jogo_" + str(c.get_meta("jogo"))) if c.has_meta("jogo") else set_root, false)
 	add_child(set_root)
-	for l in set_root.find_children("*", "Light3D", true, false):   # luzes não encolhem sozinhas
+	for t in tables:
+		luzes_.append_array(get_node("Jogo_" + str(t.game)).find_children("*", "Light3D", true, false))
+	luzes_.append_array(set_root.find_children("*", "Light3D", true, false))
+	for l in luzes_:   # luzes não encolhem sozinhas
 		if l is OmniLight3D:
 			l.omni_range *= SET
 		elif l is SpotLight3D:
@@ -641,6 +662,7 @@ func _bar(at: Vector3) -> void:
 
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
 func _table_spot(pos: Vector3, game: String, title: String) -> void:
+	var antes := get_child_count()
 	_rug(pos, 2.1 if game == "domino" else 2.6)
 	if game == "sinuca":
 		_pool_table(pos)
@@ -738,6 +760,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	sign.add_to_group("rotulo")
 	add_child(sign)
 	tables.append({"pos": pos, "game": game, "name": title})
+	for k in range(antes, get_child_count()):
+		get_child(k).set_meta("jogo", game)
 
 
 ## Guarda um lugar para sentar. at/rot_y = posição e giro do móvel (antes de encolher o cenário);
@@ -853,6 +877,9 @@ func _decor() -> void:
 func _player() -> void:
 	player = CharacterBody3D.new()
 	player.position = Vector3(0, 0.05, 2.8)
+	if Net.veio_de in SalasJogos.JOGOS:   # saiu de um jogo: volta para a sala dele
+		player.position = SalasJogos.chegada(Net.veio_de) + Vector3(randf_range(-0.7, 0.7), 0, 0)
+	Net.veio_de = ""
 	add_child(player)
 	var cs := CollisionShape3D.new()
 	cs.name = "Corpo"
@@ -921,6 +948,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if wheel != null and wheel.evento(event):
 		return
+	if ordens != null and ordens.tecla(event):
+		return
+	if mapa != null and mapa.visible:
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_M, KEY_ESCAPE]:
+			mapa.fecha()
+		return
+	if foto != null and foto.evento(event):
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		if arma != null:
@@ -935,6 +970,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			for i in 2:
 				if Input.is_key_pressed([KEY_Q, KEY_E][i]):
 					_reach[i] = clampf(_reach[i] + (0.09 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.09), 0.3, 1.15)
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
+			_aponta()
 		elif event.button_index == MOUSE_BUTTON_LEFT and toys.holding >= 0:
 			var fwd := -camera.global_basis.z
 			_throw_anim()
@@ -962,7 +999,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if op.has("act"):
 					op.act.call()
 			KEY_B: wheel.abre()
+			KEY_M: mapa.abre()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _equip(str(ITEMS[event.keycode - KEY_1][0]))
+			KEY_0: _equip("camera" if item != "camera" else "")
 			KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1054,6 +1093,9 @@ func _option() -> Dictionary:
 		return tel
 	if my_seat.has("russa"):
 		return russa.opcao()
+	var quem := _na_mira(2.3)   # olhando bem para um bicho: conversa com ele
+	if quem in npcs and not quem.down:
+		return {"hint": "[F] Falar com %s" % str(Chars.by_id(quem.look).get("name", "")), "act": func(): ordens.abre(quem)}
 	var near := _near_table()
 	if not near.is_empty():
 		return {"hint": "[F] Jogar %s" % near.name, "act": _enter_table}
@@ -1123,12 +1165,15 @@ func _hands(delta: float) -> void:
 			if not third and my_seat.is_empty():
 				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
 			continue
-		var up: bool = Input.is_key_pressed(keys[i]) and not busy
+		var dedo: bool = i == 1 and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and held == null and toys.holding < 0 and my_seat.is_empty()
+		var up: bool = (Input.is_key_pressed(keys[i]) or dedo) and not busy
 		var goal := Vector3.INF
 		if i == 1 and toys.holding >= 0:
 			goal = hand_point(1, maxf(0.5, _reach[1]) if up else 0.5) - Vector3(0, 0.1, 0)
 		elif up:
 			goal = hand_point(i)
+		elif item == "camera" and my_seat.is_empty():
+			goal = foto.mao(i)
 		elif i == 1 and held != null:   # garrafa na frente do peito, no canto da tela
 			var by := Basis(Vector3.UP, yaw if not third else toon.rotation.y)
 			goal = player.global_position + Vector3(0, EYE - 0.3 + minf(pitch, 0.3) * 0.25, 0) + by * Vector3(0.24, 0, -0.5)
@@ -1149,7 +1194,7 @@ func _hands(delta: float) -> void:
 		else: _hand_r = cur
 		toon.hold[i] = player.global_position + cur
 		toon.arm_pose[i] = 0
-		if up and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and held == null:
+		if up and (dedo or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)) and held == null:
 			toon.arm_pose[i] = 5   # aponta
 		elif up and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			toon.arm_pose[i] = 6   # joinha
@@ -1341,6 +1386,13 @@ func crowd(at: Vector3, moves: Array, reach := 6.5) -> void:
 				node.toon.react(m)
 			else:
 				node.toon.play_emote(m))
+
+
+## Tiro: quem está perto e não tem nada com isso sai correndo.
+func _assusta(onde: Vector3) -> void:
+	if not Net.is_client() and Casa.sala_de(onde) != "faroeste":
+		for n in npcs:
+			n.assusta(onde)
 
 
 func everyone_dance() -> void:
@@ -1630,6 +1682,12 @@ func _on_states(states: Dictionary) -> void:
 				c.top_level = true
 				r.toon.carry = c
 				r.toon.carry_grip = 0.0 if it == "dardo" else 0.09
+			elif it == "camera":
+				var c: Node3D = preload("res://scripts/camera_item.gd").cria()
+				r.node.add_child(c)
+				c.top_level = true
+				r.toon.carry = c
+				r.toon.carry_grip = 0.045
 		r.toon.bebado = float(st[10]) if st.size() > 10 else 0.0
 		r.voice.drunk(r.toon.bebado > 0.3)
 		r["hands"] = [st[11], st[12]] if st.size() > 12 else [null, null]
@@ -1830,6 +1888,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 						from_pos = g.boca()
 						g.dispara(hit)
 					_gun_fx(from_pos, hit, true, str(r.get("item", "pistola")))
+					_assusta(from_pos)
 				_gun_hit(int(data[6]), int(data[7]), (hit - from_pos).normalized(), hit, str(r.get("item", "")) == "escopeta")
 		"gole":
 			if data.size() == 1 and remotes.has(_from):
@@ -1843,6 +1902,29 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"toca":
 			if data.size() == 3:
 				_clap_fx(Vector3(data[0], data[1], data[2]))
+		"foto":   # um amigo tirou foto: clarão e a turma dele faz pose
+			if remotes.has(_from):
+				var de_: Vector3 = remotes[_from].node.global_position + Vector3(0, 1.25, 0)
+				_play_at(Sfx.get_sound("foto"), de_, 0.0, -2.0)
+				var cl := OmniLight3D.new()
+				cl.light_energy = 5.0
+				cl.omni_range = 5.0
+				add_child(cl)
+				cl.global_position = de_ - remotes[_from].toon.global_basis.z * 0.5
+				Net.after(self, 0.4, func(): create_tween().tween_property(cl, "light_energy", 0.0, 0.15).finished.connect(cl.queue_free))
+				if Net.is_host():
+					crowd(de_, ["joinha", "acenar", "palmas"], 4.0)
+		"aponta":
+			if data.size() == 2 and remotes.has(_from):
+				if int(data[0]) == 2 and int(data[1]) == multiplayer.get_unique_id():
+					Net.toast("%s apontou para você" % remotes[_from].name, 3.0)
+					_play_at(Sfx.get_sound("clique"), player.global_position + Vector3(0, 1.2, 0), 0.0, -2.0)
+				elif int(data[0]) == 1 and Net.is_host() and int(data[1]) >= 0 and int(data[1]) < npcs.size():
+					_apontaram(npcs[int(data[1])], remotes[_from].node)
+		"ordem":
+			if data.size() == 2 and Net.is_host() and remotes.has(_from) and int(data[0]) >= 0 and int(data[0]) < npcs.size() and data[1] is String:
+				if data[1] in preload("res://scripts/conversa.gd").Banco.ORDENS or data[1] in ["piada", "quem"]:
+					_manda(npcs[int(data[0])], data[1], remotes[_from].node)
 		"casa":
 			casa.evento(data)
 		"cel":
@@ -1864,6 +1946,111 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"table":
 			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca"]:
 				_start_table(str(data[0]))
+
+
+# ---------------------------------------------------------------- apontar e pedir
+
+## Bicho ou amigo bem no meio da mira, até "longe" metros (null = ninguém).
+func _na_mira(longe: float) -> Node3D:
+	var o := camera.global_position
+	var f := -camera.global_basis.z
+	if third:
+		longe += 3.2
+	var res := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + f * longe, 1 | 8, [player.get_rid()]))
+	if res.is_empty():
+		return null
+	if npcs.has(res.collider):
+		return res.collider
+	for id in remotes:
+		if remotes[id].node == res.collider:
+			return res.collider
+	return null
+
+
+## Botão do meio: aponta. O bicho responde; o amigo fica sabendo (e pode apontar de volta).
+func _aponta() -> void:
+	if stunned or held != null or _aponta_cd > Time.get_ticks_msec():
+		return
+	_aponta_cd = Time.get_ticks_msec() + 1500
+	var n := _na_mira(12.0)
+	if n == null:
+		return
+	if npcs.has(n):
+		if Net.is_client():
+			Net.lobby_event_send("aponta", [1, npcs.find(n)])
+		else:
+			_apontaram(n, player)
+		return
+	for id in remotes:
+		if remotes[id].node == n:
+			Net.lobby_event_send("aponta", [2, id])
+			Net.toast("Você apontou para %s" % remotes[id].name, 1.6)
+
+
+func _apontaram(n: Node3D, dono: Node3D) -> void:
+	if n.down:
+		return
+	if not n.busy() and not n.toon.sitting and n.prog.is_empty():   # para e encara quem apontou
+		n._larga_tudo("acenar", 3.5)
+		n.target = n.global_position
+		n._arrived = true
+		n.face_to = dono.global_position
+	_fala_de(n, ["shock", "raise", ""].pick_random(), preload("res://scripts/conversa.gd").resposta(n.look, "apontou"))
+
+
+## O host decide a fala e todo mundo ouve.
+func _fala_de(n: Node3D, reac: String, texto: String) -> void:
+	_responde(n, reac, texto)
+	if Net.is_host():
+		Net.lobby_event_send("resposta", [npcs.find(n), reac, texto])
+
+
+## Pedido feito pelo painel (ou vindo de um amigo).
+func pede(n: Node3D, pedido: String) -> void:
+	if Net.is_client():
+		Net.lobby_event_send("ordem", [npcs.find(n), pedido])
+	else:
+		_manda(n, pedido, player)
+
+
+func _manda(n: Node3D, pedido: String, dono: Node3D, fala := true) -> void:
+	var C := preload("res://scripts/conversa.gd")
+	if not is_instance_valid(n) or not is_instance_valid(dono) or not n.pode_ouvir():
+		return
+	var deu := true
+	if pedido in C.Banco.ORDENS:
+		deu = n.obedece(pedido, dono)
+	if fala:
+		_fala_de(n, C.reacao(pedido) if deu else "lose", C.resposta(n.look, pedido if deu else "hein"))
+
+
+## Pedido por voz (conversa.gd). quem: "" = o que estou olhando, "*" = todos, ou os ids chamados pelo nome.
+func ordem(lista: Array, quem: String, pedido: String, de: int) -> void:
+	var dono: Node3D = player if de == 0 else (remotes[de].node if remotes.has(de) else null)
+	if dono == null:
+		return
+	if quem == "*":
+		for k in lista.size():
+			_manda(lista[k][0], pedido, dono, k < 2)
+		return
+	var ids := quem.split(",", false)
+	var frente: Vector3 = -(Basis(Vector3.UP, yaw).z if de == 0 else remotes[de].toon.global_basis.z)
+	var melhor: Node3D = null
+	var nota := INF
+	for b in lista:
+		var n: Node3D = b[0]
+		if not ids.is_empty() and not str(b[1]) in ids:
+			continue
+		var d: Vector3 = n.global_position - dono.global_position
+		d.y = 0
+		var v := d.length() + (1.0 - frente.dot(d.normalized())) * 3.0
+		if pedido in ["fica", "solta"] and n.lider == dono:   # quem já está me seguindo
+			v -= 6.0
+		if v < nota:
+			nota = v
+			melhor = n
+	if melhor != null:
+		_manda(melhor, pedido, dono)
 
 
 ## O bicho vira para quem está mais perto, faz a cara e fala.
@@ -2029,7 +2216,7 @@ func _build_inventory(layer: CanvasLayer) -> void:
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			p.add_child(tr)
 		var l := Label.new()
-		l.text = str(i + 1) if icon != null else "%s %d" % [ITEMS[i][1], i + 1]
+		l.text = str((i + 1) % 10) if icon != null else "%s %d" % [ITEMS[i][1], i + 1]
 		l.add_theme_font_size_override("font_size", 11)
 		l.modulate = Color(1, 1, 1, 0.6)
 		l.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -2068,7 +2255,7 @@ func _build_inventory(layer: CanvasLayer) -> void:
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.custom_minimum_size = Vector2(56, 56)
 			row.add_child(tr)
-		d.text = "%d · %s" % [i + 1, ITEMS[i][3]]
+		d.text = "%d · %s" % [(i + 1) % 10, ITEMS[i][3]]
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(320, 0)
 		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2115,6 +2302,7 @@ func _equip(id: String) -> void:
 	instr.guarda(0)
 	instr.pega(0, id)
 	cel.mostra(id == "celular")
+	foto.mostra(id == "camera")
 	if arma != null:
 		arma.queue_free()
 		arma = null
@@ -2141,7 +2329,10 @@ func _anim_gun(delta: float) -> void:
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
 	_passo_t += delta * (4.0 + v * 2.4)
 	_passo_a = lerpf(_passo_a, clampf(v / 5.0, 0.0, 1.0), clampf(delta * 8.0, 0.0, 1.0))
-	toon.mira_olhos(camera.global_position if not third else toon.olhos_mundo(), -camera.global_basis.z)
+	if foto != null and foto.ligada and foto.selfie:   # selfie: olha para a lente
+		toon.mira_olhos(toon.olhos_mundo(), (foto.lente() - toon.olhos_mundo()).normalized())
+	else:
+		toon.mira_olhos(camera.global_position if not third else toon.olhos_mundo(), -camera.global_basis.z)
 	_olho_t -= delta
 	if _olho_t <= 0.0 and Net.mode != Net.Mode.SOLO:   # os amigos veem para onde eu olho
 		_olho_t = 0.2
@@ -2199,6 +2390,7 @@ func _fire() -> void:
 						idx = id
 		if primeiro:
 			_gun_fx(from, hit, false, item)
+			_assusta(from)
 		elif not res.is_empty():
 			_smoke(hit, 0.03, Color(0.2, 0.2, 0.2, 0.8), Vector3(0, 0.15, 0))
 		if kind == 0 and not estande.tiro(o, dir, hit, primeiro and not duas) and primeiro and not res.is_empty():
@@ -2337,7 +2529,7 @@ func _stand_up() -> void:
 func _near_table() -> Dictionary:
 	for t in tables:
 		var p: Vector3 = t.pos * SET
-		if Vector2(player.position.x - p.x, player.position.z - p.z).length() < 2.6:
+		if Vector2(player.position.x - p.x, player.position.z - p.z).length() < 2.2:
 			return t
 	return {}
 
@@ -2405,6 +2597,15 @@ func _hud() -> void:
 	cart.add_child(fic)
 	_build_wheel(layer)
 	_build_inventory(layer)
+	foto = preload("res://scripts/camera_item.gd").new()
+	add_child(foto)
+	foto.setup(self, layer)
+	mapa = preload("res://scripts/mapa_salao.gd").new()
+	layer.add_child(mapa)
+	mapa.monta(self)
+	ordens = preload("res://scripts/ordens.gd").new()
+	layer.add_child(ordens)
+	ordens.monta(self)
 	instr.monta_tela(layer)
 	# Esc: pausa com os controles, Opções e Voltar ao menu (nada fica escrito na tela durante o jogo)
 	pause_panel = PanelContainer.new()
@@ -2423,7 +2624,9 @@ func _hud() -> void:
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	for spec in [["Continuar", "check", UITema.GREEN, _close_pause], ["Configurações", "gear", UITema.BTN, func():
+	for spec in [["Continuar", "check", UITema.GREEN, _close_pause], ["Ir para... (M)", "house", UITema.RED, func():
+			pause_panel.visible = false
+			mapa.abre()], ["Configurações", "gear", UITema.BTN, func():
 			pause_panel.visible = false
 			options.visible = true], ["Teclas", "keyboard", UITema.BLUE, func():
 			pause_panel.visible = false

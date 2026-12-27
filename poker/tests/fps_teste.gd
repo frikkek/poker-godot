@@ -11,7 +11,7 @@ func _ready() -> void:
 		add_child(sc)
 		await get_tree().create_timer(3.0).timeout
 		if tela == "lobby":
-			var cantos := {"cassino": [Vector3(0, 0.05, 6), 0.0], "canto": [Vector3(-10, 0.05, -7), -2.4], "musica": [Vector3(14, 0.05, 2), -2.3], "cozinha": [Vector3(22, 0.05, 1), -2.3], "banheiro": [Vector3(23, 0.05, -3), -0.6], "faroeste": [Vector3(-6, 0.05, 10), PI], "fundos": [Vector3(3, 0.05, 10), -2.3]}
+			var cantos := {"cassino": [Vector3(0, 0.05, 6), 0.0], "canto": [Vector3(-10, 0.05, -7), -2.4], "musica": [Vector3(14, 0.05, 2), -2.3], "cozinha": [Vector3(22, 0.05, 1), -2.3], "banheiro": [Vector3(23, 0.05, -3), -0.6], "faroeste": [Vector3(-6, 0.05, 10), PI], "fundos": [Vector3(3, 0.05, 10), -2.3], "corredor": [Vector3(-7.5, 0.05, -10), -1.57], "sala_roleta": [Vector3(3, 0.05, -12.3), 0.0], "quintal": [Vector3(-20.5, 0.05, -10), 1.57], "quintal_volta": [Vector3(-34, 0.05, -14), -1.9]}
 			for p in cantos:
 				sc.player.global_position = cantos[p][0]
 				sc.yaw = cantos[p][1]

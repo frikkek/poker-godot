@@ -110,6 +110,7 @@ const Olhos := preload("res://scripts/olhos.gd")
 var _globos: Array = []      # olhos do Blender (olhos.gd)
 var _foco := Vector3.INF     # ponto que a cena mandou olhar, e até quando
 var _foco_ate := 0.0
+var reto := false            # rosto virado para a frente, sem passear (selfie)
 var _quem: Node3D            # boneco que ele está olhando por conta própria
 var _tem_gente := false
 var _distrai := false
@@ -2101,7 +2102,7 @@ func _animate_standing(delta: float) -> void:
 		if head_fx != null and bebado > 0.05 and emote == "":
 			head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(_t * 1.1 + 1.0) * 0.4 * bebado, delta * 3.0)
 		if head_fx != null and emote == "":
-			head_fx.rotation.y = lerpf(head_fx.rotation.y, 0.0 if moving else sin(_t * 0.4 + _phase) * 0.35, delta * 2.0)
+			head_fx.rotation.y = lerpf(head_fx.rotation.y, 0.0 if moving or reto else sin(_t * 0.4 + _phase) * 0.35, delta * 2.0)
 	if emote != "":
 		_emote_t += delta
 		_emote_body()

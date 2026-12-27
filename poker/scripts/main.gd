@@ -5,6 +5,7 @@
 ## Controles: botões embaixo | botão direito + mouse = virar a cabeça | Esc = opções.
 extends Control
 
+const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
 const Sala := preload("res://scripts/sala.gd")
 const Cards := preload("res://scripts/poker/cards.gd")
@@ -194,6 +195,7 @@ func _ready() -> void:
 	Settings.changed.connect(_on_settings_changed)
 	Settings.voice_chunk.connect(_on_my_voice)
 	preload("res://scripts/conversa.gd").mesa(self)   # os bichos respondem ao que você fala
+	Viva.liga(self)
 	preload("res://scripts/gestos_mesa.gd").liga(self)   # segurar Q: joinha, apontar...
 	_apply_retro()
 
@@ -352,11 +354,24 @@ func new_hand() -> void:
 			looks[i] = "human"
 			faces.erase(i)
 		elif kinds[i] != "empty" and table.players[i].stack == 0:
-			if tournament and kinds[i] == "bot":
+			if tournament and kinds[i] == "bot" and not Viva.ausentes(self).has(i):
 				table.set_seat(i, "", 0)
 				kinds[i] = "empty"
 			else:
 				_rebuy(i)
+	if not tournament and table.hand_number > 0:   # mesa aberta: bichos chegam e vão embora
+		var bichos: Array = range(SEATS).filter(func(i): return kinds[i] == "bot" and not Viva.ausentes(self).has(i))
+		var vaga := _free_seat()
+		if not bichos.is_empty() and vaga != -1 and randf() < Viva.CHEGA * 0.6:
+			_add_bot(vaga)
+			_toon(vaga, "greet", "")
+		elif bichos.size() > 2 and randf() < Viva.VAI:
+			var sai: int = bichos.pick_random()
+			table.history.append("%s foi tomar um ar" % table.players[sai].name)
+			table.set_seat(sai, "", 0)
+			kinds[sai] = "empty"
+			looks[sai] = "human"
+		Viva.vagou(self)
 	if tournament:
 		var lvl: int = mini(table.hand_number / HANDS_PER_LEVEL, BLIND_LEVELS.size() - 1)
 		if lvl != t_level:
@@ -384,6 +399,12 @@ func _after_change() -> void:
 		snap["looks"] = looks
 		snap["carteira"] = reserva
 		Net.send_state(id, snap)
+	for id in Viva.vendo(self):
+		var snap: Dictionary = table.snapshot_for(-1)
+		snap["kinds"] = kinds
+		snap["looks"] = looks
+		Net.send_state(id, snap)
+	Viva.aviso(self)
 	state = table.snapshot_for(my_seat)
 	state["kinds"] = kinds
 	state["looks"] = looks
@@ -457,10 +478,23 @@ func _on_peer_joined(id: int, name: String, face_png: PackedByteArray, look: Str
 	if back != null and kinds[int(back[0])] in ["gone", "empty"]:
 		seat = int(back[0])
 		stack = int(back[1])
-	if seat == -1:
-		Net.send_reject(id, "a mesa está cheia")
+	Viva.vendo(self).erase(id)
+	var troca := false
+	if seat == -1:   # um bicho dá o lugar (com as cartas dele, se a mão está rolando)
+		for i in range(SEATS - 1, -1, -1):
+			if kinds[i] == "bot" and not Viva.ausentes(self).has(i):
+				seat = i
+				troca = not table.hand_over and table.players[i].in_hand
+				break
+	if seat == -1:   # só gente: assiste até vagar
+		Viva.vendo(self)[id] = [name, face_png, look]
+		Net.send_welcome(id, -1)
+		_after_change()
 		return
-	if kinds[seat] != "gone":   # "gone" = a mão dele ainda está rolando: continua de onde parou
+	Viva.ausentes(self).erase(seat)
+	if troca:
+		table.players[seat].name = name if name != "" else "Amigo"
+	elif kinds[seat] != "gone":   # "gone" = a mão dele ainda está rolando: continua de onde parou
 		table.set_seat(seat, name if name != "" else "Amigo", stack)
 	kinds[seat] = "peer"
 	looks[seat] = look
@@ -474,10 +508,12 @@ func _on_peer_joined(id: int, name: String, face_png: PackedByteArray, look: Str
 
 
 func _on_peer_left(id: int) -> void:
+	Viva.vendo(self).erase(id)
 	if not peer_seat.has(id):
 		return
 	var seat: int = peer_seat[id]
 	peer_seat.erase(id)
+	Viva.ausentes(self).erase(seat)
 	heads.erase(seat)
 	reserva.erase(seat)
 	table.history.append("%s saiu da mesa" % table.players[seat].name)
@@ -490,9 +526,13 @@ func _on_peer_left(id: int) -> void:
 	else:
 		kinds[seat] = "gone"   # desiste sozinho quando for a vez dele
 	_after_change()
+	Viva.vagou(self)
 
 
 func _on_action_requested(id: int, action: String, amount: int) -> void:
+	if action == "assistir" and peer_seat.has(id):
+		Viva.troca(self, peer_seat[id])
+		return
 	if action == "carteira" and peer_seat.has(id):
 		_buy_in(peer_seat[id], clampi(amount, Settings.FICHAS_MIN, 999999999))
 		_after_change()
@@ -519,7 +559,10 @@ func _on_state(snap: Dictionary) -> void:
 		_clear_cards()
 	if snap.hand_number > 0:
 		lobby_label.text = ""
-	if not snap.hand_over and not snap.players[my_seat].in_hand:
+	Viva.aviso(self)
+	if my_seat < 0:
+		lobby_label.text = "Assistindo: a mesa está cheia"
+	elif not snap.hand_over and not snap.players[my_seat].in_hand:
 		lobby_label.text = "Você está assistindo — entra na próxima mão"
 	refresh()
 
@@ -1450,7 +1493,7 @@ func _build_hud() -> void:
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera (V)", _toggle_view)
 	log_btn = UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_open_room, btn_copy_ip, btn_add_bot, UITheme.botao_icone("cards", "Combinações do poker (H)", _toggle_cheat), log_btn, btn_cam,
-			preload("res://scripts/gestos_mesa.gd").botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:
+			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:
 		right_col.add_child(b)
 
 	# --- lado direito, acima das jogadas: o que aconteceu (últimas jogadas)
