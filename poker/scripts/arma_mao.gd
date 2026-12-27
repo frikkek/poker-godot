@@ -5,6 +5,9 @@ extends Node3D
 
 const Sfx := preload("res://scripts/sfx.gd")
 const RECARGA := 1.55
+## Por onde passa a linha da mira no modelo (x, y) e a que distância do olho a arma fica (z).
+const MIRA_LINHA := {"pistola": Vector3(0, 0.083, -0.4), "escopeta": Vector3(0, 0.094, -0.24)}
+const ARMADO := 0.9
 const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]   # os dedos no cabo (o indicador é calculado)
 
 var t: Node3D                     # o boneco que segura
@@ -14,6 +17,7 @@ var olhos := false
 var manual := false               # quem chama passo() é a cena (na mesma hora em que a câmera mexe)
 var mira := Vector3.ZERO          # direção no mundo (ZERO = para a frente do boneco)
 var tremida := Vector2.ZERO       # atraso atrás do mouse
+var mirando := 0.0                # 0 a 1: mira no olho
 var veloc := 0.0                  # velocidade de quem anda (balanço)
 var modelo: Node3D
 var tiros := 2
@@ -134,6 +138,12 @@ func passo(delta: float) -> void:
 		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.003 - (1.0 - sobe) * 0.3, _coice * (0.12 if dois else 0.09))
 		p += Vector3(-0.03, 0.045, -0.02) * aberta
 		var r := Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35)
+		if mirando > 0.0:   # a linha da mira (alça e massa) fica no centro exato da tela
+			var esc := 1.0 if dois else 1.12
+			var linha: Vector3 = MIRA_LINHA[tipo]
+			var solta := Vector3(-tremida.x * 0.05, tremida.y * 0.05 + sin(_t * 1.7) * 0.0008, _coice * 0.06)
+			p = p.lerp(Vector3(-linha.x, -linha.y, 0) * esc + Vector3(0, 0, linha.z) + solta, mirando)
+			r = r.lerp(Vector3(coice * 0.16, 0, 0), mirando)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (1.0 if dois else 1.12)), p)
 	else:
 		var b := t.global_basis.orthonormalized()
@@ -150,6 +160,8 @@ func passo(delta: float) -> void:
 		p.y -= (1.0 - sobe) * 0.2
 		x = Transform3D(b * Basis(Vector3.RIGHT, coice * (0.35 if dois else 0.6) - (1.0 - sobe) * 0.8 + aberta * 0.25).scaled(Vector3.ONE * e * (0.95 if dois else 1.1)), o + b * p * e)
 	global_transform = x
+	if not dois and _coice <= 0.0:   # mirando, o polegar arma o cão: ele sai da frente da mira
+		(modelo.find_child("Cao", true, false) as Node3D).rotation.x = ARMADO * mirando
 	if not dois:   # giro de pistoleiro ao sacar
 		modelo.rotation.x = (1.0 - sobe) * TAU
 	_maos(x)

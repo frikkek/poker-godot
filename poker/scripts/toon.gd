@@ -447,10 +447,12 @@ func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
 		_osso(a + "_" + n, Transform3D(ba, pa), Vector3.ONE * me)
 		_osso(b + "_" + n, Transform3D(ba * Basis(Vector3.BACK, float(d[k * 2 + 1]) * sg), pa + ba * (((j[b] as Vector3) - (j[a] as Vector3)) * me)), Vector3.ONE * me)
 	if j.has("pola"):
-		var ba := mb * Basis(Vector3.UP, -float(d[6]) * sg) * Basis(Vector3.RIGHT, float(d[8]))
-		var pa := mp + mb * ((j.pola as Vector3) * me)
+		var cruza := smoothstep(0.55, 0.75, float(d[7]))   # punho fechado: o polegar deita por cima dos dedos
+		var ba := mb * Basis(Vector3.UP, -(float(d[6]) + 0.25 * cruza) * sg) * Basis(Vector3.RIGHT, float(d[8]))
+		var pa := mp + mb * ((j.pola as Vector3) + Vector3(0.012 * cruza * sg, 0, 0)) * me
+		var ponta := (ba * Basis(Vector3.UP, -float(d[7]) * sg)).orthonormalized().slerp((mb * Basis(Vector3.UP, 0.12 * sg) * Basis(Vector3.RIGHT, -1.15)).orthonormalized(), cruza)
 		_osso("pola_" + n, Transform3D(ba, pa), Vector3.ONE * me)
-		_osso("polb_" + n, Transform3D(ba * Basis(Vector3.UP, -float(d[7]) * sg), pa + ba * (((j.polb as Vector3) - (j.pola as Vector3)) * me)), Vector3.ONE * me)
+		_osso("polb_" + n, Transform3D(ponta, pa + ba * (((j.polb as Vector3) - (j.pola as Vector3)) * me)), Vector3.ONE * me)
 
 
 ## Segura uma coisa de verdade: o meio da palma vai ao ponto, os dedos apontam para "dedos" e a palma olha para "palma"
@@ -460,6 +462,8 @@ func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Varian
 	var p := (palma - d * palma.dot(d)).normalized()
 	_agarra[i] = {"dedos": d, "palma": p, "pose": MAO[pose] if pose is String else pose, "t": 3}
 	hold[i] = ponto - (d * 0.052 + p * _palma_g) * body.global_basis.get_scale().x
+	_agarra[i].onde = hold[i]
+	_agarra[i].ms = Time.get_ticks_msec()
 
 
 ## Mão numa arma: o indicador passa por fora, dobra e a ponta entra na frente do gatilho; os outros fecham no cabo.
@@ -483,6 +487,8 @@ func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado:
 	q[1] = PI / 2 - a + aperta
 	_agarra[i] = {"dedos": d, "palma": p, "pose": q, "t": 3}
 	hold[i] = no - mb * ((j.d0a as Vector3) * e)
+	_agarra[i].onde = hold[i]
+	_agarra[i].ms = Time.get_ticks_msec()
 
 
 func agarrando(i: int) -> bool:
@@ -790,7 +796,10 @@ func _punhos(dt: float) -> void:
 				alvo = Quaternion.IDENTITY.slerp(alvo, 2.1 / ang)
 			if _agarra[i] != null:
 				_agarra[i].t -= 1
-				if _agarra[i].t <= 0:
+				var longe: bool = hold[i] != null and (body.global_transform.affine_inverse() * (hold[i] as Vector3)).distance_to(arm_pivots[i].position) > 0.85
+				if (_agarra[i].t <= 0 and Time.get_ticks_msec() - int(_agarra[i].ms) > 120) or longe:   # ninguém segura mais: o braço volta junto (ficava esticado até o piano)
+					if hold[i] != null and (hold[i] as Vector3).is_equal_approx(_agarra[i].onde):
+						hold[i] = null
 					_agarra[i] = null
 		else:
 			var ap := int(arm_pose[i])

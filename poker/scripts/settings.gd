@@ -33,6 +33,7 @@ const BACK_COLORS := ["Vermelho", "Azul"]
 var master_volume := 0.8   # 0 a 1
 var music_volume := 0.7
 var sfx_volume := 0.8
+var bichos_volume := 0.55  # voz dos bichos
 var voice_volume := 0.8    # para o chat de voz (futuro)
 const QUALITIES := ["Baixa (PC fraco)", "Média", "Alta"]
 var quality := 2
@@ -156,6 +157,8 @@ var _h3 := 0.0
 var _chiado := 0.004
 var _voz_agora := false
 const PRE_ROLL := 2880     # 0,12 s a 24 kHz
+const OUVE_ANTES := 9600   # 0,4 s antes de a voz passar do chiado: para o reconhecedor não perder o começo do nome
+var _antes := PackedFloat32Array()
 var _talk_hold := 0.0
 var _falava := false
 var mic_level := 0.0       # 0..1, volume atual do microfone (lido a cada quadro)
@@ -257,11 +260,11 @@ func _ready() -> void:
 			n.layers = int(mostra_nomes))
 	fotos = preload("res://scripts/fotos.gd").new()
 	add_child(fotos)
-	for bus in ["Music", "SFX", "Voice"]:
+	for bus in ["Music", "SFX", "Voice", "Bichos"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
-	for spec in [["Bebado", "Voice"], ["BebadoSFX", "SFX"]]:   # voz enrolada de quem bebeu demais
+	for spec in [["Bebado", "Voice"], ["BebadoSFX", "Bichos"]]:   # voz enrolada de quem bebeu demais
 		AudioServer.add_bus()
 		var bi := AudioServer.bus_count - 1
 		AudioServer.set_bus_name(bi, spec[0])
@@ -276,6 +279,16 @@ func _ready() -> void:
 			ch.set_voice_rate_hz(v, 0.7 + v * 0.4)
 			ch.set_voice_depth_ms(v, 6.0)
 		AudioServer.add_bus_effect(bi, ch)
+	var junta := AudioEffectCompressor.new()   # efeitos: segura os picos e levanta os baixinhos
+	junta.threshold = -16.0
+	junta.ratio = 2.5
+	junta.attack_us = 2000.0
+	junta.release_ms = 160.0
+	junta.gain = 3.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), junta)
+	var teto := AudioEffectHardLimiter.new()   # por mais coisa que toque junto, a saída não estoura
+	teto.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, teto)
 	load_settings()
 	var li := OS.get_cmdline_user_args().find("--idioma")   # "-- --idioma en": testes e fotos
 	if li != -1:
@@ -312,6 +325,7 @@ func load_settings() -> void:
 	music_volume = cfg.get_value("audio", "music", music_volume)
 	sfx_volume = cfg.get_value("audio", "sfx", sfx_volume)
 	voice_volume = cfg.get_value("audio", "voice", voice_volume)
+	bichos_volume = cfg.get_value("audio", "bichos", bichos_volume)
 	window_mode = cfg.get_value("video", "window_mode2", window_mode)
 	quality = clampi(int(cfg.get_value("video", "quality", quality)), 0, 2)
 	resolution = cfg.get_value("video", "resolution", resolution)
@@ -370,6 +384,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
 	cfg.set_value("audio", "voice", voice_volume)
+	cfg.set_value("audio", "bichos", bichos_volume)
 	cfg.set_value("video", "window_mode2", window_mode)
 	cfg.set_value("video", "quality", quality)
 	cfg.set_value("video", "resolution", resolution)
@@ -426,6 +441,7 @@ func apply() -> void:
 	_set_volume("Music", music_volume)
 	_set_volume("SFX", sfx_volume)
 	_set_volume("Voice", voice_volume)
+	_set_volume("Bichos", bichos_volume)
 	apply_devices()
 	if DisplayServer.get_name() != "headless":
 		var wm := window_mode
@@ -615,6 +631,12 @@ func _process(delta: float) -> void:
 	_collect_voice(buf, delta)
 
 
+## Ganho alto não estoura: perto do teto a onda dobra em vez de ser cortada reta.
+static func macio(x: float) -> float:
+	var m := absf(x)
+	return x if m <= 0.7 else signf(x) * (0.7 + 0.3 * tanh((m - 0.7) / 0.3))
+
+
 ## Volume (0..1) para a boca: sussurro mal abre, grito escancara.
 static func volume_da_voz(rms: float) -> float:
 	return clampf((linear_to_db(maxf(rms, 0.0001)) + 42.0) / 34.0, 0.0, 1.0)
@@ -641,16 +663,23 @@ func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 			var t := 1.0 + _dec_phase
 			_dec_phase += passo
 			var a := (_h3 - _h2 - _h0 + _h1)
-			_voice_acc.append(clampf((a * t * t * t + (_h0 - _h1 - a) * t * t + (_h2 - _h0) * t + _h1) * mic_gain, -1.0, 1.0))
+			_voice_acc.append(macio((a * t * t * t + (_h0 - _h1 - a) * t * t + (_h2 - _h0) * t + _h1) * mic_gain))
 	if not talking:   # calado: guarda só os últimos 0,12 s, para não cortar o começo da próxima palavra
 		if _falava:
 			_falava = false
 			if bichos_ouvem:
 				ouvido.acabou(VoiceCodec.RATE)
 		if _voice_acc.size() > PRE_ROLL:
+			if bichos_ouvem:
+				_antes.append_array(_voice_acc.slice(0, -PRE_ROLL))
+				if _antes.size() > OUVE_ANTES:
+					_antes = _antes.slice(-OUVE_ANTES)
 			_voice_acc = _voice_acc.slice(-PRE_ROLL)
 		return
 	if not _falava:   # começou agora: entra suave
+		if bichos_ouvem:
+			ouvido.junta(_antes)
+		_antes = PackedFloat32Array()
 		for i in mini(240, _voice_acc.size()):
 			_voice_acc[i] *= i / 240.0
 	_falava = true

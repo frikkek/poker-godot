@@ -162,6 +162,7 @@ func _som() -> void:
 	_barra("Volume geral", "", Settings.master_volume, func(v): Settings.master_volume = v)
 	_barra("Música", "", Settings.music_volume, func(v): Settings.music_volume = v)
 	_barra("Efeitos", "cartas, fichas, tiros, portas", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
+	_barra("Voz dos bichos", "falas dos bichos no salão, nas mesas e no telefone", Settings.bichos_volume, func(v): Settings.bichos_volume = v)
 	_barra("Vozes", "todos os amigos de uma vez", Settings.voice_volume, func(v): Settings.voice_volume = v)
 	_escolha("Jukebox toca", "sem músicas na pasta, toca as do jogo", Settings.JUKEBOX_FONTES, Settings.jukebox_fonte, func(i): Settings.jukebox_fonte = i)
 	_aparelho("Saída de som", "", AudioServer.get_output_device_list(), Settings.output_device, func(d): Settings.output_device = d)

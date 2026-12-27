@@ -333,3 +333,12 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 
 ### Falta da lista (0.21.0)
 1. Área subterrânea. 2. Pavio Curto sombrio e analógico. 3. Salão de jogos aberto e temático (não um corredor). 4. Mapa de fora gigante com pista de kart. 5. Pula-pula no quintal e pista de dança com jukebox que toca música do PC para os amigos.
+
+## v0.20.1 (mãos, mira e conversa de verdade)
+- Mãos refeitas em todos os bichos (dedos separados, polegar no lugar); braço não fica mais esticado depois do piano (`toon.agarra` solta sozinho).
+- Mira das armas com o botão direito, mira no centro exato, câmera centralizada (V) e zoom na rodinha.
+- Keytar com 5 sons (F1 a F5), o principal mono com glide. Casa na proporção dos bonecos (espelho, pias, cozinha, quadros).
+- **Voz:** o reconhecedor agora é o whisper.cpp (modelo small; base em PC com menos de 8 núcleos) junto com o Vosk preso à lista do jogo; `ouvido.gd melhor()` escolhe. Português ou inglês conforme a língua do jogo. Pacote `ouvir.zip` com 332 MB (fora do git; `ferramentas/ouvir/montar.py`). Depois de mudar nomes ou assuntos: `ferramentas/ouvir/lista.py`.
+- **Conversa** (`conversa.gd`): chama uma vez e continua 16 s sem repetir o nome; o bicho para, vira e olha (`lobby_npc.atende`); xinga de volta (`REVIDES`); "para", "toca piano" etc. por voz; comandos e nomes em inglês (`banco_en.gd`).
+- **Som:** `tools/nivelar_sons.py` põe os efeitos na mesma régua; canal "Bichos" com volume próprio nas Opções; compressor nos efeitos e limitador na saída. FMOD: decidido não usar.
+- **Decisões:** só português e inglês; o tamanho do jogo pode crescer se valer a pena. Lista do que falta: memória `o-que-falta`.

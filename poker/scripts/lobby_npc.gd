@@ -191,7 +191,7 @@ func party(secs: float) -> void:
 
 
 func busy() -> bool:
-	return down or intent in ["conversa", "acenar", "seguir", "parado", "foge", "panico", "fogo"]
+	return down or _mandado or ouvindo != null or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo"]
 
 
 # ---------------------------------------------------------------- intenções (host)
@@ -277,10 +277,35 @@ func _tenta(qual: String, tables: Array) -> bool:
 
 # ---------------------------------------------------------------- pedidos dos jogadores ("me segue", "fica parado"...)
 
+var ouvindo: Node3D           # com quem estou conversando (jogador)
+var _ouve := 0.0
+
+
 func pode_ouvir() -> bool:
 	if down or prog.get("tipo", "") == "tiro":   # no meio de um jogo não larga
 		return false
 	return salao == null or salao.russa.fase == "espera" or not salao.russa.cadeiras.has(seat)
+
+
+## Falaram comigo: para onde está, vira para a pessoa e fica na conversa. Sentado, tocando ou seguindo alguém, só olha.
+func atende(quem: Node3D, secs := 16.0) -> void:
+	if not pode_ouvir() or not is_instance_valid(quem):
+		return
+	ouvindo = quem
+	_ouve = secs
+	if toon.emote == "dormir":
+		return
+	if toon.sitting or intent in ["seguir", "parado"] or (_mandado and not _arrived):
+		_stay = maxf(_stay, secs)
+		return
+	if toon.emote != "":
+		toon.stop_emote()
+	if intent == "conversa" and is_instance_valid(partner) and partner.partner == self:   # larga o papo com o outro bicho
+		partner.partner = null
+	_larga_tudo("papo", secs)
+	target = global_position
+	_arrived = true
+	face_to = quem.global_position
 
 
 ## Cumpre um pedido. "dono" é o boneco de quem pediu. Devolve false se não deu.
@@ -295,6 +320,11 @@ func obedece(pedido: String, dono: Node3D) -> bool:
 			_larga_tudo("seguir", 180.0)
 			lider = dono
 			target = global_position
+		"para":   # larga o que estiver fazendo (piano, dança, seguir) e fica ali
+			_larga_tudo("parado", 12.0)
+			target = global_position
+			_arrived = true
+			face_to = dono.global_position
 		"fica":
 			_larga_tudo("parado", 120.0)
 			target = global_position
@@ -329,6 +359,7 @@ func obedece(pedido: String, dono: Node3D) -> bool:
 					return true
 			return false
 		"solta":
+			ouvindo = null
 			_choose_intent()
 	return true
 
@@ -592,6 +623,16 @@ func _process(delta: float) -> void:
 	var voce: Vector3 = toon.rosto_jogador(self) if cam != null else Vector3.INF   # seu rosto (3ª pessoa: o do boneco, não a câmera)
 	if voce != Vector3.INF and voce.distance_to(global_position) < 4.5:
 		look_at_pos = voce
+	if ouvindo != null:
+		_ouve -= delta
+		if not is_instance_valid(ouvindo) or _ouve <= 0.0 or ouvindo.global_position.distance_to(global_position) > 6.0:   # acabou o assunto ou a pessoa foi embora
+			ouvindo = null
+			if intent == "papo":
+				_stay = minf(_stay, 0.5)
+		else:
+			look_at_pos = ouvindo.global_position + Vector3(0, 1.05, 0)
+			if intent == "papo":
+				face_to = ouvindo.global_position
 	var yaw := 0.0
 	var pitch := 0.0
 	if look_at_pos != Vector3.INF:
@@ -765,7 +806,7 @@ func _do_intent(delta: float) -> void:
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
-	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "foge", "panico", "fogo"]:
+	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo"]:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

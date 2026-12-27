@@ -41,7 +41,7 @@ static func stream() -> AudioStream:
 static func speak(host: Node, pitch: float, secs: float) -> void:
 	var s := stream()
 	var p := AudioStreamPlayer.new()
-	p.bus = "SFX"
+	p.bus = "Bichos"
 	p.volume_db = -9.0
 	host.add_child(p)
 	if s == null:   # sem arquivo: bipes

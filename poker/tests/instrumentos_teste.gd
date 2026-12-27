@@ -60,8 +60,28 @@ func _run() -> void:
 	await tecla(KEY_C, true, true)
 	await get_tree().create_timer(0.8).timeout
 	ok(not lb.instr._vozes.any(func(v): return v.dono == 0 and v.nota == 52 and v.p.playing), "soltou: a nota some")
+	var minhas := func(): return lb.instr._vozes.filter(func(v): return v.dono == 0 and v.p.playing and v.solta == 0.0)
+	await tecla(KEY_C, false)   # mono: a segunda nota toma o lugar da primeira, deslizando
+	await tecla(KEY_B, false)
+	var de: float = minhas.call()[0].p.pitch_scale
+	await get_tree().create_timer(0.4).timeout
+	ok(minhas.call().size() == 1 and minhas.call()[0].nota == 55 and minhas.call()[0].p.pitch_scale > de, "lead mono: uma nota só, e ela desliza")
+	await tecla(KEY_B, true, true)
+	await get_tree().create_timer(0.4).timeout
+	ok(minhas.call().size() == 1 and minhas.call()[0].nota == 52, "soltou a de cima: volta para a que ficou apertada")
+	await tecla(KEY_C, true, true)
+	await tecla(KEY_F2)
+	await tecla(KEY_C, false)
+	await tecla(KEY_B, false)
+	ok(minhas.call().size() == 2 and lb.item == "keytar", "F2 troca para o lead aberto, que faz acorde")
+	await tecla(KEY_C, true, true)
+	await tecla(KEY_B, true, true)
 	await tecla(KEY_F)
 	await tecla(KEY_2)
 	ok(lb.item == "pistola", "mãos livres: os números voltam a trocar de item")
+	for t in [lb.toon, lb.npcs[0].toon]:   # largou (piano, teclas...): o braço não pode ficar esticado até lá
+		t.agarra(0, t.global_position + Vector3(0.2, 0.7, -0.3), Vector3.FORWARD, Vector3.DOWN)
+		await get_tree().create_timer(0.5).timeout
+		ok(t.hold[0] == null, "soltou: a mão volta para o corpo")
 	print("FALHAS: ", falhas)
 	get_tree().quit(falhas)

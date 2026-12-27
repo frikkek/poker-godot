@@ -3,7 +3,7 @@
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
-const POSES := ["aberta", "solta", "punho", "aponta", "joinha", "segura", "cartas", "mesa"]
+const POSES := ["aberta", "solta", "punho", "paz", "joinha", "segura", "cartas", "mesa"]
 
 
 func _ready() -> void:
@@ -13,7 +13,7 @@ func _ready() -> void:
 		ids.erase("gestos")
 		await _gestos(args[0], ids)
 		return
-	get_window().size = Vector2i(200 * POSES.size(), 200 * ids.size())
+	get_window().size = Vector2i(240 * POSES.size(), 240 * ids.size())
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_COLOR
@@ -28,7 +28,7 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 0.3
 	add_child(cam)
-	var folha := Image.create(200 * POSES.size(), 200 * ids.size(), false, Image.FORMAT_RGB8)
+	var folha := Image.create(240 * POSES.size(), 240 * ids.size(), false, Image.FORMAT_RGB8)
 	for r in ids.size():
 		for c in POSES.size():
 			var t := Toon.new()
@@ -48,8 +48,8 @@ func _ready() -> void:
 			im.convert(Image.FORMAT_RGB8)
 			var q := mini(im.get_width(), im.get_height())
 			im = im.get_region(Rect2i((im.get_width() - q) / 2, (im.get_height() - q) / 2, q, q))
-			im.resize(200, 200, Image.INTERPOLATE_LANCZOS)
-			folha.blit_rect(im, Rect2i(0, 0, 200, 200), Vector2i(c * 200, r * 200))
+			im.resize(240, 240, Image.INTERPOLATE_LANCZOS)
+			folha.blit_rect(im, Rect2i(0, 0, 240, 240), Vector2i(c * 240, r * 240))
 			t.queue_free()
 	folha.save_png(args[0])
 	get_tree().quit()

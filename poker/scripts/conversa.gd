@@ -6,8 +6,12 @@ extends RefCounted
 const Chars := preload("res://scripts/characters.gd")
 const Falas := preload("res://scripts/falas.gd")
 const Banco := preload("res://scripts/banco_falas.gd")
+const BancoEn := preload("res://scripts/banco_en.gd")
+const PAPO := 16.0             # chamou uma vez: por este tempo (que renova a cada fala) não precisa repetir o nome
 
 static var _proxima := 0.0
+static var _papo := {}         # (host) quem fala → [id do bicho com quem está conversando, até quando]
+static var _meu := 0.0         # até quando eu estou no meio de uma conversa
 static var pausa := false      # falando com um bicho no celular: os outros não se metem
 
 
@@ -24,28 +28,45 @@ static func limpa(t: String) -> String:
 
 ## Texto → [assunto ("" = nenhum), quem foi chamado ("" = ninguém; "a,b" = qualquer um deles), se dá para responder
 ## "hein?", como foi chamado ("xingo" = a palavra também ofende, "comum" = tratamento qualquer, "" = nome mesmo)].
-static func entende(texto: String) -> Array:
+static func entende(texto: String, lingua := "") -> Array:
+	var en := (lingua if lingua != "" else Settings.idioma) == "en"
+	var tab: GDScript = BancoEn if en else Banco
+	var nomes_: Dictionary = tab.NOMES
 	var t := limpa(texto)
 	var nome := ""
-	for id in Banco.NOMES:
-		for n: String in Banco.NOMES[id]:
+	for id in nomes_:
+		for n: String in nomes_[id]:
 			if n.length() > nome.length() and t.contains(" " + n + " "):
 				nome = n
-	var quem := ",".join(Banco.NOMES.keys().filter(func(id): return nome != "" and nome in Banco.NOMES[id]))
+	if nome == "":   # "Zirigidu", "Boninha": quase o nome já vale
+		var perto := 0.62
+		for w in t.split(" ", false):
+			if w.length() >= 6:
+				for id in nomes_:
+					for n: String in nomes_[id]:
+						if n.length() >= 5 and not " " in n and w.similarity(n) > perto:
+							perto = w.similarity(n)
+							nome = n
+							t = t.replace(" " + w + " ", " " + n + " ")
+	var quem := ",".join(nomes_.keys().filter(func(id): return nome != "" and nome in nomes_[id]))
 	var sem_nome := t.replace(" " + nome + " ", " ") if nome != "" else t
 	var palavras := t.split(" ", false).size()
 	var melhor := ""
 	var tam := 0
-	for a in Banco.ASSUNTOS:
-		if a[0] in Banco.FRACOS and palavras > 4:
+	for a in tab.ASSUNTOS:
+		if a[0] in tab.FRACOS and sem_nome.split(" ", false).size() > 4:
 			continue
 		for p: String in a[2]:
+			if en:
+				p = p.replace("'", " ")
+			if a[0] == "para" and not " " in p and sem_nome.strip_edges() != p:   # "para" no meio da frase é preposição
+				continue
 			if p.length() > tam and sem_nome.contains(" " + p + " "):
 				tam = p.length()
 				melhor = a[0]
-	if melhor in Banco.ORDENS and quem == "" and Banco.TODOS.any(func(w): return t.contains(" " + w + " ")):
+	if melhor in Banco.ORDENS and quem == "" and tab.TODOS.any(func(w): return t.contains(" " + w + " ")):
 		quem = "*"   # "todo mundo me segue"
-	return [melhor, quem, palavras >= 2, "xingo" if nome in Banco.XINGA_BICHO else "comum" if nome in Banco.COMUNS else ""]
+	return [melhor, quem, palavras >= 2, "xingo" if nome in tab.XINGA_BICHO else "comum" if nome in tab.COMUNS else ""]
 
 
 static func resposta(id: String, assunto: String) -> String:
@@ -53,6 +74,9 @@ static func resposta(id: String, assunto: String) -> String:
 		"oi": return Chars.line(id, "greet")
 		"provoca": return Chars.line(id, "taunt")
 		"quem": return str(Banco.QUEM.get(id, ""))
+		"xinga":
+			if Settings.palavroes and randf() < 0.8:
+				return Chars._nova(id, Banco.REVIDES.get(id, []))
 	var dele: Array = Banco.PROPRIAS.get(id, {}).get(assunto, [])
 	return Chars._nova(id, dele + Falas.parte(id, Banco.RESPOSTAS.get(assunto, Banco.RESPOSTAS.hein)))
 
@@ -71,6 +95,7 @@ static func todas(id: String) -> Array:
 		l.append_array(Falas.parte(id, Banco.RESPOSTAS[a]))
 	for a in Banco.PROPRIAS.get(id, {}):
 		l.append_array(Banco.PROPRIAS[id][a])
+	l.append_array(Banco.REVIDES.get(id, []))
 	return l
 
 
@@ -96,13 +121,24 @@ static func eco(texto: String, ditas: Array) -> bool:
 ## Liga a conversa numa cena. bichos = func(de_quem) -> Array de [referência, id do bicho] (o primeiro é o preferido);
 ## falar = func(referência, reação, texto), chamada no host ou no jogo solo.
 static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
+	_papo.clear()
+	_meu = 0.0
 	var trata := func(assunto: String, quem: String, como: String, de: int):
 		var agora := Time.get_ticks_msec() / 1000.0
 		var lista: Array = bichos.call(de)
 		if lista.is_empty():
 			return
+		var ids := lista.map(func(b): return str(b[1]))
+		var meu: Array = _papo.get(de, ["", 0.0])
+		var conversando: bool = agora < float(meu[1]) and str(meu[0]) in ids   # o assunto continua com o mesmo bicho
+		if conversando and (quem == "" or str(meu[0]) in quem.split(",")):   # (o mesmo apelido serve para vários: é aquele com quem já falava)
+			quem = meu[0]
 		if assunto in Banco.ORDENS and cena.has_method("ordem"):   # pedido: cumpre na hora
-			cena.ordem(lista, quem, assunto, de)
+			var fez: String = cena.ordem(lista, quem, assunto, de)
+			if assunto == "solta":
+				_papo.erase(de)
+			elif fez != "":
+				_papo[de] = [fez, agora + PAPO]
 			return
 		var nomes := quem.split(",", false)
 		var alvo: Array = lista[0]
@@ -112,24 +148,42 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 				alvo = b
 				achou = true
 		var sozinho := Net.mode == Net.Mode.SOLO
+		if not achou and quem != "" and conversando:   # "seu burro!" para o macaco com quem estava falando
+			alvo = lista[ids.find(str(meu[0]))]
+			if assunto == "" and como == "xingo":
+				assunto = "xinga"
+				achou = true
 		if not achou and quem != "" and assunto == "":   # chamou quem não está aqui
 			if como == "comum" or not sozinho:
 				return
 			assunto = "xinga" if como == "xingo" else "ausente"
-		if agora < _proxima - (1.2 if achou else 0.0):
+		if agora < _proxima - (1.6 if achou else 0.0):
 			return
 		if not sozinho and not achou and randf() > 0.6:
 			return   # entre amigos eles não se metem em tudo
 		if assunto == "":
-			assunto = "chamou" if achou else "hein"
+			assunto = "hein" if conversando and como == "segue" else "chamou" if achou else "hein"
 		_proxima = agora + (2.2 if sozinho else 5.0)
+		if assunto == "tchau":
+			_papo.erase(de)
+		elif achou or sozinho:
+			_papo[de] = [str(alvo[1]), agora + PAPO]
+		if cena.has_method("atende"):   # para, vira e escuta
+			cena.atende(alvo[0], de)
 		Net.after(cena, randf_range(0.25, 0.6), func(): falar.call(alvo[0], reacao(assunto), resposta(str(alvo[1]), assunto)))
 	Net.hook(cena, Settings.ouvido.ouvi, func(texto: String):
 		if pausa or not Settings.bichos_ouvem or eco(texto, preload("res://scripts/fala.gd").ditas):
 			return
 		var e := entende(texto)
-		if e[0] == "" and e[1] == "" and (Net.mode != Net.Mode.SOLO or not e[2] or randf() > 0.4):
-			return   # papo entre amigos: os bichos só entram quando entendem ou são chamados
+		var agora := Time.get_ticks_msec() / 1000.0
+		var solo := Net.mode == Net.Mode.SOLO
+		if e[0] == "" and e[1] == "":
+			if agora < _meu and e[2] and (solo or randf() < 0.35):
+				e[3] = "segue"   # no meio da conversa, mas ele não entendeu
+			elif not solo or not e[2] or randf() > 0.4:
+				return   # papo entre amigos: os bichos só entram quando entendem ou são chamados
+		if e[1] != "" or agora < _meu and e[0] != "" or solo and e[0] != "":
+			_meu = agora + PAPO
 		if Net.is_client():
 			Net.lobby_event_send("ouvi", [e[0], e[1], e[3]])
 		else:

@@ -25,6 +25,13 @@ static var KITS := [_KIT, _sobe(_KIT, 16), _sobe(_KIT, 32), {KEY_Q: 51, KEY_W: 4
 const KIT_NOME := ["Eletrônica", "Normal", "Jazz", "Percussão"]
 
 
+## Sons da keytar (F1 a F5): [nome, pasta, mono com deslize, quanto demora para calar]. O número do som viaja junto com a nota (nota + 128 × som).
+const SONS_KEYTAR := [["Lead mono", "keytar_mono", true, 190.0], ["Lead aberto", "keytar", false, 150.0], ["Baixo", "keytar_baixo", true, 260.0], ["Pad macio", "keytar_pad", false, 42.0], ["Piano elétrico", "keytar_eletrico", false, 80.0]]
+const DESLIZE := 0.045   # segundos: de uma nota para a outra
+var som_keytar := 0
+var _som_de := {}                # dono → som da keytar
+
+
 static func _sobe(k: Dictionary, quanto: int) -> Dictionary:
 	var d := {}
 	for t in k:
@@ -82,7 +89,7 @@ func setup(l: Node3D) -> void:
 		p.panning_strength = 0.6
 		p.attenuation_filter_cutoff_hz = 20500.0
 		add_child(p)
-		_vozes.append({"p": p, "dono": -999, "nota": -1, "db": 0.0, "solta": 0.0, "t": 0.0})
+		_vozes.append({"p": p, "dono": -999, "nota": -1, "db": 0.0, "solta": 0.0, "t": 0.0, "alvo": 1.0, "raiz": 0})
 	_efeitos[0] = [Settings.instr_reverb, Settings.instr_delay]
 
 
@@ -94,7 +101,7 @@ static func _acha(inst: String, nota: int) -> Array:   # [gravação, tom]
 		for f in ResourceLoader.list_directory("res://assets/instrumentos/" + inst):
 			if f.ends_with(".ogg"):
 				d[int(f.get_basename())] = load("res://assets/instrumentos/%s/%s" % [inst, f])
-		if inst == "keytar":   # o lead segura enquanto a tecla estiver apertada: de 1 s a 3 s ele se repete sem emenda
+		if inst.begins_with("keytar") and inst != "keytar_eletrico":   # o lead segura enquanto a tecla estiver apertada: de 1 s a 3 s ele se repete sem emenda
 			for n in d:
 				(d[n] as AudioStreamOggVorbis).loop = true
 				(d[n] as AudioStreamOggVorbis).loop_offset = 1.0
@@ -175,7 +182,18 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	if not _apertadas.has(dono):
 		_apertadas[dono] = {}
 	_apertadas[dono][nota] = true
-	var a := _acha(inst, nota)
+	var som: Array = SONS_KEYTAR[_som_de.get(dono, 0)]
+	var desde := 0.0
+	if inst == "keytar" and som[2]:   # mono: ligou uma nota na outra, desliza
+		var viva := _voz_mono(dono)
+		var ligada: bool = (_apertadas[dono] as Dictionary).size() > 1
+		if not viva.is_empty():
+			if ligada and _desliza(viva, nota, som[1]):
+				_ultimo = Time.get_ticks_msec() / 1000.0
+				return
+			desde = viva.p.pitch_scale * pow(2.0, (int(viva.raiz) - _raiz(som[1], nota)) / 12.0) if ligada else 0.0
+			viva.solta = 700.0
+	var a := _acha(som[1] if inst == "keytar" else inst, nota)
 	if a[0] == null:
 		return
 	if inst == "bateria" and _peca(nota) == 38:   # o chimbal fechado cala o aberto
@@ -199,7 +217,9 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	v.db = float(l.db) + linear_to_db(clampf(forca, 0.15, 1.0)) * 1.3
 	p.stop()
 	p.stream = a[0]
-	p.pitch_scale = a[1]
+	v.alvo = a[1]
+	v.raiz = _raiz(som[1], nota) if inst == "keytar" else 0
+	p.pitch_scale = clampf(desde, 0.05, 20.0) if desde > 0.0 else a[1]
 	p.volume_db = v.db
 	p.bus = _canal(dono)
 	var onde := _fonte(dono, inst)
@@ -207,6 +227,26 @@ func toca(dono: int, inst: String, nota: int, forca: float) -> void:
 	p.play()
 	_ultimo = Time.get_ticks_msec() / 1000.0
 	_ult_pos = onde
+
+
+static func _raiz(pasta: String, nota: int) -> int:   # em que nota foi gravado o som que serve para esta
+	return nota - roundi(12.0 * log(float(_acha(pasta, nota)[1])) / log(2.0))
+
+
+func _voz_mono(dono: int) -> Dictionary:
+	for v in _vozes:
+		if v.dono == dono and v.solta <= 0.0 and v.p.playing:
+			return v
+	return {}
+
+
+## Leva a voz que já soa até outra nota. Longe demais da gravação (mais de 10 semitons) o timbre estraga: aí troca de gravação.
+func _desliza(v: Dictionary, nota: int, _pasta: String) -> bool:
+	if absi(nota - int(v.raiz)) > 10:
+		return false
+	v.nota = nota
+	v.alvo = pow(2.0, (nota - int(v.raiz)) / 12.0)
+	return true
 
 
 func _ultimo_ms() -> int:
@@ -244,6 +284,12 @@ func solta(dono: int, nota: int) -> void:
 	while nota > int(l.max): nota -= 12
 	if _apertadas.has(dono):
 		_apertadas[dono].erase(nota)
+		var som: Array = SONS_KEYTAR[_som_de.get(dono, 0)]
+		if _inst[dono] == "keytar" and som[2] and not (_apertadas[dono] as Dictionary).is_empty():   # mono: volta para a tecla que ficou apertada
+			var viva := _voz_mono(dono)
+			if not viva.is_empty() and viva.nota == nota:
+				_desliza(viva, (_apertadas[dono] as Dictionary).keys()[-1], som[1])
+			return
 	if not _pedais.get(dono, false):
 		_abafa(dono, nota)
 
@@ -255,7 +301,7 @@ func _abafa(dono: int, nota: int) -> void:
 		return
 	for v in _vozes:
 		if v.dono == dono and v.nota == nota and v.solta <= 0.0:
-			v.solta = float(LISTA[_inst[dono]].solta) * (0.5 if dono < 0 else 1.0)
+			v.solta = float(SONS_KEYTAR[_som_de.get(dono, 0)][3] if _inst[dono] == "keytar" else LISTA[_inst[dono]].solta) * (0.5 if dono < 0 else 1.0)
 
 
 func pedal(dono: int, on: bool) -> void:
@@ -795,6 +841,10 @@ func _process(delta: float) -> void:
 		if not v.p.playing:
 			continue
 		v.t += delta
+		if v.p.pitch_scale != v.alvo:
+			v.p.pitch_scale = exp(lerpf(log(v.p.pitch_scale), log(v.alvo), 1.0 - exp(-delta / DESLIZE)))
+			if absf(v.p.pitch_scale / float(v.alvo) - 1.0) < 0.0005:
+				v.p.pitch_scale = v.alvo
 		if v.solta > 0.0:
 			v.db -= v.solta * delta
 			v.p.volume_db = v.db
@@ -1020,6 +1070,11 @@ func _input(e: InputEvent) -> void:
 				_larga_tudo()
 				kit = k - KEY_1
 			k = {KEY_T: KEY_A}.get(k, 0 if k in [KEY_PAGEUP, KEY_PAGEDOWN] else k)
+		if id == "keytar" and k >= KEY_F1 and k < KEY_F1 + SONS_KEYTAR.size():
+			_larga_tudo()
+			som_keytar = k - KEY_F1
+			get_viewport().set_input_as_handled()
+			return
 		match k:
 			KEY_TAB:
 				_efs.visible = not _efs.visible
@@ -1044,11 +1099,13 @@ func _input(e: InputEvent) -> void:
 
 
 func _eu(id: String, nota: int, forca: float) -> void:
+	if id == "keytar":
+		_som_de[0] = som_keytar
 	if forca > 0.0:
 		toca(0, id, nota, forca)
 	else:
 		solta(0, nota)
-	Net.lobby_event_send("nota", [id, nota, forca])
+	Net.lobby_event_send("nota", [id, nota + 128 * (som_keytar if id == "keytar" else 0), forca])
 
 
 func _larga_tudo() -> void:
@@ -1066,7 +1123,11 @@ func evento(tipo: String, d: Array, de: int) -> void:
 	match tipo:
 		"nota":
 			if d.size() == 3 and LISTA.has(str(d[0])) and lobby.remotes.has(de):
-				var n := clampi(int(d[1]), 0, 127)
+				var n := clampi(int(d[1]), 0, 128 * SONS_KEYTAR.size() - 1)
+				if str(d[0]) == "keytar" and float(d[2]) > 0.0 and int(_som_de.get(de, 0)) != n >> 7:
+					para(de)
+					_som_de[de] = n >> 7
+				n &= 127
 				if float(d[2]) > 0.0: toca(de, str(d[0]), n, float(d[2]))
 				else: solta(de, n)
 		"pedal":
@@ -1165,6 +1226,8 @@ func _interface() -> void:
 		var id := meu()
 		if id == "bateria":
 			_titulo.text = "Bateria   ·   1 a 4: timbre (%s)   ·   Tab: efeitos   ·   T: câmera   ·   F: guardar" % tr(KIT_NOME[kit])
+		elif id == "keytar":
+			_titulo.text = "Keytar   ·   F1 a F5: som (%s)   ·   oitava %+d (rodinha)   ·   Tab: efeitos   ·   A: câmera   ·   F: guardar" % [tr(SONS_KEYTAR[som_keytar][0]), oitava]
 		else:
 			_titulo.text = "%s   ·   oitava %+d (rodinha)   ·   Espaço: pedal%s   ·   Tab: efeitos   ·   A: câmera   ·   F: %s" % [LISTA[id].nome, oitava, " ●" if _pedais.get(0, false) else "", "levantar" if id == "piano" else "guardar"]
 		_teclado.custom_minimum_size = Vector2(380, 218 if lobby.third else 30) if id == "bateria" else Vector2(17 * 34, 84)

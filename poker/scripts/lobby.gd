@@ -46,6 +46,13 @@ var cam_pivot: Node3D
 var camera: Camera3D
 var spring: SpringArm3D
 var third := false
+var vista := 0            # 0 = nos olhos, 1 = ombro, 2 = centralizada
+var _longe := 3.2         # distância da câmera de fora
+var mirando := 0.0        # 0 a 1: arma no olho (botão direito)
+var _abre_mira := 0.0
+var _mira_foto := false
+var cruz: Control
+const FOV := 72.0
 var yaw := 0.0
 var pitch := -0.15
 var _aponta_cd := 0
@@ -154,7 +161,9 @@ func _ready() -> void:
 		if args.has("--baixo"):   # teste: olhando para a própria barriga
 			Net.after(self, 1.0, func(): pitch = float(args[args.find("--baixo") + 1]))
 		if args.has("--third"):
-			_toggle_view()
+			_poe_vista(1)
+		if args.has("--centro"):
+			_poe_vista(2)
 		if args.has("--foto"):   # teste: --foto <pasta> [selfie]
 			Settings.pasta_fotos = args[args.find("--foto") + 1]
 			_equip("celular")
@@ -181,6 +190,7 @@ func _ready() -> void:
 			toon.play_emote(args[args.find("--emote") + 1])
 		if args.has("--item"):
 			_equip(args[args.find("--item") + 1])
+			_mira_foto = args.has("--mira")
 		if args.has("--cel"):   # teste: abre uma página do celular
 			_equip("celular")
 			await get_tree().create_timer(0.6).timeout
@@ -922,7 +932,7 @@ func _player() -> void:
 	spring.add_excluded_object(player.get_rid())
 	cam_pivot.add_child(spring)
 	camera = Camera3D.new()
-	camera.fov = 72
+	camera.fov = FOV
 	camera.cull_mask = 0xFFFFF & ~2   # 1ª pessoa: não vê o próprio corpo
 	spring.add_child(camera)
 	camera.make_current()
@@ -942,11 +952,74 @@ func _gesto_mao(t: Node3D, g: String) -> void:
 	t.gesto(g, 2.6, t.to_global(Vector3(0, 1.1, -2.0)))
 
 
+## Três câmeras (V): nos olhos, por cima do ombro e centralizada atrás do boneco. A rodinha aproxima e afasta.
 func _toggle_view() -> void:
-	third = not third
+	_poe_vista((vista + 1) % 3)
+
+
+func _poe_vista(v: int) -> void:
+	vista = v
+	third = v > 0
 	camera.cull_mask = 0xFFFFF if third else (0xFFFFF & ~2)
-	spring.spring_length = 3.2 if third else 0.0
-	spring.position = Vector3(0.45, 0.25, 0) if third else Vector3.ZERO
+	spring.spring_length = _longe if third else 0.0
+	spring.position = _ombro() if third else Vector3.ZERO
+
+
+func _ombro() -> Vector3:
+	if mirando > 0.0:
+		return Vector3(0.62, 0.28, 0)
+	return Vector3(0.45, 0.25, 0) if vista == 1 else Vector3(0, 0.42, 0)
+
+
+## Rodinha: longe → perto → olhos (e de volta, para a câmera centralizada).
+func _zoom(perto: bool) -> void:
+	if not third:
+		if not perto:
+			_longe = 1.8
+			_poe_vista(2)
+		return
+	_longe = _longe * (0.86 if perto else 1.16)
+	if _longe < 1.35:
+		_longe = 1.8
+		_poe_vista(0)
+	_longe = minf(_longe, 9.0)
+
+
+## Botão direito com uma arma: leva a mira ao olho, aproxima a imagem e o tiro abre menos.
+func _mirar(delta: float) -> void:
+	var quer: bool = _mira_foto or (arma != null and held == null and toys.holding < 0 and not stunned and my_seat.is_empty() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and arma.pronta())
+	mirando = move_toward(mirando, 1.0 if quer else 0.0, delta / 0.16)
+	var k := smoothstep(0.0, 1.0, mirando)
+	camera.fov = lerpf(FOV, 46.0 if item == "pistola" else 52.0, k)
+	if arma != null:
+		arma.mirando = k if not third else 0.0
+	if third:
+		spring.spring_length = lerpf(spring.spring_length, lerpf(_longe, 1.6, k), clampf(delta * 14.0, 0.0, 1.0))
+		spring.position = spring.position.lerp(_ombro(), clampf(delta * 14.0, 0.0, 1.0))
+	if mirando > 0.0 and third:
+		toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
+	_abre_mira = move_toward(_abre_mira, 0.0, delta * 3.0)
+	cruz.queue_redraw()
+
+
+## A mira fica no centro exato da tela, no mesmo ponto de onde sai o tiro.
+func _desenha_mira() -> void:
+	var c := (cruz.size / 2.0).round()
+	var claro := Color(1, 1, 1, 0.95)
+	var escuro := Color(0, 0, 0, 0.75)
+	var armada := arma != null and arma.visible
+	if armada and not (mirando > 0.6 and not third):
+		var v := Vector2(player.velocity.x, player.velocity.z).length()
+		var g := 7.0 + v * 1.2 + _abre_mira * 14.0 + (9.0 if item == "escopeta" else 0.0) * (1.0 - mirando * 0.5)
+		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			var o: Vector2 = Vector2(absf(d.y), absf(d.x))
+			var a: Vector2 = c + d * g
+			var r := Rect2(a, d * 8.0 + o * 2.0).abs()
+			r.position -= o
+			cruz.draw_rect(r.grow(1.0), escuro)
+			cruz.draw_rect(r, claro)
+	cruz.draw_rect(Rect2(c - Vector2.ONE * 2.0, Vector2.ONE * 4.0), escuro)
+	cruz.draw_rect(Rect2(c - Vector2.ONE, Vector2.ONE * 2.0), claro)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -979,10 +1052,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			mapa.fecha()
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.003
+		var sens := 0.003 * tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))   # mirando, o mouse anda no ritmo da imagem
+		yaw -= event.relative.x * sens
 		if arma != null:
 			arma.tremida = (arma.tremida + event.relative * 0.0012).limit_length(0.12)
-		pitch = clampf(pitch - event.relative.y * 0.003, -1.35, 1.0)
+		pitch = clampf(pitch - event.relative.y * sens, -1.35, 1.0)
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -992,6 +1066,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			for i in 2:
 				if Teclas.segura([KEY_Q, KEY_E][i]):
 					_reach[i] = clampf(_reach[i] + (0.09 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.09), 0.3, 1.15)
+			if not Teclas.segura(KEY_Q) and not Teclas.segura(KEY_E):
+				_zoom(event.button_index == MOUSE_BUTTON_WHEEL_UP)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_aponta()
 		elif event.button_index == MOUSE_BUTTON_LEFT and toys.holding >= 0:
@@ -1032,6 +1108,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## 1ª pessoa: os olhos ficam na frente do rosto, não no meio do pescoço. Quanto mais olha para baixo, mais o
 ## boneco se inclina: dá para ver a barriga e os pés. O corpo acompanha o olhar.
 func _olhos(delta: float) -> void:
+	_mirar(delta)
 	if third:
 		return
 	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
@@ -1792,15 +1869,15 @@ func _knock_me(impulse: Vector3, onde := Vector3.INF) -> void:
 	if toys.holding >= 0:
 		toys.drop(impulse * 0.5)
 	stunned = true
-	var was_third := third
+	var antes := vista
 	if not third:
-		_toggle_view()
+		_poe_vista(1)
 	if Net.is_host() or Net.is_client():
 		Net.lobby_event_send("pknock", [impulse.x, impulse.y, impulse.z] + _ponto(onde, player.global_position))
 	_ragdoll(toon, player, impulse, onde, func():
 		stunned = false
-		if not was_third and third:
-			_toggle_view())
+		if antes == 0 and third:
+			_poe_vista(0))
 
 
 ## O ponto do golpe viaja como distância até os pés (cada tela tem o boneco um pouquinho fora do lugar).
@@ -2055,19 +2132,23 @@ func _manda(n: Node3D, pedido: String, dono: Node3D, fala := true) -> void:
 	var deu := true
 	if pedido in C.Banco.ORDENS:
 		deu = n.obedece(pedido, dono)
+		if deu and pedido != "solta":   # cumpre olhando para quem pediu
+			n.ouvindo = dono
+			n._ouve = 16.0
 	if fala:
-		_fala_de(n, C.reacao(pedido) if deu else "lose", C.resposta(n.look, pedido if deu else "hein"))
+		_fala_de(n, C.reacao(pedido) if deu else "lose", C.resposta(n.look, pedido if deu else "ocupado" if pedido == "toca" else "hein"))
 
 
 ## Pedido por voz (conversa.gd). quem: "" = o que estou olhando, "*" = todos, ou os ids chamados pelo nome.
-func ordem(lista: Array, quem: String, pedido: String, de: int) -> void:
+## Devolve o id de quem cumpriu ("" = ninguém ou todos): é com ele que a conversa continua.
+func ordem(lista: Array, quem: String, pedido: String, de: int) -> String:
 	var dono: Node3D = player if de == 0 else (remotes[de].node if remotes.has(de) else null)
 	if dono == null:
-		return
+		return ""
 	if quem == "*":
 		for k in lista.size():
 			_manda(lista[k][0], pedido, dono, k < 2)
-		return
+		return ""
 	var ids := quem.split(",", false)
 	var frente: Vector3 = -(Basis(Vector3.UP, yaw).z if de == 0 else remotes[de].toon.global_basis.z)
 	var melhor: Node3D = null
@@ -2081,11 +2162,22 @@ func ordem(lista: Array, quem: String, pedido: String, de: int) -> void:
 		var v := d.length() + (1.0 - frente.dot(d.normalized())) * 3.0
 		if pedido in ["fica", "solta"] and n.lider == dono:   # quem já está me seguindo
 			v -= 6.0
+		if pedido == "para" and (n.lider == dono or n.toon.emote != "" or n.prog.get("tipo", "") == "piano"):   # quem está fazendo alguma coisa
+			v -= 4.0
 		if v < nota:
 			nota = v
 			melhor = n
-	if melhor != null:
-		_manda(melhor, pedido, dono)
+	if melhor == null:
+		return ""
+	_manda(melhor, pedido, dono)
+	return str(melhor.look)
+
+
+## Um jogador falou com este bicho: ele para e olha para a pessoa (conversa.gd).
+func atende(n: Node3D, de: int) -> void:
+	var dono: Node3D = player if de == 0 else (remotes[de].node if remotes.has(de) else null)
+	if is_instance_valid(n) and dono != null:
+		n.atende(dono)
 
 
 ## O bicho vira para quem está mais perto, faz a cara e fala.
@@ -2340,10 +2432,8 @@ func _equip(id: String) -> void:
 	if arma != null:
 		arma.queue_free()
 		arma = null
-		_play_at(Sfx.cartoon("guardar"), player.global_position + Vector3(0, 1, 0), 0.6, -6.0)
 	if id in ARMAS:
 		arma = ArmaMao.nova(toon, id, camera)
-		_play_at(Sfx.cartoon("sacar"), player.global_position + Vector3(0, 1, 0), 0.7, -4.0)
 	_update_hotbar()
 
 
@@ -2402,15 +2492,18 @@ func _fire() -> void:
 	var from: Vector3 = arma.boca()
 	var o := camera.global_position
 	var cb := camera.global_transform.basis
+	if third:   # o tiro começa na altura do boneco: nada entre a câmera e as costas dele atrapalha
+		o += -cb.z * maxf(0.0, (cam_pivot.global_position - o).dot(-cb.z))
+	var abre := lerpf(1.0, 0.5, mirando)
 	var feitos := {}
 	var primeiro := true
 	for k in (7 if duas else 1):
 		var dir := -cb.z
 		if k > 0:
 			var an := k * TAU / 6.0 + randf() * 0.6
-			dir = (dir + (cb.x * cos(an) + cb.y * sin(an)) * randf_range(0.03, 0.085)).normalized()
-		var res := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dir * 30.0, 1 | 8, [player.get_rid()]))
-		var hit: Vector3 = res.position if not res.is_empty() else o + dir * 30.0
+			dir = (dir + (cb.x * cos(an) + cb.y * sin(an)) * randf_range(0.03, 0.085) * abre).normalized()
+		var res := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + dir * 160.0, 1 | 8, [player.get_rid()]))
+		var hit: Vector3 = res.position if not res.is_empty() else o + dir * 160.0
 		var kind := 0
 		var idx := -1
 		if not res.is_empty():
@@ -2436,6 +2529,7 @@ func _fire() -> void:
 		feitos[[kind, idx]] = true
 		primeiro = false
 	arma.dispara()
+	_abre_mira = 1.0
 	if duas:   # empurra quem atirou
 		player.velocity += cb.z * Vector3(1, 0, 1) * 2.4
 
@@ -2602,11 +2696,11 @@ func _hud() -> void:
 	status.position = Vector2(16, 40)
 	status.add_theme_color_override("font_color", Color(1, 0.5, 0.4))
 	layer.add_child(status)
-	var cross := Label.new()   # mira
-	cross.text = "·"
-	cross.set_anchors_preset(Control.PRESET_CENTER)
-	cross.add_theme_font_size_override("font_size", 28)
-	layer.add_child(cross)
+	cruz = Control.new()
+	cruz.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cruz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cruz.draw.connect(_desenha_mira)
+	layer.add_child(cruz)
 	mic_label = Label.new()
 	mic_label.position = Vector2(16, 680)
 	mic_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)

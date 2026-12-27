@@ -99,7 +99,7 @@ def fundir(name, m, parts, voxel, it, keep, mais=None):
             k = mais(v.co)
             if k > 0:
                 g.add([v.index], k, "REPLACE")
-        passos.insert(1, ("SMOOTH", {"factor": 0.55, "iterations": 16, "vertex_group": "lisa"}))
+        passos.insert(1, ("SMOOTH", {"factor": 0.55, "iterations": 30, "vertex_group": "lisa"}))
     for kind, kv in passos:
         md = o.modifiers.new("m", kind)
         for k, v in kv.items():
@@ -123,8 +123,8 @@ def mao(kind, p):
         return [((0, 0, 0.0), 0.034), ((0, 0, -0.034), (0.036, 0.043, 0.042)), ((0, 0, -0.058), (0.033, 0.042, 0.032))]
     k = 0.88 if kind == "ra" else 1.0
     out = [((0, 0, 0.012), 0.0325 * k), ((0, 0, 0.0), 0.031 * k), ((0, 0.001, -0.02), (0.0255 * k, 0.034 * k, 0.03)), ((0, 0, -0.038), (0.0235 * k, 0.038 * k, 0.026))]
-    out += [((0, y * k, z), (0.0205 * k, 0.0185 * k, 0.02)) for y in (-0.0255, 0.0, 0.0255) for z in (-0.036, -0.048)]   # nós dos dedos
-    out += [((p * 0.009, 0.021 * k, -0.026), (0.0185 * k, 0.019 * k, 0.026)), ((p * 0.006, -0.022 * k, -0.028), (0.018 * k, 0.0175 * k, 0.026))]
+    out += [((0, y * k, z), (0.0205 * k, 0.0185 * k, 0.02)) for y in (-0.0265, 0.0, 0.0265) for z in (-0.034, -0.043)]   # nós dos dedos
+    out += [((p * 0.013, 0.02 * k, -0.016), (0.0185 * k, 0.0185 * k, 0.026)), ((p * 0.006, -0.022 * k, -0.028), (0.018 * k, 0.0175 * k, 0.026))]
     return out
 
 
@@ -137,19 +137,21 @@ def dedos(kind, p):
             out["d%d" % k] = ([(0, y, -0.062), (0, y * 1.05, -0.09), (0, y * 1.1, -0.126)], [(0.03, 0.0205), (0.033, 0.0215), (0.034, 0.0215)], 0.5, None)
         return out
     if kind == "pena":   # penas largas, de ponta fina
-        for k, y, a, l in ((0, 0.0275, 0.05, 0.064), (1, 0.0, -0.001, 0.078), (2, -0.0275, -0.05, 0.058)):
-            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.52, -0.062 - l * 0.45), (p * 0.002, a, -0.062 - l)], [(0.0165, 0.0162), (0.0135, 0.0172), (0.009, 0.0108)], 0.5, None)
+        for k, y, a, l in ((0, 0.031, 0.056, 0.064), (1, 0.0, -0.001, 0.078), (2, -0.031, -0.056, 0.058)):
+            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.52, -0.062 - l * 0.45), (p * 0.002, a, -0.062 - l)], [(0.0155, 0.0142), (0.0135, 0.0162), (0.009, 0.0108)], 0.5, None)
     elif kind == "ra":   # dedos finos com ventosa
         for k, y, a, l in ((0, 0.026, 0.056, 0.062), (1, 0.0, 0.0, 0.07), (2, -0.026, -0.056, 0.058)):
             out["d%d" % k] = ([(0, y, -0.044), (0, y + (a - y) * 0.55, -0.056 - l * 0.45), (p * 0.002, a, -0.056 - l)], [0.0135, 0.0112, 0.0195], 0.5, None)
     else:
         curto = 0.72 if kind == "garra" else 1.0
         g = {"garra": 0.082, "escama": 0.03}.get(kind)
-        for k, y, a, l, e in ((0, 0.0295, 0.0455, 0.059, 1.0), (1, 0.0, -0.0005, 0.068, 1.02), (2, -0.0295, -0.046, 0.051, 0.93)):
+        for k, y, a, l, e in ((0, 0.0315, 0.05, 0.06, 1.0), (1, 0.0, 0.0, 0.075, 1.04), (2, -0.031, -0.053, 0.047, 0.88)):
             a = y + (a - y) * curto
-            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.5, -0.064 - l * 0.45 * curto), (p * 0.002, a, -0.064 - l * curto)], [0.0158 * e, 0.0148 * e, 0.0138 * e], 0.52, g)
+            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.5, -0.064 - l * 0.45 * curto), (p * 0.002, a, -0.064 - l * curto)], [0.0152 * e, 0.0146 * e, 0.0126 * e], 0.52, g)
     r = 0.0128 if kind == "ra" else 0.0163
-    out["pol"] = ([(p * 0.006, 0.022, -0.02), (p * 0.013, 0.051, -0.041), (p * 0.015, 0.072, -0.07)], [r * 1.12, r, 0.0185 if kind == "ra" else r * 0.9], 0.5, 0.026 if kind == "escama" else None)
+    out["pol"] = ([(p * 0.011, 0.021, -0.006), (p * 0.02, 0.052, -0.03), (p * 0.021, 0.0655, -0.068)], [r * 1.22, r * 1.04, 0.0185 if kind == "ra" else r * 0.86], 0.5, 0.026 if kind == "escama" else None)
+    if kind in ("ra", "pena"):   # pontas largas: o polegar abre mais, para não encostar no indicador
+        out["pol"] = ([(p * 0.011, 0.021, -0.006), (p * 0.023, 0.058, -0.021), (p * 0.025, 0.088 if kind == "ra" else 0.082, -0.046)],) + out["pol"][1:]
     return out
 
 
@@ -158,7 +160,7 @@ def curva(pts, w):
     return P[0] * (1 - w) ** 2 + (P[1] * 2 - (P[0] + P[2]) / 2) * 2 * w * (1 - w) + P[2] * w ** 2
 
 
-def bolas_dedo(pts, raios, n=16):
+def bolas_dedo(pts, raios, n=22):
     """O dedo como bolas para fundir com a palma (pele contínua, sem emenda)."""
     R = [r if isinstance(r, tuple) else (r, r) for r in raios]
     fim = (Vector(pts[2]) - Vector(pts[1])).normalized() * sum(R[2]) * 0.05
@@ -427,7 +429,7 @@ def corpo(nome, traje=False, roupa=False):
     def alisa(p):
         q = min((i @ p for i in invs), key=lambda q: q.length, default=None)
         return 1.0 if q is None or math.hypot(q.x, q.y) > 0.1 else max(0.0, min(1.0, (q.z + 0.03) / 0.03))
-    o = fundir("Corpo", mat("pele", GREY), parts + [b for f in finas for b in f[3]], 0.0045, 4, 0.25 if roupa else 0.17, alisa)
+    o = fundir("Corpo", mat("pele", GREY), parts + [b for f in finas for b in f[3]], 0.0031, 5, 0.13 if roupa else 0.095, alisa)
     for p in o.data.polygons:
         p.use_smooth = True
     chao = -0.264 - 0.075
@@ -622,14 +624,19 @@ def corpo(nome, traje=False, roupa=False):
                 continue
             q = mx.inverted() @ p
             dpalma = min((q - Vector(c)).length - max(r if isinstance(r, tuple) else (r,)) for c, r in palma)
-            melhor = None
+            melhor, vizinho = None, 9.0
+            perto_de = {}
             for ponto, raio, dn, u in amostra[n]:
                 dd = (q - ponto).length - raio
+                perto_de[dn] = min(perto_de.get(dn, 9.0), dd)
                 if melhor is None or dd < melhor[0]:
                     melhor = (dd, dn, u)
             _dd, dn, u = melhor
-            ini = 0.3 if dn == "pol" else 0.24
-            ha = sobe(u, ini, 0.13) * (sobe(dpalma - _dd, -0.004, 0.006) if dn == "pol" else 1.0)
+            ini = 0.26 if dn == "pol" else 0.24
+            ha = sobe(u, ini, 0.2 if dn == "pol" else 0.13) * (sobe(dpalma - _dd, -0.002, 0.012) if dn == "pol" else 1.0)
+            if dn != "pol":   # o vão entre dois dedos é da palma: dobrar um não puxa pele do outro
+                vizinho = min(v_ for k_, v_ in perto_de.items() if k_ not in (dn, "pol"))
+                ha *= max(sobe(vizinho - _dd, 0.006, 0.0045), sobe(u, 0.5, 0.06))
             hb = sobe(u, 0.52, 0.13)
             wm = w["mao_" + n]
             w["mao_" + n], w[dn + "a_" + n], w[dn + "b_" + n] = wm * (1 - ha), wm * ha * (1 - hb), wm * ha * hb

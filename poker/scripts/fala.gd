@@ -63,7 +63,7 @@ static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: floa
 		p3.add_to_group("abafa")
 		p3.stream = stream
 		p3.pitch_scale = pitch_scale
-		p3.bus = "BebadoSFX" if drunk > 0.35 else "SFX"
+		p3.bus = "BebadoSFX" if drunk > 0.35 else "Bichos"
 		at.add_child(p3)
 		p3.position = Vector3(0, 1.4, 0)
 		p3.finished.connect(p3.queue_free)
@@ -72,7 +72,7 @@ static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: floa
 		var p := AudioStreamPlayer.new()
 		p.stream = stream
 		p.pitch_scale = pitch_scale
-		p.bus = str(host.get_meta("canal", "SFX"))   # (no telefone, a voz sai fininha)
+		p.bus = str(host.get_meta("canal", "Bichos"))   # (no telefone, a voz sai fininha)
 		host.add_child(p)
 		p.finished.connect(p.queue_free)
 		p.play()

@@ -4,7 +4,7 @@ extends RefCounted
 
 ## [assunto, reação do boneco, palavras que puxam o assunto (sem acento)]. Vence a expressão mais longa da frase.
 ## Pedidos que eles cumprem no salão (lobby_npc.gd, obedece()).
-const ORDENS := ["segue", "fica", "vem", "senta", "danca", "toca", "solta"]
+const ORDENS := ["segue", "fica", "vem", "senta", "danca", "toca", "para", "solta"]
 const TODOS := ["todo mundo", "todos", "todas", "galera", "pessoal", "gente", "bichos", "bicharada", "voces"]
 const ASSUNTOS := [
 	["segue", "joinha", ["me segue", "me siga", "segue eu", "segue me", "vem comigo", "venha comigo", "vem atras de mim", "me acompanha", "me acompanhe", "bora comigo", "anda comigo", "vamos comigo", "vem junto", "vem junto comigo", "me sigam", "venham comigo", "me seguem", "pode me seguir", "me segue ai"]],
@@ -12,14 +12,15 @@ const ASSUNTOS := [
 	["vem", "", ["vem ca", "vem aqui", "vem ate aqui", "chega aqui", "chega mais", "venha ca", "venha aqui", "venham ca", "venham aqui", "cola aqui", "encosta aqui"]],
 	["senta", "", ["senta", "senta ai", "senta aqui", "sente se", "pode sentar", "sentem", "sentem se", "descansa ai"]],
 	["danca", "", ["danca", "danca ai", "danca comigo", "dance", "dancem", "faz uma danca", "mostra o passinho", "bora dancar", "vamos dancar", "quero ver dancar", "dancar", "dancando", "rebola", "forro", "samba", "funk", "passinho"]],
-	["toca", "", ["toca piano", "toca o piano", "toca no piano", "toca um piano", "toca piano ai", "vai tocar piano", "toca uma musica no piano"]],
+	["toca", "", ["toca piano", "toca o piano", "toca no piano", "toca um piano", "toca piano ai", "vai tocar piano", "toca uma musica no piano", "vai pro piano", "vai no piano", "tocar piano", "toca um pianinho", "toca teclado", "toca uma musica ai", "toca uma pra mim", "senta no piano", "toca alguma coisa"]],
+	["para", "", ["para", "para com isso", "para de tocar", "para de tocar piano", "para de dancar", "para tudo", "pode parar", "pare", "pare com isso", "parem", "pare de tocar", "parem com isso", "pare de dancar", "parou", "para agora", "ja chega", "chega disso", "para de graca", "para de fazer isso", "larga isso", "sai dai", "sai do piano", "levanta", "levanta dai"]],
 	["solta", "", ["pode ir", "pode ir embora", "ta liberado", "ta liberada", "liberado", "esta liberado", "para de me seguir", "pare de me seguir", "nao me segue", "nao me segue mais", "nao me siga", "chega de me seguir", "pode sair", "dispensado", "vai passear", "podem ir", "faz o que quiser"]],
 	["oi", "", ["oi", "ola", "e ai", "eai", "bom dia", "boa tarde", "boa noite", "opa", "salve", "fala galera", "fala ai", "coe", "cheguei", "oi gente", "fala pessoal", "boa", "e ai pessoal", "tudo certo ai", "hello", "ola pessoal"]],
 	["tudobem", "", ["tudo bem", "tudo bom", "como voce esta", "como voce ta", "como ce ta", "como vai", "beleza", "tranquilo", "suave", "firmeza", "ta tudo bem", "como voces estao", "tudo joia", "como ta", "como vai voce", "tudo certo", "voce ta bem"]],
 	["quem", "", ["quem e voce", "quem e tu", "seu nome", "teu nome", "como voce se chama", "se apresenta", "quem es tu", "de onde voce", "de onde tu", "quem sao voces", "qual seu nome", "qual o seu nome", "como e seu nome", "quem e esse", "voce e quem", "de onde voce e", "de onde voce vem"]],
 	["provoca", "raise", ["vou ganhar", "vou te ganhar", "vou acabar com voce", "vai perder", "voce e ruim", "muito ruim", "voce e fraco", "fraco", "nao joga nada", "pato", "medroso", "ta com medo", "perdedor", "otario", "trouxa", "vou te pegar", "vou te destruir", "voce nao sabe jogar", "voce joga mal", "ja perdeu", "ta fraco", "vem pro pau", "duvido", "quero ver", "sou o melhor", "voces sao ruins", "vou limpar a mesa"]],
 	["elogio", "palmas", ["parabens", "jogou bem", "joga muito", "boa jogada", "mandou bem", "muito bom", "voce e bom", "voce e legal", "bonito", "lindo", "linda", "gostei", "te amo", "gosto de voce", "que legal", "voce e brabo", "brabo", "craque", "genio", "mito", "top", "voce e incrivel", "incrivel", "sensacional", "perfeito", "que fofo", "fofo", "fofa", "maneiro", "daora", "massa", "voce e engracado", "melhor de todos"]],
-	["xinga", "shock", ["merda", "porra", "caralho", "idiota", "imbecil", "vai se", "vai tomar", "desgraca", "desgracado", "cala a boca", "chato", "feio", "filho da", "safado", "vagabundo", "palhaco", "ridiculo", "nojento", "seu lixo", "lixo", "corno", "babaca", "bosta", "arrombado", "puta", "foda se", "fdp", "vai a merda", "te odeio", "odeio voce", "inutil", "cuzao", "otaria"]],
+	["xinga", "shock", ["merda", "porra", "caralho", "idiota", "imbecil", "vai se", "vai tomar", "desgraca", "desgracado", "cala a boca", "chato", "feio", "filho da", "safado", "vagabundo", "palhaco", "ridiculo", "nojento", "seu lixo", "lixo", "corno", "babaca", "bosta", "arrombado", "puta", "foda se", "fdp", "vai a merda", "te odeio", "odeio voce", "inutil", "cuzao", "otaria", "vai tomar no cu", "tomar no cu", "tomar no seu cu", "se ferra", "vai se ferrar", "se fode", "se foder", "vai se foder", "se lasca", "vai se lascar", "filho da puta", "filha da puta", "vai a merda", "vai pra merda", "vai pro inferno", "vai cagar", "seu burro", "burro", "sua anta", "anta", "jumento", "seu merda", "seu bosta", "seu feio", "seu gordo", "seu idiota", "cu", "cacete", "pau no cu", "pau no seu cu", "nojenta", "feia", "chata", "sua mae", "vaca", "tomar banho", "vai tomar banho", "te catar", "vai te catar"]],
 	["azar", "rir", ["perdi", "que azar", "azar", "to perdendo", "estou perdendo", "fali", "sem fichas", "sem dinheiro", "droga", "que saco", "to quebrado", "perdi tudo", "que merda de carta", "nao ganho uma", "so perco", "so da errado", "que injustica", "de novo nao"]],
 	["sorte", "palmas", ["ganhei", "que sorte", "ganhamos", "eu venci", "venci", "to rico", "toma essa", "chupa", "ganhei tudo", "eu ganhei", "eu sou foda", "facil demais", "sou demais", "que jogada", "campeao"]],
 	["pressa", "", ["joga logo", "vai logo", "anda logo", "anda", "demora", "demorando", "rapido", "sua vez", "vai jogar", "bora", "vamos logo", "ta dormindo", "acorda", "vai demorar", "ta demorando", "e sua vez", "joga ai", "anda com isso", "mais rapido", "vai", "acelera"]],
@@ -93,7 +94,7 @@ const ASSUNTOS := [
 ]
 
 ## Só valem em frase curta: são palavras que aparecem em qualquer conversa.
-const FRACOS := ["sim", "nao", "porque", "nossa", "espera", "novos", "feliz", "familia", "horas", "escuta"]
+const FRACOS := ["para", "sim", "nao", "porque", "nossa", "espera", "novos", "feliz", "familia", "horas", "escuta"]
 
 ## Falas gerais: cada bicho usa um terço (Falas.parte), para não repetir entre eles.
 const RESPOSTAS := {
@@ -102,6 +103,8 @@ const RESPOSTAS := {
 	"vem": ["Já tô indo!", "Chegando! O que foi?", "Opa, me chamou?", "Tô chegando, calma!", "Voando! Quer dizer, andando.", "Espera que eu tô a caminho."],
 	"senta": ["Aí sim! Minhas pernas agradecem.", "Sentar é comigo mesmo.", "Não precisa pedir duas vezes.", "Boa ideia, tava cansado.", "Só se a cadeira for macia.", "Lugar garantido!"],
 	"toca": ["Deixa comigo, eu sou quase famoso.", "Vou tocar aquela que eu sei. A única.", "Silêncio, que o artista vai trabalhar.", "Com licença, piano, chegou o talento.", "Aceito gorjeta.", "Essa é pra você!"],
+	"para": ["Tá bom, tá bom, parei!", "Parei! Nem tava fazendo nada.", "Poxa, logo na melhor parte.", "Corta o meu barato, vai.", "Beleza, chefia. Parado.", "Já parei! Não precisa gritar."],
+	"ocupado": ["O piano tá ocupado! Fala com quem tá tocando.", "Agora não dá, tem gente no piano.", "Já tem artista lá. Eu espero a minha vez."],
 	"solta": ["Liberdade! Vou dar uma volta.", "Valeu! Qualquer coisa, grita.", "Foi bom te seguir. Tchau!", "Até que enfim, tava com sede.", "Beleza, vou cuidar da vida.", "Fui! Me chama depois."],
 	"apontou": ["Eu? O que foi que eu fiz?", "Aponta pra lá, que isso dá azar!", "Foi ele! Eu nem tava aqui.", "Que foi? Tem alface no meu dente?", "Oi, é comigo mesmo?", "Minha mãe disse que apontar é feio."],
 	"tudobem": ["Tudo ótimo, tirando as minhas fichas.", "Melhor agora que você perguntou.", "Tô bem. Minha carteira é que tá na UTI.", "Tudo certo. E você, veio perder também?", "Tudo na paz. A guerra é só na mesa.", "Mais ou menos. Mais pra menos.", "Tô ótimo! Dormi uma hora e perdi três.", "Firme igual gelatina.", "Vou levando. Quem me leva é o azar.", "Tudo joia! Falsa, mas joia.", "Bem! Só dói quando eu olho o saldo.", "Melhor que ontem, pior que amanhã."],
@@ -227,26 +230,26 @@ const QUEM := {
 const NOMES := {
 	"tartaruga": ["vo cida", "vovo cida", "dona cida", "cida", "vovo", "vozinha", "vo", "tartaruga", "tartaruguinha", "jabuti"],
 	"guaxinim": ["juca", "guaxinim", "guaxinins", "quati", "mao leve"],
-	"coruja": ["professor coruja", "professor", "coruja", "corujinha", "corujao"],
+	"coruja": ["professor coruja", "professor", "coruja", "corujinha", "corujao", "passaro", "ave"],
 	"buldogue": ["bento", "buldogue", "bulldog", "cachorro", "cao", "dogao", "mineiro", "delegado"],
 	"gata": ["madame felina", "madame", "felina", "gata", "gatinha", "gato", "gatinho", "bichano"],
 	"ziriguidum": ["ziriguidum", "king", "rei", "leao", "leaozinho", "rei leao", "majestade"],
-	"jonento": ["jonento", "jumento gordo", "hipopotamo", "hipopotamos", "hipo", "gordao", "gordo", "dorminhoco"],
+	"jonento": ["jonento", "jumento", "jumento gordo", "hipopotamo", "hipopotamos", "hipo", "gordao", "gordo", "dorminhoco"],
 	"jubisco": ["jubisco", "rabisco", "raposa", "raposinha", "raposo"],
 	"coaxo": ["dj coaxo", "dj", "sapo", "sapinho", "coaxo", "perereca"],
 	"porco": ["barao toicinho", "barao", "toicinho", "toucinho", "porco", "porquinho", "porcao", "leitao", "suino"],
-	"galinha": ["dona cocota", "cocota", "galinha", "galinhas", "galo", "frango", "pintinho", "franga"],
+	"galinha": ["dona cocota", "cocota", "galinha", "galinhas", "galo", "frango", "pintinho", "franga", "passaro", "ave"],
 	"jacare": ["valdir", "jacare", "jacarezinho", "crocodilo", "seu valdir"],
 	"capivara": ["mestre capi", "mestre", "capi", "capivara", "capivaras", "capivarinha"],
 	"caramelo": ["caramelo", "vira lata", "cachorro", "cachorrinho", "cao", "dog", "doguinho", "toto"],
 	"burro": ["doutor jumencio", "jumencio", "doutor", "jumento", "burro", "burrinho", "asno", "jegue", "cavalo"],
 	"preguica": ["lindalva", "preguica", "bicho preguica", "preguicosa", "preguicoso", "lerdo", "lerda"],
-	"tucano": ["comandante bicudo", "comandante", "bicudo", "tucano", "piloto", "capitao"],
+	"tucano": ["comandante bicudo", "comandante", "bicudo", "tucano", "piloto", "capitao", "passaro", "passarinho", "ave"],
 	"ovelha": ["meri la", "meri", "mary", "ovelha", "ovelhinha", "ovelhas", "carneiro", "carneirinho", "cordeiro", "bode", "cabra"],
 	"chihuahua": ["pitoco", "chihuahua", "chiuaua", "xiuaua", "cachorrinho", "cachorro", "filhote", "pequenininho", "baixinho", "pitbull", "tampinha"],
 	"macaco": ["zeca", "zeca orelhao", "orelhao", "orelhudo", "macaco", "macaquinho", "macacos", "macacada", "mico", "chimpanze", "gorila"],
 	"coelho": ["cartolino", "coelho", "coelhinho", "orelhas", "magico"],
-	"pato": ["seu lagoa", "lagoa", "pato", "patinho", "marreco", "pescador", "manezinho"],
+	"pato": ["seu lagoa", "lagoa", "pato", "patinho", "marreco", "pescador", "manezinho", "passaro", "ave"],
 	"bruna": ["bruna", "bruninha", "salsicha", "salsichinha", "linguica", "vina", "bigoduda", "cachorra", "cachorrinha", "dachshund"]}
 
 ## Palavras que são bicho e também xingamento: sem o bicho na mesa, valem como xingo.
@@ -254,3 +257,29 @@ const XINGA_BICHO := ["burro", "jumento", "asno", "jegue", "porco", "galinha", "
 
 ## Tratamentos comuns: se ele não estiver aqui, a pessoa não estava chamando bicho nenhum.
 const COMUNS := ["professor", "doutor", "mestre", "rei", "king", "madame", "comandante", "capitao", "piloto", "delegado", "mineiro", "vo", "vovo", "dj", "ra", "la", "mary", "ave", "cida", "majestade", "filhote"]
+
+## Xingou? Eles xingam de volta (com a opção "Podem falar palavrão" ligada; sem ela valem as respostas de "xinga").
+const REVIDES := {
+	"tartaruga": ["Vai tomar no cu você, menino! Eu tenho idade, não tenho paciência!", "Olha a boca, seu bostinha! Eu troquei fralda de gente pior!", "Se ferra você! A vó joga praga e pega!", "Repete, cabra safado, que eu te dou com a bengala!"],
+	"guaxinim": ["Vai se foder você, mano! E confere o bolso.", "Vai tomar no cu, meu! Já roubei coisa melhor que você!", "Se ferra aí, ô meu! Tua carteira já era!", "Otário é você, truta! Cadê teu relógio?"],
+	"coruja": ["Vá à merda, piá! Com todo o rigor científico.", "A probabilidade de você ser um idiota é de cem por cento.", "Vai se ferrar! Cito a mim mesmo como fonte.", "Seu bosta! Isso não é ofensa, é estatística."],
+	"buldogue": ["Vai tomar no cu, sô! E passa um cafezinho.", "Vai cagar no mato, trem ruim!", "Se ferra ocê, uai! Que diacho de povo besta!", "Ô seu merda, cê não aguenta um tapa meu não!"],
+	"gata": ["Vai se foder, meu bem. Com elegância.", "Eu vi o seu futuro: é uma merda.", "Se ferra você, querido. As cartas já tinham avisado.", "Que boca suja, seu imbecil! Combina com a cara."],
+	"ziriguidum": ["Vá você, seu porra! Oxe!", "Vai tomar no cu, véi! Respeita o rei!", "Se ferre aí, misera! Aqui é leão!", "Sai pra lá, desgraça! Vou rugir no teu ouvido!"],
+	"jonento": ["Vai à merda... e fecha a porta quando sair.", "Vai se foder. Baixinho, que eu quero dormir.", "Gordo é teu cu. Boa noite.", "Se ferra aí. Eu nem levanto pra você."],
+	"jubisco": ["Vai tomar no cu você, parceiro! Coé!", "Se fode aí, mané! Tu é muito otário!", "Qual foi, seu merda? Quer perder até a cueca?", "Vai se ferrar, vacilão! Respeita meu chapéu!"],
+	"coaxo": ["Vai se foder no ritmo, visse!", "Vai tomar no cu, boy! Remix: no cu, no cu, no cu!", "Se ferra aí, pirangueiro!", "Seu merda! Vou botar tua voz no meu próximo hit!"],
+	"porco": ["Vá se foder, plebeu! E limpe os sapatos.", "Vá à merda! Conheço bem o lugar, é meu.", "Que ralé desbocada! Seu bosta sem berço!", "Se ferre, criatura! O meu mordomo xinga melhor."],
+	"galinha": ["Vai te lascar, fi de rapariga!", "Vá tomar no cu, macho! E sem ovo pra você!", "Se ferra aí, seu abestado! Arre égua!", "Te dou uma bicada no olho, seu bosta!"],
+	"jacare": ["Vai tomar no cu, moço! Chega aqui perto e repete.", "Vai se foder! Já comi gente mais educada.", "Se ferra aí! Tô só olhando sua perna.", "Seu merdinha! Dá duas mordidas, no máximo."],
+	"capivara": ["Vai se foder... mas em paz, véi.", "Inspira... expira... vai tomar no cu.", "Se ferra você. O rio também manda lembranças.", "Eu te perdoo, seu bosta."],
+	"caramelo": ["Vai tomar no cu você! Au! Quer brincar?", "Seu merda! Ainda te amo! Mas seu merda!", "Se ferra! Vou fazer xixi no seu sapato!", "Me xingou?! Eu mordo! Eu lambo! Eu mordo!"],
+	"burro": ["Vá se foder, analfabeto! Com a crase no lugar certo!", "Vá tomar no cu! Segundo Aristóteles.", "Burro é você, seu jumento! Digo... seu gente!", "Se ferre! Isso tá na página doze da minha tese!"],
+	"preguica": ["Vai... tomar... no... amanhã eu termino.", "Se... ferra... aí... que preguiça de você.", "Seu... merda... ufa... cansei.", "Vai... se... foder... com calma."],
+	"tucano": ["Atenção, passageiro: vai tomar no cu! Câmbio!", "Vai se foder, mano! Sem paraquedas!", "Se ferra aí! Autorizado a pousar na puta que pariu!", "Seu merda! Vou te despachar como bagagem!"],
+	"ovelha": ["Vai se foder, uai! Tô sem dormir, não me provoca!", "Vai tomar no cu! Mé! Desculpa. Não, desculpa nada!", "Se ferra aí! Vou contar os seus defeitos pra dormir!", "Seu bosta! Dá até pra fazer um tapete com você!"],
+	"chihuahua": ["VAI TOMAR NO CU VOCÊ! Me segura! Alguém me segura!", "Vai se foder! Eu te arranco o tornozelo!", "Se ferra, seu merda grandão! Desce aqui!", "Tu tá morto! Morto! Assim que eu alcançar!"],
+	"macaco": ["Vai tomar no cu você, seu orelha pequena!", "Se ferra você! Vou jogar uma banana na tua cara!", "Vai se foder, mané! E ouvi tudo, tá? Tudo!", "Seu merda! Desce do galho antes de falar comigo!"],
+	"bruna": ["Vai se foder! Quem mandou você falar isso?", "Vai tomar no cu, piá! Anotei a hora e o lugar.", "Se ferra! Eu sei onde você senta.", "Seu bosta! Isso vai pro dossiê."],
+	"coelho": ["Vai tomar no cu, véi! Abracadabra!", "Vai se foder! Quer ver eu sumir com os seus dentes?", "Se ferra aí! Meu próximo truque é te ignorar.", "Seu merda! Vou te serrar no meio, e sem caixa!"],
+	"pato": ["Vai tomar no cu, ô istepô!", "Vai se foder, tás tolo? Quá!", "Se ferra aí, boca de siri! Isca de tainha!", "Ô seu merda, vou te amarrar no trapiche!"]}

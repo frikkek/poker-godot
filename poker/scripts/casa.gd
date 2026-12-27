@@ -6,8 +6,9 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Mat := preload("res://scripts/materiais.gd")
 const Bebida := preload("res://scripts/bebida.gd")
 
-const ALTURA := 2.9
+const ALTURA := 2.6
 const PORTA_H := 1.96
+const ESPELHO_Y := 1.31          # os olhos dos bonecos ficam a 1,05 m
 ## Sala → [chão (x, z, largura, fundo), altura, textura do chão, metros por repetição, textura da parede, metros, cor da luz, força]
 const SALAS := {
 	"cassino": [Rect2(-12, -8.8, 24, 17.6)],
@@ -459,8 +460,8 @@ func _musica() -> void:
 		lobby._play_at(Sfx.get_sound("carta_fora"), Vector3(20.4, 1.2, 3.0), 0.0, -4.0))
 	programa(s, Vector3(19.9, 0, 3.0), Vector3(20.6, 0, 3.0), "livro")
 	programa(s, Vector3(17.7, 0, 7.3), Vector3(17.7, 0, 8.3), "fogo")
-	_quadro(s, 0, Vector3(12.22, 1.6, 6.8), PI / 2, 1.2)
-	_quadro(s, 1, Vector3(20.86, 1.6, 7.6), -PI / 2)
+	_quadro(s, 0, Vector3(12.22, 1.32, 6.8), PI / 2, 1.2)
+	_quadro(s, 1, Vector3(20.86, 1.32, 7.6), -PI / 2)
 
 
 const CHAMA := preload("res://shaders/chama.gdshader")
@@ -589,7 +590,7 @@ func _corredor() -> void:
 	movel(s, "casa_criado_mudo", Vector3(26.6, 0, -1), -PI / 2)
 	_abajur(s, "abajur0", Vector3(26.6, 0.5, -1))
 	for k in 3:
-		_quadro(s, [2, 3, 1][k], Vector3([15.5, 21.6, 17.0][k], 1.55, -0.14 if k < 2 else -1.86), PI if k < 2 else 0.0, 0.7)
+		_quadro(s, [2, 3, 1][k], Vector3([15.5, 21.6, 17.0][k], 1.32, -0.14 if k < 2 else -1.86), PI if k < 2 else 0.0, 0.7)
 
 
 func _quartos() -> void:
@@ -608,8 +609,8 @@ func _quartos() -> void:
 		movel(s, "casa_guarda_roupa", Vector3(wx, 0, -4.6), -PI / 2 if q == 0 else PI / 2)
 		ponto(s, Vector3(wx, 0, -4.6), 1.2, "[F] Trocar de roupa", lobby.abre_armario)
 		programa(s, Vector3(wx + (-0.8 if q == 0 else 0.8), 0, -4.6), Vector3(wx, 0, -4.6), "roupa")
-		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.65, -8.66), 0.0)
-		_quadro(s, 3 - q, Vector3(x0 + 0.14, 1.6, -4.0) if q == 0 else Vector3(x0 + 4.86, 1.6, -4.2), PI / 2 if q == 0 else -PI / 2, 0.8)
+		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.42, -8.66), 0.0)
+		_quadro(s, 3 - q, Vector3(x0 + 0.14, 1.32, -4.0) if q == 0 else Vector3(x0 + 4.86, 1.32, -4.2), PI / 2 if q == 0 else -PI / 2, 0.8)
 	movel("quarto1", "casa_cadeira", Vector3(12.6, 0, -2.7), PI / 2 + 0.4)
 	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, 0.42)
 
@@ -661,8 +662,8 @@ func _banheiro() -> void:
 	var s := "banheiro"
 	for k in 2:
 		var z := -4.2 - k * 1.5
-		movel(s, "casa_pia", Vector3(22.4, 0, z), PI / 2)
-		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.4, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748)), 0.135, "a torneira")
+		movel(s, "casa_pia", Vector3(22.36, 0, z), PI / 2, 0.84)
+		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.36, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748) * 0.84), 0.113, "a torneira")
 		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
 	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
 	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375)
@@ -676,7 +677,7 @@ func _banheiro() -> void:
 	programa(s, Vector3(26.3, 0, -8.0), Vector3(26.3, 0, -6.0), "chuveiro")
 	_tapete(s, Vector3(26.2, 0, -7.0), Vector2(1.0, 0.7), Color(0.95, 0.95, 0.9), Color(0.3, 0.7, 0.65))
 	# espelho de verdade: outra câmera filma do outro lado da parede
-	caixa(salas[s], Vector3(0.05, 1.12, 2.72), Vector3(22.145, 1.5, -4.95), Mat.wood(Color(0.85, 0.8, 0.7)))
+	caixa(salas[s], Vector3(0.05, 1.12, 2.72), Vector3(22.145, ESPELHO_Y, -4.95), Mat.wood(Color(0.85, 0.8, 0.7)))
 	_espelho = SubViewport.new()
 	_espelho.size = Vector2i(768, 294)
 	_espelho.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -695,7 +696,7 @@ func _banheiro() -> void:
 	m.uv1_offset.x = 1.0
 	m.albedo_color = Color(0.94, 0.97, 0.97)
 	mi.material_override = m
-	mi.position = Vector3(22.175, 1.5, -4.95)
+	mi.position = Vector3(22.175, ESPELHO_Y, -4.95)
 	mi.rotation.y = PI / 2
 	salas[s].add_child(mi)
 
@@ -707,7 +708,7 @@ func _reflexo(cam: Vector3) -> void:
 	_espelho.render_target_update_mode = SubViewport.UPDATE_ALWAYS if perto else SubViewport.UPDATE_DISABLED
 	if not perto:
 		return
-	var m := Vector3(22.175, 1.5, -4.95)
+	var m := Vector3(22.175, ESPELHO_Y, -4.95)
 	var d := cam.x - m.x
 	_esp_cam.global_transform = Transform3D(Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(m.x - d, cam.y, cam.z))   # olha para +X
 	_esp_cam.set_frustum(0.995, Vector2(m.z - cam.z, m.y - cam.y), d, 14.0)
@@ -715,17 +716,18 @@ func _reflexo(cam: Vector3) -> void:
 
 func _cozinha() -> void:
 	var s := "cozinha"
-	_gel = movel(s, "casa_geladeira", Vector3(26.62, 0, 1.0), -PI / 2)
+	_gel = movel(s, "casa_geladeira", Vector3(26.66, 0, 1.0), -PI / 2, 0.88)
 	ponto(s, Vector3(26.4, 0, 1.0), 1.15, "[F] Pegar algo na geladeira", _abre_geladeira)
 	programa(s, Vector3(25.7, 0, 1.0), Vector3(26.6, 0, 1.0), "geladeira")
-	movel(s, "casa_bancada", Vector3(26.62, 0, 2.35), -PI / 2)
-	movel(s, "casa_fogao", Vector3(26.62, 0, 3.65), -PI / 2)
-	movel(s, "casa_bancada", Vector3(26.62, 0, 4.95), -PI / 2)
-	for z in [2.35, 4.95]:
-		movel(s, "casa_armario", Vector3(26.7, 1.55, z), -PI / 2, 1.0, false)
-	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.35), _no_movel(Vector3(26.62, 0, 2.35), -PI / 2, Vector3(0.45, 0.06, 0.918)), 0.19, "a torneira")
+	movel(s, "casa_bancada", Vector3(26.66, 0, 2.29), -PI / 2, 0.84)
+	movel(s, "casa_fogao", Vector3(26.66, 0, 3.4), -PI / 2, 0.84)
+	movel(s, "casa_bancada", Vector3(26.66, 0, 4.51), -PI / 2, 0.84)
+	for z in [2.29, 4.51]:
+		movel(s, "casa_armario", Vector3(26.74, 1.25, z), -PI / 2, 0.84, false)
+	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.29), _no_movel(Vector3(26.66, 0, 2.29), -PI / 2, Vector3(0.45, 0.06, 0.918) * 0.84), 0.16, "a torneira")
 	var fogo := Node3D.new()
-	fogo.position = Vector3(26.62, 0.0, 3.65)
+	fogo.position = Vector3(26.66, 0.0, 3.4)
+	fogo.scale = Vector3.ONE * 0.84
 	salas[s].add_child(fogo)
 	for b in [Vector3(-0.15, 0.12, 0.742), Vector3(0.15, -0.12, 0.742)]:   # as bocas que têm panela
 		var c := CylinderMesh.new()
@@ -752,8 +754,8 @@ func _cozinha() -> void:
 	azul.shadow_enabled = false
 	fogo.visible = false
 	_aguas["fogao"] = [fogo, _laco(salas[s], "fritura", fogo.position + Vector3(0, 0.9, 0), -6.0)]
-	ponto(s, Vector3(26.4, 0, 3.65), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
-	programa(s, Vector3(25.8, 0, 3.65), Vector3(26.6, 0, 3.65), "fogao")
+	ponto(s, Vector3(26.4, 0, 3.4), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
+	programa(s, Vector3(25.8, 0, 3.4), Vector3(26.6, 0, 3.4), "fogao")
 	movel(s, "casa_mesa_jantar", Vector3(23.6, 0, 4.0), PI / 2)
 	for k in 4:
 		var lado := -1.0 if k < 2 else 1.0
@@ -762,8 +764,8 @@ func _cozinha() -> void:
 		movel(s, "casa_cadeira", p, g)
 		assento(p, g, 0.42)
 		lobby.seats[-1].out = p + Vector3(lado * 0.5, 0.05, 0)
-	_quadro(s, 0, Vector3(23.6, 1.6, 8.66), PI, 1.0)
-	_janela(s, Vector3(26.86, 1.6, 7.2), -PI / 2)
+	_quadro(s, 0, Vector3(23.6, 1.32, 8.66), PI, 1.0)
+	_janela(s, Vector3(26.86, 1.42, 7.2), -PI / 2)
 
 
 func _abre_geladeira() -> void:
@@ -810,7 +812,7 @@ func _fundos() -> void:
 		movel(s, "casa_caixote", c[0], c[1])
 	for c in [Vector3(10.4, 0, 16.4), Vector3(9.8, 0, 16.5), Vector3(1.6, 0, 9.4)]:
 		movel(s, "casa_barril", c)
-	_quadro(s, 2, Vector3(10.86, 1.5, 13.0), -PI / 2, 1.1)
+	_quadro(s, 2, Vector3(10.86, 1.32, 13.0), -PI / 2, 1.1)
 
 
 # ---------------------------------------------------------------- estados (torneira, luz, televisão...)

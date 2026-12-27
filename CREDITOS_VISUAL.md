@@ -7,4 +7,4 @@
 - Danças e movimentos (`poker/assets/movimentos`), adaptados aos bonecos por `tools/assar_movimentos.py`:
   - [Universal Animation Library](https://quaternius.itch.io/universal-animation-library), de Quaternius, CC0.
   - CMU Graphics Lab Motion Capture Database: os dados usados neste projeto foram obtidos de [mocap.cs.cmu.edu](https://mocap.cs.cmu.edu). A base foi criada com apoio da NSF EIA-0196217.
-- Reconhecimento de voz: [Vosk](https://github.com/alphacep/vosk-api) e o modelo pequeno de português da Alpha Cephei, licença Apache 2.0.
+- Reconhecimento de voz: [Vosk](https://github.com/alphacep/vosk-api) e os modelos pequenos de português e inglês da Alpha Cephei, licença Apache 2.0; [whisper.cpp](https://github.com/ggml-org/whisper.cpp) e os modelos Whisper da OpenAI, licença MIT.

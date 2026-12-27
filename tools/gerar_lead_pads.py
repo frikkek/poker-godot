@@ -1,7 +1,8 @@
 """Sons próprios (sintetizados) da keytar e da bateria de pads, e o violão gravado (FreePats, CC0).
   python tools/gerar_lead_pads.py [pasta dos FLAC do violão]
 Saída: poker/assets/instrumentos/keytar|bateria|violao/<nota midi>.ogg. A keytar é um lead de ondas serra com
-filtro que abre; de 1 s a 3 s o som se repete sem emenda (o jogo repete enquanto a tecla está apertada)."""
+filtro que abre; de 1 s a 3 s o som se repete sem emenda (o jogo repete enquanto a tecla está apertada).
+  python tools/gerar_lead_pads.py keytar   → só os outros sons da keytar (keytar_mono, _baixo, _pad, _eletrico)."""
 import os, re, sys
 import numpy as np
 import soundfile as sf
@@ -100,6 +101,48 @@ def violao(orig):
             grava("violao", nota, x, rms=0.12); print("violao", f, nota, round(len(x) / SR, 1))
 
 
+def camadas(nota, corte, serras, oitavas=(), pulso=0.0):
+    """Ondas somadas harmônico a harmônico (sem chiado), com filtro que acompanha o tempo. 2 s fecham o ciclo certinho."""
+    n = SR * 3
+    t = np.arange(n) / SR
+    f = 440 * 2 ** ((nota - 69) / 12)
+    env = corte(t, f)
+    env = np.where(t > 1, env[SR], env)
+    sorte = np.random.default_rng(nota)
+    x = np.zeros(n)
+    for desaf, g, impar in [(d, g, False) for d, g in serras] + [(o, g, True) for o, g in oitavas]:
+        f0 = round(f * (1 + desaf) * 2) / 2
+        fase, k = sorte.uniform(0, 1), 1
+        while f0 * k < SR * 0.42 and k < 80:
+            if not impar or k % 2:
+                q = f0 * k / env
+                x += g * np.sin(2 * np.pi * (f0 * k * t + fase * k)) / k / np.sqrt(1 + q ** 8) * (1 + pulso * np.exp(-((q - 0.9) / 0.25) ** 2))
+            k += 1
+    return x, t
+
+
+def sons_keytar():
+    """Mono: lead redondo para deslizar de nota em nota. Todos passam por um corte de agudos, para não furar o ouvido."""
+    for n in range(24, 103, 6):
+        x, t = camadas(n, lambda t, f: 700 + 1.5 * f + (900 + 1.2 * f) * np.exp(-t / 0.13), [(-0.003, 0.7), (0.0, 1.0), (0.0035, 0.7)], [(-0.5, 0.5)], 0.7)
+        x = filtra(np.concatenate([x, np.zeros(SR // 4)]), None, 3600)[:len(t)]
+        grava("keytar_mono", n, np.tanh(x * 0.45) * np.minimum(1, t / 0.006), rms=0.12)
+        x, t = camadas(n, lambda t, f: 260 + 1.1 * f + 1500 * np.exp(-t / 0.09), [(0.0, 1.0), (0.004, 0.5)], [(0.0, 0.8), (-0.5, 0.7)], 1.2)
+        grava("keytar_baixo", n, np.tanh(x * 0.6) * np.minimum(1, t / 0.003), rms=0.15)
+        x, t = camadas(n, lambda t, f: (500 + 1.2 * f) * (0.45 + 0.75 * np.minimum(1, t / 0.7)), [(d, 1.0) for d in (-0.009, -0.005, -0.002, 0.002, 0.006, 0.01)], [(-0.5, 0.35)])
+        grava("keytar_pad", n, x * np.minimum(1, t / 0.28) ** 1.4, rms=0.11)
+        t = np.arange(int(SR * 3.4)) / SR   # piano elétrico: sino por cima que some logo, corpo que demora
+        f = 440 * 2 ** ((n - 69) / 12)
+        dur = 1.5 * 2 ** ((60 - n) / 30)
+        x = np.sin(2 * np.pi * f * t + 1.1 * np.exp(-t / (dur * 0.45)) * np.sin(2 * np.pi * f * t) + 0.45 * np.exp(-t / 0.12) * np.sin(2 * np.pi * min(f * 14, 6000) * t) * (f < 900))
+        x = filtra(np.concatenate([x * np.exp(-t / dur), np.zeros(SR // 4)]), None, 5200)[:len(t)] * np.minimum(1, t / 0.002)
+        x[-SR // 4:] *= np.linspace(1, 0, SR // 4)
+        grava("keytar_eletrico", n, x, 0.75)
+
+
+if "keytar" in sys.argv[1:]:
+    sons_keytar()
+    sys.exit()
 for f in os.listdir(os.path.join(DEST, "keytar")):   # as gravações antigas (outro timbre) saem
     if f.endswith((".ogg", ".ogg.import")) and int(f.split(".")[0]) % 6:
         os.remove(os.path.join(DEST, "keytar", f))
