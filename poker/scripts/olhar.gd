@@ -5,6 +5,10 @@ extends Node
 
 const MAX := 1.75
 const ROSTO := -0.1      # altura de quem está sentado do lado
+const ALTO := 0.1         # um pouco acima dos olhos
+const RECUO := 0.11      # atrás do pescoço, olhando para a frente
+const FRENTE := -0.1     # na frente do pescoço, olhando para baixo
+var _dono: Node3D        # o seu boneco
 var cam: Camera3D        # câmera da 1ª pessoa (só obedece quando ela é a atual)
 var yaw := 0.0
 var pitch := -0.55       # o que vai para a câmera (já suavizado)
@@ -16,6 +20,8 @@ var _borda := 0.0
 
 
 static func novo(host: Node, camera: Camera3D, inclinacao: float) -> Node:
+	inclinacao += 0.14   # dos olhos a mesa fica mais de lado: olha um pouco mais para cima e vê o rosto dos outros
+	camera.fov += 3.0
 	var o: Node = load("res://scripts/olhar.gd").new()
 	o.cam = camera
 	o.frente = inclinacao
@@ -26,6 +32,26 @@ static func novo(host: Node, camera: Camera3D, inclinacao: float) -> Node:
 	if a.has("--olha"):
 		o._alvo = float(a[a.find("--olha") + 1])
 	return o
+
+
+## Câmera perto dos olhos do seu boneco (cada bicho tem a sua altura). Usa a pose de descanso, então não balança com a respiração.
+## Ilusão da 1ª pessoa: olhando para a frente ela fica recuada (vista ampla, braços aparecendo); olhando para baixo ela
+## desliza para a frente do pescoço, e aparece o peito em vez do buraco da gola.
+func _nos_olhos() -> void:
+	if not is_instance_valid(_dono) or _dono.is_queued_for_deletion():
+		_dono = null
+		for b in get_tree().get_nodes_in_group("boneco"):
+			if b.layer == 2 and get_parent().is_ancestor_of(b) and b.head != null and not b.is_queued_for_deletion():
+				_dono = b
+	if _dono == null or cam == null:
+		return
+	var pivo := cam.get_parent() as Node3D
+	var h: Vector3 = _dono.descanso_olhos()
+	pivo.global_position = _dono.head.get_parent().global_transform * (_dono.descanso_cabeca() as Vector3)
+	pivo.rotation = Vector3(pitch, yaw, 0)
+	var baixo := smoothstep(0.25, 1.0, -pitch)
+	var lugar := Vector3(0, h.y + ALTO, lerpf(RECUO, FRENTE, baixo))
+	cam.position = Basis.from_euler(Vector3(pitch, 0, 0)).inverse() * lugar
 
 
 func _ativa() -> bool:
@@ -71,6 +97,7 @@ func _process(delta: float) -> void:
 	yaw = lerpf(yaw, _alvo, 1.0 - exp(-delta * 12.0))
 	var sobe := smoothstep(0.3, 0.95, absf(yaw))
 	pitch = lerpf(pitch, _incl if _incl > ROSTO else lerpf(_incl, maxf(_incl, ROSTO + (_incl - frente)), sobe), 1.0 - exp(-delta * 10.0))
+	_nos_olhos()
 
 
 ## Cabeça de um bicho sentado: olha para o lance, mas de vez em quando espia alguém (muitas vezes, você).

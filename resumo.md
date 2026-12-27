@@ -352,4 +352,5 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Câmera livre** nas mesas (`orbit_cam.gd`): V passa por olhos → em volta → livre (W A S D, Q e E, botão direito olha).
 - **Música por área** (`musica.gd`): cassino com Kevin MacLeod (CC BY 4.0), as antigas só na sala de música; tela nova da jukebox e do rádio. Balanços do quintal funcionam.
 - **Ferramentas de 3D** que o usuário mandou: avaliadas em `referencias/ferramentas_3d.md`; nada instalado.
-- **Próximo (0.22):** itens e cenário interagíveis, giz no taco, esquilo e leopardo-das-neves.
+- **Câmera em 1ª pessoa** (`olhar.gd`, `_nos_olhos`): altura dos olhos de cada bicho, recuada ao olhar para a frente e deslizando para a frente do pescoço ao olhar para baixo.
+- **Próximo (0.22):** Pavio Curto sombrio com mesa quadrada, jukebox, mesa da roleta e cenário refeito no Blender. Depois: itens interagíveis, giz, esquilo e leopardo-das-neves.

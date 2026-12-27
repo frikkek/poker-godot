@@ -2759,6 +2759,18 @@ func olhar_para(ponto: Vector3, secs := 0.4) -> void:
 
 
 ## Meio dos olhos no mundo (é para cá que os outros olham).
+## Pescoço parado (sem respiração nem emote), no espaço do pai da cabeça.
+func descanso_cabeca() -> Vector3:
+	return _head0 if _head0 != Vector3.ZERO else head.position
+
+
+## Meio dos olhos a partir do pescoço.
+func descanso_olhos() -> Vector3:
+	if eyes.size() < 2:
+		return Vector3(0, 0.24, -0.1)
+	return Vector3(0, (eyes[0].get_meta("base", eyes[0].position).y + eyes[1].get_meta("base", eyes[1].position).y) / 2.0, -0.1)
+
+
 func olhos_mundo() -> Vector3:
 	return head_fx.global_transform * Vector3(0, 0.24, -0.1)
 
