@@ -1,264 +1,472 @@
-## Painel de opções: volumes, tela e skin das cartas.
-## Usado no menu inicial e dentro do jogo (tecla ESC).
+## Configurações: abas na esquerda, ajustes na direita. Usado no menu inicial e dentro dos jogos.
+## Esc, o X ou clicar fora fecham (quem trata a tecla é este painel, antes de qualquer jogo).
 extends PanelContainer
 
 signal closed
 
-const FaceEditor := preload("res://scripts/ui/face_editor.gd")
 const Customize := preload("res://scripts/ui/customize.gd")
+const T := preload("res://scripts/ui/ui_theme.gd")
+const ABAS := [["Som", "speaker-high"], ["Jogadores", "users-three"], ["Microfone", "microphone"], ["Tela", "monitor"],
+	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"]]
+const TECLAS := [
+	["No salão", [["W A S D", "andar"], ["Shift", "correr"], ["Espaço", "pular"], ["Mouse", "olhar"], ["V", "1ª ou 3ª pessoa"],
+		["F", "mexer no que está perto"], ["C", "sentar e levantar"], ["B (segurar)", "roda de emotes"], ["Q / E (segurar)", "levantar a mão; clique aponta"],
+		["I", "mochila"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["R", "recarregar"], ["J", "próxima música"]]],
+	["Nas mesas", [["Q (segurar)", "gestos com a mão"], ["B (segurar)", "emotes"], ["V", "trocar a câmera"], ["Setas ou botão direito", "olhar em volta"], ["U", "gritar ÚLTIMA! na Cartada"], ["Esc", "estas configurações"]]],
+]
 
 var mic_meter: ProgressBar
 var mic_hint: Label
 var ouvi_label: Label
-
-
-func _process(_delta: float) -> void:
-	if visible and ouvi_label != null:
-		var o: Node = Settings.ouvido
-		ouvi_label.text = "Não deu para ligar neste computador." if o.estado == "falhou" else ("Entendi: “%s”" % o.ultimo if o.ultimo != "" else "Fale \"boa noite\" ou o nome de um bicho.")
-	if visible and mic_meter != null:
-		mic_meter.value = clampf(Settings.mic_peak * 4.0, 0.0, 1.0)
-		mic_hint.text = "🎤 mandando voz" if Settings.talking else ("(fale algo: a barra tem que mexer)" if Settings.mic_peak < 0.01 else "(baixo: aumente o ganho)")
+var _conteudo: VBoxContainer
+var _titulo: Label
+var _botoes: Array[Button] = []
+var _rolagem: ScrollContainer
+var aba := 0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_CENTER)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	grow_vertical = Control.GROW_DIRECTION_BOTH
-	custom_minimum_size = Vector2(520, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.07, 0.09, 0.96)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(24)
-	# visual do painel vem do tema (ui_theme.gd)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fundo := StyleBoxFlat.new()
+	fundo.bg_color = Color(0.02, 0.015, 0.02, 0.66)
+	add_theme_stylebox_override("panel", fundo)
+	gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			fecha())
+	var centro := CenterContainer.new()
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(centro)
+	var painel := PanelContainer.new()
+	painel.custom_minimum_size = Vector2(940, 600)
+	painel.add_theme_stylebox_override("panel", _caixa(Color(0.085, 0.075, 0.095), 18, 0, 0))
+	centro.add_child(painel)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 0)
+	painel.add_child(linha)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(500, 580)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
+	var lado := PanelContainer.new()
+	var ls := _caixa(Color(0.055, 0.047, 0.062), 18, 14, 18)
+	ls.corner_radius_top_right = 0
+	ls.corner_radius_bottom_right = 0
+	lado.add_theme_stylebox_override("panel", ls)
+	lado.custom_minimum_size = Vector2(220, 0)
+	linha.add_child(lado)
+	var menu := VBoxContainer.new()
+	menu.add_theme_constant_override("separation", 4)
+	lado.add_child(menu)
+	var cab := Label.new()
+	cab.text = "Configurações"
+	cab.add_theme_font_override("font", T.title_font())
+	cab.add_theme_font_size_override("font_size", 25)
+	cab.add_theme_color_override("font_color", T.GOLD)
+	menu.add_child(cab)
+	var esp := Control.new()
+	esp.custom_minimum_size = Vector2(0, 8)
+	menu.add_child(esp)
+	for i in ABAS.size():
+		var b := Button.new()
+		b.text = ABAS[i][0]
+		b.icon = T.icone(ABAS[i][1])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("icon_max_width", 22)
+		b.add_theme_constant_override("h_separation", 12)
+		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 44)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(abre.bind(i))
+		menu.add_child(b)
+		_botoes.append(b)
 
-	var title := Label.new()
-	title.text = "Opções"
-	title.add_theme_font_size_override("font_size", 28)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	var dir := MarginContainer.new()
+	for m in ["left", "right", "top", "bottom"]:
+		dir.add_theme_constant_override("margin_" + m, 22)
+	dir.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	linha.add_child(dir)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	dir.add_child(col)
+	var topo := HBoxContainer.new()
+	col.add_child(topo)
+	_titulo = Label.new()
+	_titulo.add_theme_font_override("font", T.title_font())
+	_titulo.add_theme_font_size_override("font_size", 27)
+	_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(_titulo)
+	topo.add_child(T.botao_icone("x", "Fechar (Esc)", fecha, 40))
+	_rolagem = ScrollContainer.new()
+	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_rolagem)
+	var folga := MarginContainer.new()   # espaço para a barra de rolagem
+	folga.add_theme_constant_override("margin_right", 14)
+	folga.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rolagem.add_child(folga)
+	_conteudo = VBoxContainer.new()
+	_conteudo.add_theme_constant_override("separation", 7)
+	folga.add_child(_conteudo)
+	visibility_changed.connect(func():
+		if visible:
+			abre(aba)   # a lista de jogadores e os aparelhos mudam com o tempo
+		else:
+			Settings.voice_loopback = false)
+	abre(0)
 
-	_section(box, "Som")
-	_slider(box, "Volume geral", Settings.master_volume, func(v): Settings.master_volume = v)
-	_slider(box, "Música", Settings.music_volume, func(v): Settings.music_volume = v)
-	_slider(box, "Efeitos", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
-	_slider(box, "Voz dos amigos", Settings.voice_volume, func(v): Settings.voice_volume = v)
 
-	_choice(box, "Jukebox toca", Settings.JUKEBOX_FONTES, Settings.jukebox_fonte, func(i): Settings.jukebox_fonte = i)
+func fecha() -> void:
+	if visible:
+		visible = false
+		closed.emit()
 
-	_section(box, "Fone e microfone")
-	_device_choice(box, "Saída (fone/caixa)", AudioServer.get_output_device_list(), Settings.output_device, func(d): Settings.output_device = d)
-	_device_choice(box, "Microfone", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
-	_slider(box, "Ganho do microfone", Settings.mic_gain / 3.0, func(v): Settings.mic_gain = v * 3.0, 3.0)
-	var vc_row := _row(box, "Chat de voz (falar na mesa)")
-	var vc := CheckBox.new()
-	vc.button_pressed = Settings.voice_chat
-	vc.toggled.connect(func(on):
-		Settings.voice_chat = on
-		Settings._set_mic_on(on or Settings.mic_mouth)
-		Settings.save_settings())
-	vc_row.add_child(vc)
-	if Settings.ouvido.tem():
-		var ou_row := _row(box, "Bichos respondem à sua voz")
-		var ou := CheckBox.new()
-		ou.button_pressed = Settings.bichos_ouvem
-		ou.tooltip_text = "Precisa do chat de voz ligado. O jogo entende a fala no seu próprio computador: nada vai para a internet."
-		ou.toggled.connect(func(on):
-			Settings.bichos_ouvem = on
-			if not on:
-				Settings.ouvido.desliga()
+
+func _input(e: InputEvent) -> void:
+	if is_visible_in_tree() and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		fecha()
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	if ouvi_label != null:
+		var o: Node = Settings.ouvido
+		ouvi_label.text = "Não deu para ligar neste computador." if o.estado == "falhou" else ("Entendi: “%s”" % o.ultimo if o.ultimo != "" else "Fale \"boa noite\" ou o nome de um bicho.")
+	if mic_meter != null:
+		mic_meter.value = clampf(Settings.mic_peak * 4.0, 0.0, 1.0)
+		mic_hint.text = "mandando voz" if Settings.talking else ("fale algo: a barra tem que mexer" if Settings.mic_peak < 0.01 else "baixo: aumente o ganho")
+
+
+func abre(i: int) -> void:
+	aba = i
+	_titulo.text = ABAS[i][0]
+	mic_meter = null
+	mic_hint = null
+	ouvi_label = null
+	for k in _botoes.size():
+		var sim := k == i
+		for st in ["normal", "hover", "pressed"]:
+			_botoes[k].add_theme_stylebox_override(st, _caixa(Color(0.85, 0.22, 0.2) if sim else Color(1, 1, 1, 0.07 if st == "hover" else 0.0), 10, 12, 6))
+		_botoes[k].add_theme_color_override("font_color", Color.WHITE if sim else Color(0.78, 0.75, 0.72))
+		_botoes[k].add_theme_color_override("icon_normal_color", Color.WHITE if sim else Color(0.78, 0.75, 0.72))
+	for c in _conteudo.get_children():
+		_conteudo.remove_child(c)
+		c.queue_free()
+	_rolagem.scroll_vertical = 0
+	[_som, _jogadores, _microfone, _tela, _mesa, _bichos, _controles, _teclas][i].call()
+
+
+# ---------------------------------------------------------------- abas
+
+func _som() -> void:
+	_barra("Volume geral", "", Settings.master_volume, func(v): Settings.master_volume = v)
+	_barra("Música", "", Settings.music_volume, func(v): Settings.music_volume = v)
+	_barra("Efeitos", "cartas, fichas, tiros, portas", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
+	_barra("Vozes", "todos os amigos de uma vez", Settings.voice_volume, func(v): Settings.voice_volume = v)
+	_escolha("Jukebox toca", "sem músicas na pasta, toca as do jogo", Settings.JUKEBOX_FONTES, Settings.jukebox_fonte, func(i): Settings.jukebox_fonte = i)
+	_aparelho("Saída de som", "", AudioServer.get_output_device_list(), Settings.output_device, func(d): Settings.output_device = d)
+
+
+## Quem está com você agora, em qualquer tela.
+func _amigos() -> Array:
+	var c := get_tree().current_scene
+	var nomes := []
+	if c == null:
+		return nomes
+	if c.get("remotes") is Dictionary:
+		for r in c.remotes.values():
+			nomes.append(str(r.get("name", "")))
+	elif c.get("kinds") is Array:
+		for s in c.kinds.size():
+			if s == c.get("my_seat") or not str(c.kinds[s]) in ["peer", "you"]:
+				continue
+			if c.get("names") is Array:
+				nomes.append(str(c.names[s]))
+			elif c.get("state") is Dictionary and c.state.has("players") and s < c.state.players.size():
+				nomes.append(str(c.state.players[s].name))
+	return nomes.filter(func(n): return n != "")
+
+
+func _jogadores() -> void:
+	var aqui := _amigos()
+	_nota("O volume da voz de cada amigo, só para você. O jogo lembra pelo nome.")
+	var todos := aqui.duplicate()
+	for n in Settings.player_volumes.keys() + Settings.player_muted.keys():
+		if not str(n) in todos:
+			todos.append(str(n))
+	for n: String in todos:
+		var r := _linha(n, "aqui agora" if n in aqui else "de outras partidas")
+		var s := _deslizante(r, float(Settings.player_volumes.get(n, 1.0)) * 100.0, 200.0, func(v):
+			Settings.player_volumes[n] = v / 100.0
 			Settings.save_settings())
-		ou_row.add_child(ou)
-		ouvi_label = Label.new()
-		ouvi_label.add_theme_font_size_override("font_size", 13)
-		ouvi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ouvi_label.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
-		box.add_child(ouvi_label)
-	var meter_row := _row(box, "Teste do microfone")
+		s.modulate.a = 0.35 if Settings.player_muted.get(n, false) else 1.0
+		var b := T.botao_icone("speaker-high", "Silenciar ou ouvir de novo", func(): pass, 36)
+		b.modulate = Color(1, 0.35, 0.3) if Settings.player_muted.get(n, false) else Color.WHITE
+		b.pressed.connect(func():
+			var mudo: bool = not Settings.player_muted.get(n, false)
+			Settings.player_muted[n] = mudo
+			b.modulate = Color(1, 0.35, 0.3) if mudo else Color.WHITE
+			s.modulate.a = 0.35 if mudo else 1.0
+			Settings.save_settings())
+		r.add_child(b)
+	if todos.is_empty():
+		_nota("Nenhum amigo ainda. Quando alguém entrar na sua sala, aparece aqui.")
+
+
+func _microfone() -> void:
+	_liga("Chat de voz", "falar com quem está perto", Settings.voice_chat, func(on):
+		Settings.voice_chat = on
+		Settings._set_mic_on(on or Settings.mic_mouth))
+	_aparelho("Microfone", "", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
+	_barra("Ganho", "aumente se os amigos te ouvem baixo", Settings.mic_gain / 3.0, func(v): Settings.mic_gain = v * 3.0, 3.0)
+	var r := _linha("Teste", "")
 	mic_meter = ProgressBar.new()
 	mic_meter.max_value = 1.0
 	mic_meter.show_percentage = false
-	mic_meter.custom_minimum_size = Vector2(0, 18)
+	mic_meter.custom_minimum_size = Vector2(170, 14)
 	mic_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mic_meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.5)
-	bg.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.3, 0.85, 0.4)
-	fill.set_corner_radius_all(4)
-	mic_meter.add_theme_stylebox_override("background", bg)
-	mic_meter.add_theme_stylebox_override("fill", fill)
-	meter_row.add_child(mic_meter)
-	mic_hint = Label.new()
-	mic_hint.add_theme_font_size_override("font_size", 13)
-	mic_hint.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
-	mic_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(mic_hint)
-	var lb_row := _row(box, "Ouvir minha voz (teste)")
-	var lb := CheckBox.new()
-	lb.button_pressed = Settings.voice_loopback
-	lb.toggled.connect(func(on): Settings.voice_loopback = on)
-	lb_row.add_child(lb)
-	visibility_changed.connect(func():
-		if not visible:
-			Settings.voice_loopback = false
-			lb.button_pressed = false)
-
-	_section(box, "Tela")
-	_choice(box, "Modo", Settings.WINDOW_MODES, Settings.window_mode, func(i): Settings.window_mode = i)
-	_choice(box, "Qualidade", Settings.QUALITIES, Settings.quality, func(i): Settings.quality = i)
-	var res_names: Array = []
-	for r in Settings.RESOLUTIONS:
-		res_names.append("%d × %d" % [r.x, r.y])
-	_choice(box, "Tamanho da janela", res_names, Settings.resolution, func(i): Settings.resolution = i)
-
-
-	_section(box, "Controles (olhar com a cabeça: botão direito + mouse)")
-	_slider(box, "Sensibilidade", Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
-	var inv_row := _row(box, "Inverter eixo Y")
-	var inv := CheckBox.new()
-	inv.button_pressed = Settings.invert_y
-	inv.toggled.connect(func(on):
-		Settings.invert_y = on
-		Settings.apply())
-	inv_row.add_child(inv)
-
-	var mic_row := _row(box, "Boca mexe com o microfone")
-	var mic := CheckBox.new()
-	mic.button_pressed = Settings.mic_mouth
-	mic.toggled.connect(func(on):
+	mic_meter.add_theme_stylebox_override("background", _caixa(Color(0, 0, 0, 0.5), 7, 0, 0))
+	mic_meter.add_theme_stylebox_override("fill", _caixa(Color(0.3, 0.85, 0.4), 7, 0, 0))
+	r.add_child(mic_meter)
+	mic_hint = _miudo("")
+	mic_hint.custom_minimum_size = Vector2(210, 0)
+	r.add_child(mic_hint)
+	_liga("Ouvir minha própria voz", "para testar; desliga sozinho ao fechar", Settings.voice_loopback, func(on): Settings.voice_loopback = on)
+	_liga("Boca mexe com o microfone", "", Settings.mic_mouth, func(on):
 		Settings.mic_mouth = on
-		Settings._set_mic_on(on or Settings.voice_chat)
-		Settings.save_settings())
-	mic_row.add_child(mic)
+		Settings._set_mic_on(on or Settings.voice_chat))
+	if Settings.ouvido.tem():
+		_liga("Bichos respondem à sua voz", "a fala é entendida no seu computador, nada vai para a internet", Settings.bichos_ouvem, func(on):
+			Settings.bichos_ouvem = on
+			if not on:
+				Settings.ouvido.desliga())
+		ouvi_label = _nota("")
 
-	_section(box, "Sinuca")
-	_choice(box, "Guias da mira", Settings.GUIAS_SINUCA, Settings.sinuca_guias, func(i): Settings.sinuca_guias = i)
-	var gn := Label.new()
-	gn.text = "Vale para a mesa toda: online, quem manda é o dono da mesa."
-	gn.add_theme_font_size_override("font_size", 13)
-	gn.add_theme_color_override("font_color", Color(0.62, 0.6, 0.57))
-	box.add_child(gn)
 
-	_section(box, "Personalização")
-	var face_row := _row(box, "Boneco, roupas e cartas")
-	var face_btn := Button.new()
-	face_btn.text = "Abrir personalização"
-	face_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	face_btn.pressed.connect(func():
+func _tela() -> void:
+	_escolha("Modo", "F11 também alterna", ["Janela", "Tela cheia", "Exclusiva"], Settings.window_mode, func(i): Settings.window_mode = i)
+	var res: Array = []
+	for r in Settings.RESOLUTIONS:
+		res.append("%d × %d" % [r.x, r.y])
+	_escolha("Tamanho da janela", "só no modo janela", res, Settings.resolution, func(i): Settings.resolution = i)
+	_escolha("Qualidade", "baixe se o jogo travar", ["Baixa", "Média", "Alta"], Settings.quality, func(i): Settings.quality = i)
+	_escolha("Limite de quadros", "menos quadros esquenta menos o PC", Settings.LIMITES_FPS, Settings.limite_fps, func(i): Settings.limite_fps = i)
+	_liga("Mostrar quadros por segundo", "", Settings.mostra_fps, func(on): Settings.mostra_fps = on)
+	_nota("Placa de vídeo em uso: %s" % RenderingServer.get_video_adapter_name())
+
+
+func _mesa() -> void:
+	_escolha("Baralho", "", Settings.CARD_SKINS, Settings.card_skin, func(i): Settings.card_skin = i)
+	_escolha("Verso das cartas", "", Settings.BACK_COLORS, Settings.back_color, func(i): Settings.back_color = i)
+	var panos: Array = []
+	for i in Settings.FELT_NAMES.size():
+		panos.append(Settings.FELT_NAMES[i] if Settings.felt_unlocked(i) else "%s (vença %d torneio%s)" % [Settings.FELT_NAMES[i], i, "s" if i > 1 else ""])
+	_escolha("Cor do pano", "", panos, Settings.felt_color, func(i):
+		if Settings.felt_unlocked(i):
+			Settings.felt_color = i)
+	_escolha("Guias da sinuca", "vale para a mesa toda; online, manda o dono da mesa", Settings.GUIAS_SINUCA, Settings.sinuca_guias, func(i): Settings.sinuca_guias = i)
+
+
+func _bichos() -> void:
+	var r := _linha("Seu boneco", "personagem, roupas, chapéu e rosto")
+	var b := T.botao("Personalizar", "t-shirt", T.GREEN, 17)
+	b.pressed.connect(func():
 		var ed := Customize.new()
 		visible = false
 		ed.closed.connect(func(): visible = true)
 		get_parent().add_child(ed))
-	face_row.add_child(face_btn)
-	_choice(box, "Modelo dos personagens", ["Novos (cartoon)", "Clássicos"], 1 if Settings.bonecos_classicos else 0, func(i):
+	r.add_child(b)
+	_escolha("Quanto eles conversam", "", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)
+	_escolha("Voz", "", Settings.VOICE_MODES, Settings.bot_voice, func(i): Settings.bot_voice = i)
+	_liga("Podem falar palavrão", "", Settings.palavroes, func(on): Settings.palavroes = on)
+	_escolha("Modelos", "", ["Novos", "Clássicos"], 1 if Settings.bonecos_classicos else 0, func(i):
 		Settings.bonecos_classicos = i == 1
 		Settings.look_changed.emit())
 
-	_section(box, "Cartas")
-	_choice(box, "Skin", Settings.CARD_SKINS, Settings.card_skin, func(i): Settings.card_skin = i)
-	_choice(box, "Cor do verso", Settings.BACK_COLORS, Settings.back_color, func(i): Settings.back_color = i)
-	var felts: Array = []
-	for i in Settings.FELT_NAMES.size():
-		felts.append(Settings.FELT_NAMES[i] if Settings.felt_unlocked(i) else "🔒 vença %d torneio%s" % [i, "s" if i > 1 else ""])
-	_choice(box, "Cor da mesa", felts, Settings.felt_color, func(i):
-		if Settings.felt_unlocked(i):
-			Settings.felt_color = i)
-	_choice(box, "Conversa dos bichos", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)
-	_choice(box, "Voz dos bichos", Settings.VOICE_MODES, Settings.bot_voice, func(i): Settings.bot_voice = i)
-	_choice(box, "Bichos boca-suja", ["Não", "Sim (palavrão)"], 1 if Settings.palavroes else 0, func(i): Settings.palavroes = i == 1)
 
-	visibility_changed.connect(_center)
-	_center.call_deferred()
-
-	var close := Button.new()
-	close.text = "Fechar"
-	close.custom_minimum_size = Vector2(0, 44)
-	close.pressed.connect(func():
-		visible = false
-		closed.emit())
-	box.add_child(close)
+func _controles() -> void:
+	_barra("Sensibilidade do mouse", "", Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
+	_liga("Inverter para cima e para baixo", "", Settings.invert_y, func(on): Settings.invert_y = on)
 
 
-## Centraliza o painel na tela (o tamanho só é conhecido depois de montar).
-func _center() -> void:
-	if not is_inside_tree():
-		return
-	reset_size()
-	position = (get_viewport_rect().size - size) / 2
+func _teclas() -> void:
+	for g in TECLAS:
+		var l := Label.new()
+		l.text = g[0]
+		l.add_theme_color_override("font_color", T.GOLD)
+		_conteudo.add_child(l)
+		var grade := GridContainer.new()
+		grade.columns = 2
+		grade.add_theme_constant_override("h_separation", 18)
+		grade.add_theme_constant_override("v_separation", 6)
+		_conteudo.add_child(grade)
+		for t in g[1]:
+			var pc := PanelContainer.new()
+			pc.add_theme_stylebox_override("panel", _caixa(Color(1, 1, 1, 0.09), 7, 10, 3))
+			var k := Label.new()
+			k.text = t[0]
+			k.add_theme_font_size_override("font_size", 16)
+			pc.add_child(k)
+			pc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			grade.add_child(pc)
+			var d := Label.new()
+			d.text = t[1]
+			d.add_theme_font_size_override("font_size", 16)
+			d.add_theme_color_override("font_color", Color(0.82, 0.79, 0.75))
+			grade.add_child(d)
 
 
-func _section(box: VBoxContainer, text: String) -> void:
+# ---------------------------------------------------------------- peças
+
+func _caixa(cor: Color, raio: int, mx: int, my: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = cor
+	s.set_corner_radius_all(raio)
+	s.content_margin_left = mx
+	s.content_margin_right = mx
+	s.content_margin_top = my
+	s.content_margin_bottom = my
+	return s
+
+
+func _miudo(t: String) -> Label:
 	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
-	box.add_child(l)
+	l.text = t
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", T.MUTED)
+	return l
 
 
-func _row(box: VBoxContainer, text: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
+func _nota(t: String) -> Label:
+	var l := _miudo(t)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_conteudo.add_child(l)
+	return l
+
+
+func _linha(texto: String, detalhe: String) -> HBoxContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _caixa(Color(1, 1, 1, 0.045), 10, 16, 9))
+	pc.custom_minimum_size = Vector2(0, 56)
+	_conteudo.add_child(pc)
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 14)
+	pc.add_child(r)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(v)
 	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(190, 0)
-	row.add_child(l)
-	box.add_child(row)
-	return row
+	l.text = texto
+	l.clip_text = true
+	v.add_child(l)
+	if detalhe != "":
+		var m := _miudo(detalhe)
+		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(m)
+	return r
 
 
-func _slider(box: VBoxContainer, text: String, value: float, setter: Callable, shown := 1.0) -> void:
-	var row := _row(box, text)
+func _deslizante(r: HBoxContainer, valor: float, maximo: float, muda: Callable, mostra := 1.0) -> HSlider:
 	var s := HSlider.new()
-	s.min_value = 0
-	s.max_value = 100
-	s.value = value * 100
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.max_value = maximo
+	s.value = valor
+	s.custom_minimum_size = Vector2(240, 24)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
 	var pct := Label.new()
-	pct.custom_minimum_size = Vector2(50, 0)
-	pct.text = "%d%%" % roundi(s.value * shown)
+	pct.custom_minimum_size = Vector2(54, 0)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	pct.text = "%d%%" % roundi(valor * mostra)
 	s.value_changed.connect(func(v):
-		pct.text = "%d%%" % roundi(v * shown)
-		setter.call(v / 100.0)
+		pct.text = "%d%%" % roundi(v * mostra)
+		muda.call(v))
+	r.add_child(s)
+	r.add_child(pct)
+	return s
+
+
+func _barra(texto: String, detalhe: String, valor: float, muda: Callable, mostra := 1.0) -> void:
+	_deslizante(_linha(texto, detalhe), valor * 100.0, 100.0, func(v):
+		muda.call(v / 100.0)
+		Settings.apply(), mostra)
+
+
+## Chavinha de ligar e desligar.
+func _liga(texto: String, detalhe: String, ligado: bool, muda: Callable) -> void:
+	var r := _linha(texto, detalhe)
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = ligado
+	b.custom_minimum_size = Vector2(62, 32)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, _caixa(T.GREEN if st.contains("pressed") else Color(0.27, 0.25, 0.29), 16, 0, 0))
+	var bola := Panel.new()
+	bola.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bola.add_theme_stylebox_override("panel", _caixa(Color(0.97, 0.95, 0.92), 12, 0, 0))
+	bola.size = Vector2(24, 24)
+	bola.position = Vector2(34 if ligado else 4, 4)
+	b.add_child(bola)
+	b.toggled.connect(func(on):
+		bola.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(bola, "position:x", 34.0 if on else 4.0, 0.16)
+		muda.call(on)
 		Settings.apply())
-	row.add_child(s)
-	row.add_child(pct)
+	r.add_child(b)
 
 
-func _choice(box: VBoxContainer, text: String, options: Array, selected: int, setter: Callable) -> void:
-	var row := _row(box, text)
+## Poucas opções curtas viram botões lado a lado; muitas, uma lista.
+func _escolha(texto: String, detalhe: String, opcoes: Array, atual: int, muda: Callable) -> void:
+	var r := _linha(texto, detalhe)
+	var letras := 0
+	for o in opcoes:
+		letras += str(o).length()
+	if opcoes.size() <= 4 and letras <= 36:
+		var g := HBoxContainer.new()
+		g.add_theme_constant_override("separation", 3)
+		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var grupo := ButtonGroup.new()
+		for i in opcoes.size():
+			var b := Button.new()
+			b.text = str(opcoes[i])
+			b.toggle_mode = true
+			b.button_group = grupo
+			b.button_pressed = i == atual
+			b.focus_mode = Control.FOCUS_NONE
+			b.add_theme_font_size_override("font_size", 16)
+			for st in ["normal", "hover", "pressed", "hover_pressed"]:
+				b.add_theme_stylebox_override(st, _caixa(T.BLUE if st.contains("pressed") else Color(1, 1, 1, 0.16 if st == "hover" else 0.08), 8, 13, 6))
+			b.pressed.connect(func():
+				muda.call(i)
+				Settings.apply())
+			g.add_child(b)
+		r.add_child(g)
+		return
 	var ob := OptionButton.new()
-	for o in options:
-		ob.add_item(o)
-	ob.selected = selected
-	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ob.item_selected.connect(func(i):
-		setter.call(i)
-		Settings.apply())
-	row.add_child(ob)
-
-
-func _device_choice(box: VBoxContainer, text: String, devices: PackedStringArray, current: String, setter: Callable) -> void:
-	var row := _row(box, text)
-	var ob := OptionButton.new()
-	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for o in opcoes:
+		ob.add_item(str(o))
+	ob.selected = atual
+	ob.custom_minimum_size = Vector2(310, 0)
 	ob.clip_text = true
-	ob.custom_minimum_size = Vector2(200, 0)
-	for i in devices.size():
-		ob.add_item("Padrão do Windows" if devices[i] == "Default" else devices[i])
-		if devices[i] == current:
-			ob.selected = i
 	ob.item_selected.connect(func(i):
-		setter.call(devices[i])
-		Settings.apply()
-		Settings.save_settings())
-	row.add_child(ob)
+		muda.call(i)
+		Settings.apply())
+	r.add_child(ob)
+
+
+func _aparelho(texto: String, detalhe: String, nomes: PackedStringArray, atual: String, muda: Callable) -> void:
+	var lista: Array = []
+	for n in nomes:
+		lista.append("Padrão do Windows" if n == "Default" else n)
+	var r := _linha(texto, detalhe)
+	var ob := OptionButton.new()
+	for o in lista:
+		ob.add_item(o)
+	ob.selected = maxi(0, nomes.find(atual))
+	ob.custom_minimum_size = Vector2(330, 0)
+	ob.clip_text = true
+	ob.item_selected.connect(func(i):
+		muda.call(nomes[i])
+		Settings.apply())
+	r.add_child(ob)

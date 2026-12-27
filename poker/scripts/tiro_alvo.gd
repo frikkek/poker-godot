@@ -35,11 +35,11 @@ func setup(l: Node3D) -> void:
 	var c: Node3D = lobby.casa
 	var s: Node3D = c.salas["faroeste"]
 	var mad := preload("res://scripts/materiais.gd").wood(Color(0.46, 0.29, 0.16))
-	c.caixa(s, Vector3(7.0, 0.07, 0.42), Vector3(-6, 0.92, LINHA), mad)          # balcão de onde se atira
+	c.caixa(s, Vector3(7.0, 0.07, 0.42), Vector3(-6, 0.6, LINHA), mad)          # balcão de onde se atira
 	for x in [-9.3, -7.1, -4.9, -2.7]:
-		c.caixa(s, Vector3(0.12, 0.9, 0.12), Vector3(x, 0.45, LINHA), mad)
-	c.caixa(s, Vector3(7.0, 0.24, 0.04), Vector3(-6, 0.72, LINHA + 0.12), mad)
-	c.parede_fis(s, Vector3(7.0, 0.95, 0.42), Vector3(-6, 0.47, LINHA))
+		c.caixa(s, Vector3(0.12, 0.58, 0.12), Vector3(x, 0.29, LINHA), mad)
+	c.caixa(s, Vector3(7.0, 0.24, 0.04), Vector3(-6, 0.44, LINHA + 0.12), mad)
+	c.parede_fis(s, Vector3(7.0, 0.63, 0.42), Vector3(-6, 0.315, LINHA))
 	c.caixa(s, Vector3(7.7, 0.07, 0.2), Vector3(-6, 0.86, Z_CERCA), mad)         # cerca das latas
 	for x in [-9.7, -7.2, -4.8, -2.3]:
 		c.caixa(s, Vector3(0.12, 0.86, 0.1), Vector3(x, 0.43, Z_CERCA), mad)

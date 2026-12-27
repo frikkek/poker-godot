@@ -642,7 +642,7 @@ func _anda_leques(delta: float) -> void:
 			_mexe[seat] = MexeCartas.new(toons[seat])
 		var m: MexeCartas = _mexe[seat]
 		var base: Transform3D = seat_nodes[seat].global_transform * Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(-0.08, TABLE_Y + 0.19, -0.36))
-		var pe: Transform3D = m.passo(delta, base, int(l.n))
+		var pe: Transform3D = m.passo(delta, toons[seat].pe_das_cartas(base, seat_nodes[seat].global_position.y + TABLE_Y), int(l.n))
 		toons[seat].cartas = pe if int(l.n) > 0 else null
 		l.no.global_transform = pe
 		for k in l.no.get_child_count():

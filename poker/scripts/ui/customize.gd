@@ -131,9 +131,9 @@ func _ready() -> void:
 
 const Roupas := preload("res://scripts/roupas.gd")
 const CamisaEditor := preload("res://scripts/ui/camisa_editor.gd")
-const TABS := {"Boneco": ["pele"], "Cabeça": ["cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
+const TABS := {"Boneco": ["pele"], "Cabeça": ["cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto", "boca"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
 	"Roupa": ["roupa", "estampa"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": []}
-const NOMES := {"roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
+const NOMES := {"boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
 	"cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
 var tab_bar: HFlowContainer
 var page: VBoxContainer
@@ -288,9 +288,9 @@ func _page_part(campo: String) -> void:
 	for v in opts:
 		var d := Settings.visual.duplicate()
 		d["id"] = Settings.character
-		d["hat"] = Settings.hat if campo != "rosto" else "nada"
+		d["hat"] = Settings.hat if campo not in ["rosto", "boca"] else "nada"
 		d[campo] = v
-		var b := _tile(str(opts[v]), _thumb(Chars.key_of(d), "cabeca" if campo in ["hat", "rosto"] else ("costas" if campo == "costas" else "corpo")), 118)
+		var b := _tile(str(opts[v]), _thumb(Chars.key_of(d), "cabeca" if campo in ["hat", "rosto", "boca"] else ("costas" if campo == "costas" else "corpo")), 118)
 		var val: String = v
 		b.pressed.connect(func(): _set_part(campo, val))
 		grid.add_child(b)

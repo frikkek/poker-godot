@@ -795,7 +795,7 @@ func _anda_cartas(delta: float) -> void:
 			m.n = 2
 			m._abre = 1.0
 			continue
-		var pe := m.passo(delta, _pe_cartas(v), 2)
+		var pe := m.passo(delta, toons[v].pe_das_cartas(_pe_cartas(v), seat_nodes[v].global_position.y + TABLE_Y), 2)
 		toons[v].cartas = pe
 		for j in 2:
 			var n: Node3D = [c0, c1][j]

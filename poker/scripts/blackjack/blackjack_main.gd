@@ -552,6 +552,8 @@ func _draw_cards() -> void:
 		c.queue_free()
 	_voando.clear()
 	if state.get("lobby", true):
+		_leque(leque_meu, [], "", 1.0, 0, "")
+		_leque(leque_dealer, [], "", 1.0, 0, "")
 		return
 	if _rodada_cartas != int(state.round_number):
 		_rodada_cartas = int(state.round_number)
@@ -564,7 +566,7 @@ func _draw_cards() -> void:
 		for k in hand.size():
 			var cm := _card_mesh(str(hand[k]))
 			cards_root.add_child(cm)
-			var local := Vector3((k - (hand.size() - 1) / 2.0) * 0.07, TABLE_Y + 0.003 + k * 0.001, -0.85 - k * 0.015)
+			var local := Vector3((k - (hand.size() - 1) / 2.0) * minf(0.127, 0.34 / maxf(1.0, hand.size() - 1.0)), TABLE_Y + 0.003 + k * 0.001, -0.87)
 			cm.global_position = base * local
 			cm.global_rotation = Vector3(-PI / 2, seat_nodes[seat].rotation.y, 0)
 			_voa(cm, "%d_%d" % [gi, k])
@@ -574,9 +576,53 @@ func _draw_cards() -> void:
 	for k in d.size():
 		var cm := _card_mesh(str(d[k]))
 		cards_root.add_child(cm)
-		cm.position = Vector3((k - (d.size() - 1) / 2.0) * 0.14, TABLE_Y + 0.003, -RZ + 0.38)
+		cm.position = Vector3((k - (d.size() - 1) / 2.0) * 0.175, TABLE_Y + 0.003, -RZ + 0.42)
 		cm.rotation = Vector3(-PI / 2, 0, 0)
+		cm.scale = Vector3.ONE * 1.3   # a banca está longe: carta maior para ler daqui
 		_voa(cm, "d_%d%s" % [k, "" if str(d[k]) == "" else "v"], _chegou.has("d_%d" % k))
+	var gi := order.find(my_seat)
+	_leque(leque_meu, ps[gi].hand if gi >= 0 else [], str(gi), 104.0, int(ps[gi].value) if gi >= 0 else 0, "VOCÊ")
+	_leque(leque_dealer, d, "d", 78.0, int(state.dealer_value) if not d.is_empty() else 0, "DEALER")
+
+
+## Cartas grandes na tela (as suas embaixo, as do Dealer no alto à esquerda): aparecem quando a da mesa pousa.
+var leque_meu: Control
+var leque_dealer: Control
+
+
+func _leque(onde: Control, mao: Array, chave: String, larg: float, valor: int, titulo: String) -> void:
+	for f in onde.get_children():
+		f.queue_free()
+	if mao.is_empty():
+		return
+	var agora := Time.get_ticks_msec() / 1000.0
+	var passo := minf(larg + 6.0, 330.0 / maxf(1.0, mao.size() - 1.0)) if mao.size() > 3 else larg + 6.0
+	var total := passo * (mao.size() - 1) + larg
+	var x0 := -total / 2.0 if onde == leque_meu else 0.0
+	var ultima := 0.0
+	for k in mao.size():
+		var cod := str(mao[k])
+		var t := TextureRect.new()
+		t.texture = CardArt.back_texture(Settings.card_skin, Settings.back_color) if cod == "" else CardArt.face_texture(Settings.card_skin, cod)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.size = Vector2(larg, larg * 1.4)
+		t.position = Vector2(x0 + k * passo, -larg * 1.4 if onde == leque_meu else 30.0)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		onde.add_child(t)
+		var falta := float(_chegou.get("%s_%d%s" % [chave, k, "v" if chave == "d" and cod != "" else ""], 0.0)) + VOO - agora
+		if falta > 0.0:
+			ultima = maxf(ultima, falta)
+			t.modulate.a = 0.0
+			t.create_tween().tween_property(t, "modulate:a", 1.0, 0.12).set_delay(falta)
+	var l := _label("%s  %d" % [titulo, valor] if valor > 0 else titulo, 24)
+	l.add_theme_font_override("font", UITheme.title_font())
+	l.add_theme_color_override("font_color", UITheme.RED.lightened(0.25) if valor > 21 else (UITheme.GOLD if onde == leque_meu else UITheme.INK))
+	l.add_theme_constant_override("outline_size", 9)
+	l.position = Vector2(x0, -larg * 1.4 - 34.0 if onde == leque_meu else -4.0)
+	onde.add_child(l)
+	if ultima > 0.0:
+		l.modulate.a = 0.0
+		l.create_tween().tween_property(l, "modulate:a", 1.0, 0.12).set_delay(ultima)
 
 
 # As cartas saem do sapato uma por uma e viram no caminho; a carta fechada da banca vira no lugar.
@@ -672,7 +718,7 @@ func _update_hud() -> void:
 	var me: Dictionary = ps[my_gi]
 	info_bet.text = "BET: %d" % int(me.bet)
 	info_chips.text = "Fichas %d" % int(me.chips)
-	hand_label.text = ("Sua mão: %d" % int(me.value)) if not me.hand.is_empty() else ""
+	hand_label.text = ""   # a mão e o total ficam no leque grande
 	var betting: bool = phase == "bet" and me.state == "bet"
 	bet_row.visible = betting
 	bet_btn.visible = betting
@@ -1048,6 +1094,16 @@ func _build_hud() -> void:
 		orn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(orn)
 
+	leque_dealer = Control.new()
+	leque_dealer.position = Vector2(24, 120)
+	leque_meu = Control.new()
+	leque_meu.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	leque_meu.offset_top = -RIBBON_H + 22.0
+	leque_meu.offset_bottom = leque_meu.offset_top
+	for q in [leque_dealer, leque_meu]:
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(q)
+
 	# --- à esquerda: RODADA 01 e a linha de informação embaixo
 	var top := VBoxContainer.new()
 	top.position = Vector2(18, 122)
@@ -1227,7 +1283,7 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		_after_change()
 	if args.has("--third"):
 		_toggle_view()
-	for _f in (150 if Net.is_client() else 40):
+	for _f in (150 if Net.is_client() else 160):
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()

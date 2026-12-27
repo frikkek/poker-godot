@@ -29,20 +29,8 @@ const ITEMS := [["", "✋", "Mãos", "Mãos livres."],
 const Celular := preload("res://scripts/celular.gd")
 const Instrumentos := preload("res://scripts/instrumentos.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-## Roda de emotes em abas (segurar B; rodinha do mouse, Tab ou os números trocam a aba).
-const EMOTE_TABS := [
-	["Gestos", [["acenar", "👋 Acenar"], ["comemorar", "🙌 Comemorar"], ["palmas", "👏 Palmas"], ["joinha", "👍 Joinha"], ["pensar", "🤔 Pensar"], ["flexao", "💪 Músculo"],
-		["magia", "🔮 Magia"], ["empurrar", "🧱 Parede invisível"]]],
-	["Brasil", [["samba", "🪘 Samba"], ["forro", "🪗 Forró"], ["frevo", "☂ Frevo"], ["passinho", "👟 Passinho"], ["ginga", "🥋 Ginga"], ["lambada", "💃 Lambada"], ["agachadinho", "🍑 Agachadinho"],
-		["onda", "🌊 Onda"], ["requebra", "🔥 Requebra"], ["passarinho", "🐤 Passarinho"]]],
-	["Clássicos", [["disco", "🕺 Discoteca"], ["twist", "🌪 Twist"], ["macarena", "🙆 Macarena"], ["charleston", "🎩 Charleston"], ["salsa", "🌶 Salsa"], ["cossaco", "🪆 Dança russa"], ["egipcio", "🐫 Egípcio"],
-		["sapateado", "👞 Sapateado"], ["deslize", "🌙 Deslize"], ["robo", "🤖 Robô"]]],
-	["Festa", [["galinha", "🐔 Galinha"], ["caldeirao", "🍲 Caldeirão"], ["mergulho", "🤿 Mergulho"], ["charme", "😎 Charme"], ["corda", "🧸 Boneco de corda"], ["balanco", "🎵 Balanço"], ["patinete", "🛴 Patinete"],
-		["breque", "🧢 Breque"], ["chao", "🌀 Pé no chão"]]],
-	["Acrobacia", [["mortal", "🤸 Mortal"], ["estrela", "⭐ Estrela"], ["cambalhota", "🥎 Cambalhota"], ["moinho", "🌬 Moinho"], ["chute", "🦵 Voadora"], ["aviao", "✈ Aviãozinho"], ["boxe", "🥊 Boxe"]]],
-	["Zoeira", [["gargalhada", "🤣 Gargalhada"], ["rir", "😂 Rir"], ["facepalm", "🤦 Não acredito"], ["chorar", "😭 Chorar"], ["bravo", "😡 Bravo"], ["desmaiar", "😵 Desmaiar"], ["nadar", "🏊 Nadar no seco"],
-		["sorrateiro", "🥷 Sorrateiro"], ["esteira", "🏃 Esteira"]]],
-]
+const RodaEmotes := preload("res://scripts/roda_emotes.gd")
+const EMOTE_TABS := RodaEmotes.ABAS
 const GAME_SCENE := "res://scenes/main.tscn"
 const DOMINO_SCENE := "res://scenes/domino.tscn"
 
@@ -90,13 +78,7 @@ var arma: Node3D                   # pistola ou escopeta nas mãos do meu boneco
 var _gun_cd := 0.0
 var hotbar: HBoxContainer
 var inv_panel: PanelContainer
-var wheel: Control                 # roda de emotes (segurar B)
-var wheel_pick := -1
-var wheel_vec := Vector2.ZERO
-var wheel_labels: Array[Control] = []
-var wheel_tab := 0
-var wheel_tabs_label: Label
-var wheel_nome: Label              # nome do emote no meio da roda
+var wheel: RodaEmotes              # roda de emotes (segurar B)
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
 var roster := {}          # host: {peer_id: [nome, visual]}
@@ -151,6 +133,9 @@ func _ready() -> void:
 	cel.process_priority = -9
 	add_child(cel)
 	cel.setup(self)
+	var leve := preload("res://scripts/leve.gd")
+	leve.malhas(self, 0.24, 22.0)
+	leve.luzes(self)
 	_hud()
 	_net_setup()
 	Net.after(self, 2.0, Net.adianta_cenas)
@@ -205,9 +190,9 @@ func _ready() -> void:
 					npcs[0]._arrived = true
 					npcs[0]._usa_programa()
 		if args.has("--wheel"):   # teste: roda aberta numa aba
-			wheel_tab = int(args[args.find("--wheel") + 1])
-			_fill_wheel()
-			_open_wheel()
+			wheel.aba = int(args[args.find("--wheel") + 1])
+			wheel.enche()
+			wheel.abre()
 		print("TTS voz: '", "gravada", "'")
 		if args.has("--fxtest"):
 			if args.has("--fx1"): _gun_fx(player.global_position + Vector3(0, 1, -1), player.global_position + Vector3(0, 1, -4), false)
@@ -930,24 +915,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_pause()
 		return
 	if event is InputEventKey and not event.pressed and event.keycode == KEY_B:
-		_close_wheel()
+		var em := wheel.fecha() if wheel != null else ""
+		if em != "":
+			toon.play_emote(em)
 		return
-	if event is InputEventMouseMotion and wheel != null and wheel.visible:
-		wheel_vec = (wheel_vec + event.relative).limit_length(120.0)
-		_update_wheel()
+	if wheel != null and wheel.evento(event):
 		return
-	if wheel != null and wheel.visible:   # roda aberta: rodinha do mouse / Tab / 1-2-3 trocam a aba
-		var nt := wheel_tab
-		if event is InputEventMouseButton and event.pressed:
-			if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: nt += 1
-			elif event.button_index == MOUSE_BUTTON_WHEEL_UP: nt -= 1
-		elif event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode == KEY_TAB: nt += 1
-			elif event.keycode >= KEY_1 and event.keycode < KEY_1 + EMOTE_TABS.size(): nt = event.keycode - KEY_1
-		if nt != wheel_tab:
-			wheel_tab = posmod(nt, EMOTE_TABS.size())
-			_fill_wheel()
-			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * 0.003
 		if arma != null:
@@ -988,7 +961,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var op := _option()
 				if op.has("act"):
 					op.act.call()
-			KEY_B: _open_wheel()
+			KEY_B: wheel.abre()
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _equip(str(ITEMS[event.keycode - KEY_1][0]))
 			KEY_I: _toggle_inventory()
 			KEY_ESCAPE:
@@ -1708,7 +1681,7 @@ func _mic_tick(delta: float) -> void:
 		return
 	_mic_silent = 0.0 if Settings.mic_peak > 0.002 else _mic_silent + delta
 	if _mic_silent > 6.0:
-		mic_label.text = "🎤 ✕ o microfone não está captando nada (confira o microfone do Windows)"
+		mic_label.text = "🎤 ✕ sem som no microfone"
 		mic_label.modulate = Color(1, 0.5, 0.4)
 	elif Settings.talking:
 		mic_label.text = "🎤 falando..." + ("" if Net.mode != Net.Mode.SOLO else " (ninguém conectado)")
@@ -1811,6 +1784,8 @@ func _move_remotes(delta: float) -> void:
 			continue
 		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
 		r.toon.walk_speed = r.walk
+		if r.toon.emote == "":
+			r.toon.mira_olhos(r.toon.olhos_mundo(), Basis.from_euler(Vector3(float(r.get("olhar", 0.0)), r.yaw, 0)) * Vector3.FORWARD)
 		if instr.ocupado(r):
 			continue
 		var hands: Array = r.get("hands", [null, null])
@@ -1829,6 +1804,9 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		if data[k] is float and not is_finite(data[k]):
 			return
 	match kind:
+		"olhar":
+			if data.size() == 1 and remotes.has(_from):
+				remotes[_from]["olhar"] = clampf(float(data[0]), -1.3, 1.1)
 		"throw":
 			if data.size() == 7:
 				_spawn_bottle(Vector3(data[0], data[1], data[2]), Vector3(data[3], data[4], data[5]), int(data[6]), false)
@@ -1917,118 +1895,8 @@ func _play_at(stream: AudioStream, at: Vector3, max_secs := 0.0, vol_db := 0.0) 
 # ---------------------------------------------------------------- roda de emotes (segurar B)
 
 func _build_wheel(layer: CanvasLayer) -> void:
-	wheel = Control.new()
-	wheel.set_anchors_preset(Control.PRESET_CENTER)
-	wheel.visible = false
-	wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel = RodaEmotes.new()
 	layer.add_child(wheel)
-	var bg := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.03, 0.04, 0.7)
-	sb.set_corner_radius_all(195)
-	sb.border_color = Color(1, 0.85, 0.4, 0.6)
-	sb.set_border_width_all(3)
-	bg.add_theme_stylebox_override("panel", sb)
-	bg.size = Vector2(390, 390)
-	bg.position = Vector2(-195, -195)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wheel.add_child(bg)
-	wheel_tabs_label = Label.new()
-	wheel_tabs_label.add_theme_font_size_override("font_size", 14)
-	wheel_tabs_label.add_theme_constant_override("outline_size", 6)
-	wheel_tabs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wheel_tabs_label.size = Vector2(420, 30)
-	wheel_tabs_label.position = Vector2(-210, -232)
-	wheel.add_child(wheel_tabs_label)
-	var tip := Label.new()
-	tip.visible = false
-	tip.text = ""
-	tip.add_theme_font_size_override("font_size", 13)
-	tip.modulate = Color(1, 1, 1, 0.55)
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.size = Vector2(400, 20)
-	tip.position = Vector2(-200, 200)
-	wheel.add_child(tip)
-	_fill_wheel()
-	var c := Label.new()
-	c.size = Vector2(170, 90)
-	c.position = Vector2(-85, -45)
-	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c.add_theme_font_size_override("font_size", 24)
-	c.add_theme_constant_override("outline_size", 8)
-	c.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.04))
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wheel.add_child(c)
-	wheel_nome = c
-	_update_wheel()
-
-
-## Põe os emotes da aba atual em volta da roda.
-func _fill_wheel() -> void:
-	for l in wheel_labels:
-		l.queue_free()
-	wheel_labels.clear()
-	var list: Array = EMOTE_TABS[wheel_tab][1]
-	for i in list.size():
-		var a := -PI / 2 + TAU * i / list.size()
-		var l: Control
-		var tex := _icon("emote_" + str(list[i][0]))
-		if tex != null:   # silhueta do boneco fazendo a pose
-			var tr := TextureRect.new()
-			tr.texture = tex
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			l = tr
-		else:
-			var lb := Label.new()
-			lb.text = str(list[i][1]).split(" ")[0]
-			lb.add_theme_font_size_override("font_size", 30)
-			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l = lb
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.size = Vector2(62, 62)
-		l.pivot_offset = l.size / 2
-		l.position = Vector2(cos(a), sin(a)) * 140.0 - l.size / 2
-		wheel.add_child(l)
-		wheel_labels.append(l)
-	var parts: Array = []
-	for k in EMOTE_TABS.size():
-		parts.append(("● %s" if k == wheel_tab else "%s") % EMOTE_TABS[k][0])
-	wheel_tabs_label.text = "   ".join(parts)
-	_update_wheel()
-
-
-func _open_wheel() -> void:
-	wheel_vec = Vector2.ZERO
-	wheel_pick = -1
-	wheel.visible = true
-	_update_wheel()
-
-
-func _update_wheel() -> void:
-	wheel_pick = -1
-	var n: int = wheel_labels.size()
-	if wheel_vec.length() > 30.0 and n > 0:
-		var a := fposmod(wheel_vec.angle() + PI / 2 + PI / n, TAU)
-		wheel_pick = int(a / (TAU / n)) % n
-	for i in wheel_labels.size():
-		wheel_labels[i].scale = Vector2.ONE * (1.25 if i == wheel_pick else 1.0)
-		wheel_labels[i].modulate = Color(1, 0.85, 0.4) if i == wheel_pick else Color(1, 1, 1, 0.85)
-	if wheel_nome != null:
-		var nome := str(EMOTE_TABS[wheel_tab][1][wheel_pick][1]) if wheel_pick != -1 else ""
-		wheel_nome.text = nome.substr(nome.find(" ") + 1) if nome != "" else str(EMOTE_TABS[wheel_tab][0])
-		wheel_nome.modulate = Color(1, 0.88, 0.5) if nome != "" else Color(1, 1, 1, 0.55)
-
-
-func _close_wheel() -> void:
-	if wheel == null or not wheel.visible:
-		return
-	wheel.visible = false
-	if wheel_pick != -1:
-		toon.play_emote(EMOTE_TABS[wheel_tab][1][wheel_pick][0])
 
 
 ## Garrafa quebrando: cacos de vidro que voam e somem.
@@ -2257,8 +2125,29 @@ func _equip(id: String) -> void:
 	_update_hotbar()
 
 
+var _pitch_mandei := 0.0
+var _passo_t := 0.0
+var _passo_a := 0.0
+var _olho_t := 0.0
+
+
+## Balanço do passo para o que está nas mãos na 1ª pessoa.
+func balanco() -> Vector3:
+	return Vector3(cos(_passo_t * 0.5) * 0.013, -absf(sin(_passo_t * 0.5)) * 0.017, 0) * _passo_a + Vector3(0, sin(Time.get_ticks_msec() * 0.0017) * 0.003, 0)
+
+
 ## A minha arma segue a câmera (1ª pessoa) ou o corpo (3ª).
 func _anim_gun(delta: float) -> void:
+	var v := Vector2(player.velocity.x, player.velocity.z).length()
+	_passo_t += delta * (4.0 + v * 2.4)
+	_passo_a = lerpf(_passo_a, clampf(v / 5.0, 0.0, 1.0), clampf(delta * 8.0, 0.0, 1.0))
+	toon.mira_olhos(camera.global_position if not third else toon.olhos_mundo(), -camera.global_basis.z)
+	_olho_t -= delta
+	if _olho_t <= 0.0 and Net.mode != Net.Mode.SOLO:   # os amigos veem para onde eu olho
+		_olho_t = 0.2
+		if absf(pitch - _pitch_mandei) > 0.03:
+			_pitch_mandei = pitch
+			Net.lobby_event_send("olhar", [pitch])
 	toon.pose_idle = third
 	toon.olhos(not third)
 	if arma == null:
@@ -2339,6 +2228,13 @@ func _smoke(at: Vector3, r: float, c: Color, drift: Vector3) -> void:
 func _gun_hit(kind: int, idx: int, dir: Vector3, onde := Vector3.INF, forte := false) -> void:
 	var push := Vector3(dir.x, dir.y * 0.5 + 0.12, dir.z).normalized() * (11.9 if forte else 9.0)
 	var target: Node3D = null
+	if kind == 1 and idx >= 0 and idx < npcs.size() and instr.enlouquece(idx):   # tiro no pianista: ele pira no piano
+		var p: Node3D = npcs[idx]
+		p.toon.scorch(11.0)
+		p.toon.humor("susto", 11.0)
+		_play_at(Sfx.cartoon("grito"), p.global_position + Vector3(0, 1, 0), 1.6, -2.0)
+		Net.after(p, 0.5, func(): p.say(Chars.line(p.look, "tiro"), 2.2))
+		return
 	if kind == 1 and idx >= 0 and idx < npcs.size() and not npcs[idx].down:
 		target = npcs[idx]
 	elif kind == 2:
@@ -2519,7 +2415,7 @@ func _hud() -> void:
 	layer.add_child(pause_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	box.custom_minimum_size = Vector2(420, 0)
+	box.custom_minimum_size = Vector2(300, 0)
 	pause_panel.add_child(box)
 	var title := Label.new()
 	title.text = "Pausa"
@@ -2527,12 +2423,11 @@ func _hud() -> void:
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var keys := Label.new()
-	keys.text = "WASD — andar     Shift — correr     Espaço — pular\nMouse — olhar     V — 1ª / 3ª pessoa\nF — mexer no que está perto (mesa, garrafa, bola, dardo, caça-níquel...)\nCom algo na mão: clique joga  ·  direito bebe\nQ / E (segurar) — mão esquerda / direita vai para onde você olha\n   rodinha estica  ·  clique aponta  ·  direito faz joinha\n   encoste na mão de alguém: toca aqui!\nB (segurar) — roda de emotes (rodinha troca a aba)\nI — mochila   ·   1 mãos   ·   2 pistola   ·   3 espingarda   (R recarrega)\nC — sentar / levantar     J — próxima música"
-	keys.add_theme_font_size_override("font_size", 16)
-	box.add_child(keys)
-	for spec in [["Continuar", "check", UITema.GREEN, _close_pause], ["Opções", "gear", UITema.BTN, func():
+	for spec in [["Continuar", "check", UITema.GREEN, _close_pause], ["Configurações", "gear", UITema.BTN, func():
 			pause_panel.visible = false
+			options.visible = true], ["Teclas", "keyboard", UITema.BLUE, func():
+			pause_panel.visible = false
+			options.aba = 7
 			options.visible = true], ["Voltar ao menu", "sign-out", Color(0.27, 0.25, 0.29), func():
 			_back_to_menu()]]:
 		var b := UITema.botao(spec[0], spec[1], spec[2], 18)

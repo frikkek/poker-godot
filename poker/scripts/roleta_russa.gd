@@ -42,8 +42,8 @@ func setup(l: Node3D) -> void:
 	for k in LUGARES:
 		var a := TAU * k / LUGARES
 		var em := MESA + Vector3(sin(a), 0, cos(a)) * 1.13
-		c.movel("fundos", "casa_cadeira", em, a, 1.0, false)
-		c.assento(em, a, 0.45, {"russa": k})
+		c.movel("fundos", "casa_cadeira", em, a + PI, 1.0, false)   # de frente para a mesa
+		c.assento(em, a + PI, 0.45, {"russa": k, "out": MESA + Vector3(sin(a), 0, cos(a)) * 1.75 + Vector3(0, 0.05, 0)})
 		cadeiras.append(lobby.seats.back())
 	c._luzinha(c.salas["fundos"], MESA + Vector3(0, 2.1, 0), Color(1, 0.78, 0.5), 1.8, 4.5)
 	arma = Pistola.make()
@@ -379,6 +379,36 @@ func _pedido_bicho_gira() -> void:
 	_muda(["gira", vez])
 
 
+## A mesa toda se encara: olham para quem está com o revólver; quem está com ele olha para o próximo da roda.
+var _encara := {}      # lugar → [quem ele olha, até quando]
+
+
+func _olhares(delta: float) -> void:
+	var gente: Array = range(LUGARES).filter(func(k): return quem[k] != 0)
+	for k in gente:
+		var t := boneco(quem[k])
+		if t == null or not t.sitting or t.mole != null or gente.size() < 2:
+			continue
+		var e: Array = _encara.get(k, [-1, 0.0])
+		if vez >= 0 and fase in ["vez", "puxa"] and vez != k and quem[vez] != 0:
+			e = [vez, 0.0]
+		elif Time.get_ticks_msec() / 1000.0 > float(e[1]) or not gente.has(e[0]) or e[0] == k:   # conversa de olhares
+			e = [gente.filter(func(x): return x != k).pick_random(), Time.get_ticks_msec() / 1000.0 + randf_range(1.2, 3.0)]
+		_encara[k] = e
+		if fase == "puxa" and vez == k:
+			continue   # encara o cano
+		var b := boneco(quem[e[0]])
+		if b == null:
+			continue
+		if quem[k] == eu():   # a minha cabeça segue a minha câmera
+			continue
+		var ate: Vector3 = b.olhos_mundo() if quem[e[0]] != eu() or lobby.third else lobby.camera.global_position
+		t.olhar_para(ate, 0.3)
+		var l: Vector3 = t.global_basis.orthonormalized().inverse() * (ate - t.olhos_mundo())
+		t.head.rotation.y = lerp_angle(t.head.rotation.y, clampf(atan2(-l.x, -l.z), -1.2, 1.2), minf(1.0, delta * 7.0))
+		t.head.rotation.x = lerp_angle(t.head.rotation.x, clampf(atan2(l.y, Vector2(l.x, l.z).length()), -0.5, 0.4), minf(1.0, delta * 7.0))
+
+
 func _na_mesa() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, PI / 2), MESA + Vector3(0, TOPO + 0.045, 0))
 
@@ -406,6 +436,7 @@ func _process(delta: float) -> void:
 		var z := (p - olha).normalized()   # o cano aponta para -Z
 		var x := Vector3.UP.cross(z).normalized()
 		alvo = Transform3D(Basis(x, z.cross(x), z), p)
+	_olhares(delta)
 	_pos_arma = _pos_arma.interpolate_with(alvo, clampf(delta * 7.0, 0.0, 1.0))
 	arma.global_transform = _pos_arma.scaled_local(Vector3.ONE * 1.15)
 	if t != null and t.sitting:   # mão no cabo

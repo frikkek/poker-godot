@@ -332,7 +332,14 @@ func bicho_toca(n: Node3D) -> float:
 	return minf(float(musica.get("dur", 5000)) / 1000.0 + 1.5, 190.0)
 
 
+func _acalma() -> void:
+	var t := _boneco(-1 - int(musica.npc)) if musica.has("louco") else null
+	if t != null:
+		t.bebado = 0.0
+
+
 func bicho_para() -> void:
+	_acalma()
 	if musica.is_empty():
 		return
 	var i: int = musica.npc
@@ -341,6 +348,7 @@ func bicho_para() -> void:
 
 
 func comeca(npc: int, nome: String, ms: int) -> void:
+	_acalma()
 	if not musica.is_empty():
 		para(-1 - int(musica.npc))
 	musica = {}
@@ -354,11 +362,31 @@ func comeca(npc: int, nome: String, ms: int) -> void:
 		musica.i += 1
 
 
+## Tiro no pianista: 11 segundos de loucura. O segundo tiro derruba. Devolve se enlouqueceu agora.
+func enlouquece(npc: int) -> bool:
+	if musica.is_empty() or int(musica.npc) != npc or musica.has("louco"):
+		return false
+	musica["louco"] = 11.0
+	return true
+
+
 func _toca_musica(delta: float) -> void:
 	if musica.is_empty():
 		return
 	var dono := -1 - int(musica.npc)
-	musica.t += minf(delta, 0.25) * 1000.0
+	var doido: float = musica.get("louco", 0.0)
+	musica.t += minf(delta, 0.25) * 1000.0 * (1.0 if doido <= 0.0 else 1.7 + sin(doido * 5.0) * 0.8)
+	if doido > 0.0:   # levou tiro: dispara, erra tudo e soca o teclado
+		musica.louco = maxf(0.0, doido - delta)
+		var t := _boneco(dono)
+		if t != null:
+			t.olhos_loucos = 0.3
+			t.bebado = 1.0 if musica.louco > 0.0 else 0.0
+		if randf() < delta * 2.2:
+			var c := randi_range(36, 84)
+			for q in 5:
+				toca(dono, "piano", c + q * 2, 1.0)
+				musica.soltar.push_front([musica.t + 180.0, c + q * 2])
 	var sol: Array = musica.soltar
 	while not sol.is_empty() and sol[0][0] <= musica.t:
 		solta(dono, sol.pop_front()[1])
@@ -369,11 +397,13 @@ func _toca_musica(delta: float) -> void:
 		for q in range(maxi(0, k - 16), mini(ev.size(), k + 20), 4):
 			if absi(ev[q] - ev[k]) < 30 and ev[q + 2] > ev[k + 2]:
 				topo = false
-		toca(dono, "piano", ev[k + 2], (0.78 if topo else 0.52) + randf_range(-0.05, 0.05))
-		var fim := [ev[k] + ev[k + 1] - 8, ev[k + 2]]
+		var erro := randi_range(-4, 4) if doido > 0.0 and randf() < 0.55 else 0
+		toca(dono, "piano", ev[k + 2] + erro, (0.78 if topo else 0.52) + randf_range(-0.05, 0.05) + (0.2 if doido > 0.0 else 0.0))
+		var fim := [ev[k] + ev[k + 1] - 8, ev[k + 2] + erro]
 		sol.insert(sol.bsearch_custom(fim, func(a, b): return a[0] < b[0]), fim)
 		musica.i += 1
 	if musica.i * 4 >= ev.size() and sol.is_empty():
+		_acalma()
 		musica = {}
 
 
@@ -696,6 +726,8 @@ func _process(delta: float) -> void:
 		_estica(d, t)
 		if d.tela != null:
 			d.tela.visible = not lobby.third and not lobby.stunned
+			d.tela.position = (TELA[d.id][0] as Vector3) + lobby.balanco()
+			d.tela.rotation = (TELA[d.id][1] as Vector3) + Vector3(0, 0, lobby.balanco().x * 0.9)
 		_teclinhas(d, dono, delta)
 		if dono == 0 and lobby.stunned:
 			t.hold = [null, null]

@@ -287,7 +287,6 @@ func _process(delta: float) -> void:
 	for f in _fogos:
 		if f[0].is_visible_in_tree():
 			var k := 0.82 + 0.18 * sin(Time.get_ticks_msec() / 90.0 + f[2]) * sin(Time.get_ticks_msec() / 47.0)
-			f[0].scale = Vector3(1, k, 1)
 			f[1].light_energy = f[3] * k
 	_reflexo(cam)
 
@@ -426,24 +425,73 @@ func _musica() -> void:
 	_quadro(s, 1, Vector3(20.86, 1.6, 7.6), -PI / 2)
 
 
+const CHAMA := preload("res://shaders/chama.gdshader")
+const FIO := preload("res://shaders/agua_fio.gdshader")
+
+
 func _fogo(sala: String, em: Vector3, tam: float, forca: float) -> void:
 	var g := Node3D.new()
 	g.position = em
 	salas[sala].add_child(g)
-	for k in 5:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.0
-		c.bottom_radius = tam * (0.42 - 0.05 * absf(k - 2))
-		c.height = tam * (1.7 - 0.35 * absf(k - 2))
-		c.radial_segments = 8
+	for k in 5:   # labaredas de tamanhos diferentes, a do meio maior
+		var q := QuadMesh.new()
+		var alto: float = tam * [2.5, 1.9, 1.75, 1.3, 1.2][k]
+		q.size = Vector2(alto * 0.62, alto)
+		q.center_offset = Vector3(0, alto / 2, 0)
+		var m := ShaderMaterial.new()
+		m.shader = CHAMA
+		m.set_shader_parameter("semente", k * 0.37)
+		m.set_shader_parameter("ritmo", 0.8 + k * 0.07)
 		var mi := MeshInstance3D.new()
-		mi.mesh = c
-		mi.material_override = _cor([Color(1, 0.35, 0.05), Color(1, 0.6, 0.1), Color(1, 0.85, 0.3)][k % 3], 2.2)
-		mi.position = Vector3((k - 2) * tam * 0.42, c.height / 2, (k % 2) * -0.04)
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3([0.0, -0.62, 0.6, -1.1, 1.08][k] * tam, 0, [0.04, 0.0, 0.01, -0.03, -0.04][k])
 		g.add_child(mi)
+	g.add_child(_gotas(14, 1.5, Vector3(tam, 0.03, 0.05), Vector3.UP, 0.35, 0.75, Vector3(0, 0.25, 0), 0.007, _cor(Color(1, 0.55, 0.12), 3.0)))   # fagulhas
 	var l := _luzinha(salas[sala], em + Vector3(0, 0.4, 0) + (Vector3(0, 0, -0.5) if sala == "musica" else Vector3.ZERO), Color(1, 0.5, 0.18), forca, 4.0)
 	_fogos.append([g, l, randf() * 9.0, forca])
 	_laco(salas[sala], "lareira", em, -12.0).play()
+
+
+## Bolinhas que saem de uma caixinha (fagulha, respingo, vapor, gota do chuveiro).
+func _gotas(quantas: int, vida: float, caixa_: Vector3, dir: Vector3, vel0: float, vel1: float, grav: Vector3, raio: float, mat: Material, abre := 18.0, cresce := false) -> GPUParticles3D:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = caixa_
+	pm.direction = dir
+	pm.spread = abre
+	pm.initial_velocity_min = vel0
+	pm.initial_velocity_max = vel1
+	pm.gravity = grav
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	var cv := Curve.new()
+	cv.max_value = 3.0
+	for q in ([[0.0, 0.5], [0.5, 2.0], [1.0, 0.0]] if cresce else [[0.0, 1.0], [0.6, 0.9], [1.0, 0.0]]):
+		cv.add_point(Vector2(q[0], q[1]))
+	var ct := CurveTexture.new()
+	ct.curve = cv
+	pm.scale_curve = ct
+	var bola := SphereMesh.new()
+	bola.radius = raio
+	bola.height = raio * 2.0
+	bola.radial_segments = 8
+	bola.rings = 4
+	bola.material = mat
+	var g := GPUParticles3D.new()
+	g.amount = quantas
+	g.lifetime = vida
+	g.preprocess = vida
+	g.process_material = pm
+	g.draw_pass_1 = bola
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return g
+
+
+## Ponto de um móvel (medido no Blender: x, y, z) no salão.
+static func _no_movel(em: Vector3, giro: float, b: Vector3) -> Vector3:
+	return em + Basis(Vector3.UP, giro) * Vector3(b.x, b.z, -b.y)
 
 
 func _laco(pai: Node3D, nome: String, em: Vector3, db: float) -> AudioStreamPlayer3D:
@@ -528,23 +576,40 @@ func _quartos() -> void:
 	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, 0.42)
 
 
-## Água correndo: fio (ou chuveirada) e o barulho, ligados pelo estado.
+## Água correndo: fio (ou chuveirada) com respingo embaixo e o barulho, ligados pelo estado.
 func _agua(sala: String, nome: String, em: Vector3, alt: float, raio: float, som: String) -> void:
 	var g := Node3D.new()
 	g.position = em
 	salas[sala].add_child(g)
-	for k in 1 if raio < 0.05 else 14:
+	var agua := _cor(Color(0.72, 0.9, 1.0, 0.75), 0.15, 0.1)
+	var vapor := _cor(Color(1, 1, 1, 0.13), 0.0, 1.0)
+	if raio < 0.05:
 		var c := CylinderMesh.new()
-		c.top_radius = 0.011 if raio < 0.05 else 0.004
-		c.bottom_radius = c.top_radius
+		c.top_radius = 0.0105
+		c.bottom_radius = 0.0105
 		c.height = alt
-		c.radial_segments = 6
+		c.radial_segments = 12
+		c.rings = 14
+		c.cap_top = false
+		c.cap_bottom = false
 		var mi := MeshInstance3D.new()
 		mi.mesh = c
-		mi.material_override = _cor(Color(0.7, 0.88, 1.0, 0.55), 0.2, 0.1)
-		var a := k * 2.4
-		mi.position = Vector3(cos(a), 0, sin(a)) * raio * sqrt(k / 14.0) + Vector3(0, -alt / 2, 0)
+		var m := ShaderMaterial.new()
+		m.shader = FIO
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position.y = -alt / 2
 		g.add_child(mi)
+	else:   # chuveirada: gotas compridas saindo da ducha
+		var cai := _gotas(260, alt / 3.1, Vector3(raio * 0.55, 0.0, raio * 0.55), Vector3.DOWN, 2.6, 3.0, Vector3(0, -1.5, 0), 0.006, agua, 4.0)
+		(cai.draw_pass_1 as SphereMesh).height = 0.09
+		g.add_child(cai)
+		var sobe := _gotas(16, 2.6, Vector3(0.3, 0.1, 0.3), Vector3.UP, 0.12, 0.3, Vector3(0, 0.05, 0), 0.07, vapor, 40.0, true)
+		sobe.position.y = -alt * 0.75
+		g.add_child(sobe)
+	var pinga := _gotas(8 if raio < 0.05 else 40, 0.28, Vector3(maxf(raio, 0.006), 0, maxf(raio, 0.006)), Vector3.UP, 0.3, 0.75, Vector3(0, -5.5, 0), 0.0045, agua, 62.0)
+	pinga.position.y = -alt
+	g.add_child(pinga)
 	g.visible = false
 	_aguas[nome] = [g, _laco(salas[sala], som, em, -4.0)]
 
@@ -559,7 +624,7 @@ func _banheiro() -> void:
 	for k in 2:
 		var z := -4.2 - k * 1.5
 		movel(s, "casa_pia", Vector3(22.4, 0, z), PI / 2)
-		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), Vector3(22.36, 0.9, z), 0.16, "a torneira")
+		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.4, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748)), 0.135, "a torneira")
 		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
 	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
 	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375)
@@ -567,9 +632,9 @@ func _banheiro() -> void:
 	programa(s, Vector3(25.7, 0, -3.3), Vector3(26.4, 0, -3.3), "descarga")
 	caixa(salas[s], Vector3(1.3, 1.7, 0.06), Vector3(26.2, 0.95, -4.3), _cor(Color(0.35, 0.62, 0.58)), true)
 	movel(s, "casa_banheira", Vector3(23.4, 0, -8.2))
-	_torneira(s, "banheira", Vector3(23.9, 0, -7.7), Vector3(24.05, 0.72, -8.2), 0.4, "a água da banheira")
+	_torneira(s, "banheira", Vector3(23.9, 0, -7.7), Vector3(24.08, 0.665, -8.2), 0.25, "a água da banheira")
 	movel(s, "casa_chuveiro", Vector3(26.3, 0, -8.15), 0.0, 1.0, false)
-	_torneira(s, "chuveiro", Vector3(26.3, 0, -7.9), Vector3(26.3, 1.62, -8.15), 1.5, "o chuveiro", 0.13, "chuveiro")
+	_torneira(s, "chuveiro", Vector3(26.3, 0, -7.9), Vector3(26.3, 1.62, -8.28), 1.54, "o chuveiro", 0.13, "chuveiro")
 	programa(s, Vector3(26.3, 0, -8.0), Vector3(26.3, 0, -6.0), "chuveiro")
 	_tapete(s, Vector3(26.2, 0, -7.0), Vector2(1.0, 0.7), Color(0.95, 0.95, 0.9), Color(0.3, 0.7, 0.65))
 	# espelho de verdade: outra câmera filma do outro lado da parede
@@ -620,25 +685,35 @@ func _cozinha() -> void:
 	movel(s, "casa_bancada", Vector3(26.62, 0, 4.95), -PI / 2)
 	for z in [2.35, 4.95]:
 		movel(s, "casa_armario", Vector3(26.7, 1.55, z), -PI / 2, 1.0, false)
-	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.35), Vector3(26.6, 1.02, 2.35), 0.14, "a torneira")
+	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.35), _no_movel(Vector3(26.62, 0, 2.35), -PI / 2, Vector3(0.45, 0.06, 0.918)), 0.19, "a torneira")
 	var fogo := Node3D.new()
-	fogo.position = Vector3(26.62, 0.97, 3.65)
+	fogo.position = Vector3(26.62, 0.0, 3.65)
 	salas[s].add_child(fogo)
-	for x in [-0.13, 0.13]:
-		for z in [-0.14, 0.14]:
-			for k in 8:
-				var c := CylinderMesh.new()
-				c.top_radius = 0.0
-				c.bottom_radius = 0.009
-				c.height = 0.045
-				c.radial_segments = 6
-				var mi := MeshInstance3D.new()
-				mi.mesh = c
-				mi.material_override = _cor(Color(0.25, 0.5, 1.0), 3.0)
-				mi.position = Vector3(x + cos(k * PI / 4) * 0.05, 0.02, z + sin(k * PI / 4) * 0.05)
-				fogo.add_child(mi)
+	for b in [Vector3(-0.15, 0.12, 0.742), Vector3(0.15, -0.12, 0.742)]:   # as bocas que têm panela
+		var c := CylinderMesh.new()
+		c.bottom_radius = 0.05
+		c.top_radius = 0.15 if b.x < 0.0 else 0.125
+		c.height = 0.055
+		c.cap_top = false
+		c.cap_bottom = false
+		c.radial_segments = 24
+		var m := ShaderMaterial.new()
+		m.shader = CHAMA
+		for q in [["fora", Color(0.08, 0.28, 1.0)], ["meio", Color(0.2, 0.55, 1.0)], ["dentro", Color(0.75, 0.93, 1.0)], ["anel", 16.0], ["semente", b.x]]:
+			m.set_shader_parameter(q[0], q[1])
+		var mi := MeshInstance3D.new()
+		mi.mesh = c
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = _no_movel(Vector3.ZERO, -PI / 2, b) + Vector3(0, 0.0225, 0)
+		fogo.add_child(mi)
+		var v := _gotas(8, 2.0, Vector3(0.03, 0, 0.03), Vector3.UP, 0.12, 0.22, Vector3(0, 0.08, 0), 0.028, _cor(Color(1, 1, 1, 0.16), 0.0, 1.0), 12.0, true)
+		v.position = _no_movel(Vector3.ZERO, -PI / 2, Vector3(b.x, b.y, 0.92) if b.x < 0.0 else Vector3(0.0, -0.12, 0.9))
+		fogo.add_child(v)
+	var azul := _luzinha(fogo, Vector3(-0.1, 0.95, 0), Color(0.35, 0.6, 1.0), 0.08, 0.8)
+	azul.shadow_enabled = false
 	fogo.visible = false
-	_aguas["fogao"] = [fogo, _laco(salas[s], "fritura", fogo.position, -6.0)]
+	_aguas["fogao"] = [fogo, _laco(salas[s], "fritura", fogo.position + Vector3(0, 0.9, 0), -6.0)]
 	ponto(s, Vector3(26.4, 0, 3.65), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
 	programa(s, Vector3(25.8, 0, 3.65), Vector3(26.6, 0, 3.65), "fogao")
 	movel(s, "casa_mesa_jantar", Vector3(23.6, 0, 4.0), PI / 2)

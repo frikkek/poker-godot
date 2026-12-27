@@ -11,6 +11,8 @@ const CHAPEUS := {
 const ROSTOS := {
 	"": "Nada", "redondo": "Óculos", "escuros": "Escuros", "coracao": "Coração", "estrela": "Estrela", "3d": "3D", "monoculo": "Monóculo",
 	"tapaolho": "Tapa-olho", "palhaco": "Nariz de palhaço", "bigode": "Bigode", "bigodao": "Bigodão", "barba": "Barba", "mergulho": "Mergulho"}
+const BOCAS := {
+	"": "Do personagem", "nada": "Nada", "cigarro": "Cigarro", "charuto": "Charuto", "cachimbo": "Cachimbo", "palito": "Palito", "capim": "Capim", "pirulito": "Pirulito", "apito": "Apito"}
 const PESCOCOS := {
 	"": "Nada", "borboleta": "Borboleta", "gravata": "Gravata", "cachecol": "Cachecol", "corrente": "Correntão", "medalha": "Medalha",
 	"lenco": "Bandana", "havaiano": "Colar de flores", "guizo": "Guizo", "babador": "Babador"}
@@ -29,7 +31,7 @@ const CORES := {
 
 ## Ordem dos campos na chave de rede "bicho#chapeu#rosto#...". Campo novo entra sempre no fim.
 const CAMPOS := ["hat", "rosto", "pescoco", "costas", "roupa", "estampa", "camisa", "calca", "sapato",
-	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho"]
+	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca"]
 const DE_COR := ["camisa", "calca", "sapato", "pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas"]
 
 ## Desenho da camisa: LADO x LADO pontos, 16 cores (0 = transparente), compactado em texto para viajar na chave.
@@ -77,6 +79,7 @@ static func opcoes(campo: String) -> Dictionary:
 	match campo:
 		"hat": return CHAPEUS
 		"rosto": return ROSTOS
+		"boca": return BOCAS
 		"pescoco": return PESCOCOS
 		"costas": return COSTAS
 		"roupa": return ROUPAS
@@ -459,6 +462,77 @@ static func _arc_brim(r: float) -> PackedVector2Array:
 
 
 ## Óculos, bigode, nariz... "olhos" = [centro E, centro D], er = raio do olho, boca = lugar da boca.
+static var _cantos := {}      # bicho → canto da boca na superfície do rosto
+
+
+## Canto da boca: procura com um raio onde a pele está, para a coisa sair do lábio em qualquer focinho.
+static func _canto(id: String, cabeca: MeshInstance3D, boca: Vector3, meia: float) -> Vector3:
+	if not _cantos.has(id):
+		var achou := boca
+		var tm := cabeca.mesh.generate_triangle_mesh() if cabeca != null else null
+		if tm != null:
+			var inv := cabeca.transform.affine_inverse()
+			for tenta in [[0.75, 0.0], [0.5, 0.0], [0.5, -0.012], [0.25, -0.006], [0.0, 0.0]]:
+				var de := Vector3(boca.x - meia * float(tenta[0]), boca.y + float(tenta[1]), -1.2)
+				var h: Dictionary = tm.intersect_ray(inv * de, (inv.basis * Vector3.BACK).normalized())
+				if not h.is_empty() and absf((cabeca.transform * (h.position as Vector3)).z - boca.z) < 0.07:
+					achou = cabeca.transform * (h.position as Vector3)
+					break
+		_cantos[id] = achou
+	return _cantos[id]
+
+
+## Coisa no canto da boca. Quem fuma solta fumacinha (toon.smoke_from).
+static func na_boca(t: Node3D, kind: String, cabeca: MeshInstance3D, boca: Vector3, meia: float) -> void:
+	if kind in ["", "nada"] or not BOCAS.has(kind):
+		return
+	var h := Node3D.new()
+	var em := _canto(str(t.look.get("id", "")), cabeca, boca, meia)
+	h.position = em + Vector3(0, 0, 0.012)
+	h.basis = Basis.looking_at(Vector3(-0.55, -0.02, -1.0).normalized())   # a peça sai para -Z
+	t.head_fx.add_child(h)
+	var brasa := Color(1, 0.35, 0.08)
+	match kind:
+		"cigarro", "charuto":
+			var g := kind == "charuto"
+			var r := 0.017 if g else 0.0095
+			var comp := 0.12 if g else 0.1
+			t._limb(h, Vector3.ZERO, Vector3(0, 0, -comp * 0.32), r, Color(0.36, 0.2, 0.1) if g else Color(0.93, 0.6, 0.28))
+			t._limb(h, Vector3(0, 0, -comp * 0.3), Vector3(0, 0, -comp), r * 0.98, Color(0.42, 0.25, 0.13) if g else Color(0.97, 0.96, 0.93))
+			if g:
+				t._limb(h, Vector3(0, 0, -0.036), Vector3(0, 0, -0.048), r * 1.06, Color(0.95, 0.72, 0.2))
+			_acende(t._ball(h, r * 0.95, brasa, Vector3(0, 0, -comp), Vector3(1, 1, 0.7), false), brasa)
+			t.smoke_from = h.transform * Vector3(0, 0, -comp - 0.008)
+		"cachimbo":
+			var m := Color(0.36, 0.18, 0.09)
+			t._limb(h, Vector3.ZERO, Vector3(0, -0.012, -0.05), 0.008, Color(0.1, 0.09, 0.09))
+			t._limb(h, Vector3(0, -0.012, -0.05), Vector3(0, -0.028, -0.1), 0.012, m)
+			t._limb(h, Vector3(0, -0.034, -0.11), Vector3(0, 0.022, -0.118), 0.025, m)
+			_acende(t._ball(h, 0.018, brasa, Vector3(0, 0.026, -0.118), Vector3(1, 0.4, 1), false), brasa)
+			t.smoke_from = h.transform * Vector3(0, 0.045, -0.118)
+		"palito":
+			t._limb(h, Vector3.ZERO, Vector3(0, 0, -0.075), 0.0045, Color(0.92, 0.78, 0.5))
+		"capim":
+			t._limb(h, Vector3.ZERO, Vector3(0, 0.012, -0.08), 0.004, Color(0.45, 0.7, 0.2))
+			t._limb(h, Vector3(0, 0.012, -0.08), Vector3(0, 0.0, -0.15), 0.004, Color(0.6, 0.72, 0.25))
+			for k in 5:
+				t._ball(h, 0.011, Color(0.9, 0.75, 0.3), Vector3(0.007 * (1 if k % 2 == 0 else -1), 0.002 - k * 0.003, -0.13 - k * 0.012), Vector3(0.7, 0.7, 1.2), false)
+		"pirulito":
+			t._limb(h, Vector3.ZERO, Vector3(0, 0, -0.085), 0.005, Color(0.96, 0.96, 0.94))
+			t._ball(h, 0.034, Color(0.95, 0.2, 0.4), Vector3(0, 0, -0.105))
+			_torus(t, h, 0.024, 0.006, Color(1, 0.85, 0.9), Vector3(0, 0, -0.105), Vector3(90, 0, 0))
+		"apito":
+			_box(t, h, Vector3(0.022, 0.012, 0.03), Color(0.9, 0.9, 0.92), Vector3(0, 0, -0.014))
+			t._limb(h, Vector3(-0.012, -0.008, -0.042), Vector3(0.012, -0.008, -0.042), 0.02, Color(0.9, 0.9, 0.92))
+
+
+static func _acende(mi: MeshInstance3D, c: Color) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 1.6
+
+
 static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector3, larg: float) -> void:
 	if kind == "" or not ROSTOS.has(kind) or olhos.size() < 2:
 		return

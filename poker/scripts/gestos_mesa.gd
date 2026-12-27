@@ -1,9 +1,11 @@
+## Segurar B: os emotes do salão, em cima da cadeira ("emo:<nome>"; quem joga se vê num espelhinho no canto).
 ## Gestos com a mão nos jogos de mesa: segure Q (ou clique na mãozinha), escolha e solte. Quem estava embaixo do mouse é o alvo:
 ## ele fica sabendo e, se for bicho, responde. O host confere e manda para todos ("mao:<gesto>:<alvo>" pelo Net.toon_event).
 extends Control
 
 const Falas := preload("res://scripts/falas.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const RodaEmotes := preload("res://scripts/roda_emotes.gd")
 const LISTA := [["joinha", "Joinha"], ["apontar", "Apontar"], ["pirado", "Pirado"], ["degola", "Já era!"], ["dedo", "Dedo do meio"]]
 const AVISO := {"apontar": "%s apontou para você", "joinha": "%s fez joinha para você", "dedo": "%s te mostrou o dedo do meio", "degola": "%s te ameaçou", "pirado": "%s te chamou de pirado"}
 const RAIO := 92.0
@@ -15,6 +17,8 @@ var escolha := -1
 var _vec := Vector2.ZERO
 var _tecla := false
 var _roda: Control
+var emotes: RodaEmotes
+var _espelho: Control
 var _figs: Array = []
 var _nome: Label
 var _quando := {}        # cadeira → último gesto (host: ninguém fica repetindo sem parar)
@@ -83,6 +87,8 @@ func _ready() -> void:
 	_nome.add_theme_font_size_override("font_size", 17)
 	_nome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_roda.add_child(_nome)
+	emotes = RodaEmotes.new()
+	add_child(emotes)
 	Net.hook(self, Net.lobby_event, func(kind: String, data: Array, de: int):
 		if kind == "mao" and Net.is_host() and data.size() == 2 and data[0] is String and data[1] is int and cena.get("peer_seat") != null and cena.peer_seat.has(de):
 			_faz(cena.peer_seat[de], data[0], data[1]))
@@ -90,7 +96,9 @@ func _ready() -> void:
 		if kind.begins_with("mao:"):
 			var q := kind.split(":")
 			if q.size() == 3:
-				mostra(seat, q[1], int(q[2])))
+				mostra(seat, q[1], int(q[2]))
+		elif kind.begins_with("emo:"):
+			_danca(seat, kind.substr(4)))
 
 
 func _exit_tree() -> void:
@@ -186,6 +194,18 @@ func _input(e: InputEvent) -> void:
 			abre(true)
 		elif not e.pressed and _tecla:
 			fecha()
+	if e is InputEventKey and e.keycode == KEY_B and not e.echo:
+		var foco := get_viewport().gui_get_focus_owner()
+		if e.pressed and not aberta and _joga() and not (foco is LineEdit or foco is TextEdit) and not _b_e_do_jogo():
+			emotes.abre()
+			get_viewport().set_input_as_handled()
+		elif not e.pressed and emotes.visible:
+			var em := emotes.fecha()
+			if em != "":
+				pede("emo:" + em, -1)
+	if emotes.evento(e):
+		get_viewport().set_input_as_handled()
+		return
 	if not aberta:
 		return
 	if e is InputEventMouseMotion:
@@ -205,9 +225,69 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## Na sinuca, com a branca na mão, o B é de mudar a branca de lugar.
+func _b_e_do_jogo() -> bool:
+	return cena.get("placing") != null and cena._my_turn() and bool(cena.game.ball_in_hand)
+
+
+func _danca(seat: int, nome: String) -> void:
+	var t := _boneco(seat)
+	if t == null or not RodaEmotes.existe(nome):
+		return
+	t.emote_na_mesa(nome)
+	if seat == cena.my_seat and t.duble != null and t.nos_olhos:
+		_mostra_espelho(t.duble)
+
+
+## 1ª pessoa: uma janelinha redonda mostra você dançando.
+func _mostra_espelho(d: Node3D) -> void:
+	if _espelho != null:
+		_espelho.queue_free()
+	var moldura := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.05, 0.05)
+	sb.set_corner_radius_all(16)
+	sb.border_color = Color(1, 0.85, 0.4, 0.8)
+	sb.set_border_width_all(3)
+	moldura.add_theme_stylebox_override("panel", sb)
+	moldura.size = Vector2(210, 250)
+	moldura.position = Vector2(16, get_viewport_rect().size.y * 0.5 - 125)
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(moldura)
+	_espelho = moldura
+	var caixa := SubViewportContainer.new()
+	caixa.stretch = true
+	caixa.position = Vector2(5, 5)
+	caixa.size = Vector2(200, 240)
+	caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.add_child(caixa)
+	var sv := SubViewport.new()
+	sv.world_3d = d.get_world_3d()
+	sv.msaa_3d = Viewport.MSAA_2X
+	caixa.add_child(sv)
+	var c := Camera3D.new()
+	c.fov = 42
+	sv.add_child(c)
+	var g := d.global_basis.orthonormalized()
+	var meio := d.get_parent_node_3d().global_transform * (d.position + Vector3(0, 0.92, 0))
+	c.look_at_from_position(meio + g * Vector3(0.25, 0.25, -2.3), meio)
+	c.make_current()
+	d.tree_exiting.connect(func():
+		if is_instance_valid(moldura):
+			moldura.queue_free()
+			if _espelho == moldura:
+				_espelho = null)
+
+
 ## Host/solo: confere, mostra, avisa os amigos e o bicho responde.
 func _faz(seat: int, g: String, quem: int) -> void:
 	var agora := Time.get_ticks_msec() / 1000.0
+	if g.begins_with("emo:"):
+		if RodaEmotes.existe(g.substr(4)) and _boneco(seat) != null and agora - float(_quando.get("e%d" % seat, -9.0)) > 2.0:
+			_quando["e%d" % seat] = agora
+			_danca(seat, g.substr(4))
+			Net.broadcast_toon(seat, g, "")
+		return
 	if not LISTA.any(func(l): return l[0] == g) or _boneco(seat) == null or agora - float(_quando.get(seat, -9.0)) < 0.6:
 		return
 	if quem == seat or _boneco(quem) == null:

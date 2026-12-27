@@ -275,7 +275,7 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Mesas:** segurar Q (ou a mãozinha) abre os gestos com a mão; cartas e peças seguradas direito; suporte de dominó; mesa nova da Cartada; botão ÚLTIMA! (U); quadro de informações só ao passar o mouse no "i"; na sinuca quem espera anda pela sala; guias da mira nas Opções.
 - **Baralho comum:** figuras tradicionais inglesas (CC0, Dmitry Fomin) recoloridas em `tools/gerar_cartas.py`; ás de espadas e naipes redesenhados.
 - **Q e E não giram mais a câmera nas mesas** (setas, botão direito ou mouse na lateral).
-- Protocolo de rede 4: todo mundo precisa atualizar junto.
+- Protocolo de rede 4: todo mundo precisa atualizar junto. Publicada: https://github.com/frikkek/poker-godot/releases/tag/v0.17.0
 
 ## Lista da 0.18.0
 1. Jogo novo e original de espingarda por turnos, 2 a 4 jogadores (inspirado na ideia do Buckshot Roulette, sem copiar nada).
@@ -283,3 +283,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 3. Configurações redesenhadas, com volume de cada jogador.
 4. Apontar no salão: a pessoa ou o bicho apontado sabe e responde.
 5. Personagens novos: coelho e pato.
+
+## Lotes combinados (pedido de 2026-12-27, riscar ao terminar)
+**0.17.1, defeitos (FEITO em 2026-12-27):** Esc não fecha as opções e tela de configurações refeita (com volume por jogador); cartas do blackjack difíceis de ver; itens parados enquanto as mãos mexem (têm de seguir a mão); tiro no bicho que toca piano e ele fica maluco; altura da tábua do tiro ao alvo; roleta-russa com todos se olhando; fogo e água da cozinha e do banheiro; olhos dos jogadores se mexendo; emotes dentro dos jogos; cigarro para qualquer um; otimizar e conferir GPU NVIDIA/AMD.
+**0.18.0, salão:** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
+**0.18.1, bonecos e sons:** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
+**0.19.0:** jogo novo da espingarda (2 a 4); textos em inglês.
+**A estudar:** compartilhar a tela e ver vídeos na TV da sala; hospedagem mais estável; diminuir o download (427 MB).
+**Vozes de pessoas reais por IA (tipo LivePix):** não usar sem autorização da pessoa.

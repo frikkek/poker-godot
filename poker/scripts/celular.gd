@@ -410,7 +410,8 @@ func mostra(on: bool) -> void:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	(vista.find_child("Tela", true, false) as MeshInstance3D).material_override = m
 	lobby.camera.add_child(vista)
-	vista.position = Vector3(0, -0.6, -0.4)
+	_vista_p = Vector3(0, -0.6, -0.4)
+	vista.position = _vista_p
 	vista.scale = Vector3.ONE * 1.35
 	_abre = 0.0
 	pega(0, cor_ok(Settings.cor_celular), false)
@@ -443,10 +444,13 @@ func _process(delta: float) -> void:
 			_calado += delta
 			if _calado > 11.0:
 				_bicho_fala(c, Chars._nova(c, Falas.parte(c, Falas.LINHA)))
-	for dono in _na_mao.keys():
+	if vista != null:
+		_poe_vista(delta)
+	for dono in _na_mao.keys():   # as mãos depois do aparelho: assim não ficam um quadro para trás
 		_segura(dono, _na_mao[dono])
-	if vista == null:
-		return
+
+
+func _poe_vista(delta: float) -> void:
 	if tela != null:
 		tela.queue_redraw()
 	_abre = minf(1.0, _abre + delta / 0.38)
@@ -454,7 +458,8 @@ func _process(delta: float) -> void:
 	var perto := _jogando() or digitando or pagina == "conversa"
 	_bate_t -= delta
 	var alvo := Vector3(0, -0.128, -0.34) if perto else Vector3(0, -0.142, -0.4)   # no meio da tela, com as duas mãos
-	vista.position = vista.position.lerp(alvo, clampf(delta * 11.0, 0.0, 1.0))
+	_vista_p = _vista_p.lerp(alvo, clampf(delta * 11.0, 0.0, 1.0))
+	vista.position = _vista_p + lobby.balanco() * 0.7
 	vista.rotation = Vector3(-0.18, 0, 0)
 	(vista.find_child("Tampa", true, false) as Node3D).rotation.x = lerpf(-PI * 0.97, 0.16, k)   # abre com um estalo
 	vista.visible = not lobby.third and not lobby.stunned
@@ -496,6 +501,9 @@ func _segura(dono: int, d: Dictionary) -> void:
 
 
 ## Os polegares apertam as teclas (alternando enquanto digita ou joga).
+var _vista_p := Vector3.ZERO
+
+
 func _polegares(i: int) -> Array:
 	var bate := 0.0
 	if _bate_t > 0.0 and i == _bate_i:

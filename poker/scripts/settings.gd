@@ -15,6 +15,10 @@ var recordes := {}          # joguinhos do celular
 var instr_reverb := 0.3    # eco dos instrumentos (0 a 1)
 var instr_delay := 0.0
 var jukebox_fonte := 0     # 0 = as da pasta da pessoa, se tiver alguma
+const LIMITES_FPS := ["Do monitor", "60", "120", "Sem limite"]
+var limite_fps := 0
+var mostra_fps := false
+var _fps: Label
 var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
 var ouvido: Node            # reconhecedor de voz (scripts/ouvido.gd)
 var sinuca_guias := 0      # linhas de mira da sinuca; na mesa vale a escolha de quem criou (igual para todos)
@@ -329,6 +333,8 @@ func load_settings() -> void:
 	input_device = cfg.get_value("audio", "input_device", input_device)
 	mic_gain = cfg.get_value("audio", "mic_gain", mic_gain)
 	voice_chat = cfg.get_value("audio", "voice_chat", voice_chat)
+	limite_fps = cfg.get_value("video", "limite_fps", limite_fps)
+	mostra_fps = cfg.get_value("video", "mostra_fps", mostra_fps)
 	player_volumes = cfg.get_value("audio", "player_volumes", player_volumes)
 	player_muted = cfg.get_value("audio", "player_muted", player_muted)
 
@@ -380,6 +386,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "input_device", input_device)
 	cfg.set_value("audio", "mic_gain", mic_gain)
 	cfg.set_value("audio", "voice_chat", voice_chat)
+	cfg.set_value("video", "limite_fps", limite_fps)
+	cfg.set_value("video", "mostra_fps", mostra_fps)
 	cfg.set_value("audio", "player_volumes", player_volumes)
 	cfg.set_value("audio", "player_muted", player_muted)
 	cfg.save(PATH)
@@ -401,8 +409,33 @@ func apply() -> void:
 			_applied_res = resolution
 			_set_window(wm)
 	_apply_quality_all()
+	_aplica_fps()
 	save_settings()
 	changed.emit()
+
+
+func _aplica_fps() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if limite_fps == 0 else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = [0, 60, 120, 0][limite_fps]
+	if mostra_fps and _fps == null:
+		var camada := CanvasLayer.new()
+		camada.layer = 110
+		add_child(camada)
+		_fps = Label.new()
+		_fps.position = Vector2(8, 4)
+		_fps.add_theme_font_size_override("font_size", 15)
+		_fps.add_theme_constant_override("outline_size", 5)
+		_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		camada.add_child(_fps)
+		var t := Timer.new()
+		t.wait_time = 0.5
+		t.autostart = true
+		t.timeout.connect(func(): _fps.text = "%d fps" % Engine.get_frames_per_second())
+		camada.add_child(t)
+	if _fps != null:
+		_fps.visible = mostra_fps
 
 
 func _set_window(wm: int) -> void:
