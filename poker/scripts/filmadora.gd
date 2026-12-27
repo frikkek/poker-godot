@@ -9,6 +9,7 @@ const Tema := preload("res://scripts/ui/ui_theme.gd")
 const FORA := 1 << 10        # a lente não enxerga a própria filmadora
 const MAX_SEG := 60.0
 const ESCALA := 1.25
+const VISOR := Vector2i(384, 216)   # só olhando na telinha: imagem pequena, 15 vezes por segundo e sem sombras
 
 var lobby: Node3D
 var vista: Node3D            # a filmadora na 1ª pessoa
@@ -71,20 +72,32 @@ func mostra(on: bool) -> void:
 		return
 	zoom = 1.0
 	vp = SubViewport.new()
-	vp.size = Clipe.TAM
+	vp.size = VISOR
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = get_viewport().msaa_3d   # igual à da tela: diferente, a placa de vídeo teria que preparar tudo de novo (engasgo)
+	vp.positional_shadow_atlas_size = 0
+	vp.mesh_lod_threshold = 4.0
 	add_child(vp)
 	vp.world_3d = lobby.get_world_3d()
 	cam = Camera3D.new()
 	cam.near = 0.05
+	cam.far = 45.0
 	cam.cull_mask = 0xFFFFF & ~FORA
+	var mundo: Environment = vp.world_3d.environment
+	if mundo != null:   # a mesma luz, sem os enfeites caros
+		var e: Environment = mundo.duplicate()
+		e.ssao_enabled = false
+		e.ssil_enabled = false
+		e.ssr_enabled = false
+		e.sdfgi_enabled = false
+		e.volumetric_fog_enabled = false
+		cam.environment = e
 	vp.add_child(cam)
 	cam.current = true
 	visor = SubViewport.new()
 	visor.size = Vector2i(640, 360)
 	visor.disable_3d = true
-	visor.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	visor.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(visor)
 	tela = Control.new()
 	tela.size = Vector2(640, 360)
@@ -247,6 +260,8 @@ func grava() -> void:
 		Net.toast("Não consegui gravar em %s" % arquivo.get_base_dir(), 5.0)
 		return
 	_toca("cel_tecla")
+	vp.size = Clipe.TAM
+	vp.positional_shadow_atlas_size = 1024
 	await get_tree().create_timer(0.12).timeout   # (o bipe não entra no vídeo)
 	if vista == null:
 		g.fecha()
@@ -273,6 +288,8 @@ func para() -> void:
 			AudioServer.remove_bus_effect(0, i)
 	_captura = null
 	Settings.mic_clipe = null
+	if vp != null:
+		_economiza.call_deferred()
 	g.set_meta("acaba", true)
 	var onde := arquivo
 	_toca("cel_fim")
@@ -282,6 +299,14 @@ func para() -> void:
 	_fecham.append([g, onde if tempo > 0.4 else ""])
 	if tempo <= 0.4:
 		Net.toast("Vídeo curto demais: não foi salvo.", 3.0)
+
+
+## Acabou o vídeo: a lente volta para a imagem pequena (depois que os últimos quadros voltarem da placa de vídeo).
+func _economiza() -> void:
+	await get_tree().create_timer(0.5).timeout
+	if vp != null and not gravando():
+		vp.size = VISOR
+		vp.positional_shadow_atlas_size = 0
 
 
 func _exit_tree() -> void:
@@ -317,7 +342,6 @@ func _process(delta: float) -> void:
 
 
 func _poe(delta: float) -> void:
-	tela.queue_redraw()
 	var quer := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not selfie
 	_perto = move_toward(_perto, 1.0 if quer or lobby._mira_foto else 0.0, delta * 5.0)
 	var k := smoothstep(0.0, 1.0, _perto)
@@ -347,14 +371,25 @@ func _poe(delta: float) -> void:
 	cam.fov = clampf(58.0 / zoom, 8.0, 74.0)
 
 
-## 30 vezes por segundo: um quadro novo na telinha e, gravando, ele vai para o arquivo junto com o som desse pedaço.
+## De quanto em quanto tempo a lente faz uma imagem. Gravando num PC apertado ela faz menos: o jogo não pode engasgar.
+func _passo() -> float:
+	if not gravando():
+		return 1.0 / 15.0
+	var q := Engine.get_frames_per_second()
+	return 1.0 / Clipe.FPS if q >= 55.0 or q < 1.0 else (1.0 / 20.0 if q >= 40.0 else 1.0 / 15.0)
+
+
+## Um quadro novo na telinha e, gravando, ele vai para o arquivo junto com o som desse pedaço.
 func _filma(delta: float) -> void:
 	_acc += delta
 	_rel += delta
-	if _acc < 1.0 / Clipe.FPS:
+	var passo := _passo()
+	if _acc < passo:
 		return
-	_acc = fmod(_acc, 1.0 / Clipe.FPS) if _acc < 0.2 else 0.0
+	_acc = fmod(_acc, passo) if _acc < 0.2 else 0.0
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	visor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	tela.queue_redraw()
 	if not gravando():
 		return
 	var som := _captura.get_buffer(_captura.get_frames_available())

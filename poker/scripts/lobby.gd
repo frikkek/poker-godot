@@ -150,6 +150,7 @@ func _ready() -> void:
 	add_child(cel)
 	cel.setup(self)
 	filma = preload("res://scripts/filmadora.gd").new()
+	filma.process_priority = -7   # antes do boneco: senão a mão corre atrás da filmadora com um quadro de atraso
 	add_child(filma)
 	filma.setup(self)
 	fita = preload("res://scripts/fita.gd").new()
