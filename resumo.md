@@ -286,8 +286,8 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 
 ## Lotes combinados (pedido de 2026-12-27, riscar ao terminar)
 **0.17.1, defeitos (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.17.1):** Esc não fecha as opções e tela de configurações refeita (com volume por jogador); cartas do blackjack difíceis de ver; itens parados enquanto as mãos mexem (têm de seguir a mão); tiro no bicho que toca piano e ele fica maluco; altura da tábua do tiro ao alvo; roleta-russa com todos se olhando; fogo e água da cozinha e do banheiro; olhos dos jogadores se mexendo; emotes dentro dos jogos; cigarro para qualquer um; otimizar e conferir GPU NVIDIA/AMD.
-**0.18.0, salão (FEITA em 2026-12-27):** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
-**0.18.1, bonecos e sons:** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
+**0.18.0, salão (PUBLICADA em 2026-12-27: https://github.com/frikkek/poker-godot/releases/tag/v0.18.0):** uma sala por jogo, fácil de entrar e sair; área externa; espectador e bichos entrando nas mesas; apontar e ter resposta; bichos obedecem por voz (me segue, fica parado); câmera que salva foto PNG na pasta escolhida.
+**0.18.1, bonecos e sons (FEITA em 2026-12-27):** chapéus e acessórios encaixados em cada um; bocas; modelos feios refeitos no Blender; coelho e pato; sons mais convincentes (tiros).
 **0.19.0:** jogo novo da espingarda (2 a 4); textos em inglês.
 **A estudar:** compartilhar a tela e ver vídeos na TV da sala; hospedagem mais estável; diminuir o download (427 MB).
 **Vozes de pessoas reais por IA (tipo LivePix):** não usar sem autorização da pessoa.
@@ -300,3 +300,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Câmera:** `fotos.gd` (F9 em qualquer tela, PNG) e `camera_item.gd` (item 0, zoom, selfie). Pasta em Configurações > Tela; padrão Imagens/POR-CARIA.
 - **Rede:** `PROTOCOL = 5`: todos precisam da 0.18.0 para jogar juntos.
 - **Testes novos:** `viva_teste`, `online_meio`, `pedidos_teste`.
+
+## v0.18.1 (2026-12-27): coelho, pato, chapéus sob medida e tiros de verdade
+- **Bichos novos (23 no total):** Cartolino (coelho de mágico aposentado, Brasília) e Seu Lagoa (pato pescador, manezinho), com 354 falas gravadas cada um.
+- **Chapéus:** 21 modelos novos (`tools/blender_chapeus.py`); `roupas.gd` mede a cabeça de cada bicho (`secao`, `topo`) e ajusta o tamanho. Hastes dos óculos seguem a mesma medida.
+- **Bocas:** coruja, gata e preguiça agora abrem a boca de verdade; a da Bruna virou um sorrisinho.
+- **Estátua do leão** refeita (`tools/blender_estatua.py`).
+- **Sons:** pistola e espingarda usam gravações de armas reais (CC0), torneira e descarga gravadas, grilos no quintal: `tools/cortar_sons_gravados.py`.
+- **Rede:** `PROTOCOL = 6` (quem tem a versão antiga não conhece os bichos novos).

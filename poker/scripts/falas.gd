@@ -150,6 +150,20 @@ const EXTRA := {
 		"lose": ["Foi o gato. Sempre é o gato.", "Me pegaram. De novo."], "shock": ["Barulho! Alguém ouviu? Barulho!"],
 		"taunt": ["Por que você piscou duas vezes?", "Sua mão tá tremendo, guria."],
 		"idle": ["Em Curitiba salsicha é vina. Então eu sou uma vina de bigode.", "Eu não tenho cara de culpada. Eu tenho cara de quem sabe quem foi.", "Me chamaram pra passear ou pro banho? Tem diferença."]},
+	"coelho": {
+		"greet": ["Escolhe uma carta, véi. Qualquer uma. Não, essa não.", "Fala, galera! Quem tá de cartola senta longe!"],
+		"call": ["Pago. E a carta some em três, dois..."], "raise": ["Mais ficha! Eu serro essa mesa ao meio!", "Aumentei e ninguém viu a mão!"],
+		"fold": ["Desapareço por aqui, véi."], "win": ["O segredo? Não conto. É da associação.", "De rocha, véi! Aplausos pra mim!"],
+		"lose": ["Devolve! Isso era truque meu!", "O coelho sai da cartola e as fichas saem do coelho."], "shock": ["Uma pomba?! Não, é só a carta. Ufa."],
+		"taunt": ["Olha pra minha mão direita. Já perdeu.", "Tu pisca quando mente, véi. E pisca muito."],
+		"idle": ["Cenoura? Não gosto, véi. É preconceito.", "Pé de coelho dá sorte. Eu tenho dois e olha a minha situação.", "Já fui serrado ao meio três vezes. O cadarço nunca mais combinou."]},
+	"pato": {
+		"greet": ["Olhó-lhó, a casa tá cheia! Cheira a maresia ou sou eu?", "Dá licença, que eu tô molhando o tapete."],
+		"call": ["Tô na canoa. Vamos remar."], "raise": ["Mais isca nesse anzol!", "Subi, meu quirido! Vento a favor!"],
+		"fold": ["Voltei pro rancho. Tá brabo o mar."], "win": ["Quem é o pato agora, hein? Hein?", "Rede cheia! Chama a vizinhança!"],
+		"lose": ["Até a minhoca foi embora.", "Isso foi praga de siri, só pode."], "shock": ["Quá! Um tubarão!"],
+		"taunt": ["Tu nada, nada, e não sai do lugar.", "Mordeu a isca, meu quirido. Agora aguenta."],
+		"idle": ["Na Lagoa tem uma bruxa que joga truco. Perdi pra ela.", "Pato não se afoga. Mas eu já cheguei perto.", "Segue reto toda vida e dobra na figueira. É lá que eu moro."]}
 }
 
 ## Papo de salão, cadeira, bar e bebedeira: listas grandes, um pedaço para cada bicho.

@@ -102,6 +102,7 @@ var _antes := ""
 var _pensa := 0.0
 var _passo := Vector3.ZERO
 var _passo_t := 0.0
+var _mandado := false             # cumprindo um pedido: não para para acenar nem desiste no caminho
 
 
 func setup(look_id: String, area: Vector2) -> void:
@@ -194,6 +195,7 @@ func busy() -> bool:
 # ---------------------------------------------------------------- intenções (host)
 
 func _choose_intent() -> void:
+	_mandado = false
 	if puppet:   # no PC do amigo quem decide é o host (antes ele "reservava" cadeiras para sempre)
 		return
 	_leave_seat()
@@ -300,7 +302,8 @@ func obedece(pedido: String, dono: Node3D) -> bool:
 			_larga_tudo("parado", 20.0)
 			var d := global_position - dono.global_position
 			d.y = 0
-			target = dono.global_position + d.normalized() * minf(1.15, d.length())
+			target = pois.casa.solto(dono.global_position + d.normalized() * minf(1.15, d.length()))
+			_mandado = true
 			face_to = dono.global_position
 		"senta":
 			var perto := {}
@@ -313,12 +316,14 @@ func obedece(pedido: String, dono: Node3D) -> bool:
 			if perto.is_empty():
 				return false
 			vai_sentar(perto, 60.0)
+			_mandado = true
 		"danca":
 			party(16.0)
 		"toca":
 			for g in pois.casa.programas:
 				if g.tipo == "piano" and (not is_instance_valid(g.get("quem")) or g.quem == self):
 					vai_programa(g, 20.0)
+					_mandado = true
 					return true
 			return false
 		"solta":
@@ -410,6 +415,7 @@ func vai_programa(p: Dictionary, secs: float) -> void:
 
 
 func _larga_tudo(novo: String, secs: float) -> void:
+	_mandado = false
 	_leave_seat()
 	_larga_programa()
 	mug(false)
@@ -641,6 +647,10 @@ func _physics_process(delta: float) -> void:
 					_stuck = 0.0
 					if intent == "conversa":
 						_arrived = true   # conversa de onde parou mesmo
+					elif _mandado:   # pediram: dá um passo por cima do que está no caminho em vez de desistir
+						var ate: Vector3 = target if _rota.is_empty() else _rota[0]
+						global_position = pois.casa.solto(global_position.move_toward(Vector3(ate.x, global_position.y, ate.z), 0.6))
+						_rota_de = Vector3.INF
 					else:
 						_choose_intent()
 	if _arrived:
@@ -712,7 +722,7 @@ func _do_intent(delta: float) -> void:
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
-	if _greet_cd > 0.0 or intent in ["conversa", "acenar", "seguir", "parado", "foge"]:
+	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "foge"]:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

@@ -57,10 +57,7 @@ def salva(nome, x, vol=0.8):
     print(nome, round(len(x) / SR, 1), "s")
 
 
-n = int(SR * 4.5)
-salva("descarga", (banda(n, 180, 2600) * env(n, (0, 0), (0.08, 1), (1.4, 0.85), (2.4, 0.3), (3.2, 0.08), (4.5, 0)) + 0.45 * bolhas(n, 140, 160, 520) * env(n, (0, 0), (0.5, 0.4), (2.2, 1), (3.0, 0.5), (4.2, 0))))
 n = int(SR * 3.25)
-salva("torneira", volta(banda(n, 900, 6500) + 0.5 * banda(n, 250, 900) + 0.3 * bolhas(n, 160, 500, 1500)), 0.5)
 salva("chuveiro", volta(banda(n, 1600, 9500) + 0.35 * estalos(n, 900, 0.001, 0.004) + 0.2 * banda(n, 200, 800)), 0.5)
 salva("lareira", volta(0.5 * banda(n, 60, 420) + 0.9 * estalos(n, 46, 0.001, 0.008) + 0.15 * banda(n, 1500, 5000)), 0.6)
 salva("fritura", volta(0.5 * banda(n, 2500, 9000) + 0.8 * estalos(n, 260, 0.0006, 0.003)), 0.5)

@@ -8,7 +8,8 @@ const ANDAR := {
 	"gata": [2.2, 0.7, 0.8, -0.05], "ziriguidum": [2.0, 1.4, 1.2, -0.12], "jonento": [1.5, 0.5, 0.6, 0.12], "jubisco": [1.7, 1.0, 0.9, -0.12],
 	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
 	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
-	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03]}
+	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03],
+	"coelho": [1.1, 2.8, 1.2, 0.05], "pato": [2.3, 0.8, 0.6, -0.1]}
 
 
 ## Pose parada no instante t. peito = curva da coluna; hip/rot = quadril; head = cabeça;
@@ -207,6 +208,25 @@ static func parado(id: String, t: float) -> Dictionary:
 			pl = Vector3(1, -0.1, 0.3)
 			hr = Vector3(0.045, 0.2 - mexe, -0.2)
 			pr = Vector3(1, -0.1, 0.3)
+		"coelho":   # de mágico: passa uma carta invisível de uma mão para a outra e bate o pé, impaciente
+			var v := sin(t * 1.7)
+			hl = Vector3(0.1 + 0.03 * v, 0.21 + 0.03 * v, -0.18)
+			hr = Vector3(0.1 - 0.03 * v, 0.21 - 0.03 * v, -0.18)
+			pl = Vector3(1, -0.3, 0.2)
+			pr = pl
+			peito = Vector3(0.05, 0.06 * v, 0)
+			head = Vector3(0.02 + 0.04 * absf(v), 0.3 * v, 0.06 * v)
+			fr = Vector3(0.01, 0.022 * maxf(0.0, sin(t * 15.0)) * smoothstep(0.55, 0.8, sin(t * 0.8)), 0)
+		"pato":   # mãos no quadril, barriga para a frente, balançando igual canoa
+			var o := sin(t * 1.3)
+			hip = Vector3(0.018 * o, 0, -0.01)
+			rot = Vector3(0, 0, 0.05 * o)
+			peito = Vector3(0.12, 0, -0.07 * o)
+			head = Vector3(-0.03, 0.28 * sin(t * 0.45), 0.06 * o)
+			hl = Vector3(0.17, 0.09, -0.05)
+			hr = Vector3(0.17, 0.09, -0.05)
+			pl = Vector3(1, 0.1, 0.5)
+			pr = pl
 		"chihuahua":   # treme inteiro e olha para todo lado num pulo, peito estufado de valentão
 			var tr := sin(t * 34.0) * 0.004 * clampf(sin(t * 0.9) * 2.0 + 0.6, 0.0, 1.0)
 			var vira := [0.0, 0.7, 0.7, -0.65, -0.2, 0.35, -0.7]

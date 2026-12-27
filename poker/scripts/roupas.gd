@@ -288,15 +288,108 @@ static func _disc(r: float) -> PackedVector2Array:
 	return out
 
 
-## Chapéu. t = boneco (toon), top = altura do topo da cabeça, w = largura da cabeça (1 = normal).
-static func chapeu(t: Node3D, kind: String, top: float, w: float, z := 0.0) -> void:
+## Chapéu modelado (tools/blender_chapeus.py): [raio de dentro, altura da boca, quanto afunda na cabeça, altura livre por dentro].
+const VESTE := {"cartola": [0.15, 0.0, 0.055, 0.23], "chapeu": [0.15, 0.0, 0.065, 0.085], "cauboi": [0.15, 0.0, 0.065, 0.095], "palha": [0.15, 0.0, 0.06, 0.118],
+	"cangaceiro": [0.15, 0.0, 0.065, 0.108], "sombrero": [0.15, 0.0, 0.06, 0.2], "bone": [0.154, 0.0, 0.1, 0.144], "touca": [0.155, 0.0, 0.11, 0.175],
+	"coroa": [0.15, 0.0, 0.045, 0.083], "cozinheiro": [0.15, 0.0, 0.05, 0.13], "bruxo": [0.15, 0.0, 0.06, 0.22], "obra": [0.154, 0.0, 0.095, 0.147],
+	"viking": [0.154, 0.0, 0.1, 0.165], "helice": [0.154, 0.0, 0.09, 0.131], "panela": [0.152, 0.0, 0.075, 0.117], "coelho": [0.155, -0.03, 0.1, 0.096],
+	"chifres": [0.155, -0.03, 0.1, 0.096], "festa": [0.0, 0.0, 0.04, 0.0], "cone": [0.0, 0.0, 0.02, 0.0], "patinho": [0.0, 0.0, 0.012, 0.0], "laco": [0.0, 0.0, 0.03, 0.0],
+	"black": [0.225, -0.02, 0.02, 0.2]}
+const MEDIDA_A_MAO := ["coaxo", "jacare"]   # olhos no alto da cabeça: o chapéu vai em cima deles
+static var _malhas := {}     # bicho → malha da cabeça para medir
+static var _secoes := {}     # "bicho:altura" → [meia largura, frente, nuca]
+static var _topos := {}
+
+
+static func _malha(id: String, cabeca: MeshInstance3D) -> TriangleMesh:
+	if not _malhas.has(id):
+		_malhas[id] = cabeca.mesh.generate_triangle_mesh()
+	return _malhas[id]
+
+
+static func _bate(tm: TriangleMesh, inv: Transform3D, de: Vector3, dir: Vector3) -> Vector3:
+	var h: Dictionary = tm.intersect_ray(inv * de, (inv.basis * dir).normalized())
+	return Vector3.INF if h.is_empty() else inv.affine_inverse() * (h.position as Vector3)
+
+
+## Corte da cabeça nessa altura: [meia largura, z da frente, z da nuca]. Usa o raio do meio de cada lado, para um tufo não contar.
+static func secao(id: String, cabeca: MeshInstance3D, y: float) -> Array:
+	var ch := "%s:%d" % [id, roundi(y * 200.0)]
+	if _secoes.has(ch):
+		return _secoes[ch]
+	var tm := _malha(id, cabeca)
+	var inv := cabeca.transform.affine_inverse()
+	var lados: Array = []
+	for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var v: Array = []
+		for k in 5:
+			var de: Vector3 = Vector3(0, y, 0.01) - dir * 0.7 + (dir as Vector3).cross(Vector3.UP) * (k - 2) * 0.022
+			var q := _bate(tm, inv, de, dir)
+			if q != Vector3.INF:
+				v.append(absf(q.x) if dir.x != 0.0 else q.z)
+		v.sort()
+		lados.append(float(v[v.size() / 2]) if v.size() > 1 else NAN)
+	var out: Array = []
+	if not lados.any(func(q): return is_nan(q)):
+		out = [(float(lados[0]) + float(lados[1])) / 2.0, float(lados[3]), float(lados[2])]   # o raio que vai para trás bate na frente
+	_secoes[ch] = out
+	return out
+
+
+## [altura do alto da cabeça, altura do topete].
+static func topo(id: String, cabeca: MeshInstance3D) -> Array:
+	if not _topos.has(id):
+		var tm := _malha(id, cabeca)
+		var inv := cabeca.transform.affine_inverse()
+		var v: Array = []
+		for x in [-0.07, -0.045, 0.0, 0.045, 0.07]:
+			for z in [-0.05, 0.0, 0.05]:
+				var q := _bate(tm, inv, Vector3(x, 1.0, z), Vector3.DOWN)
+				if q != Vector3.INF:
+					v.append(q.y)
+		v.sort()
+		_topos[id] = [float(v[int(v.size() * 0.6)]), float(v[-1])] if v.size() > 0 else []
+	return _topos[id]
+
+
+## Chapéu. t = boneco (toon), top = altura do topo da cabeça, w = largura da cabeça (1 = normal). Com a malha da cabeça, ele é medido e moldado nela.
+static func chapeu(t: Node3D, kind: String, top: float, w: float, z := 0.0, cabeca: MeshInstance3D = null, testa := 0.0) -> void:
 	if kind == "" or kind == "nada" or not CHAPEUS.has(kind):
 		return
 	var n := Node3D.new()
 	n.position = Vector3(0, top, z)
 	n.scale = Vector3(w, 1.0, w)
+	var id := str(t.look.get("id", ""))
+	var base := "bone" if kind == "bone_tras" else kind
+	var v: Array = VESTE.get(base, [])
+	var modelo := "res://assets/models/chapeu_%s.glb" % base
+	var pronto := ResourceLoader.exists(modelo)
+	var alto: Array = topo(id, cabeca) if cabeca != null else []
+	if not alto.is_empty() and not id in MEDIDA_A_MAO:
+		var tp := clampf(float(alto[0]), top - 0.05, top + 0.05)
+		n.position.y = tp
+		if not v.is_empty() and float(v[0]) > 0.0:
+			var boca := minf(maxf(tp - float(v[2]), testa if float(v[2]) > 0.07 and base not in ["coelho", "chifres"] else 0.0), tp - 0.015)   # a boca do chapéu fica acima dos olhos
+			var sc := secao(id, cabeca, boca)
+			if not sc.is_empty():
+				var ex := clampf(float(sc[0]) * 1.03 / float(v[0]), 0.6, 1.5)
+				var ez := clampf((float(sc[2]) - float(sc[1])) * 0.515 / float(v[0]), ex * 0.8, ex * 1.25)
+				var cabe := (minf(float(alto[1]), tp + 0.07) - boca + 0.012) / maxf(float(v[3]) + float(v[1]) * 0.0, 0.05)   # o cabelo tem de caber dentro
+				var ey := maxf(clampf((ex + ez) * 0.5, 0.8, 1.12), minf(cabe, 1.5)) if float(v[2]) < 0.07 else clampf(cabe, 0.72, 1.5)
+				n.position = Vector3(0, boca - float(v[1]) * ey, (float(sc[2]) + float(sc[1])) * 0.5)
+				n.scale = Vector3(ex, ey, ez)
+	elif not v.is_empty() and pronto:   # sapo, jacaré e boneco de rosto desenhado
+		n.position.y = top - float(v[2]) * 0.5
+	if not v.is_empty() and float(v[0]) == 0.0:
+		n.position.y -= float(v[2])
+		n.scale = Vector3.ONE * clampf(w, 0.9, 1.05)
 	t.head_fx.add_child(n)
 	_tinta_depois(t, n, "cor_hat")
+	if pronto:
+		_modelado(t, n, modelo)
+		if kind == "bone_tras":
+			n.get_child(0).rotation.y = PI
+		return
 	var preto := Color(0.08, 0.08, 0.1)
 	var ouro := Color(1.0, 0.8, 0.2)
 	match kind:
@@ -453,6 +546,22 @@ static func chapeu(t: Node3D, kind: String, top: float, w: float, z := 0.0) -> v
 				t._ball(n, 0.008, preto, Vector3(0.023 * s, 0.138, -0.092), Vector3.ONE, false)
 
 
+static func _modelado(t: Node3D, n: Node3D, arq: String) -> void:
+	var m := (load(arq) as PackedScene).instantiate() as Node3D
+	n.add_child(m)
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			var mt: StandardMaterial3D = t._mat(sm.albedo_color, true)
+			if sm.resource_name in ["ouro", "joia", "joia2", "ferro", "bronze", "aluminio", "metal"]:
+				mt.metallic = 0.4
+				mt.roughness = 0.3
+			mi.set_surface_override_material(i, mt)
+	var g := m.find_child("Gira*", true, false) as Node3D
+	if g != null:
+		t.girar.append(g)
+
+
 static func _arc_brim(r: float) -> PackedVector2Array:
 	var out := PackedVector2Array([Vector2(-r, -0.04), Vector2(r, -0.04)])
 	for k in 13:
@@ -533,7 +642,7 @@ static func _acende(mi: MeshInstance3D, c: Color) -> void:
 	m.emission_energy_multiplier = 1.6
 
 
-static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector3, larg: float) -> void:
+static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector3, larg: float, cabeca: MeshInstance3D = null) -> void:
 	if kind == "" or not ROSTOS.has(kind) or olhos.size() < 2:
 		return
 	var h := Node3D.new()
@@ -544,6 +653,11 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 	var fz: float = mid.z - er * 1.02 - 0.012   # na frente dos olhos
 	var r: float = maxf(er * 1.12, 0.055)
 	var ex: float = maxf(absf(olhos[1].x), r * 0.98)
+	var lado := 0.19 * larg   # meia largura da cabeça na altura dos olhos: a haste encosta nela, sem furar nem sobrar
+	if cabeca != null:
+		var sec := secao(str(t.look.get("id", "")), cabeca, mid.y)
+		if sec.size() > 0:
+			lado = maxf(float(sec[0]) + 0.004, ex + r * 0.75)
 	match kind:
 		"redondo", "escuros", "coracao", "estrela", "3d":
 			for s in [-1.0, 1.0]:
@@ -556,7 +670,7 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 					"3d":
 						_box(t, h, Vector3(r * 2.0, r * 1.5, 0.008), Color(0.96, 0.96, 0.96), c)
 						_box(t, h, Vector3(r * 1.55, r * 1.05, 0.012), Color(0.9, 0.15, 0.15) if s < 0 else Color(0.1, 0.55, 0.9), c, Vector3.ZERO, false)
-				t._limb(h, c + Vector3(r * 0.9 * s, 0, 0), Vector3((0.19 * larg) * s, mid.y, 0.02), 0.005, preto)
+				t._limb(h, c + Vector3(r * 0.9 * s, 0, 0), Vector3(lado * s, mid.y, 0.02), 0.005, preto)
 			t._limb(h, Vector3(-ex + r * 0.9, mid.y + 0.01, fz), Vector3(ex - r * 0.9, mid.y + 0.01, fz), 0.006, preto)
 		"monoculo":
 			var c := Vector3(ex, mid.y, fz)
@@ -566,7 +680,7 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 		"tapaolho":
 			_plate(t, h, _disc(r * 1.1), 0.014, preto, Vector3(ex, mid.y, fz), Vector3.ZERO, true)
 			t._limb(h, Vector3(ex, mid.y + r, fz + 0.01), Vector3(0.1 * larg, mid.y + 0.13, 0.0), 0.006, preto)
-			t._limb(h, Vector3(ex - r, mid.y + r * 0.3, fz + 0.005), Vector3(-0.19 * larg, mid.y + 0.03, 0.0), 0.006, preto)
+			t._limb(h, Vector3(ex - r, mid.y + r * 0.3, fz + 0.005), Vector3(-lado, mid.y + 0.03, 0.0), 0.006, preto)
 		"palhaco":
 			t._ball(h, 0.042, Color(0.95, 0.1, 0.12), boca.lerp(mid, 0.42) + Vector3(0, 0, minf(boca.z, mid.z) - boca.lerp(mid, 0.42).z - 0.035))
 		"bigode", "bigodao":
@@ -588,8 +702,8 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 			_box(t, h, Vector3(ex * 2 + r * 2.1, r * 2.1, 0.03), c, Vector3(0, mid.y, fz + 0.012))
 			var g := _box(t, h, Vector3(ex * 2 + r * 1.7, r * 1.65, 0.034), Color(0.6, 0.9, 1.0, 0.35), Vector3(0, mid.y, fz + 0.01), Vector3.ZERO, false)
 			(g.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			t._limb(h, Vector3(0.17 * larg, 0.05, -0.05), Vector3(0.21 * larg, 0.42, 0.02), 0.014, Color(1, 0.55, 0.1))
-			t._ball(h, 0.02, Color(1, 0.55, 0.1), Vector3(0.21 * larg, 0.43, 0.02))
+			t._limb(h, Vector3(lado, 0.05, -0.05), Vector3(lado + 0.03, 0.42, 0.02), 0.014, Color(1, 0.55, 0.1))
+			t._ball(h, 0.02, Color(1, 0.55, 0.1), Vector3(lado + 0.03, 0.43, 0.02))
 
 
 ## Pescoço, costas e tipo de roupa. p = tronco (já na escala certa); medidas do tronco sem escala (0 a 0,545 de altura).

@@ -23,4 +23,6 @@ Todos os sons gravados de `poker/assets/sons` são CC0 (domínio público: uso l
 
 - **Piano, sax, flauta, ocarina e escaleta:** amostras da [VCSL (Versilian Community Sample Library)](https://github.com/sgossner/VCSL), CC0.
 - **Partituras que os bichos tocam** (`poker/assets/instrumentos/musicas`): obras em domínio público (Chopin, Debussy, Beethoven, Satie, Mozart, Bach, Scott Joplin...), arquivos MIDI do [Mutopia Project](https://www.mutopiaproject.org) em domínio público.
-- **Tiros, recarga, portas e sons da casa:** feitos por código em `tools/gerar_sons_armas.py`, `gerar_sons_porta.py` e `gerar_sons_casa.py`.
+- **Tiros da pistola e da espingarda:** gravações de verdade da [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), CC0, cortadas por `tools/cortar_sons_gravados.py`.
+- **Descarga e torneira:** [Various Sound Effects](https://opengameart.org/content/various-sound-effects), de laleksic, CC0. **Grilos do quintal:** [crickets ambient noise](https://opengameart.org/content/crickets-ambient-noise-loopable), CC0.
+- **Recarga, portas e outros sons da casa:** feitos por código em `tools/gerar_sons_armas.py`, `gerar_sons_porta.py` e `gerar_sons_casa.py`.

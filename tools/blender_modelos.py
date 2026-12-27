@@ -277,21 +277,6 @@ def vaso_planta():
     export("vaso_planta")
 
 
-def estatua():
-    clear()
-    lathe([(0.0, 0.0), (0.42, 0.0), (0.42, 0.08), (0.34, 0.12), (0.3, 0.9), (0.38, 0.95), (0.38, 1.0), (0.0, 1.0)], (0, 0, 0), MARBLE)
-    # leão sentado estilizado (formas simples, arte própria)
-    ball(0.3, (0, 0, 1.3), MARBLE, (0.8, 1.2, 1.0))        # corpo
-    ball(0.26, (0, -0.25, 1.68), MARBLE, (1.1, 0.9, 1.1))  # juba
-    ball(0.17, (0, -0.38, 1.66), MARBLE)                   # cara
-    ball(0.07, (0, -0.53, 1.62), MARBLE, (1.2, 1, 0.8))    # focinho
-    for x in [-1, 1]:
-        cyl(0.07, 0.4, (x * 0.15, -0.32, 1.18), MARBLE)    # patas
-        ball(0.08, (x * 0.15, -0.36, 0.99), MARBLE, (1, 1.3, 0.6))
-        ball(0.06, (x * 0.13, -0.3, 1.82), MARBLE)         # orelhas
-    torus(0.15, 0.03, (0.2, 0.25, 1.1), MARBLE, rot=(0, math.pi / 2, 0))   # rabo
-    export("estatua")
-
 
 def cortina():
     """Painel de veludo 4 m x 4 m: dobras irregulares, barra que arrasta no chão e bandô com franja dourada."""
@@ -559,7 +544,7 @@ def mesinha():
 
 
 ALL = [mesa_poker, mesa_domino, poltrona, balcao, banqueta, luminaria, lustre, luminaria_mesa, vaso_planta,
-       estatua, cortina, mesa_blackjack, mesa_roleta, mesa_sinuca, mesa_cartada, coluna, sofa, mesinha]
+       cortina, mesa_blackjack, mesa_roleta, mesa_sinuca, mesa_cartada, coluna, sofa, mesinha]
 
 if __name__ == "__main__":
     import sys

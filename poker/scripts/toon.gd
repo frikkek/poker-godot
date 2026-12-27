@@ -230,7 +230,7 @@ const PERNA := 0.16
 ## Largura e fundura do peito de cada corpo: os enfeites por cima acompanham.
 const PEITO := {"human": [0.98, 1.0], "tortoise": [1.05, 1.2], "raccoon": [0.98, 1.08], "owl": [1.2, 1.3], "bulldog": [1.12, 1.16], "cat": [0.86, 0.9],
 	"lion": [1.1, 1.1], "hippo": [1.5, 1.85], "critter": [0.9, 0.94], "frog": [1.08, 1.22], "pig": [1.3, 1.52], "chicken": [1.12, 1.32],
-	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14], "sheep": [1.16, 1.28], "chihuahua": [0.92, 0.96], "monkey": [0.96, 1.06], "dachshund": [0.98, 1.08]}
+	"gator": [1.1, 1.15], "capybara": [1.25, 1.38], "dog": [1.0, 1.04], "donkey": [0.94, 1.1], "sloth": [1.06, 1.18], "toucan": [1.02, 1.14], "sheep": [1.16, 1.28], "chihuahua": [0.92, 0.96], "monkey": [0.96, 1.06], "dachshund": [0.98, 1.08], "rabbit": [0.98, 1.02], "duck": [1.12, 1.32]}
 
 
 ## Monta a malha com ossos e pinta com as cores do personagem.
@@ -728,7 +728,8 @@ const FOCINHO := {
 	"capivara": [Vector3(0, 0.14, -0.13), Vector3(0.125, 0.11, 0.12)], "caramelo": [Vector3(0, 0.15, -0.17), Vector3(0.075, 0.08, 0.105)],
 	"burro": [Vector3(0, 0.11, -0.14), Vector3(0.115, 0.1, 0.125)], "preguica": [Vector3(0, 0.14, -0.11), Vector3(0.09, 0.08, 0.1)],
 	"tucano": [Vector3(0, 0.19, -0.24), Vector3(0.055, 0.085, 0.19)], "ovelha": [Vector3(0, 0.13, -0.12), Vector3(0.085, 0.07, 0.09)],
-	"chihuahua": [Vector3(0, 0.15, -0.15), Vector3(0.06, 0.05, 0.095)], "macaco": [Vector3(0, 0.12, -0.12), Vector3(0.13, 0.09, 0.11)], "bruna": [Vector3(0, 0.13, -0.16), Vector3(0.1, 0.075, 0.11)]}
+	"chihuahua": [Vector3(0, 0.15, -0.15), Vector3(0.06, 0.05, 0.095)], "macaco": [Vector3(0, 0.12, -0.12), Vector3(0.13, 0.09, 0.11)], "bruna": [Vector3(0, 0.13, -0.16), Vector3(0.1, 0.075, 0.11)],
+	"coelho": [Vector3(0, 0.14, -0.12), Vector3(0.09, 0.07, 0.085)], "pato": [Vector3(0, 0.185, -0.19), Vector3(0.078, 0.045, 0.11)]}
 
 
 ## Tira o ponto (com raio r) de dentro do tronco, da cabeça e do focinho. Espaço do corpo.
@@ -891,7 +892,7 @@ const HEAD_FIT := {
 	"tartaruga": [0.4, 0.95], "guaxinim": [0.385, 1.0], "coruja": [0.385, 1.08], "buldogue": [0.365, 1.02], "gata": [0.385, 1.0],
 	"ziriguidum": [0.375, 1.0], "jonento": [0.4, 0.85], "jubisco": [0.385, 0.95], "coaxo": [0.45, 0.85, 0.02], "porco": [0.385, 1.05],
 	"galinha": [0.385, 0.82], "jacare": [0.44, 0.8, 0.05], "capivara": [0.37, 0.85], "caramelo": [0.39, 0.95], "burro": [0.4, 0.8],
-	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0]}
+	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0], "coelho": [0.39, 1.0], "pato": [0.395, 0.95]}
 
 
 static func _head_scene(id: String) -> PackedScene:
@@ -979,8 +980,8 @@ func _head_model() -> bool:
 		own.visible = hat == ""
 		if hat == "":
 			Roupas._tinta_depois(self, own, "cor_hat")
-	Roupas.chapeu(self, hat, fit[0], fit[1], fit[2] if fit.size() > 2 else 0.0)
-	Roupas.rosto(self, str(look.get("rosto", "")), [eyes[0].position, eyes[1].position], er, b.position, fit[1])
+	Roupas.chapeu(self, hat, fit[0], fit[1], fit[2] if fit.size() > 2 else 0.0, root.find_child("Cabeca", true, false) as MeshInstance3D, maxf(eyes[0].position.y, eyes[1].position.y) + er * 1.1)
+	Roupas.rosto(self, str(look.get("rosto", "")), [eyes[0].position, eyes[1].position], er, b.position, fit[1], root.find_child("Cabeca", true, false) as MeshInstance3D)
 	Roupas.na_boca(self, na_boca, root.find_child("Cabeca", true, false) as MeshInstance3D, b.position, _meia_boca(b))
 	return true
 
@@ -1143,7 +1144,7 @@ const FORMA := {
 	"cat": ["fina", "pata", "pata"], "lion": ["forte", "pata", "pata"], "hippo": ["gordo", "pata", "pata"], "critter": ["fina", "pata", "pata"],
 	"frog": ["pera", "ra", "ra"], "pig": ["redondo", "casco", "casco"], "chicken": ["pera", "pena", "ave"], "gator": ["forte", "escama", "garra"],
 	"capybara": ["redondo", "pata", "pata"], "dog": ["normal", "pata", "pata"], "donkey": ["fina", "casco", "casco"], "sloth": ["pera", "garra", "garra"],
-	"toucan": ["fina", "pena", "ave"], "sheep": ["redondo", "casco", "casco"], "chihuahua": ["fina", "pata", "pata"], "monkey": ["normal", "pata", "pata"], "dachshund": ["normal", "pata", "pata"]}
+	"toucan": ["fina", "pena", "ave"], "sheep": ["redondo", "casco", "casco"], "chihuahua": ["fina", "pata", "pata"], "monkey": ["normal", "pata", "pata"], "dachshund": ["normal", "pata", "pata"], "rabbit": ["fina", "pata", "pata"], "duck": ["pera", "pena", "ave"]}
 ## Formato → [escala da roupa por cima, largura dos ombros, grossura dos braços e pernas]
 const MEDIDA := {"gordo": [Vector3(1.5, 1, 1.62), 1.34, 1.42], "redondo": [Vector3(1.22, 1, 1.36), 1.14, 1.16], "pera": [Vector3(1.08, 1, 1.08), 0.98, 1.0], "forte": [Vector3(1.14, 1, 1.18), 1.16, 1.24],
 	"fina": [Vector3(0.94, 1, 0.95), 0.95, 0.9], "normal": [Vector3(1.03, 1, 1.05), 1.0, 1.04]}
@@ -1174,7 +1175,7 @@ func _build_body() -> void:
 		shirt = skin
 	# corpo modelado no Blender (tools/blender_corpo.py): cada material recebe a cor do personagem
 	var pants := shirt.darkened(0.5) if kind != "sem" else Color(0.2, 0.28, 0.5)
-	var bird: bool = sp in ["chicken", "toucan"]
+	var bird: bool = sp in ["chicken", "toucan", "duck"]
 	var shoe := Color(1.0, 0.45, 0.1) if sp == "frog" or bird else Color(0.12, 0.08, 0.06)
 	if look.has("calca"):
 		pants = Roupas.cor(look.calca)
@@ -1208,7 +1209,7 @@ func _build_body() -> void:
 		cols["perna"] = skin if kind == "saia" or (naked and not look.has("calca")) else cols["calca"]
 		if naked:
 			cols["barriga"] = {"frog": Color(0.86, 0.92, 0.55), "chihuahua": Color(0.98, 0.94, 0.88), "toucan": Color(1, 0.97, 0.85), "gator": Color(0.85, 0.9, 0.55), "tortoise": Color(0.85, 0.83, 0.5),
-				"monkey": Color(0.96, 0.78, 0.58), "bulldog": Color(0.96, 0.88, 0.74), "sheep": Color(0.99, 0.95, 0.88)}.get(sp, skin.lerp(Color(1, 0.96, 0.86), 0.55))
+				"rabbit": Color(1, 0.99, 0.98), "duck": Color(0.92, 0.9, 0.86), "monkey": Color(0.96, 0.78, 0.58), "bulldog": Color(0.96, 0.88, 0.74), "sheep": Color(0.99, 0.95, 0.88)}.get(sp, skin.lerp(Color(1, 0.96, 0.86), 0.55))
 			cols["gola"] = skin
 			cols["camisa"] = skin
 			cols["manga"] = skin

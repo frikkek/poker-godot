@@ -721,4 +721,57 @@ def dachshund(c):   # Bruna: suéter marinho de tranças, gola alta
     c.depois(f)
 
 
-ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, chihuahua, monkey, dachshund)}
+def rabbit(c):   # Cartolino: colete roxo de mágico com estrelas, camisa branca de punho largo e gravata-borboleta
+    br, rx, ou = cor("camisa_mag", (0.97, 0.97, 0.98)), cor("roxo_mag", (0.36, 0.17, 0.55)), cor("ouro_fosco", OURO)
+    vm, es = cor("forro_mag", (0.85, 0.16, 0.3)), cor("roxo_esc", (0.25, 0.11, 0.4))
+    c.calca(cor("calca_mag", (0.13, 0.12, 0.17)))
+    c.pinta(br, c.tronco(0.05), 0.006)
+    c.pinta(br, c.manga(0.255), 0.0115)
+    c.pinta(cor("punho_mag", (0.86, 0.87, 0.92)), lambda p: min(c.manga(0.255)(p), c.desce(p) - 0.228), 0.0135)
+    c.pinta(rx, lambda p: min(c.tronco(0.05)(p), 0.036 - c.desce(p) if p.z > 0.2 and c.dbraco(p) < 0.03 else 1), 0.0118)
+    c.pinta(es, lambda p: min(c.tronco(0.05)(p), 0.07 - p.z), 0.0132)
+    abertura(c, br, 0.022, 0.064, 0.19, g=0.005)
+
+    def f(s):
+        lap = [(0.022, 0.196), (0.05, 0.245), (0.07, 0.3), (0.05, 0.332), (0.038, 0.27)]
+        s.forma(vm, lap, e=0.0075)
+        s.forma(vm, espelha(lap), e=0.0075)
+        for z in (0.1, 0.135, 0.17):
+            s.botao(ou, 0, z, 0.0085, 0.012)
+        for x, z, t in ((-0.07, 0.12, 0.014), (0.075, 0.15, 0.011), (-0.085, 0.19, 0.009), (0.062, 0.092, 0.009), (-0.045, 0.085, 0.008), (0.09, 0.215, 0.01)):
+            s.forma(ou, [(math.sin(math.pi * q / 5) * (t if q % 2 == 0 else t * 0.42), math.cos(math.pi * q / 5) * (t if q % 2 == 0 else t * 0.42)) for q in range(10)], x, z, e=0.004)
+        s.fio(ou, [(0.02, 0.135), (0.05, 0.118), (0.078, 0.128)], 0.0028, sobe=1.2)   # corrente do relógio
+        for x in (-1, 1):
+            s.forma(vm, [(0, 0.009), (0.042 * x, 0.026), (0.046 * x, 0), (0.042 * x, -0.024), (0, -0.009)][::x], 0, 0.312, e=0.013)
+        s.botao(vm, 0, 0.312, 0.0115, 0.018)
+        s.volta(br, 0.334, 0.011, 0.01, 0.4)
+        s.forma(ou, [(math.sin(math.pi * q / 5) * (0.05 if q % 2 == 0 else 0.021), math.cos(math.pi * q / 5) * (0.05 if q % 2 == 0 else 0.021)) for q in range(10)], 0, 0.2, e=0.005, atras=True)
+    c.depois(f)
+
+
+def duck(c):   # Seu Lagoa: capa de chuva amarela aberta no peito, blusa listrada de marinheiro e presilhas de corda
+    am, esc, az = cor("capa_am", (0.98, 0.78, 0.1)), cor("capa_esc", (0.82, 0.58, 0.05)), cor("marinho_p", (0.12, 0.2, 0.42))
+    c.calca(az)
+    c.pinta(am, c.tronco(-0.02, True), 0.0135)
+    c.pinta(am, c.manga(0.26), 0.0125)
+    c.pinta(esc, lambda p: min(c.manga(0.26)(p), c.desce(p) - 0.236), 0.0145)
+    c.pinta(esc, lambda p: min(c.tronco(-0.02, True)(p), 0.0 - p.z), 0.015)
+    abertura(c, tec("listra_mar"), 0.03, 0.07, 0.17, g=0.004)
+
+    def f(s):
+        lap = [(0.03, 0.178), (0.07, 0.24), (0.092, 0.29), (0.062, 0.334), (0.046, 0.27)]
+        s.forma(esc, lap, e=0.0075)
+        s.forma(esc, espelha(lap), e=0.0075)
+        co, pr = cor("corda", (0.9, 0.82, 0.66)), cor("preto", PRETO)
+        s.fio(esc, [(0.0, 0.0), (0.0, 0.17)], 0.003, sobe=1.0)
+        for z in (0.045, 0.095, 0.145):   # presilhas
+            s.fio(co, [(-0.034, z), (0.028, z + 0.004)], 0.0036, sobe=1.4)
+            s.fio(co, [(-0.034, z - 0.007), (0.028, z - 0.003)], 0.0036, sobe=1.4)
+            s.fio(pr, [(0.026, z - 0.011), (0.026, z + 0.011)], 0.0062, sobe=1.5)
+        for x in (-1, 1):
+            bolso(s, am, 0.092 * x, 0.075, 0.034, 0.034, esc)
+        s.volta(esc, 0.335, 0.012, 0.012, 0.4)
+    c.depois(f)
+
+
+ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, chihuahua, monkey, dachshund, rabbit, duck)}

@@ -48,10 +48,16 @@ func _ready() -> void:
 	ok(plano(b, pl) < 3.6, "o outro continuou comigo (%.1f)" % plano(b, pl))
 	sc.pede(a, "vem")
 	await espera(9.0)
+	for k in 8:
+		if plano(a, pl) >= 2.2:
+			await espera(1.0)
 	ok(plano(a, pl) < 2.2, "vem cá: veio (%.1f m)" % plano(a, pl))
 	sc.pede(b, "senta")
 	await espera(9.0)
-	ok(b.toon.sitting, "senta aí: sentou")
+	for k in 12:   # a cadeira livre pode estar longe
+		if not b.toon.sitting:
+			await espera(1.0)
+	ok(b.toon.sitting, "senta aí: sentou (%s, a %.1f m da cadeira)" % [b.intent, -1.0 if b.seat.is_empty() else Vector2(b.global_position.x - b.seat.pos.x, b.global_position.z - b.seat.pos.z).length()])
 	sc.pede(a, "danca")
 	await espera(0.5)
 	ok(a.toon.emote in a.Toon.DANCES, "dança: %s" % a.toon.emote)
@@ -59,7 +65,7 @@ func _ready() -> void:
 	ok(a.intent != "parado" and a.lider == null, "pode ir: está livre")
 	var livre: Array = sc.casa.programas.filter(func(g): return g.tipo == "piano")
 	if is_instance_valid(livre[0].quem if livre[0].has("quem") else null):
-		livre[0].quem._choose_intent()
+		livre[0].quem._larga_tudo("parado", 60.0)
 	b.global_position = Vector3(14, 0.05, 3)
 	sc.pede(b, "toca")
 	await espera(16.0)

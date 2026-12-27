@@ -99,6 +99,10 @@ func _quintal() -> void:
 	var pai: Node3D = casa.salas[s]
 	var r: Rect2 = casa.SALAS[s][0]
 	var c := r.get_center()
+	var gr: AudioStreamPlayer3D = casa._laco(pai, "grilos", Vector3(c.x, 1.0, c.y), -9.0)   # grilos no quintal inteiro
+	gr.unit_size = 9.0
+	gr.max_distance = 22.0
+	gr.play()
 	var ceu := ShaderMaterial.new()
 	ceu.shader = preload("res://shaders/ceu.gdshader")
 	var alto := 9.0

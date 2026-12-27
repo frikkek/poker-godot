@@ -216,6 +216,15 @@ def rabos():
     save("rabo_sheep")
     # rabinho peludo levantado, com pluma clara na ponta
     rabo("chihuahua", "pele", [(0, -0.1, 0.1), (0.02, -0.17, 0.17), (0.05, -0.18, 0.27), (0.1, -0.13, 0.35), (0.16, -0.09, 0.33)], [0.03, 0.038, 0.055, 0.05, 0.012], [(0.62, 2, ("cor_ponta", (0.96, 0.86, 0.72)))], voxel=0.007)
+    clear()   # pompom do coelho
+    blob("p", mat("cor_pompom", (1, 0.98, 0.97)), [((0, -0.155, 0.1), 0.05)] + [((math.cos(a) * 0.036, -0.172 - 0.018 * (k % 2), 0.1 + math.sin(a) * 0.036), 0.027) for k in range(8) for a in [k * 2 * math.pi / 8]] + [((0, -0.2, 0.1), 0.022)], voxel=0.006, it=1)
+    save("rabo_rabbit")
+    clear()   # rabo do pato: penas curtas para cima e o cachinho do marreco
+    for k in range(3):
+        x = (k - 1) * 0.045
+        blob("p", mat("cor_pena", (0.96, 0.95, 0.92)), chain([(x * 0.5, -0.1, 0.1), (x, -0.19, 0.13), (x * 1.3, -0.25, 0.2 - abs(x) * 0.4)], [0.03, (0.034, 0.03, 0.024), 0.008], 7), voxel=0.007, it=2)
+    blob("p", mat("cor_cacho", (0.1, 0.12, 0.12)), chain([(0, -0.17, 0.14), (0, -0.21, 0.2), (0, -0.185, 0.245), (0, -0.155, 0.225), (0, -0.17, 0.2)], [0.02, 0.016, 0.014, 0.011, 0.007], 8), voxel=0.0055, it=1)
+    save("rabo_duck")
     # rabinho fino e espetado da salsicha
     rabo("dachshund", "pele", [(0, -0.1, 0.1), (0.01, -0.19, 0.13), (0.03, -0.27, 0.2), (0.06, -0.32, 0.29)], [0.032, 0.026, 0.021, 0.007], voxel=0.006)
     # rabo comprido que sobe e enrola na ponta

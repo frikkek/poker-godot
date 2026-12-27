@@ -38,12 +38,12 @@ func _ready() -> void:
 		t.standing = true
 		add_child(t)
 		t.setup(Chars.by_id(Chars.key_of(looks[i])), 1)
-		t.position = Vector3((i % COLS - (COLS - 1) / 2.0) * 0.95, -(i / COLS) * 1.0, 0)
+		t.position = Vector3((i % COLS - (COLS - 1) / 2.0) * 0.74, -(i / COLS) * 0.8, (i / COLS) * 1.2)   # a fila da frente cobre o corpo da de trás
 		t.rotation.y = PI + giro
 	var c := Camera3D.new()
 	c.projection = Camera3D.PROJECTION_ORTHOGONAL
-	c.size = maxf(linhas * 1.0, COLS * 0.95 * 9.0 / 16.0)
-	c.position = Vector3(0, 0.98 - (linhas - 1) * 0.5, 6)
+	c.size = maxf(linhas * 0.8 + 0.1, COLS * 0.74 * 9.0 / 16.0)
+	c.position = Vector3(0, 1.02 - (linhas - 1) * 0.4, 9)
 	c.rotation.x = -0.0
 	add_child(c)
 	c.make_current()

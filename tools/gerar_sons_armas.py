@@ -1,6 +1,5 @@
-"""Tiro da pistola e da escopeta de pólvora: feitos por conta própria (CC0). Estalo seco, pancada grave que desce, ar empurrado
-e eco de sala; por cima, uma molinha de desenho animado bem baixa.
-Uso: python tools/gerar_sons_armas.py   →  poker/assets/sons/tiro_N.ogg, escopeta_N.ogg, abre_arma_0.ogg, fecha_arma_0.ogg, cartucho_0.ogg"""
+"""Sons de abrir, fechar e recarregar a espingarda: feitos por conta própria (CC0). Os tiros são gravados: tools/cortar_sons_gravados.py.
+Uso: python tools/gerar_sons_armas.py   →  poker/assets/sons/abre_arma_0.ogg, fecha_arma_0.ogg, cartucho_0.ogg"""
 import os
 import numpy as np
 import soundfile as sf
@@ -18,45 +17,10 @@ def ruido(n, a, b):
     return x / np.abs(x).max()
 
 
-def desce(t, f0, f1, vel):
-    """seno que escorrega de f0 para f1"""
-    return np.sin(2 * np.pi * (f1 * t + (f0 - f1) * (1 - np.exp(-t * vel)) / vel))
-
-
-def eco(x, sala):
-    """reflexões da sala: cada uma mais tarde, mais baixa e mais abafada"""
-    y = x.copy()
-    for d, g, corte in sala:
-        k = int(d * SR)
-        r = np.convolve(x, np.ones(corte) / corte, "same")
-        y[k:] += r[:-k] * g
-    return y
-
-
-def tiro(dur, estalo, corpo, grave, f0, rabo, mola, sala, forte):
-    n = int(SR * dur)
-    t = np.arange(n) / SR
-    x = estalo * ruido(n, 1800, 15000) * np.exp(-t * 420)                       # estalo
-    x += corpo * ruido(n, 220, 3800) * np.exp(-t * 46)                          # explosão
-    x += grave * desce(t, f0, 42, 34) * np.exp(-t * 13)                         # soco no peito
-    x += rabo * ruido(n, 90, 1500) * np.exp(-t * 7.5) * np.minimum(1, t * 90)   # ar rolando
-    x = np.tanh(x * forte)                                                      # satura como gravação de tiro
-    x = eco(x, sala)
-    vib = 1 + 0.05 * np.sin(2 * np.pi * 17 * t)
-    x += mola * np.sin(2 * np.pi * 620 * np.cumsum(vib * np.exp(-t * 2.2)) / SR) * np.exp(-t * 11) * np.minimum(1, t * 60)
-    return x * np.minimum(1, (dur - t) * 12)
-
-
 def salva(nome, x, vol):
     sf.write(os.path.join(OUT, nome + ".ogg"), (x / np.abs(x).max() * vol).astype(np.float32), SR, format="OGG", subtype="VORBIS")
     print(nome, round(len(x) / SR, 2), "s")
 
-
-SALA = [(0.031, 0.42, 5), (0.053, 0.34, 9), (0.087, 0.27, 15), (0.131, 0.2, 24), (0.205, 0.13, 40), (0.31, 0.08, 60)]
-for k in range(3):
-    salva("tiro_%d" % k, tiro(1.0, 1.5, 1.25, 1.1, 210 + 18 * k, 0.32, 0.07, SALA, 1.9 + 0.1 * k), 0.92)
-for k in range(2):
-    salva("escopeta_%d" % k, tiro(1.5, 1.25, 1.7, 1.9, 150 - 12 * k, 0.75, 0.05, [(d * 1.35, g * 1.15, c * 2) for d, g, c in SALA], 2.6), 0.97)
 
 # abrir os canos (trinco + dobradiça) e fechar (batida seca de metal)
 def metal(dur, golpes, raspa=0.0):

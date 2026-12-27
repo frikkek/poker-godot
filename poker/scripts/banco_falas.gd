@@ -204,6 +204,8 @@ const PROPRIAS := {
 	"chihuahua": {"chamou": ["Quem chamou o pitbull?! Tô aqui embaixo!", "Cachorrinho, não! Cachorrão compacto, iá!", "AU! Presente! Olha pra baixo, moço!", "Pitoco na área! Segura a canela!"], "tudobem": ["Tô brabo! Quer dizer, tô bem! Brabo de bem!"], "xinga": ["REPETE! Repete na minha cara! Abaixa que eu te mostro!"], "elogio": ["Fofo?! Eu sou PERIGOSO! Mas pode falar de novo."], "fome": ["Moqueca capixaba, iá! O resto é peixada!"], "musica": ["Aumenta que eu lato no refrão!"], "piada": ["O chihuahua entrou no elevador. Ninguém viu. Fim. É baseado em fatos."]},
 	"macaco": {"chamou": ["Opa! Com essa orelha eu ouvi antes de você falar!", "Uh uh! Quem chamou o macaco?", "Fala, chefia! Trouxe banana?", "Zeca na escuta! As duas orelhas são suas!"], "tudobem": ["Tudo bem, pendurado na vida!"], "xinga": ["Me xingou? Ouvi em estéreo, hein!"], "elogio": ["Brigado! É a orelha, né? Ela tem seu charme."], "fome": ["Fome? Tem banana, bananada, banana frita..."], "musica": ["Aumenta que essa eu danço até de cabeça pra baixo!"], "piada": ["Por que o macaco não usa computador? Medo do mouse!"]},
 	"bruna": {"chamou": ["Eu? Não fui eu. O que foi?", "Bruna sou eu, daí. Depende de quem pergunta.", "Me chamou por quê? Quem contou?", "Oi. Fala baixo que tão ouvindo."], "tudobem": ["Tudo ótimo. Por quê? O que você sabe?"], "xinga": ["Capaz! Vou anotar seu nome, piá."], "elogio": ["Obrigada, daí. O bigode é natural."], "fome": ["Fome? Tem vina? Digo, eu não como parente."], "musica": ["Põe uma música de suspense. Combina comigo."], "piada": ["Sabe o que a salsicha falou no banho? Nada. Salsicha tem medo de banho."]},
+	"coelho": {"chamou": ["Quem me chamou? Se for o mágico, eu sumi, véi!", "Tcharam! Apareci!", "Fala, véi! Só não me puxa pela orelha!", "Cartolino, ao seu dispor. Cartola, não."], "tudobem": ["De boa, véi! Livre da cartola há dois anos!"], "xinga": ["Cuidado, véi, que eu te transformo em pombo."], "elogio": ["Obrigado! Fico aqui a semana inteira!"], "fome": ["Pastel com caldo de cana lá da rodoviária, véi. Cenoura não!"], "musica": ["Rock de Brasília, véi! E um rufar de tambor pro final!"], "piada": ["Qual é o coelho que mais paga conta? O que cai na mesa de poker, véi."]},
+	"pato": {"chamou": ["Quá? Quem chamou o pescador?", "Diz, meu quirido! Mas diz devagar!", "Ô, istepô, tô aqui! Quase cochilei.", "Seu Lagoa, às ordens. Quer comprar tainha?"], "tudobem": ["Tudo dez, meu quirido! Mar calmo e pirão na panela!"], "xinga": ["Tás tolo, rapaz? Te jogo na Lagoa com roupa e tudo!"], "elogio": ["Ah, para, que eu fico todo arrepiado nas penas!"], "fome": ["Tainha na telha com pirão! Não tem coisa melhor!"], "musica": ["Bota um boi de mamão que eu danço de bota!"], "piada": ["Por que o pato não pega resfriado? Porque a conta quem paga é ele."]},
 }
 
 ## Como cada um se apresenta.
@@ -216,6 +218,7 @@ const QUEM := {
 	"galinha": "Dona Cocota, macho! E não me fala em canja!", "jacare": "Valdir. Do Pantanal. Pode chegar mais perto.",
 	"capivara": "Mestre Capi, véi. Eu sou só uma parte do rio.", "caramelo": "Caramelo! Eu sou o Caramelo! Cê tem petisco?",
 	"burro": "Doutor Jumêncio, homi! Doutor em quê? Em tudo!", "preguica": "Lindalva... Preguiça... é nome e... profissão...",
+	"coelho": "Cartolino, véi! De Brasília! Ex-coelho de mágico!", "pato": "Seu Lagoa, meu quirido! Pescador lá da Ilha!",
 	"tucano": "Comandante Bicudo, mano. Aperte o cinto.", "ovelha": "Méri Lã, uai! De Goiânia! Cê também não dorme, não?", "chihuahua": "Pitoco! O pitbull mais perigoso do Espírito Santo, iá!", "macaco": "Zeca Orelhão! O apelido eu não sei de onde veio.", "bruna": "Bruna. De Curitiba. E eu tava em casa nesse horário."}
 
 ## Jeitos de chamar cada um: nome, apelido e o bicho que ele é (sem acento). A mesma palavra pode chamar vários.
@@ -240,6 +243,8 @@ const NOMES := {
 	"ovelha": ["meri la", "meri", "mary", "ovelha", "ovelhinha", "ovelhas", "carneiro", "carneirinho", "cordeiro", "bode", "cabra"],
 	"chihuahua": ["pitoco", "chihuahua", "chiuaua", "xiuaua", "cachorrinho", "cachorro", "filhote", "pequenininho", "baixinho", "pitbull", "tampinha"],
 	"macaco": ["zeca", "zeca orelhao", "orelhao", "orelhudo", "macaco", "macaquinho", "macacos", "macacada", "mico", "chimpanze", "gorila"],
+	"coelho": ["cartolino", "coelho", "coelhinho", "orelhas", "magico"],
+	"pato": ["seu lagoa", "lagoa", "pato", "patinho", "marreco", "pescador", "manezinho"],
 	"bruna": ["bruna", "bruninha", "salsicha", "salsichinha", "linguica", "vina", "bigoduda", "cachorra", "cachorrinha", "dachshund"]}
 
 ## Palavras que são bicho e também xingamento: sem o bicho na mesa, valem como xingo.

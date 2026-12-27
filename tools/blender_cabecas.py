@@ -562,7 +562,8 @@ def coruja():
     bk, orange = mat("preto", BLACK), mat("bico", (1, 0.62, 0.1))
     S = [blob("c", sk, [((0, 0, 0.2), (0.215, 0.175, 0.185)), ((0, 0, 0.1), (0.18, 0.15, 0.1))] + two_l(lambda s: chain([(0.1 * s, 0.03, 0.33), (0.24 * s, 0.0, 0.46)], [0.05, 0.008], 7)))]
     S.append(blob("d", lt, two_l(lambda s: [((0.092 * s, 0.1, 0.215), (0.115, 0.075, 0.12))]) + [((0, 0.12, 0.13), (0.07, 0.06, 0.06))], it=4))
-    S.append(blob("b", orange, chain([(0, 0.17, 0.175), (0, 0.235, 0.13), (0, 0.215, 0.085)], [0.034, 0.026, 0.006], 6), voxel=0.005, it=3))
+    B = blob("b", orange, chain([(0, 0.165, 0.18), (0, 0.232, 0.152), (0, 0.246, 0.121)], [(0.036, 0.034, 0.032), (0.027, 0.026, 0.024), (0.008, 0.01, 0.007)], 8) + chain([(0, 0.15, 0.108), (0, 0.222, 0.107)], [(0.031, 0.034, 0.018), (0.012, 0.016, 0.009)], 7), voxel=0.005, it=3, keep=0.8)
+    S.append(B)
     for k in range(5):
         S.append(ball(dk, ((k - 2) * 0.055, 0.128 - abs(k - 2) * 0.018, 0.035 + abs(k - 2) * 0.012), (0.018, 0.012, 0.024)))
     for s in (-1, 1):
@@ -576,7 +577,8 @@ def coruja():
     H = [lathe(navy, [(0, 0.42), (0.115, 0.42), (0.13, 0.35), (0.12, 0.345), (0, 0.35)], (0, -0.02, 0)), link("p", bm, navy, False),
          tube(orange, [(0, -0.02, 0.436), (0.1, 0.06, 0.446), (0.165, 0.09, 0.43), (0.175, 0.1, 0.36)], 0.005), ball(orange, (0.176, 0.1, 0.34), (0.013, 0.013, 0.03))]
     join("Chapeu", H, (0, 0, 0.35))
-    mouth((0, 0.19, 0.075), 0.8)
+    S = mandibula(S, 0.15, 0.118, corta=[B], lingua=(0.172, 0.012, 0.024), ang=26, sobe=8, macio=0.02, bico=mat("bico2", (0.88, 0.48, 0.06)))
+    mouth((0, 0.2, 0.116), 0.7)
     finish("coruja", S)
 
 
@@ -636,7 +638,8 @@ def gata():
          ball(gold, (0, 0.185, 0.375), (0.036, 0.018, 0.045)), ball(mat("joia", (0.95, 0.1, 0.25)), (0, 0.197, 0.375), (0.025, 0.018, 0.033)),
          blob("pena", mat("pena", (0.98, 0.45, 0.75)), chain([(0, 0.15, 0.42), (0.02, 0.1, 0.53), (0.07, 0.03, 0.6), (0.12, 0.0, 0.57)], [(0.01, 0.01, 0.02), (0.035, 0.012, 0.035), (0.035, 0.012, 0.03), (0.008, 0.008, 0.01)], 6), voxel=0.006, it=3)]
     join("Chapeu", H, (0, 0, 0.33))
-    mouth((0, 0.185, 0.095), 0.9)
+    S = mandibula(S, 0.08, 0.108, 0.01, 0.06, corta=S[:2], lingua=(0.138, 0.026, 0.032), ang=25)
+    mouth((0, 0.185, 0.1), 0.9)
     finish("gata", S)
 
 
@@ -900,6 +903,7 @@ def preguica():
     cx, cy, cz = -0.142, 0.115, 0.365
     S += [ball(fl, (cx + math.cos(a) * 0.027, cy + 0.004 * math.sin(a), cz + math.sin(a) * 0.027), (0.019, 0.011, 0.019)) for a in [k * 2 * math.pi / 5 + 0.3 for k in range(5)]]
     S.append(ball(mat("ouro", (1, 0.8, 0.2)), (cx, cy + 0.01, cz), (0.014, 0.011, 0.014)))
+    S = mandibula(S, 0.142, 0.108, 0.032, 0.075, corta=S[:1], lingua=(0.158, 0.034, 0.018), ang=38, macio=0.03)
     mouth((0, 0.196, 0.098), 1.15)
     finish("preguica", S)
 
@@ -1059,7 +1063,7 @@ def bruna():
     pintar(c, claro, uniao(*[elipse(0.066 * s, 0.128, 0.05, 0.036, -22 * s) for s in (-1, 1)], elipse(0, 0.085, 0.045, 0.034)))
     S = [c, blob("n", bk, [((0, 0.25, 0.192), (0.036, 0.022, 0.022)), ((0, 0.25, 0.178), (0.021, 0.018, 0.016))], voxel=0.004, it=2)]
     S.append(ball(mat("brilho", (0.62, 0.62, 0.68)), (-0.012, 0.271, 0.202), (0.009, 0.003, 0.004), (0, 10, 0), seg=10))
-    S.append(riso(tube(bk, [(-0.044, 0.21, 0.13), (-0.02, 0.238, 0.133), (0, 0.243, 0.136), (0.024, 0.238, 0.133), (0.05, 0.205, 0.136)], 0.0038)))
+    S.append(riso(tube(bk, [(-0.052, 0.206, 0.142), (-0.026, 0.238, 0.127), (0, 0.247, 0.139), (0.026, 0.238, 0.127), (0.058, 0.2, 0.145)], 0.0036)))
     iris = mat("iris", (0.2, 0.11, 0.07))
     for s in (-1, 1):
         o = [blob("o", sk, chain([(0.125 * s, -0.02, 0.315), (0.185 * s, 0.0, 0.265), (0.2 * s, 0.015, 0.17), (0.2 * s, 0.022, 0.085)], [(0.036, 0.04, 0.03), (0.027, 0.058, 0.045), (0.024, 0.062, 0.05), (0.018, 0.042, 0.03)], 8)
@@ -1172,7 +1176,90 @@ def maca():
     finish("maca", S)
 
 
-ALL = [tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca]
+def coelho():
+    """Cartolino: coelho de mágico fugido da cartola. Bochechudo, dentão, uma orelha em pé e a outra dobrada, com um ás escondido nela."""
+    sk, wh, pk = mat("pele", (0.76, 0.71, 0.84)), mat("focinho", (1, 0.98, 0.96)), mat("rosa", (0.98, 0.62, 0.7))
+    bk, ci = mat("preto", BLACK), mat("cinza", (0.47, 0.41, 0.58))
+    c = blob("c", sk, [((0, -0.01, 0.245), (0.158, 0.15, 0.15)), ((0, 0.02, 0.13), (0.125, 0.115, 0.085))] + two_l(lambda s: [((0.08 * s, 0.065, 0.14), (0.078, 0.07, 0.06)), ((0.034 * s, 0.128, 0.15), (0.044, 0.045, 0.038))])
+             + two_l(lambda s: chain([(0.13 * s, 0.01, 0.125), (0.182 * s, 0.015, 0.095)], [0.04, 0.007], 5)), voxel=0.007, it=6, keep=0.7)
+    pintar(c, ci, uniao(elipse(0.09, 0.29, 0.085, 0.1, -20), elipse(0, 0.4, 0.05, 0.07)))   # mancha num olho e no topete
+    pintar(c, wh, uniao(elipse(0, 0.14, 0.082, 0.058), elipse(0, 0.075, 0.075, 0.05)))
+    S = [c, blob("n", pk, [((0.011 * s, 0.176, 0.183), (0.017, 0.012, 0.011)) for s in (-1, 1)] + [((0, 0.176, 0.176), (0.011, 0.011, 0.011))], voxel=0.0035, it=2)]
+    S.append(riso(tube(bk, [(-0.055, 0.15, 0.142), (-0.03, 0.172, 0.127), (0, 0.176, 0.146), (0.03, 0.172, 0.127), (0.055, 0.15, 0.142)], 0.0038)))
+    S.append(riso(tube(bk, [(0, 0.182, 0.17), (0, 0.178, 0.146)], 0.003)))
+    S += [tooth(mat("dente", WHITE), (0.0125 * s, 0.168, 0.118), 0.0115, 0.02) for s in (-1, 1)]
+    for s in (-1, 1):   # bigodes
+        for k in range(3):
+            S.append(tube(bk, [(0.06 * s, 0.155, 0.152 - k * 0.009), (0.11 * s, 0.15, 0.162 - k * 0.02), (0.155 * s, 0.125, 0.166 - k * 0.028)], 0.0016))
+    iris = mat("iris", (0.5, 0.26, 0.72))
+    for s in (-1, 1):
+        if s < 0:   # em pé
+            cam, dentro = [(0.062 * s, -0.02, 0.36), (0.092 * s, -0.035, 0.5), (0.098 * s, -0.02, 0.63), (0.09 * s, 0.0, 0.7)], [(0.076 * s, 0.0, 0.43), (0.095 * s, 0.0, 0.53), (0.098 * s, 0.006, 0.63)]
+        else:   # dobrada para a frente
+            cam, dentro = [(0.062, -0.02, 0.36), (0.092, -0.035, 0.49), (0.125, -0.005, 0.56), (0.17, 0.045, 0.5), (0.185, 0.062, 0.42)], [(0.076, 0.0, 0.41), (0.09, 0.0, 0.47)]
+        o = [blob("o", ci if s > 0 else sk, chain(cam, [(0.034, 0.024, 0.036), (0.05, 0.022, 0.05), (0.046, 0.02, 0.046), (0.034, 0.016, 0.04), (0.012, 0.01, 0.014)][:len(cam)] if s > 0 else [(0.034, 0.024, 0.036), (0.05, 0.022, 0.05), (0.044, 0.018, 0.05), (0.012, 0.01, 0.014)], 8), voxel=0.0065, it=4),
+             blob("i", pk, chain(dentro, [(0.017, 0.009, 0.026), (0.029, 0.009, 0.034), (0.02, 0.008, 0.036)][:len(dentro)], 6), voxel=0.005, it=2)]
+        ear(s, o, (0.062 * s, -0.02, 0.36))
+        eye(s, (0.074 * s, 0.112, 0.258), 0.062, iris=iris, sc=(0.95, 0.75, 1.18), lid=sk if s < 0 else ci, lid_c=0.2 if s < 0 else 0.3, pupil=0.46, ir=0.74)
+        brow(s, (0.078 * s, 0.135, 0.355), 0.03, 0.013, mat("sobr", (0.36, 0.32, 0.44)), 14 if s < 0 else -10)
+    S.append(blob("top", ci, chain([(0, 0.06, 0.385), (0.015, 0.04, 0.425), (0.045, 0.03, 0.44)], [0.03, 0.02, 0.005], 5) + chain([(0, 0.05, 0.39), (-0.02, 0.03, 0.425), (-0.045, 0.02, 0.43)], [0.028, 0.017, 0.005], 5), voxel=0.006, it=2))
+    # um ás de espadas enfiado atrás da orelha
+    pa = mat("papel", (0.99, 0.98, 0.95))
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Diagonal((0.074, 0.003, 0.104, 1)))
+    ca = link("ca", bm, pa, False)
+    e = [ball(bk, (0.012 * s, 0.002, -0.004), (0.0135, 0.002, 0.0135), seg=14) for s in (-1, 1)] + [lathe(bk, [(0.0235, 0), (0, 0.034)], (0, 0.0012, -0.002)), lathe(bk, [(0.0095, 0), (0.002, 0.024)], (0, 0.0012, -0.032))]
+    for o in e[2:]:
+        for v in o.data.vertices:
+            v.co.y = 0.002 + (v.co.y - 0.0012) * 0.06
+    as_ = join("Chapeu", [ca] + e, (0, 0, 0))
+    as_.location = (-0.135, 0.012, 0.42)
+    as_.rotation_euler = (math.radians(-8), math.radians(-24), math.radians(10))
+    S = mandibula(S, 0.075, 0.126, 0.012, 0.05, corta=S[:1], lingua=(0.12, 0.026, 0.034), ang=24)
+    mouth((0, 0.172, 0.12), 0.8)
+    finish("coelho", S)
+
+
+def pato():
+    """Seu Lagoa: marreco de cabeça verde e coleira branca, bico largo, olho de quem acordou às quatro para pescar e chapéu de chuva."""
+    sk, wh, yl = mat("pele", (0.06, 0.4, 0.28)), mat("gola_branca", (0.97, 0.97, 0.95)), mat("bico", (0.98, 0.72, 0.14))
+    bk, am = mat("preto", BLACK), mat("capa", (0.98, 0.78, 0.1))
+    c = blob("c", sk, [((0, -0.015, 0.25), (0.148, 0.15, 0.15)), ((0, -0.01, 0.13), (0.118, 0.112, 0.09)), ((0, -0.005, 0.05), (0.125, 0.115, 0.06))] + two_l(lambda s: [((0.075 * s, 0.05, 0.165), (0.07, 0.065, 0.06))]), voxel=0.0075, it=6, keep=0.7)
+    pintar(c, wh, lambda v: min(0.066 - v.z, v.z - 0.022))
+    S = [c]
+    # bico de colher: fino e largo, abre na ponta e levanta de leve
+    B = blob("b", yl, chain([(0, 0.09, 0.205), (0, 0.155, 0.2), (0, 0.225, 0.19), (0, 0.275, 0.193)], [(0.06, 0.05, 0.043), (0.062, 0.045, 0.027), (0.075, 0.045, 0.02), (0.054, 0.028, 0.013)], 9)
+             + chain([(0, 0.09, 0.165), (0, 0.18, 0.166), (0, 0.255, 0.17)], [(0.055, 0.045, 0.027), (0.06, 0.045, 0.016), (0.05, 0.026, 0.01)], 8), voxel=0.006, it=4, keep=0.8)
+    pintar(B, mat("unha", (0.8, 0.45, 0.08)), elipse(0, 0.195, 0.018, 0.02))
+    S.append(B)
+    S += [ball(mat("furo", (0.5, 0.3, 0.05)), (0.021 * s, 0.158, 0.226), (0.006, 0.011, 0.004), (0, 0, 14 * s), seg=12) for s in (-1, 1)]
+    for s in (-1, 1):
+        S.append(ball(mat("pele2", (0.05, 0.3, 0.22)), (0.073 * s, 0.1, 0.262), (0.052, 0.03, 0.055), (0, 0, -20 * s)))
+        eye(s, (0.074 * s, 0.112, 0.28), 0.054, iris=mat("iris", (0.55, 0.32, 0.1)), sc=(1, 0.75, 1.1), lid=mat("palpebra", (0.12, 0.5, 0.36)), lid_c=0.42, pupil=0.44, ir=0.7, low=True)
+        brow(s, (0.078 * s, 0.14, 0.348), 0.033, 0.015, wh, -8)
+    # chapéu de chuva: copa redonda em gomos, aba curta na frente e comprida na nuca
+    def cai(v):
+        ang = max(0.0, -v.y / 0.24)
+        fora = max(0.0, math.hypot(v.x, v.y) - 0.15)
+        return Vector((v.x, v.y - fora * ang * 0.5, v.z - fora * (0.35 + 1.1 * ang)))
+    H = [lathe(am, [(0.152, 0.338), (0.156, 0.35), (0.15, 0.39), (0.125, 0.425), (0.08, 0.448), (0.03, 0.456), (0, 0.457)], (0, -0.015, 0), warp=cai, steps=48),
+         lathe(am, [(0.15, 0.346), (0.21, 0.343), (0.238, 0.341), (0.24, 0.336), (0.236, 0.332), (0.2, 0.334), (0.15, 0.337)], (0, -0.015, 0), warp=cai, steps=56)]
+    esc = mat("capa_esc", (0.82, 0.58, 0.05))
+    H.append(lathe(esc, [(0.1545, 0.344), (0.1595, 0.35), (0.1565, 0.368), (0.153, 0.37)], (0, -0.015, 0), warp=cai, steps=48))
+    for k in range(6):
+        a = math.radians(30 + k * 60)
+        H.append(tube(esc, [(math.cos(a) * q, -0.015 + math.sin(a) * q, z) for q, z in ((0.155, 0.366), (0.151, 0.391), (0.126, 0.4265), (0.08, 0.45), (0.02, 0.458))], 0.0024))
+    H.append(ball(esc, (0, -0.015, 0.458), (0.012, 0.012, 0.006), seg=14))
+    # anzol com pena vermelha preso na fita
+    H.append(tube(mat("metal", (0.8, 0.83, 0.88)), [(0.12, 0.105, 0.385), (0.126, 0.11, 0.36), (0.14, 0.1, 0.35), (0.148, 0.09, 0.362)], 0.002))
+    H.append(blob("pe", mat("pena", (0.88, 0.16, 0.16)), chain([(0.118, 0.105, 0.38), (0.13, 0.08, 0.43), (0.15, 0.05, 0.47)], [(0.006, 0.01, 0.01), (0.007, 0.016, 0.02), 0.003], 6), voxel=0.004, it=1))
+    join("Chapeu", H, (0, 0, 0.35))
+    S = mandibula(S, 0.115, 0.178, incl=-0.03, corta=[B], lingua=(0.2, 0.03, 0.05), ang=19, sobe=9, macio=0.02, bico=mat("bico2", (0.88, 0.52, 0.08)))
+    mouth((0, 0.2, 0.178), 0.9)
+    finish("pato", S)
+
+
+ALL = [coelho, pato, tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca]
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else []
     for f in ALL:
