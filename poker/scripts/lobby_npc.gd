@@ -135,6 +135,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.add_to_group("nomes")
 	add_child(_tag)
 	look = look_id
+	floor_snap_length = 0.25
 	_say = Label3D.new()
 	_say.font_size = 30
 	_say.pixel_size = 0.0029
@@ -795,7 +796,7 @@ func _physics_process(delta: float) -> void:
 			return
 	if toon.sitting or toon.emote == "dormir":   # sentado: fica parado no assento (sem física)
 		return
-	velocity.y = -2.0
+	velocity.y = 0.0 if is_on_floor() else -3.5   # (no chão não empurra para baixo: senão não sobe a escada do porão)
 	move_and_slide()
 
 

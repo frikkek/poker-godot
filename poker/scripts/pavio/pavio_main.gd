@@ -1,11 +1,11 @@
-## Mesa do Pavio Curto (até 4): um bacamarte de fuligem no meio, cartuchos cheios e secos embaralhados e truques na frente de cada um.
+## Mesa do Pavio Curto (até 4): uma espingarda no meio, cartuchos cheios e secos embaralhados e itens na frente de cada um.
+## Como cada item é usado (mãos, peças, sons): usos.gd.
 ## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda pavio_game.gd; ninguém mais recebe a ordem dos cartuchos.
 extends Control
 const Teclas := preload("res://scripts/teclas.gd")
 
 const Viva := preload("res://scripts/mesa_viva.gd")
 const Moveis := preload("res://scripts/moveis.gd")
-const Sala := preload("res://scripts/sala.gd")
 const BichoFala := preload("res://scripts/bicho_fala.gd")
 const PG := preload("res://scripts/pavio/pavio_game.gd")
 const Toon := preload("res://scripts/toon.gd")
@@ -18,16 +18,18 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Olhar := preload("res://scripts/olhar.gd")
 
+const Usos := preload("res://scripts/pavio/usos.gd")
+const Porao := preload("res://scripts/pavio/porao.gd")
 const SEATS := 4
 const TABLE_Y := 0.7625
-const TABLE_R := 1.0
+const TABLE_R := 0.9            # meio lado do pano (a mesa é quadrada; a moldura vai até 1,0)
+const CADEIRA := 1.35
 const OWN_LAYER := 2
 const SEAT_PREF := [2, 1, 3]
 const NEXT_ROUND := 7.0
 const IDLE_SECS := 45.0          # online: quem some por tanto tempo tem a vez jogada sozinha
-const T_TIRO := 2.7              # quanto dura cada cena na mesa
-const T_TRUQUE := 1.1
-const T_CARGA := 3.4
+const T_TIRO := 3.4              # quanto dura cada cena na mesa (as dos itens: usos.gd)
+const T_CARGA := 5.4
 const CHEIO := Color(0.86, 0.16, 0.13)
 const SECO := Color(0.78, 0.76, 0.69)
 
@@ -47,16 +49,24 @@ var _idle := 0
 var _pronto_em := 0.0            # (host) quando a mesa de todo mundo já mostrou a última jogada
 var _carga_vista := -1
 var _relogio := 0.0
+var porao: Node3D
 
 # --- o que está acontecendo na mesa (cada tela anima a sua)
 var _chegando: Array = []        # estados que ainda não foram mostrados
 var _mostrando := false
 var _ultimo_ev := -1
-var _cena := {}                  # {de, em, t, fase}: alguém com o bacamarte na mão
+var _cena := {}                  # {de, em, t, fase}: alguém com a espingarda na mão
 var _coice := 0.0
 var _pos_arma := Transform3D()
-var _segura: Node3D               # quem está com as mãos no bacamarte
-var _pendente := ""              # truque esperando eu escolher em quem
+var _segura: Node3D               # quem está com as mãos na espingarda
+var arma_treme := 0.0
+var usos: Node
+var _setas: Node3D               # para que lado a vez anda
+var _escondido := {}             # "jogador:vaga" → item que já saiu da mesa para a mão
+var _ja_tinha: Array = []        # quantos itens cada um tinha antes desta carga (os novos caem na mesa)
+var _na_carga := false
+var _pendente := ""              # item esperando eu escolher em quem
+var _pend_dono := -1             # adrenalina: de quem é o item escolhido
 var _ultima_vez := ""
 
 # --- cena
@@ -104,10 +114,15 @@ func _ready() -> void:
 	add_child(world)
 	_build_room()
 	_build_table()
+	usos = Usos.new()
+	usos.m = self
+	usos.process_priority = -5   # as mãos são decididas antes de os bonecos se mexerem
+	add_child(usos)
+	process_priority = -6
 	for s in SEATS:
 		var a := _seat_angle(s)
 		var n := Node3D.new()
-		n.position = Vector3(cos(a) * (TABLE_R + 0.35), 0, sin(a) * (TABLE_R + 0.35))
+		n.position = Vector3(cos(a) * CADEIRA, 0, sin(a) * CADEIRA)
 		n.rotation.y = atan2(n.position.x, n.position.z)
 		world.add_child(n)
 		seat_nodes.append(n)
@@ -215,15 +230,16 @@ func _free_seat() -> int:
 
 
 func _add_bot() -> void:
+	if Chars.pedido != "" and _free_seat() == -1:   # mesa cheia: o escolhido entra no lugar de um bicho
+		_remove_bot()
 	var s := _free_seat()
 	if s == -1 or game != null:
 		return
-	for c in Chars.LIST:
-		if not looks.has(c.id):
-			kinds[s] = "bot"
-			names[s] = c.name
-			looks[s] = c.id
-			return
+	var c := Chars.sorteia(looks)
+	if not c.is_empty():
+		kinds[s] = "bot"
+		names[s] = c.name
+		looks[s] = c.id
 
 
 func _remove_bot() -> void:
@@ -270,7 +286,7 @@ func _after_change() -> void:
 	if game != null:   # os bichos e a rodada seguinte esperam a cena acabar
 		var dura := 0.0
 		if int(game.evento.n) != int(state.get("evento", {}).get("n", -1)) or not _chegando.is_empty():
-			dura = T_TIRO if game.evento.tipo == "tiro" else (T_TRUQUE if game.evento.tipo == "truque" else 0.0)
+			dura = T_TIRO if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
 		if game.carga != _carga_vista:
 			_carga_vista = game.carga
 			dura += T_CARGA
@@ -348,20 +364,27 @@ func _do(gi: int, action: String, truque := "", alvo := -1) -> String:
 	var espera := maxf(0.0, _pronto_em - _agora())
 	var ev: Dictionary = game.evento
 	if action == "usa":
-		if truque in PG.COM_ALVO:
-			_depois(espera + 0.5, order[alvo], "shock")
+		var faz := str(ev.get("levou", ev.truque))
+		if ev.has("dono"):
+			_depois(espera + 1.9, order[ev.dono], "shock")   # ei, isso era meu!
+			espera += Usos.ADRENALINA
+		if faz == "algemas":
+			_depois(espera + 1.6, order[ev.em], "shock")
+		elif faz == "cerveja":
+			_depois(espera + 3.6, order[gi], "raise" if ev.cheio else "check")
+		elif faz == "remedio":
+			_depois(espera + 3.4, order[gi], "bust" if ev.caiu else ("win" if ev.bom else "lose"))
+		if game.phase != "play":
+			_depois(espera + 4.6, order[game.winner], "win")
 		return ""
-	var leva: int = order[ev.leva]
+	var leva: int = order[ev.em]
 	var de: int = order[ev.de]
 	espera += 1.55
 	if ev.cheio:
-		if int(ev.dano) > 0:
-			_depois(espera, leva, "bust" if ev.caiu else "shock")
-			if leva != de:
-				_depois(espera + 0.4, de, "raise")
-		else:
-			_depois(espera, leva, "win")
-	elif int(ev.em) == int(ev.de):
+		_depois(espera, leva, "bust" if ev.caiu else "shock")
+		if leva != de:
+			_depois(espera + 0.4, de, "raise")
+	elif leva == de:
 		_depois(espera, de, "check")
 	else:
 		_depois(espera, de, "lose")
@@ -482,17 +505,26 @@ func _consome() -> void:
 		_ultimo_ev = n
 		if novo and ev.tipo == "tiro":
 			await _cena_tiro(ev)
-			if not is_inside_tree():
-				return
+		elif novo and ev.tipo == "truque" and int(ev.de) < order.size() and int(ev.em) < order.size():
+			usos.comeca(order[ev.de])
+			refresh()
+			await usos.usa(ev, s)
+		if not is_inside_tree():
+			return
+		_escondido = {}
+		var cena: bool = carregou and _chegando.size() < 3
+		_ja_tinha = []
+		if cena:
+			for p in s.players:   # os itens novos ficam guardados até caírem na mesa
+				_ja_tinha.append(maxi(0, p.truques.size() - (3 if s.players.filter(func(q): return int(q.vidas) > 0).size() == 2 else 2)) if int(p.vidas) > 0 else 9)
+		_na_carga = cena
 		_aplica(s)
-		if novo and ev.tipo == "truque":
-			await _cena_truque(ev, s)
-			if not is_inside_tree():
-				return
-		if carregou and _chegando.size() < 3:
+		if cena:
 			await _cena_carga(s)
 			if not is_inside_tree():
 				return
+			_na_carga = false
+			_ja_tinha = []
 	_mostrando = false
 	refresh()
 
@@ -511,7 +543,7 @@ func _aplica(snap: Dictionary) -> void:
 	refresh()
 
 
-## Pega o bacamarte, mira tremendo, clique ou KABUM.
+## Pega a espingarda, mira tremendo, clique ou KABUM; depois bombeia e o cartucho usado pula.
 func _cena_tiro(ev: Dictionary) -> void:
 	if int(ev.de) >= order.size() or int(ev.em) >= order.size():
 		return
@@ -526,78 +558,101 @@ func _cena_tiro(ev: Dictionary) -> void:
 		return
 	_cena.bum = true
 	_coice = 1.0 if ev.cheio else 0.15
-	var cao := arma.find_child("Cao", true, false) as Node3D
-	if cao != null:
-		var tw := cao.create_tween()
-		tw.tween_property(cao, "rotation:x", -0.7, 0.04)
-		tw.tween_property(cao, "rotation:x", 0.0, 0.3).set_delay(0.25)
 	if not ev.cheio:
 		_som("clique", _boca(), 4.0)
 		Pistola.fumaca(world, _boca(), 0.02, Color(0.9, 0.9, 0.88, 0.5), Vector3(0, 0.16, 0))
 	else:
-		var leva: int = order[ev.leva]
 		var cara: Vector3 = toons[em].olhos_mundo() if em != my_seat or third_person else camera.global_position - camera.global_basis.z * 0.3
 		Pistola.efeito(world, _boca(), cara, de != my_seat, camera, func() -> Variant: return _boca() if is_inside_tree() else null, "escopeta")
-		if str(ev.como).begins_with("espelho"):
-			_som("tinido", cara, 2.0)
-			_grita(em, "DEVOLVEU!", Color(0.6, 0.9, 1))
-			await _espera(0.35)
-			if not is_inside_tree():
-				return
-			Pistola.efeito(world, cara, _boca(), true, camera, func() -> Variant: return null, "pistola")
-		if str(ev.como).ends_with("panela"):
-			_som("bonk", toons[leva].olhos_mundo(), 3.0)
-			_grita(leva, "TÓIM!", Color(0.85, 0.88, 0.95))
-		else:
-			toons[leva].scorch(3.6)
-			_som("grito" if randf() < 0.4 else "bonk", toons[leva].olhos_mundo())
-			_grita(leva, "-%d" % int(ev.dano), Color(1, 0.4, 0.3))
-			if leva == my_seat:
-				_balanca()
-	await _espera(T_TIRO - 1.5 - 0.5)
+		porao.susto(1.6 if int(ev.dano) > 1 else 1.0)
+		toons[em].scorch(3.6)
+		_som("grito" if randf() < 0.4 else "bonk", toons[em].olhos_mundo())
+		_grita(em, "-%d" % int(ev.dano), Color(1, 0.4, 0.3))
+		if em == my_seat:
+			_balanca()
+	await _espera(0.55)
+	if not is_inside_tree():
+		return
+	bombeia(bool(ev.cheio))
+	await _espera(T_TIRO - 1.5 - 0.55 - 0.35)
 	_cena = {}
 
 
-## Quem usou levanta o truque no ar; os que têm alvo voam até ele.
-func _cena_truque(ev: Dictionary, s: Dictionary) -> void:
-	if int(ev.de) >= order.size() or int(ev.em) >= order.size():
+## A telha corre para trás e para a frente e o cartucho pula pela janela.
+func bombeia(cheio: bool) -> void:
+	var b := arma.find_child("Bomba", true, false) as Node3D
+	_som("bomba", arma.global_position, 3.0)
+	var tw := b.create_tween()
+	tw.tween_property(b, "position:z", -0.1, 0.11)
+	tw.tween_callback(func():
+		_coice = maxf(_coice, 0.12)
+		_pula_cartucho(cheio))
+	tw.tween_interval(0.07)
+	tw.tween_property(b, "position:z", -0.17, 0.1)
+
+
+func _pula_cartucho(cheio: bool) -> void:
+	var c := _modelo("cheio" if cheio else "seco", world, 1.35)
+	var x := arma.global_basis.orthonormalized()
+	var de: Vector3 = (arma.find_child("Janela", true, false) as Node3D).global_position
+	c.global_transform = Transform3D(x * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3.ONE * 1.35), de)
+	Pistola.fumaca(world, de, 0.014, Color(0.8, 0.8, 0.78, 0.5), Vector3(0, 0.12, 0))
+	# quica no pano, rola para fora e cai no chão: ninguém fica contando os que já saíram
+	var lado := Vector3(x.x.x, 0, x.x.z).normalized()
+	var na_mesa := de + lado * 0.22
+	na_mesa.y = TABLE_Y + 0.02
+	var tw := c.create_tween()
+	var gira := func(k: float, a: Vector3, b: Vector3, alto: float) -> void:
+		c.global_position = a.lerp(b, k) + Vector3.UP * alto * 4.0 * k * (1.0 - k)
+		c.rotate(Vector3(0.8, 0.3, 0.5).normalized(), 0.26)
+	tw.tween_method(gira.bind(de, na_mesa, 0.2), 0.0, 1.0, 0.4)
+	tw.tween_callback(func(): _som("tinido", na_mesa, -5.0))
+	var fora := na_mesa + lado * 0.5
+	tw.tween_method(gira.bind(na_mesa, fora, 0.07), 0.0, 1.0, 0.4)
+	var chao := Vector3(fora.x + lado.x * 0.7, 0.02, fora.z + lado.z * 0.7)
+	tw.tween_method(gira.bind(fora, chao, 0.05), 0.0, 1.0, 0.4)
+	tw.tween_callback(func(): _som("tinido", chao, -12.0))
+	tw.tween_property(c, "scale", Vector3.ONE * 0.01, 0.2)
+	tw.tween_callback(c.queue_free)
+
+
+## Onde cada item descansa, na frente do dono (no espaço da cadeira).
+static func _vaga(k: int, n: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, (k * 1.7 - n) * 0.09).scaled(Vector3.ONE * 1.05), Vector3((k - (n - 1) / 2.0) * 0.112, TABLE_Y, -0.6 - (0.05 if k % 2 else 0.0)))
+
+
+func lugar_item(gi: int, k: int) -> Transform3D:
+	return seat_nodes[order[gi]].global_transform * _vaga(k, state.players[gi].truques.size())
+
+
+## Este já está na mão de alguém: não aparece mais na mesa.
+func some_item(gi: int, k: int) -> void:
+	_escondido["%d:%d" % [gi, k]] = true
+	_draw_center()
+
+
+## Onde a espingarda fica nas mãos de quem só bombeia (na âncora de usos.gd).
+func pose_arma(giro: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, 0.55 + giro) * Basis(Vector3.RIGHT, 0.25), Vector3(0.12, -0.24, -0.42))
+
+
+## O controle inverteu a vez: as setas de giz rodam e viram.
+func vira_setas(sentido: int) -> void:
+	if _setas == null:
 		return
-	var de: int = order[ev.de]
-	var em: int = order[ev.em]
-	var k := str(ev.truque)
-	var n := _modelo(k, world, 1.7)
-	var a: Vector3 = seat_nodes[de].global_transform * Vector3(0.1, TABLE_Y + 0.06, -0.5)
-	var topo := a + Vector3(0, 0.3, 0)
-	var fim: Vector3 = seat_nodes[em].global_transform * Vector3(0, TABLE_Y + 0.55, -0.35) if em != de else topo
-	n.global_position = a
-	n.rotation.y = seat_nodes[de].global_rotation.y
-	var tw := n.create_tween()
-	tw.tween_property(n, "global_position", topo, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(n, "rotation:y", n.rotation.y + TAU, 0.6)
-	tw.tween_property(n, "global_position", fim, 0.25)
-	tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.2)
-	tw.tween_callback(n.queue_free)
-	_som({"olho": "vidro", "manivela": "tambor", "pimenta": "chama", "panela": "tinido", "bolo": "cel_come", "ima": "ficha", "espelho": "tinido", "sineta": "sino"}.get(k, "clique"), a)
-	if k == "ima" and ev.has("levou"):
-		_grita(de, PG.TRUQUES[str(ev.levou)][0].to_upper() + "!", Color(1, 0.6, 0.55))
-	elif k == "sineta":
-		_grita(em, "Zzz...", Color(0.75, 0.85, 1))
-	if k == "olho" and de == my_seat:   # conta o que vi
-		var ja: int = s.gastos.size()
-		var falas: Array = []
-		var visto: Array = s.sabe.keys()
-		visto.sort()
-		for i in visto:
-			falas.append("%dº: %s" % [int(i) - ja + 1, "CHEIO" if s.sabe[i] else "seco"])
-		Net.toast("O olho de vidro viu, contando do próximo:\n" + "   ".join(falas), 4.0)
-	await _espera(T_TRUQUE - 0.2)
+	var tw := _setas.create_tween()
+	tw.tween_property(_setas, "rotation:y", _setas.rotation.y - sentido * PI / 2, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for q in _setas.get_children():
+		var tq := (q as Node3D).create_tween()
+		tq.tween_property(q, "scale:x", 0.01, 0.2)
+		tq.tween_property(q, "scale:x", float(sentido), 0.25)
 
 
-## Carga nova: os cartuchos aparecem em pé no meio da mesa, todo mundo conta, e eles somem para dentro do cano.
+## Carga nova: os cartuchos aparecem em pé, todo mundo conta, e quem começa enche a espingarda um por um (na mão fechada: ninguém vê a ordem).
 func _cena_carga(s: Dictionary) -> void:
 	var l: Array = []
 	var n: int = int(s.cheios) + int(s.secos)
-	Net.toast("%d %s e %d %s" % [int(s.cheios), "CHEIO" if int(s.cheios) == 1 else "CHEIOS", int(s.secos), "seco" if int(s.secos) == 1 else "secos"], 2.6)
+	Net.toast("%d %s e %d %s" % [int(s.cheios), "CHEIO" if int(s.cheios) == 1 else "CHEIOS", int(s.secos), "SECO" if int(s.secos) == 1 else "SECOS"], 2.6)
 	for k in n:
 		var c := _modelo("cheio" if k < int(s.cheios) else "seco", world, 1.9)
 		var a := -PI / 2 + (k + 0.5) * TAU / n
@@ -608,19 +663,85 @@ func _cena_carga(s: Dictionary) -> void:
 		tw.tween_property(c, "scale", Vector3.ONE * 1.9, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func(): _som("pedra", c.global_position, -4.0))
 		l.append(c)
-	await _espera(2.1)
+	await _espera(1.9)
 	if not is_inside_tree():
 		return
+	var quem: int = order[int(s.turn)]
+	var t: Node3D = toons[quem]
+	if t == null:
+		for c in l:
+			c.queue_free()
+		return
+	usos.comeca(quem)
+	usos.arma = usos.POSE_CARGA
+	usos.mao_guarda()
+	var punho := Node3D.new()
+	usos.ancora.add_child(punho)
+	punho.position = Vector3(0.12, -0.3, -0.62)
+	usos.mao[1] = [punho, Vector3.ZERO, Vector3(-0.4, -0.1, -1), Vector3(-0.3, -1, 0), "concha"]
 	l.shuffle()
-	for k in l.size():
+	for k in l.size():   # vão todos para a mão
 		var c: Node3D = l[k]
 		var tw := c.create_tween()
-		tw.tween_interval(k * 0.07)
-		tw.tween_property(c, "global_position", arma.global_position + Vector3(0, 0.05, 0), 0.2)
-		tw.parallel().tween_property(c, "scale", Vector3.ONE * 0.3, 0.2)
+		tw.tween_interval(0.1 + k * 0.05)
+		tw.tween_method(func(f: float): c.global_position = c.global_position.lerp(punho.global_position, f), 0.0, 1.0, 0.2)
+		tw.parallel().tween_property(c, "scale", Vector3.ONE * 0.4, 0.2)
 		tw.tween_callback(c.queue_free)
-	_som("fecha_arma", arma.global_position)
-	await _espera(T_CARGA - 2.1 - 0.4)
+	await _espera(0.65)
+	if not is_inside_tree():
+		return
+	usos.mao[1][4] = "punho"
+	for k in n:   # empurra um por um por baixo
+		if not is_inside_tree():
+			return
+		var alvo: Vector3 = usos.ancora.global_transform.affine_inverse() * (arma.global_transform * Vector3(0.0, -0.012, -0.03))
+		var tw := punho.create_tween()
+		tw.tween_property(punho, "position", alvo + Vector3(0.02, -0.075, 0.03), 0.07)
+		tw.tween_property(punho, "position", alvo + Vector3(0.0, -0.005, 0.0), 0.06)
+		tw.tween_callback(func():
+			_som("clique", arma.global_position, 1.0)
+			arma_treme = 0.12)
+		await _espera(0.15)
+	if not is_inside_tree():
+		return
+	usos.gatilho()
+	await _espera(0.25)
+	if not is_inside_tree():
+		return
+	_som("bomba", arma.global_position, 3.0)
+	var bo := arma.find_child("Bomba", true, false) as Node3D
+	var tb := bo.create_tween()
+	tb.tween_property(bo, "position:z", -0.1, 0.11)
+	tb.tween_property(bo, "position:z", -0.17, 0.12).set_delay(0.06)
+	await _espera(0.4)
+	if not is_inside_tree():
+		return
+	punho.queue_free()
+	usos._acaba()
+	_caem_itens()
+	await _espera(maxf(0.3, T_CARGA - 1.9 - 0.65 - 0.65 - n * 0.15 - 0.4))
+
+
+## Itens novos caem da escuridão em cima da mesa, um depois do outro.
+func _caem_itens() -> void:
+	_na_carga = false
+	_draw_center()
+	for gi in state.players.size():
+		var base := center.get_node_or_null("J%d" % gi)
+		if base == null:
+			continue
+		for k in range(int(_ja_tinha[gi]) if gi < _ja_tinha.size() else 99, state.players[gi].truques.size()):
+			var i := base.get_node_or_null("I%d" % k) as Node3D
+			if i == null:
+				continue
+			var y := i.position.y
+			i.position.y = y + 1.5
+			var tw := i.create_tween()
+			tw.tween_interval(0.12 * (k - int(_ja_tinha[gi])) + 0.04 * gi)
+			tw.tween_property(i, "position:y", y, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func(): _som("pedra", i.global_position, -7.0))
+			tw.tween_property(i, "position:y", y + 0.03, 0.06)
+			tw.tween_property(i, "position:y", y, 0.06)
 
 
 func _som(nome: String, em: Vector3, db := 0.0) -> void:
@@ -674,22 +795,10 @@ func refresh() -> void:
 		body_nodes[s].visible = kinds[s] != "empty"
 		seat_nodes[s].visible = kinds[s] != "empty" or state.get("lobby", true)
 		var id := "human" if kinds[s] == "empty" else str(looks[s])
-		var gi := order.find(s)
-		if gi >= 0 and not state.get("lobby", true) and gi < state.players.size() and state.players[gi].panela:
-			id = _de_panela(id)
 		_set_look(s, id)
 	_apply_faces()
 	_draw_center()
 	_update_hud()
-
-
-## O mesmo bicho com a panela na cabeça (campo "hat" do visual).
-static func _de_panela(id: String) -> String:
-	var p := id.split("#")
-	while p.size() < 2:
-		p.append("")
-	p[1] = "panela"
-	return "#".join(p)
 
 
 static func _modelo(nome: String, pai: Node3D, tam := 1.0) -> Node3D:
@@ -701,33 +810,30 @@ static func _modelo(nome: String, pai: Node3D, tam := 1.0) -> Node3D:
 
 func _draw_center() -> void:
 	for c in center.get_children():
+		center.remove_child(c)
 		c.queue_free()
 	if state.get("lobby", true):
 		return
 	for gi in state.players.size():
 		var p: Dictionary = state.players[gi]
 		var base := Node3D.new()
+		base.name = "J%d" % gi
 		center.add_child(base)
 		base.transform = seat_nodes[order[gi]].transform
 		for k in int(p.vidas):
 			_modelo("ferradura", base, 1.15).position = Vector3((k - 1.5) * 0.095, TABLE_Y, -0.83)
 		var n: int = p.truques.size()
 		for k in n:
-			var m := _modelo(str(p.truques[k]), base, 1.05)
-			m.position = Vector3((k - (n - 1) / 2.0) * 0.125, TABLE_Y, -0.6 - (0.03 if k % 2 else 0.0))
-			m.rotation.y = PI + (k * 1.7 - n) * 0.09   # de frente para o dono
-		if p.espelho:   # armado: em pé na borda, virado para a mesa
-			var e := _modelo("espelho", base, 1.5)
-			e.position = Vector3(0.36, TABLE_Y + 0.13, -0.7)
-			e.rotation = Vector3(-PI / 2 + 0.2, 0, 0)
-	var g: Array = state.gastos
-	for k in g.size():   # os que já saíram ficam deitados em volta do meio: dá para contar
-		var c := _modelo("cheio" if g[k] else "seco", center, 1.25)
-		var a := -PI / 2 + (k + 0.5) * TAU / 8.0
-		c.position = Vector3(cos(a) * 0.38, TABLE_Y + 0.019, sin(a) * 0.38)
-		c.rotation = Vector3(PI / 2, -a + 0.6, 0)
-	if state.pimenta:
-		_modelo("pimenta", center, 1.5).position = Vector3(0.14, TABLE_Y, 0.12)
+			if _escondido.has("%d:%d" % [gi, k]) or _na_carga and gi < _ja_tinha.size() and k >= int(_ja_tinha[gi]):
+				continue
+			var m := _modelo(str(p.truques[k]), base)
+			m.name = "I%d" % k
+			m.transform = _vaga(k, n) * Transform3D(Basis(Vector3.UP, PI if str(p.truques[k]) in Usos.DE_FRENTE else 0.0), Vector3.ZERO)
+	(arma.find_child("Ponta", true, false) as Node3D).visible = not state.serrada
+	usos.confere_presos(state.players)
+	_setas.visible = state.players.filter(func(p): return int(p.vidas) > 0).size() > 2
+	for q in _setas.get_children():
+		q.scale.x = float(state.sentido)
 
 
 func _nome(gi: int) -> String:
@@ -739,7 +845,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces)
 	for s in SEATS:
 		tags[s].text = names[s] if lobby and kinds[s] != "empty" and s != my_seat else ""
 		tags[s].modulate = Color.WHITE
@@ -765,21 +871,13 @@ func _update_hud() -> void:
 		var fora := int(p.vidas) <= 0
 		if fora:
 			et = "FORA"
-		elif p.cochila:
-			et = "COCHILANDO"
+		elif p.preso:
+			et = "PRESO"
 			cor = Color(0.25, 0.4, 0.75)
-		elif p.panela and p.espelho:
-			et = "PANELA + ESPELHO"
-			cor = Color(0.35, 0.5, 0.55)
-		elif p.panela:
-			et = "PANELA"
-			cor = Color(0.42, 0.44, 0.5)
-		elif p.espelho:
-			et = "ESPELHO"
-			cor = Color(0.2, 0.5, 0.62)
 		Hud.jogador(faixa, order[gi], str(p.name), et, cor, "%d / %d" % [int(p.vidas), PG.VIDAS], gi == turn and play, fora)
 	_desenha_fila()
 	var livre: bool = play and turn == my_gi and not _mostrando and my_gi >= 0 and int(ps[my_gi].vidas) > 0
+	truques_box.visible = _cena.is_empty() and not usos.usando()   # na hora da ação a tela é da mesa
 	if my_gi >= 0:
 		_desenha_truques(ps[my_gi], livre)
 	if livre:
@@ -798,7 +896,7 @@ func _update_hud() -> void:
 		var e: int = _cena.em
 		status_label.text = "%s mira em %s..." % [_nome(order.find(_cena.de)), "si mesmo" if e == _cena.de else _nome(order.find(e)).to_lower() if e == my_seat else str(names[e])]
 	elif livre:
-		status_label.text = "Usar %s em quem?" % PG.TRUQUES[_pendente][0] if _pendente != "" else "SUA VEZ: use truques e depois atire"
+		status_label.text = ("Pegar qual item?" if _pendente == "adrenalina" else "Prender quem?") if _pendente != "" else "SUA VEZ: use os itens e depois atire"
 		var chave := "%d:%d" % [int(state.round_number), int(state.evento.n)]
 		if _ultima_vez != chave:
 			_ultima_vez = chave
@@ -811,33 +909,10 @@ func _update_hud() -> void:
 	Hud.aviso(status_label, livre)
 
 
-## A fila de cartuchos: os que já saíram, coloridos e apagados; os que faltam, "?"; o que você espiou, aceso.
+## Quantos cartuchos faltam ninguém conta na tela: lembrar é parte do jogo. Aqui só o que se vê na espingarda.
 func _desenha_fila() -> void:
-	var g: Array = state.gastos
-	var n: int = g.size() + int(state.restam)
-	for k in n:
-		var saiu := k < g.size()
-		var sei: bool = not saiu and state.sabe.has(k)
-		var cor := Color(0.16, 0.14, 0.18, 0.92)
-		if saiu or sei:
-			cor = CHEIO if (g[k] if saiu else state.sabe[k]) else SECO
-		var p := PanelContainer.new()
-		var sb := Hud.caixa(cor.darkened(0.55) if saiu else cor, 6, 0, 0)
-		sb.set_border_width_all(3 if k == g.size() else 1)
-		sb.border_color = UITheme.GOLD if k == g.size() else Color(1, 1, 1, 0.25)
-		p.add_theme_stylebox_override("panel", sb)
-		p.custom_minimum_size = Vector2(24, 36)
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l := Hud.texto("" if saiu or sei else "?", 18)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		p.add_child(l)
-		fila_box.add_child(p)
-	var c: int = int(state.cheios) - g.count(true)
-	var t := Hud.texto("  faltam  %d %s  e  %d %s%s" % [c, "cheio" if c == 1 else "cheios", int(state.restam) - c, "seco" if int(state.restam) - c == 1 else "secos",
-		"   •   APIMENTADO: tira 2" if state.pimenta else ""], 17, Color(1, 0.6, 0.4) if state.pimenta else UITheme.INK)
-	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	fila_box.add_child(t)
+	if state.serrada:
+		fila_box.add_child(Hud.texto("CANO SERRADO: tira 2", 17, Color(1, 0.6, 0.4)))
 
 
 func _desenha_truques(eu: Dictionary, livre: bool) -> void:
@@ -853,28 +928,83 @@ func _desenha_truques(eu: Dictionary, livre: bool) -> void:
 		b.add_theme_font_size_override("font_size", 14)
 		b.tooltip_text = PG.TRUQUES[t][1]
 		b.focus_mode = Control.FOCUS_NONE
-		b.disabled = not livre
+		b.disabled = not livre or not _serve(t)
 		for st in ["normal", "hover", "pressed", "disabled"]:
 			var sb := Hud.caixa(Color(0.2, 0.13, 0.09, 0.92) if st != "hover" else Color(0.36, 0.23, 0.13, 0.96), 12, 6, 6)
 			sb.set_border_width_all(2)
-			sb.border_color = UITheme.GOLD if _pendente == t else Color(0.6, 0.42, 0.22, 0.8)
+			sb.border_color = UITheme.GOLD if _pendente.begins_with(t) else Color(0.6, 0.42, 0.22, 0.8)
 			b.add_theme_stylebox_override(st, sb)
 		if livre:
 			UITheme.add_juice(b)
 		b.pressed.connect(func():
 			if t in PG.COM_ALVO:
-				_pendente = "" if _pendente == t else t
+				_pendente = "" if _pendente.begins_with(t) else t
 				refresh()
 			else:
 				_mine("usa", t))
 		truques_box.add_child(b)
 
 
+## O item faz alguma coisa agora? (quem manda é o host; isto só apaga o botão)
+func _serve(t: String) -> bool:
+	var ps: Array = state.players
+	var eu := order.find(my_seat)
+	match t:
+		"lupa": return not state.sabe.has(state.gastos.size())
+		"serra": return not state.serrada
+		"controle": return ps.filter(func(p): return int(p.vidas) > 0).size() > 2
+		"algemas": return range(ps.size()).any(func(i): return i != eu and int(ps[i].vidas) > 0 and not ps[i].preso)
+		"adrenalina": return range(ps.size()).any(func(i): return i != eu and int(ps[i].vidas) > 0 and ps[i].truques.any(func(q): return q != "adrenalina" and _serve(q)))
+	return true
+
+
+## Adrenalina: os itens dos outros, com o nome do dono.
+func _desenha_roubo(my_gi: int) -> void:
+	var ps: Array = state.players
+	for k in range(1, ps.size()):
+		var gi := (my_gi + k) % ps.size()
+		if int(ps[gi].vidas) <= 0:
+			continue
+		var ja := {}
+		for q in ps[gi].truques:
+			var it := str(q)
+			if it == "adrenalina" or ja.has(it) or not _serve(it):
+				continue
+			ja[it] = true
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(92, 84)
+			b.text = str(ps[gi].name).left(10)
+			b.icon = load("res://assets/icons/item_pavio_%s.png" % it)
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.add_theme_font_size_override("font_size", 13)
+			b.tooltip_text = "%s: %s" % [tr(PG.TRUQUES[it][0]), tr(PG.TRUQUES[it][1])]
+			b.focus_mode = Control.FOCUS_NONE
+			for st in ["normal", "hover", "pressed"]:
+				var sb := Hud.caixa(Color(0.36, 0.2, 0.08, 0.94) if st != "hover" else Color(0.55, 0.32, 0.12, 0.98), 12, 5, 5)
+				sb.set_border_width_all(2)
+				sb.border_color = Color(1, 0.7, 0.2, 0.9)
+				b.add_theme_stylebox_override(st, sb)
+			UITheme.add_juice(b)
+			b.pressed.connect(func():
+				if it == "algemas":
+					_pendente = "adrenalina>algemas"
+					_pend_dono = gi
+					refresh()
+				else:
+					_mine("usa", "adrenalina>" + it, gi))
+			alvos_box.add_child(b)
+
+
 func _desenha_alvos(my_gi: int) -> void:
+	if _pendente == "adrenalina":
+		_desenha_roubo(my_gi)
+		return
 	var ps: Array = state.players
 	for k in range(1, ps.size() + 1):   # os outros primeiro, você por último
 		var gi := (my_gi + k) % ps.size()
-		if int(ps[gi].vidas) <= 0 or (_pendente != "" and gi == my_gi):
+		if int(ps[gi].vidas) <= 0 or (_pendente != "" and (gi == my_gi or ps[gi].preso)):
 			continue
 		var g := gi
 		var b := UITheme.botao("Em mim mesmo" if gi == my_gi else str(ps[gi].name), "target" if _pendente == "" else "hand",
@@ -883,8 +1013,11 @@ func _desenha_alvos(my_gi: int) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.tooltip_text = "Se for seco, você joga de novo" if gi == my_gi else ("Atirar em %s" % ps[gi].name if _pendente == "" else "")
 		var tr := _pendente
+		var dono := _pend_dono
 		b.pressed.connect(func():
-			if tr != "":
+			if tr.contains(">"):
+				_mine("usa", "%s>%d" % [tr, g], dono)
+			elif tr != "":
 				_mine("usa", tr, g)
 			else:
 				_mine("atira", "", g))
@@ -899,7 +1032,7 @@ func _set_look(s: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
-	t.mesa = {"y": TABLE_Y, "a": TABLE_R, "b": TABLE_R, "dentro": 0.0, "fora": 0.15, "topo": 0.05}
+	t.mesa = {"y": TABLE_Y, "a": TABLE_R, "b": TABLE_R, "dentro": 0.0, "fora": 0.12, "topo": 0.014, "quadrada": true}
 	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[s].add_child(t)
@@ -1031,18 +1164,33 @@ func _anda_arma(delta: float) -> void:
 		p += z * 0.12 * _coice
 		var x := Vector3.UP.cross(z).normalized()
 		alvo = Transform3D(Basis(x, z.cross(x), z) * Basis(Vector3.RIGHT, 0.45 * _coice), p)
+	elif usos.usando() and usos.arma != null:   # alguém usando um item nela
+		alvo = usos.ancora.global_transform.orthonormalized() * (usos.arma as Transform3D)
+		alvo.basis = alvo.basis * Basis(Vector3.RIGHT, 0.45 * _coice)
+	arma_treme = move_toward(arma_treme, 0.0, delta * 0.8)
+	if arma_treme > 0.0:
+		alvo.origin += Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 0.02 * arma_treme
 	_pos_arma = _pos_arma.interpolate_with(alvo, clampf(delta * (9.0 if t != null else 5.0), 0.0, 1.0)).orthonormalized()
 	arma.global_transform = _pos_arma
 	if t != null and float(_cena.t) > 0.12:   # as duas mãos: cabo e guarda-mão
 		var g := _pos_arma.basis
 		_segura = t
 		t._pousada = [false, false]   # as mãos largam a mesa
-		t.agarra(1, _pos_arma * Vector3(0.014, -0.006, 0.13), -g.z - g.y * 0.35, -g.x, "arma")
-		t.agarra(0, _pos_arma * Vector3(-0.004, -0.004, -0.09), g.x * 0.75 - g.z * 0.7, g.y, "tubo")
+		segura_arma(t, true, true)
 	elif t == null and _segura != null:   # devolveu a arma: as mãos voltam para a mesa
 		if is_instance_valid(_segura):
 			_segura.hold = [null, null]
 		_segura = null
+
+
+## Mão direita no gatilho, esquerda na telha (anda junto com ela).
+func segura_arma(t: Node3D, direita: bool, esquerda: bool) -> void:
+	var g := _pos_arma.basis
+	if direita:
+		t.agarra_gatilho(1, _pos_arma * Vector3(0, -0.012, 0.036), -g.z, -g.x, 0.019, Toon.MAO.arma, 0.35 if not _cena.is_empty() and _cena.bum else 0.0)
+	if esquerda:
+		var z: float = (arma.find_child("Bomba", true, false) as Node3D).position.z
+		t.agarra(0, _pos_arma * Vector3(-0.004, 0.004, z), g.x * 0.75 - g.z * 0.7, g.y, "tubo")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1064,20 +1212,53 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Sala pronta (paredes, móveis, luz, jukebox): scripts/sala.gd.
 func _build_room() -> void:
-	Sala.build(world, {"jogo": "pavio", "parede": Color(0.36, 0.2, 0.11), "tapete_tam": Vector2(4.4, 4.4), "mesa_y": TABLE_Y, "cartaz_x": -0.9,
-		"destaque": Color(1, 0.55, 0.25)})
+	porao = Porao.new()   # tijolo, caldeira, luz dura e filtro: pavio/porao.gd
+	world.add_child(porao)
 
 
 func _build_table() -> void:
 	world.add_child(Moveis.model("pavio_mesa"))
-	arma = Moveis.model("pavio_bacamarte")
+	arma = Moveis.model("pavio_escopeta")
 	world.add_child(arma)
 	_pos_arma = Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.BACK, PI / 2), Vector3(-0.03, TABLE_Y + 0.045, 0.0))
 	arma.global_transform = _pos_arma
+	_setas = Node3D.new()
+	_setas.position.y = TABLE_Y + 0.006
+	world.add_child(_setas)
+	var giz := StandardMaterial3D.new()
+	giz.albedo_color = Color(0.86, 0.82, 0.7, 0.5)
+	giz.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	giz.cull_mode = BaseMaterial3D.CULL_DISABLED
+	giz.roughness = 1.0
+	for k in 4:   # quatro setas curvas, nos cantos livres da mesa
+		var gira := Node3D.new()
+		gira.rotation.y = PI / 4 + k * PI / 2
+		var mi := MeshInstance3D.new()
+		mi.mesh = _seta_giz()
+		mi.material_override = giz
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gira.add_child(mi)
+		_setas.add_child(gira)
+
+
+## Um arco com ponta, deitado, a 0,83 m do centro (a vez anda de X para Z positivo).
+func _seta_giz() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var p := func(a: float, raio: float) -> Vector3: return Vector3(sin(a) * raio, 0, cos(a) * raio)
+	for k in 8:
+		var a := lerpf(-0.13, 0.06, k / 8.0)
+		var b := lerpf(-0.13, 0.06, (k + 1) / 8.0)
+		for q in [p.call(a, 0.823), p.call(b, 0.823), p.call(b, 0.843), p.call(a, 0.823), p.call(b, 0.843), p.call(a, 0.843)]:
+			st.add_vertex(q)
+	for q in [p.call(0.06, 0.8), p.call(0.06, 0.866), p.call(0.13, 0.833)]:
+		st.add_vertex(q)
+	return st.commit()
 
 
 func _build_chair(seat: Node3D) -> void:
-	Moveis.chair(seat)
+	Moveis.chair(seat, "pavio_cadeira")
 
 
 # ---------------------------------------------------------------- interface
@@ -1138,6 +1319,8 @@ func _build_hud() -> void:
 	Hud.ao_passar(layer, info_btn, [info], 60)
 	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(Viva.botao())
+	right.add_child(OptionsMenu.vozes(self))
+	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "pavio"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
@@ -1166,14 +1349,14 @@ func _build_hud() -> void:
 	alvos_box = linhas[1]
 	truques_box = linhas[2]
 
-	var sg := Hud.saguao(layer, "Pavio Curto", "target", "O bacamarte é carregado com cartuchos cheios e secos, embaralhados. Atire em alguém ou em você mesmo: seco em você, joga de novo; cheio, perde uma ferradura. Antes de atirar, use seus truques. O último com ferradura ganha. (É só fuligem: ninguém se machuca.)",
+	var sg := Hud.saguao(layer, "Pavio Curto", "target", "A espingarda é carregada com cartuchos cheios e secos, embaralhados. Atire em alguém ou em você mesmo: seco em você, joga de novo; cheio, perde uma ferradura. Antes de atirar, use seus itens. O último com ferradura ganha. (É só fuligem: ninguém se machuca.)",
 		[func():
 			_add_bot()
 			_after_change(),
 		func():
 			_remove_bot()
 			_after_change(),
-		_start_match])
+		_start_match], func(): return looks)
 	lobby_panel = sg.painel
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes
@@ -1205,11 +1388,8 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		_bots_running = true
 		_start_match()
 		game.turn = _gi(my_seat)
-		game.players[1].panela = true
-		game.players[2].espelho = true
-		game.gastos = [true, false]
-		game.players[0].sabe = {3: true}
-		game.carga += 0
+		for p in game.players:
+			p.truques = ["lupa", "cerveja", "cigarro", "algemas", "serra", "remedio", "telefone", "adrenalina"]
 		_after_change()
 		await get_tree().create_timer(4.5).timeout
 	var j := args.find("--joga")   # "--joga 7": partida correndo; a foto sai aos 7 s
@@ -1225,6 +1405,29 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		await get_tree().create_timer(float(args[j + 1])).timeout
 	if args.has("--third"):
 		_toggle_view()
+	var u := args.find("--usa")   # "--usa serra 0 1.5 [2.5 ...]": quem (0 = eu) usa; uma foto em cada segundo pedido
+	if u != -1:
+		var quem := int(args[u + 2])
+		while _mostrando:
+			await get_tree().process_frame
+		game.turn = quem
+		game.players[quem].truques = [args[u + 1].split(">")[0], "cerveja", "serra"]
+		if args[u + 1].contains(">"):
+			game.players[(quem + 1) % 4].truques = ["cigarro", args[u + 1].split(">")[1]]
+		state = _snap_for(my_seat)
+		printerr("uso: ", _do(quem, "atira", "", int(args[u + 1].get_slice(">", 1))) if args[u + 1].begins_with("atira") else ("" if args[u + 1] == "carga" else _do(quem, "usa", args[u + 1], (quem + 1) % 4)))
+		if args[u + 1] == "carga":
+			game._carrega()
+		_after_change()
+		var ja := 0.0
+		for q in range(u + 3, args.size()):
+			if not args[q].is_valid_float():
+				break
+			await get_tree().create_timer(float(args[q]) - ja).timeout
+			ja = float(args[q])
+			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % (q - u - 3)))
+		get_tree().quit()
+		return
 	var m := args.find("--mira")
 	if m != -1:
 		var q: Array = {"outro": [0, 1], "eu": [0, 0], "bicho": [1, 1], "em_mim": [2, 0]}[args[m + 1]]

@@ -44,7 +44,7 @@ const ASSUNTOS := [
 	["domino", "", ["domino", "pecas", "peca", "bucha", "carroca", "bateu", "pedra"]],
 	["vinteum", "", ["vinte e um", "blackjack", "estourei", "pede carta", "para em", "dealer", "mais uma carta"]],
 	["poker", "", ["poker", "poquer", "par de as", "royal", "flush", "full house", "trinca", "sequencia", "minha mao", "cartas ruins", "carta ruim", "cartas boas"]],
-	["pavio", "", ["pavio", "bacamarte", "cartucho", "ferradura", "espingarda da mesa"]],
+	["pavio", "", ["pavio", "porão", "alçapão", "cartucho", "ferradura", "espingarda da mesa"]],
 	["cartada", "", ["cartada", "mais quatro", "mais dois", "compra quatro", "compra duas", "bloqueio", "inverte", "muda a cor", "ultima carta", "ultima"]],
 	["trabalho", "", ["trabalho", "trabalhar", "emprego", "chefe", "servico", "empresa", "reuniao", "salario", "hora extra", "demitido"]],
 	["escola", "", ["escola", "aula", "prova", "faculdade", "professor", "licao", "estudar", "estudo", "nota", "colegio", "enem"]],

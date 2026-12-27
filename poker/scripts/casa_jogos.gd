@@ -8,7 +8,8 @@ const MESA_Z := -14.75
 const PLACAS := {"poker": ["POKER", "até 8 · bichos completam a mesa", Color(1, 0.35, 0.3)], "domino": ["DOMINÓ", "até 4", Color(1, 0.75, 0.3)],
 	"blackjack": ["BLACKJACK", "até 5 contra a banca", Color(0.45, 0.65, 1)], "roulette": ["ROLETA", "até 5", Color(0.35, 0.95, 0.85)],
 	"cartada": ["CARTADA MALUCA", "até 8", Color(0.85, 0.5, 1)], "sinuca": ["SINUCA", "1x1 ou 2x2", Color(0.65, 0.95, 0.4)],
-	"pavio": ["PAVIO CURTO", "até 4 · só sobra um", Color(1, 0.6, 0.25)]}
+	"pavio": ["PAVIO CURTO", "até 4 · desça pelo alçapão", Color(1, 0.6, 0.25)]}
+const PORAO := Vector3(21, -3.2, -21.7)   # o meio do porão, no chão
 const GOL := Vector3(-28.0, 0, -18.6)
 
 var casa: Node3D
@@ -19,6 +20,8 @@ var _t := 0.0
 
 
 static func mesa(jogo: String) -> Vector3:
+	if jogo == "pavio":   # no porão, embaixo do depósito
+		return PORAO
 	return Vector3(-15.0 + 6.0 * JOGOS.find(jogo), 0, MESA_Z)
 
 
@@ -31,7 +34,9 @@ func monta(c: Node3D) -> void:
 	casa = c
 	_corredor()
 	for j in JOGOS:
-		_sala(j)
+		if j != "pavio":
+			_sala(j)
+	_porao()
 	_quintal()
 	_pista()
 
@@ -100,6 +105,38 @@ func _sala(j: String) -> void:
 	casa._quadro(j, (k + 2) % 4, Vector3(m.x + 2.86, 1.6, -14.6), -PI / 2, 0.8)
 	_tabua(pai, "SAÍDA", Vector3(m.x, 2.25, -11.345), PI, 0.07)
 	casa.programa(j, m + Vector3(0, 0, 2.3), m, "olhar")
+
+
+# ---------------------------------------------------------------- depósito, alçapão e porão
+
+## O Pavio Curto fica no porão: pela porta do corredor se chega num depósito velho, e no chão dele há um alçapão.
+func _porao() -> void:
+	var dep: Node3D = casa.salas["deposito"]
+	var sala: Node3D = casa.salas["pavio"]
+	var mesa_no: Node3D = casa.lobby.get_node_or_null("Jogo_pavio")
+	if mesa_no != null:
+		mesa_no.reparent(sala)
+	var p: Node3D = preload("res://scripts/pavio/porao.gd").new()
+	p.no_salao = true
+	p.casa = casa
+	p.position = PORAO
+	sala.add_child(p)
+	casa.programa("pavio", PORAO + Vector3(0, 0, 2.5), PORAO, "olhar")
+	casa.programa("pavio", PORAO + Vector3(-2.4, 0, 0.6), PORAO, "olhar")
+	# a tralha do depósito; a pilha atrás do alçapão tapa o vão por cima da escada
+	casa.movel("deposito", "porao_caixotes", Vector3(20.65, 0, -17.0), 0.0, 1.0, false)
+	casa.movel("deposito", "casa_caixote", Vector3(21.55, 0.0, -16.75), 0.3, 1.0, false)
+	casa.parede_fis(dep, Vector3(1.9, 1.6, 1.25), Vector3(21, 0.8, -16.95))
+	casa.movel("deposito", "porao_barris", Vector3(18.9, 0, -16.7), 0.6)
+	casa.movel("deposito", "casa_barril", Vector3(23.4, 0, -17.1), 0.4)
+	casa.movel("deposito", "casa_barril", Vector3(22.75, 0, -17.25), 1.4)
+	casa.movel("deposito", "casa_caixote", Vector3(23.45, 0, -16.2), 0.2)
+	casa.movel("deposito", "casa_estante_livros", Vector3(23.62, 0, -14.2), -PI / 2, 0.9)
+	casa.movel("deposito", "poltrona", Vector3(18.75, 0, -12.1), 2.5, 0.8)
+	casa.lobby._seat(Vector3(18.75, 0, -12.1) / 0.8, 2.5, Vector3(0, 0.58, 0.06))
+	_placa(dep, "NÃO DESÇA SOZINHO", Vector3(18.14, 1.72, -14.6), PI / 2, Color(0.86, 0.82, 0.74), 40)
+	_tabua(dep, "SAÍDA", Vector3(21, 2.25, -11.345), PI, 0.07)
+	casa.programa("deposito", Vector3(21, 0, -13.0), Vector3(21, 0, -15.0), "olhar")
 
 
 # ---------------------------------------------------------------- quintal

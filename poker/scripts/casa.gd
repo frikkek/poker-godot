@@ -10,6 +10,7 @@ const ALTURA := 2.6
 const PORTA_H := 1.96
 const ESPELHO_Y := 1.31          # os olhos dos bonecos ficam a 1,05 m
 ## Sala → [chão (x, z, largura, fundo), altura, textura do chão, metros por repetição, textura da parede, metros, cor da luz, força]
+const Luz := preload("res://scripts/luz.gd")
 const SALAS := {
 	"cassino": [Rect2(-12, -8.8, 24, 17.6)],
 	"musica": [Rect2(12, 0, 9, 8.8), ALTURA, "tabuas", 2.4, "papel_verde", 1.6, Color(1, 0.8, 0.58), 1.5],
@@ -27,7 +28,8 @@ const SALAS := {
 	"roulette": [Rect2(0, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_petroleo", 1.6, Color(1, 0.86, 0.66), 1.0],
 	"cartada": [Rect2(6, -17.7, 6, 6.5), ALTURA, "xadrez", 1.8, "papel_roxo", 1.6, Color(1, 0.84, 0.8), 1.0],
 	"sinuca": [Rect2(12, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_oliva", 1.6, Color(1, 0.84, 0.6), 1.0],
-	"pavio": [Rect2(18, -17.7, 6, 6.5), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 1.1],
+	"deposito": [Rect2(18, -17.7, 6, 6.5), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 0.75],
+	"pavio": [Rect2(17, -25.7, 8, 8), 3.2],   # o porão, 3,2 m abaixo: quem monta é o pavio/porao.gd
 	"quintal": [Rect2(-38, -20, 20, 22), 6.0, "grama", 3.0, "tijolo", 1.8, Color(0.55, 0.62, 1.0), 0.5]}
 ## Portas: [sala, sala, centro (x, z), a parede é um plano de x fixo?, largura, tipo]
 const PORTAS := [
@@ -40,10 +42,8 @@ const PORTAS := [
 	["jogos", "poker", Vector2(-15, -11.2), false, 1.3, "dupla"], ["jogos", "domino", Vector2(-9, -11.2), false, 1.3, "dupla"],
 	["jogos", "blackjack", Vector2(-3, -11.2), false, 1.3, "dupla"], ["jogos", "roulette", Vector2(3, -11.2), false, 1.3, "dupla"],
 	["jogos", "cartada", Vector2(9, -11.2), false, 1.3, "dupla"], ["jogos", "sinuca", Vector2(15, -11.2), false, 1.3, "dupla"],
-	["jogos", "pavio", Vector2(21, -11.2), false, 1.3, "dupla"],
+	["jogos", "deposito", Vector2(21, -11.2), false, 1.3, "dupla"], ["deposito", "pavio", Vector2(21, -17.7), false, 1.5, "alcapao"],
 	["jogos", "quintal", Vector2(-18, -10), true, 1.5, "dupla"]]
-const LIVROS := ["Como perder tudo e continuar sorrindo", "Blefe para iniciantes", "Dominó: a pedra que faltava", "Receitas com milho, vol. 9", "A capivara e o silêncio", "Matemática das fichas",
-	"Vinte e um motivos para parar no vinte", "O taco e a bola: uma história de amor", "Poesias de um tucano fardado", "Meu primo é um guaxinim"]
 
 var lobby: Node3D
 var salas := {}                 # nome → Node3D com tudo da sala (some quando está longe)
@@ -63,6 +63,11 @@ var _aguas := {}
 var _luzes := {}
 var _gel: Node3D
 var _mats := {}
+## Alçapão no chão do depósito e a escada até o porão. Nenhum outro cômodo fica em cima do porão: cada (x, z) tem um só chão,
+## e por isso o mapa dos bichos continua plano (ver chao()).
+const FUNDO := -3.2
+const VAO := Rect2(20.25, -16.4, 1.5, 2.5)      # o buraco no chão (x, z)
+const ESCADA := Rect2(20.25, -17.65, 1.5, 3.75)   # começa em z = -13.9 e desce para o fundo da casa
 static var _cenas := {}
 
 
@@ -78,6 +83,14 @@ static func sala_de(p: Vector3) -> String:
 	return ""
 
 
+## Altura do chão naquele ponto.
+static func chao(p: Vector3) -> float:
+	var q := Vector2(p.x, p.z)
+	if ESCADA.has_point(q):
+		return FUNDO * (ESCADA.end.y - q.y) / ESCADA.size.y
+	return FUNDO if (SALAS["pavio"][0] as Rect2).has_point(q) else 0.0
+
+
 func setup(l: Node3D) -> void:
 	lobby = l
 	for s in SALAS:
@@ -86,7 +99,8 @@ func setup(l: Node3D) -> void:
 			n.name = s
 			add_child(n)
 			salas[s] = n
-			_casca(s)
+			if s != "pavio":
+				_casca(s)
 	for i in PORTAS.size():
 		_porta(i)
 	_musica()
@@ -118,6 +132,15 @@ func _papel(nome: String, metros: float, rugoso := 0.85) -> StandardMaterial3D:
 	return _mats[k]
 
 
+## A mesma textura, encardida (depósito e escada do porão).
+func _escuro(m: StandardMaterial3D) -> StandardMaterial3D:
+	if not _mats.has(m):
+		var e: StandardMaterial3D = m.duplicate()
+		e.albedo_color = Color(0.5, 0.44, 0.42)
+		_mats[m] = e
+	return _mats[m]
+
+
 func _cor(c: Color, brilho := 0.0, rugoso := 0.7) -> StandardMaterial3D:
 	var k := "%s%.1f%.1f" % [c.to_html(), brilho, rugoso]
 	if not _mats.has(k):
@@ -132,6 +155,19 @@ func _cor(c: Color, brilho := 0.0, rugoso := 0.7) -> StandardMaterial3D:
 			m.emission_energy_multiplier = brilho
 		_mats[k] = m
 	return _mats[k]
+
+
+## Teto branco com um tiquinho de brilho próprio: a luz da sala rebatida nele.
+func _claro() -> StandardMaterial3D:
+	if not _mats.has("teto"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.97, 0.95, 0.91)
+		m.roughness = 0.95
+		m.emission_enabled = true
+		m.emission = Color(0.93, 0.9, 0.86)
+		m.emission_energy_multiplier = 0.16
+		_mats["teto"] = m
+	return _mats["teto"]
 
 
 func caixa(pai: Node3D, tam: Vector3, em: Vector3, m: Material, solido := false) -> MeshInstance3D:
@@ -167,27 +203,39 @@ func _casca(s: String) -> void:
 	var pai: Node3D = salas[s]
 	var h: float = d[1]
 	var c := r.get_center()
-	caixa(pai, Vector3(r.size.x, 0.2, r.size.y), Vector3(c.x, -0.1, c.y), _papel(d[2], d[3], 0.5 if not d[2] in ["areia", "grama", "carpete"] else 1.0), true)
-	var teto := _cor(Color(0.93, 0.9, 0.84)) if s != "fundos" else _cor(Color(0.16, 0.1, 0.08))
+	var pisos: Array = [r]
+	if s == "deposito":   # em volta do alçapão
+		pisos = [Rect2(r.position.x, r.position.y, VAO.position.x - r.position.x, r.size.y), Rect2(VAO.end.x, r.position.y, r.end.x - VAO.end.x, r.size.y),
+			Rect2(VAO.position.x, r.position.y, VAO.size.x, VAO.position.y - r.position.y), Rect2(VAO.position.x, VAO.end.y, VAO.size.x, r.end.y - VAO.end.y)]
+	for q: Rect2 in pisos:
+		var grosso := 0.2 if q.size.x > 1.5 or s != "deposito" or q.position.y > -15.0 else 0.08   # fino em cima da escada: ninguém bate a cabeça
+		caixa(pai, Vector3(q.size.x, grosso, q.size.y), Vector3(q.get_center().x, -grosso / 2, q.get_center().y), _papel(d[2], d[3], 0.5 if not d[2] in ["areia", "grama", "carpete"] else 1.0), true)
+	var teto := _claro() if not s in ["fundos", "deposito"] else _cor(Color(0.16, 0.1, 0.08))
 	if s == "faroeste":   # céu
 		teto = StandardMaterial3D.new()
 		teto.albedo_color = Color(0.21, 0.15, 0.42)
 		teto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if s != "quintal":
-		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto)
+		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto).layers = 1 << (Luz.TETO - 1)
+	if not s in ["quintal", "faroeste", "deposito"] and (s == "jogos" or r.position.y > -11.0):   # plafons de vidro (nas salas de jogo é a luminária da mesa)
+		var n := maxi(1, int(maxf(r.size.x, r.size.y) / 6.5))
+		for i in n:
+			var k := (i + 0.5) / n
+			_peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "jogos" and s != "corredor" else 0.75)
 	var luz := OmniLight3D.new()
-	luz.position = Vector3(c.x, h - 0.5, c.y)
-	luz.light_color = d[6]
-	luz.light_energy = d[7]
-	luz.omni_range = maxf(r.size.x, r.size.y) * 0.75 + 1.5
-	luz.omni_attenuation = 0.8
+	luz.position = Vector3(c.x, h - 0.75, c.y)
+	luz.light_color = (d[6] as Color).lerp(Color.WHITE, 0.08)
+	luz.light_energy = d[7] * 1.15
+	luz.omni_range = maxf(r.size.x, r.size.y) * 0.9 + 2.5
+	luz.omni_attenuation = 0.6
+	Luz.macia(luz, 0.08)
 	luz.light_volumetric_fog_energy = 0.0
 	luz.shadow_enabled = s in ["musica", "fundos"]
 	pai.add_child(luz)
 	_luzes[s] = luz
 	if s == "quintal":   # ao ar livre: o casa_jogos.gd faz a cerca e o céu
 		return
-	var pm := _papel(d[4], d[5])
+	var pm := _papel(d[4], d[5]) if s != "deposito" else _escuro(_papel(d[4], d[5]))
 	var rodape := Mat.wood(Color(0.32, 0.16, 0.08)) if s != "banheiro" and s != "cozinha" else _cor(Color(0.95, 0.95, 0.93))
 	for lado in 4:   # 0 = x mínimo, 1 = x máximo, 2 = z mínimo, 3 = z máximo
 		var em_x := lado < 2
@@ -198,7 +246,7 @@ func _casca(s: String) -> void:
 		var t1: float = r.end.y if em_x else r.end.x
 		var vaos: Array = []
 		for p in PORTAS:
-			if (p[0] == s or p[1] == s) and p[3] == em_x and is_equal_approx(p[2].x if em_x else p[2].y, plano):
+			if (p[0] == s or p[1] == s) and p[5] != "alcapao" and p[3] == em_x and is_equal_approx(p[2].x if em_x else p[2].y, plano):
 				var m: float = p[2].y if em_x else p[2].x
 				vaos.append(Vector2(m - p[4] / 2.0, m + p[4] / 2.0))
 		vaos.sort_custom(func(a, b): return a.x < b.x)
@@ -225,6 +273,9 @@ func _casca(s: String) -> void:
 ## Batente, folhas que abrem sozinhas e nada de placa: cada sala se reconhece pelo que tem dentro.
 func _porta(i: int) -> void:
 	var d: Array = PORTAS[i]
+	if d[5] == "alcapao":
+		_alcapao(i)
+		return
 	var g := Node3D.new()
 	add_child(g)
 	g.position = Vector3(d[2].x, 0, d[2].y)
@@ -253,6 +304,64 @@ func _porta(i: int) -> void:
 		_portas.append({"g": g, "f": folhas, "a": 0.0, "v": 0.0, "tipo": d[5], "aberta": false, "i": i, "w": w})
 
 
+## Duas folhas no chão que abrem para os lados, a escada e as paredes do buraco. Abre com [F]; sozinho para quem sobe e para os bichos.
+func _alcapao(i: int) -> void:
+	_vao = Node3D.new()
+	add_child(_vao)
+	var topo := Vector3(VAO.get_center().x, 0, VAO.end.y)
+	_peca(_vao, "porao_escada", topo)
+	var tij := _escuro(_papel("tijolo", 1.8))
+	var comp := ESCADA.size.y + 0.15
+	for s in [-1.0, 1.0]:
+		caixa(_vao, Vector3(0.1, -FUNDO - 0.2, comp), Vector3(topo.x + s * (VAO.size.x / 2 + 0.05), FUNDO / 2 - 0.1, topo.z - comp / 2), tij, true)
+	var fosco := Mat.wood(Color(0.2, 0.11, 0.06))
+	caixa(_vao, Vector3(VAO.size.x, 0.04, 1.4), Vector3(topo.x, -0.1, VAO.position.y - 0.7), fosco)   # o chão do depósito visto de baixo
+	caixa(_vao, Vector3(VAO.size.x, 0.5, 0.1), Vector3(topo.x, -0.45, topo.z + 0.05), tij)
+	for q in [[Vector3(0.1, 0.07, VAO.size.y + 0.2), Vector3(-0.8, 0, -VAO.size.y / 2)], [Vector3(0.1, 0.07, VAO.size.y + 0.2), Vector3(0.8, 0, -VAO.size.y / 2)],
+			[Vector3(1.7, 0.07, 0.1), Vector3(0, 0, 0.05)], [Vector3(1.7, 0.07, 0.1), Vector3(0, 0, -VAO.size.y - 0.05)]]:   # moldura
+		caixa(_vao, q[0], topo + q[1] + Vector3(0, -0.012, 0), fosco)
+	var ramp := parede_fis(_vao, Vector3(VAO.size.x, 0.2, Vector2(ESCADA.size.y, FUNDO).length() + 0.1), topo + Vector3(0, FUNDO / 2 - 0.09, -ESCADA.size.y / 2))   # 4 cm acima: não engancha na quina do chão
+	ramp.rotation.x = -atan2(-FUNDO, ESCADA.size.y)
+	_luzinha(_vao, topo + Vector3(0, -1.0, -2.6), Color(1, 0.55, 0.25), 0.9, 3.4)
+	var folhas: Array = []
+	var corpos: Array = []
+	for s in [1.0, -1.0]:
+		var f := _peca(_vao, "porao_alcapao", topo + Vector3(-s * VAO.size.x / 2, 0, 0))
+		f.scale = Vector3(s, 1, VAO.size.y / 2.25)
+		folhas.append([f, s])
+		corpos.append(parede_fis(_vao, Vector3(0.1, 0.8, VAO.size.y), topo + Vector3(-s * (VAO.size.x / 2 + 0.03), 0.4, -VAO.size.y / 2)).get_child(0))   # aberta: vira cerca
+	var tampa: CollisionShape3D = parede_fis(_vao, Vector3(VAO.size.x, 0.12, VAO.size.y), topo + Vector3(0, -0.06, -VAO.size.y / 2)).get_child(0)
+	for c in corpos + [tampa]:   # livres até o mapa dos bichos ficar pronto
+		c.disabled = true
+	var g := Node3D.new()
+	g.position = topo + Vector3(0, 0, -VAO.size.y / 2)
+	_vao.add_child(g)
+	_portas.append({"g": g, "f": folhas, "a": 0.0, "v": 0.0, "tipo": "alcapao", "aberta": false, "i": i, "w": VAO.size.x, "cercas": corpos, "tampa": tampa})
+	ponto("deposito", topo + Vector3(0, 0, -0.5), 1.9, func(): return "[F] Fechar o alçapão" if int(estado.get("alcapao", 0)) == 1 else "[F] Abrir o alçapão", func(): muda("alcapao", 1 - int(estado.get("alcapao", 0))))
+
+
+## Folhas do alçapão: abertas se alguém mandou, se tem gente na escada ou se um bicho vem chegando.
+func _move_alcapao(p: Dictionary, delta: float) -> void:
+	var alvo := 1.72 if int(estado.get("alcapao", 0)) == 1 else 0.0
+	if alvo == 0.0:
+		var perto: Array = lobby.npcs.map(func(b): return b.global_position)
+		for q: Vector3 in _gente():
+			if ESCADA.grow(0.12).has_point(Vector2(q.x, q.z)) and q.y < -0.12 or q in perto and VAO.grow(0.75).has_point(Vector2(q.x, q.z)) and q.z > VAO.position.y:
+				alvo = 1.72
+				break
+	p.a = move_toward(p.a, alvo, delta * (2.9 if alvo > 0.0 else 3.6))
+	var abriu: bool = alvo > 0.0
+	if abriu != p.aberta:
+		p.aberta = abriu
+		lobby._play_at(Sfx.get_sound("porta" if abriu else "porta_fecha"), p.g.global_position, 0.0, -2.0)
+	for f in p.f:
+		f[0].rotation.z = p.a * f[1]
+	if _grade != null:
+		p.tampa.disabled = abriu
+		for c in p.cercas:
+			c.disabled = p.a < 1.0
+
+
 func _gente() -> Array:
 	var l: Array = [lobby.player.global_position]
 	for r in lobby.remotes.values():
@@ -274,7 +383,10 @@ func _process(delta: float) -> void:
 	for p in _portas:   # portas: empurradas por quem chega, voltam sozinhas
 		var alvo := 0.0
 		var g: Node3D = p.g
-		if g.global_position.distance_to(cam) > 16.0:
+		if g.global_position.distance_to(cam) > 16.0 and p.tipo != "alcapao":
+			continue
+		if p.tipo == "alcapao":
+			_move_alcapao(p, delta)
 			continue
 		for q in gente:
 			var loc: Vector3 = g.to_local(q)
@@ -300,6 +412,9 @@ func _process(delta: float) -> void:
 			var k := 0.82 + 0.18 * sin(Time.get_ticks_msec() / 90.0 + f[2]) * sin(Time.get_ticks_msec() / 47.0)
 			f[1].light_energy = f[3] * k
 	_reflexo(cam)
+	if lobby.ambiente != null:   # o porão é escuro; a casa não
+		var e: Environment = lobby.ambiente
+		e.ambient_light_energy = move_toward(e.ambient_light_energy, lerpf(1.0, 0.4, clampf(-cam.y / 2.0, 0.0, 1.0)), delta * 1.5)
 
 
 ## Só desenha a sala onde estou e as que dá para ver por uma porta aberta (até duas portas adiante).
@@ -326,6 +441,7 @@ func _mostra() -> void:
 	_vistas = chave
 	for n in salas:
 		salas[n].visible = perto.has(n)
+	_vao.visible = perto.has("deposito") or perto.has("pavio")
 	if lobby.has_node("Cenario"):
 		lobby.get_node("Cenario").visible = perto.has("cassino")
 
@@ -362,11 +478,14 @@ func movel(sala: String, nome: String, em: Vector3, giro := 0.0, escala := 1.0, 
 	return n
 
 
+var estantes: Array = []
+
+
 ## Lugar de sentar: "giro" é o do móvel (frente = +Z dele); alto = altura do assento.
 func assento(em: Vector3, giro: float, alto: float, extra := {}) -> void:
 	var f := Basis(Vector3.UP, giro) * Vector3(0, 0, 1)
 	var fora := em + f * 0.62
-	fora.y = 0.05
+	fora.y = chao(fora) + 0.05
 	var s := {"pos": Vector3(em.x, em.y + alto - 0.4, em.z), "yaw": atan2(-f.x, -f.z), "out": fora, "table": false, "who": null}
 	s.merge(extra, true)
 	lobby.seats.append(s)
@@ -384,7 +503,8 @@ func _luzinha(pai: Node3D, em: Vector3, c: Color, forca: float, alcance: float) 
 	var l := OmniLight3D.new()
 	l.position = em
 	l.light_color = c
-	l.light_energy = forca
+	l.light_energy = forca * 1.0
+	Luz.macia(l, 0.2)
 	l.omni_range = alcance
 	l.light_volumetric_fog_energy = 0.0
 	pai.add_child(l)
@@ -457,11 +577,8 @@ func _musica() -> void:
 	for x in [-1.05, 1.05]:
 		movel(s, "poltrona", Vector3(17.7 + x, 0, 6.3), -0.35 * signf(x), 0.8)
 		assento(Vector3(17.7 + x, 0, 6.35), -0.35 * signf(x), 0.464)
-	for z in [2.2, 3.75]:
-		movel(s, "casa_estante_livros", Vector3(20.66, 0, z), -PI / 2)
-	ponto(s, Vector3(20.4, 0, 3.0), 1.2, "[F] Pegar um livro", func():
-		lobby.toys.popup("“%s”" % LIVROS.pick_random(), Vector3(20.2, 1.5, 3.0), Color(1, 0.9, 0.6))
-		lobby._play_at(Sfx.get_sound("carta_fora"), Vector3(20.4, 1.2, 3.0), 0.0, -4.0))
+	for z in [2.2, 3.75]:   # a prateleira do meio recebe os livros de verdade (livro.gd)
+		estantes.append(movel(s, "casa_estante_titulos", Vector3(20.66, 0, z), -PI / 2))
 	programa(s, Vector3(19.9, 0, 3.0), Vector3(20.6, 0, 3.0), "livro")
 	programa(s, Vector3(17.7, 0, 7.3), Vector3(17.7, 0, 8.3), "fogo")
 	_quadro(s, 0, Vector3(12.22, 1.32, 6.8), PI / 2, 1.2)
@@ -917,9 +1034,10 @@ func opcao(p: Vector3) -> Dictionary:
 # ---------------------------------------------------------------- caminho dos bichos
 
 const CEL := 0.3
-const ORIGEM := Vector2(-38, -20)
-const TAM := Vector2i(217, 140)
+const ORIGEM := Vector2(-38, -26)
+const TAM := Vector2i(217, 160)
 var _grade: AStarGrid2D
+var _vao: Node3D                 # escada e alçapão: aparecem do depósito e do porão
 
 
 ## Mapa do chão livre: testa célula por célula um pouquinho por quadro, para não engasgar.
@@ -939,9 +1057,9 @@ func _mapa() -> void:
 	for y in TAM.y:
 		for x in TAM.x:
 			var p := _ponto(Vector2i(x, y))
-			var livre := sala_de(p) != ""
+			var livre := sala_de(p) != "" and not _beira(p)
 			if livre:
-				q.transform.origin = p + Vector3(0, 0.75, 0)
+				q.transform.origin = p + Vector3(0, 0.75 if not ESCADA.has_point(Vector2(p.x, p.z)) else 1.0, 0)
 				for h in esp.intersect_shape(q, 6):
 					if h.collider is StaticBody3D:
 						livre = false
@@ -958,7 +1076,14 @@ func _mapa() -> void:
 
 
 func _ponto(c: Vector2i) -> Vector3:
-	return Vector3(ORIGEM.x + (c.x + 0.5) * CEL, 0, ORIGEM.y + (c.y + 0.5) * CEL)
+	var p := Vector3(ORIGEM.x + (c.x + 0.5) * CEL, 0, ORIGEM.y + (c.y + 0.5) * CEL)
+	p.y = chao(p)
+	return p
+
+
+## A beira do buraco e da escada: no mapa plano as células são vizinhas, mas ali tem um degrau de metros.
+func _beira(p: Vector3) -> bool:
+	return p.z < ESCADA.end.y and p.z > ESCADA.position.y - 0.1 and absf(absf(p.x - ESCADA.get_center().x) - ESCADA.size.x / 2) < 0.24
 
 
 func _celula(p: Vector3) -> Vector2i:
@@ -1012,9 +1137,9 @@ func rota(a: Vector3, b: Vector3) -> Array:
 ## O chão livre mais perto de um ponto.
 func solto(p: Vector3) -> Vector3:
 	if _grade == null:
-		return Vector3(p.x, 0.05, p.z)
+		return Vector3(p.x, chao(p) + 0.05, p.z)
 	var q := _ponto(_solta(_celula(p)))
-	q.y = 0.05
+	q.y += 0.05
 	return q
 
 
@@ -1026,5 +1151,6 @@ func lugar(sala: String) -> Vector3:
 		if sala == "faroeste" and p.z > 11.6:
 			continue
 		if _grade != null and not _grade.is_point_solid(_celula(p)):
+			p.y = chao(p)
 			return p
-	return Vector3(r.get_center().x, 0, r.position.y + 1.0)
+	return Vector3(r.get_center().x, chao(Vector3(r.get_center().x, 0, r.position.y + 1.0)), r.position.y + 1.0)

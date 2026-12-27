@@ -103,7 +103,7 @@ func _alvo(png: String) -> void:
 			await foto(png)
 		for k in t.alvos.size():
 			var a: Dictionary = t.alvos[k]
-			if l._gun_cd <= 0.0 and not a.morto and a.no != null and t.tempo > a.t + 0.5 and t.balas > 0 and t._recarga <= 0.0:
+			if k % 3 > 0 and l._gun_cd <= 0.0 and not a.morto and a.no != null and t.tempo > a.t + 0.5 and t.balas > 0 and t._recarga <= 0.0:
 				var em: Vector3 = t._onde(a) + Vector3(0, t.MEIO[a.tipo][0], 0)
 				var d: Vector3 = (em - l.camera.global_position).normalized()
 				l.yaw = atan2(-d.x, -d.z)

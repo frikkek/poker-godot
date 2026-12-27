@@ -16,6 +16,7 @@ var instr_reverb := 0.3    # eco dos instrumentos (0 a 1)
 var instr_delay := 0.0
 var barra: Array = ["", "pistola", "escopeta", "celular", "instrumentos", "filmadora", "-", "-"]   # o que mora em cada número (mochila.gd)
 var bolsa: Array = []
+var marcadores := {}       # livro → onde parei (ui/leitor.gd)
 var jukebox_fonte := 0     # 0 = as da pasta da pessoa, se tiver alguma
 const LIMITES_FPS := ["Do monitor", "60", "120", "Sem limite"]
 var limite_fps := 0
@@ -66,6 +67,7 @@ var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos
 var mostra_nomes := true  # nome em cima da cabeça de cada um (tecla N)
 var talk_level := 1        # quanto os bichos do clube falam
 var bot_voice := 1         # 0 resmungo; 1 falada (TTS); 2 bichês (sílabas sintetizadas); 3 falada esquisita
+var filtro_pavio := true   # imagem escura e granulada no Pavio Curto
 var palavroes := true      # bichos falam palavrão quando perdem, levam tiro...
 # torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
 const FELT_NAMES := ["Verde clássico", "Vermelho cassino", "Azul noturno", "Roxo do clube"]
@@ -346,6 +348,7 @@ func load_settings() -> void:
 	preload("res://scripts/teclas.gd").le(cfg)
 	idioma = "en" if str(cfg.get_value("game", "idioma", idioma)) == "en" else "pt"
 	bot_voice = cfg.get_value("game", "bot_voice3", bot_voice)
+	filtro_pavio = cfg.get_value("video", "filtro_pavio", filtro_pavio)
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
 	character = str(cfg.get_value("player", "character", character))
 	hat = str(cfg.get_value("player", "hat", hat))
@@ -363,6 +366,8 @@ func load_settings() -> void:
 		var l: Variant = cfg.get_value("game", q, "")
 		if l is Array and l.all(func(x): return x is String):
 			set(q, l)
+	var mc: Variant = cfg.get_value("game", "marcadores", {})
+	marcadores = mc if mc is Dictionary else {}
 	jukebox_fonte = clampi(int(cfg.get_value("audio", "jukebox_fonte", jukebox_fonte)), 0, 1)
 	sinuca_guias = clampi(int(cfg.get_value("game", "sinuca_guias", sinuca_guias)), 0, GUIAS_SINUCA.size() - 1)
 	wins = cfg.get_value("club", "wins", wins)
@@ -409,6 +414,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "idioma", idioma)
 	preload("res://scripts/teclas.gd").grava(cfg)
 	cfg.set_value("game", "bot_voice3", bot_voice)
+	cfg.set_value("video", "filtro_pavio", filtro_pavio)
 	cfg.set_value("game", "palavroes", palavroes)
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "hat", hat)
@@ -419,6 +425,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "jukebox_fonte", jukebox_fonte)
 	cfg.set_value("game", "barra", barra)
 	cfg.set_value("game", "bolsa", bolsa)
+	cfg.set_value("game", "marcadores", marcadores)
 	cfg.set_value("game", "pasta_fotos", pasta_fotos)
 	cfg.set_value("game", "cor_celular", cor_celular)
 	cfg.set_value("game", "recordes", recordes)

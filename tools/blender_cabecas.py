@@ -182,6 +182,7 @@ def tube(m, pts, r, name="p"):
     sp.points.add(len(pts) - 1)
     for i, p in enumerate(pts):
         sp.points[i].co = (*p, 1)
+    cu.resolution_u = sp.resolution_u = 12 if len(pts) < 8 else 3   # muitos pontos já são macios
     sp.use_endpoint_u = True
     sp.order_u = 3
     o = bpy.data.objects.new(name, cu)

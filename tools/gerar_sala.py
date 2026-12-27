@@ -252,7 +252,7 @@ def p_sinuca(d, cx, cy, S, im):
 
 
 def p_pavio(d, cx, cy, S, im):
-    i = Image.open(os.path.join(OUT, "..", "icons", "item_pavio_bacamarte.png")).convert("RGBA").resize((620, 620), Image.LANCZOS).rotate(24, resample=Image.BICUBIC, expand=True)
+    i = Image.open(os.path.join(OUT, "..", "icons", "item_pavio_escopeta.png")).convert("RGBA").resize((620, 620), Image.LANCZOS).rotate(24, resample=Image.BICUBIC, expand=True)
     pts = []
     for k in range(28):   # estouro atrás do cano
         a, q = 2 * math.pi * k / 28, 330 if k % 2 else 205

@@ -306,7 +306,7 @@ func _physics_process(delta: float) -> void:
 		elif Net.is_client():
 			b.global_transform = b.global_transform.interpolate_with(t.goal, clampf(delta * 14.0, 0.0, 1.0))
 		else:
-			if b.global_position.y < -1.0 or lobby.casa.sala_de(b.global_position) == "" or b.global_position.y > 4.0:
+			if b.global_position.y < lobby.casa.chao(b.global_position) - 1.0 or lobby.casa.sala_de(b.global_position) == "" or b.global_position.y > 4.0:
 				b.linear_velocity = Vector3.ZERO   # escapou da sala: volta
 				b.global_position = t.home
 			if absf(b.global_position.y - CAMA.y - 0.35 - t.r) < 0.12 and Vector2(b.global_position.x - CAMA.x, b.global_position.z - CAMA.z).length() < 0.95 and b.linear_velocity.y < -0.5:

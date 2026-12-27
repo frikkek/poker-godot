@@ -6,7 +6,7 @@ Saída em poker/assets/models:
   pe_mesa.glb   pé torneado de mesa redonda/oval (altura 1 m; o jogo estica até a altura do tampo)
   perna.glb     perna torneada de mesa quadrada/sinuca (altura 1 m)
   taco.glb      taco de sinuca: ponta na origem, cabo para trás (no Godot, +Z), 1,45 m
-A cadeira estofada é a mesma do salão (cadeira.glb, de blender_modelos.py).
+A cadeira estofada é a mesma do salão (cadeira.glb, de blender_estofados.py).
 """
 import math
 import os

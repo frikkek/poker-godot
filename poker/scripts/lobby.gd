@@ -3,6 +3,7 @@
 ## Cenário: piso de madeira em chevron, cortinas vermelhas, bar com bebidas, poltronas,
 ## luminárias de pé, estátua, jukebox e luz volumétrica em cima das mesas.
 extends Node3D
+const Luz := preload("res://scripts/luz.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 
 const Toon := preload("res://scripts/toon.gd")
@@ -65,6 +66,7 @@ var my_seat: Dictionary = {}     # onde eu estou sentado (vazio = em pé)
 var hint: Label
 var status: Label
 var options: PanelContainer
+var ambiente: Environment
 var pause_panel: PanelContainer
 var npcs: Array = []
 var held: Node3D = null            # garrafa/copo (meta "tipo", "goles") ou dardo (tipo -1) na mão direita
@@ -91,6 +93,7 @@ var _gun_cd := 0.0
 var hotbar: HBoxContainer
 var inv_panel: Control             # mochila.gd
 var fita: Node                     # fita.gd
+var livro: Node                    # livro.gd
 var juke_tela: Control             # ui/jukebox_tela.gd
 var roda_i: RodaInstr              # rodinha de instrumentos (segurar 5)
 var wheel: RodaEmotes              # roda de emotes (segurar B)
@@ -103,7 +106,7 @@ var eventos: Node                # coisas que acontecem do nada (bicho_eventos.g
 var remotes := {}         # peer_id → {node, toon, target, yaw, emote}
 var up_states := {}       # host: último estado de cada amigo
 var _send_t := 0.0
-var mic_label: Label
+var mic_icone: TextureRect
 var _mic_silent := 0.0
 var lobby_faces := {}      # peer_id → png do rosto desenhado (o host junta e manda para todos)
 var stunned := false      # levou garrafada: caído no chão por uns segundos
@@ -156,6 +159,8 @@ func _ready() -> void:
 	fita = preload("res://scripts/fita.gd").new()
 	add_child(fita)
 	fita.setup(self)
+	livro = preload("res://scripts/livro.gd").new()
+	add_child(livro)
 	var leve := preload("res://scripts/leve.gd")
 	leve.malhas(self, 0.24, 22.0)
 	leve.luzes(self)
@@ -385,25 +390,23 @@ func _environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.015, 0.02)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.42, 0.38)
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.6
+	Luz.ambiente(env, Color(1.0, 0.89, 0.78), Color(0.56, 0.46, 0.39), Color(0.6, 0.47, 0.37), 1.0)
 	env.volumetric_fog_enabled = true     # o "feixe" de luz em cima das mesas
 	env.volumetric_fog_density = 0.025
 	env.volumetric_fog_albedo = Color(1, 0.92, 0.8)
 	env.volumetric_fog_length = 24.0
 	env.ssao_enabled = true
 	we.environment = env
+	ambiente = env
 	add_child(we)
 	for p in [Vector3(-8, 3.6, 4), Vector3(8, 3.6, 4), Vector3(0, 3.6, -7), Vector3(0, 3.6, 7), Vector3(-8, 3.6, -5), Vector3(8, 3.6, -5)]:   # luz geral fraca e quente
 		var ol := OmniLight3D.new()
 		ol.position = p
 		ol.light_color = Color(1, 0.75, 0.55)
-		ol.light_energy = 0.8
-		ol.omni_range = 9.0
+		ol.light_energy = 0.95
+		ol.omni_range = 11.0
+		ol.omni_attenuation = 0.7
+		Luz.macia(ol, 0.05)
 		ol.light_volumetric_fog_energy = 0.0
 		add_child(ol)
 
@@ -567,7 +570,7 @@ func _room() -> void:
 	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
 
 
-## Modelo feito no Blender (tools/blender_modelos.py), com sombra.
+## Modelo feito no Blender (tools/blender_mobilia.py), com sombra.
 ## Põe tudo o que foi construído até agora (sala, bar, mesas, enfeites) num nó encolhido.
 func _shrink_scenery() -> void:
 	var set_root := Node3D.new()
@@ -683,7 +686,7 @@ func _bar(at: Vector3) -> void:
 	var strip := OmniLight3D.new()
 	strip.position = at + Vector3(-0.1, 2.3, 0)
 	strip.light_color = Color(1.0, 0.6, 0.3)
-	strip.light_energy = 2.0
+	strip.light_energy = 1.5
 	strip.omni_range = 4.5
 	add_child(strip)
 	for k in 5:
@@ -695,7 +698,8 @@ func _bar(at: Vector3) -> void:
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
 func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	var antes := get_child_count()
-	_rug(pos, 2.1 if game == "domino" else 2.6)
+	if game != "pavio":
+		_rug(pos, 2.1 if game == "domino" else 2.6)
 	if game == "sinuca":
 		_pool_table(pos)
 	elif game == "domino":
@@ -705,14 +709,18 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		_model("mesa_blackjack", pos)
 		_collider(Vector3(2.7, 0.9, 1.6), pos + Vector3(0, 0.45, 0.25))
 	elif game == "roulette":
-		_model("mesa_roleta", pos)
+		var mr := Node3D.new()
+		mr.position = pos
+		mr.scale = Vector3(0.86, 1.1, 0.86)
+		add_child(mr)
+		preload("res://scripts/roulette/mesa.gd").monta(mr, Settings.FELT_COLORS[Settings.felt_color], true)
 		_collider(Vector3(2.7, 0.9, 1.5), pos + Vector3(0, 0.45, 0))
 	elif game == "cartada":
 		_model("mesa_cartada", pos)
 		_collider(Vector3(2.4, 0.9, 2.4), pos + Vector3(0, 0.45, 0))
 	elif game == "pavio":
 		_model("pavio_mesa", pos, 0.0, 1.12)
-		_model("pavio_bacamarte", pos + Vector3(-0.05, 0.89, 0), 0.7, 1.25)
+		_model("pavio_escopeta", pos + Vector3(-0.05, 0.89, 0), 0.7, 1.25)
 		_collider(Vector3(1.9, 0.9, 1.9), pos + Vector3(0, 0.45, 0))
 	else:
 		_model("mesa_poker", pos)
@@ -745,7 +753,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
-		var a := TAU * k / seats + (PI / 4 if seats == 4 else 0.0)
+		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)   # a do Pavio Curto é quadrada: uma cadeira por lado
 		if game in ["blackjack", "roulette"]:   # cadeiras em arco, do lado dos jogadores
 			a = PI / 2 + (2 - k) * 0.55
 		var rx := 1.25 if game == "domino" else (1.5 if game == "pavio" else 1.85)
@@ -753,9 +761,14 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
-		_model("cadeira", cp, cr)
+		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr)
 		_collider(Vector3(0.42, 0.9, 0.42), cp + Vector3(0, 0.45, 0))
 		_seat(cp, cr, Vector3(0, 0.52, -0.02), true)
+	if game == "pavio":   # a luz e o resto são do porão (pavio/porao.gd)
+		tables.append({"pos": pos, "game": game, "name": title})
+		for k in range(antes, get_child_count()):
+			get_child(k).set_meta("jogo", game)
+		return
 	_model("luminaria_mesa", pos + Vector3(0, 2.35, 0))
 	var spot := SpotLight3D.new()
 	spot.position = pos + Vector3(0, 2.3, 0)
@@ -763,7 +776,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	spot.spot_angle = 62
 	spot.spot_angle_attenuation = 1.6   # borda do círculo de luz some aos poucos
 	spot.spot_range = 5.0
-	spot.light_energy = 4.5
+	spot.light_energy = 4.2
+	spot.light_specular = 0.0   # senão a lâmpada vira uma elipse branca na borda da mesa
 	spot.light_color = Color(1, 0.88, 0.7)
 	spot.light_volumetric_fog_energy = 1.5
 	spot.light_size = 0.35              # lâmpada grande = sombra macia
@@ -803,9 +817,9 @@ func _seat(at: Vector3, rot_y: float, local: Vector3, table := false) -> void:
 	var b := Basis(Vector3.UP, rot_y)
 	var fwd := b * Vector3(0, 0, 1)
 	var p := (at + b * Vector3(local.x, 0, local.z)) * SET
-	p.y = local.y * SET - 0.4   # o quadril do boneco (escala 1.25) fica ~0.4 acima dos pés
+	p.y = (at.y + local.y) * SET - 0.4   # o quadril do boneco (escala 1.25) fica ~0.4 acima dos pés
 	var out := p + fwd * (-0.55 if table else 0.6)
-	out.y = 0.05
+	out.y = Casa.chao(out) + 0.05
 	seats.append({"pos": p, "yaw": atan2(-fwd.x, -fwd.z), "out": out, "table": table, "who": null})
 
 
@@ -857,8 +871,10 @@ func _decor() -> void:
 		var chand := OmniLight3D.new()
 		chand.position = lp - Vector3(0, 0.2, 0)
 		chand.light_color = Color(1, 0.82, 0.6)
-		chand.light_energy = 1.6 if lp.x == 0 else 1.1
-		chand.omni_range = 8.0
+		chand.light_energy = 1.8 if lp.x == 0 else 1.35
+		chand.omni_range = 9.0
+		chand.omni_attenuation = 0.8
+		Luz.macia(chand)
 		chand.shadow_enabled = lp.x == 0
 		add_child(chand)
 	# colunas de mármore com capitel dourado
@@ -887,7 +903,8 @@ func _decor() -> void:
 		ol.position = p
 		ol.light_color = Color(1, 0.7, 0.45)
 		ol.light_energy = 1.0
-		ol.omni_range = 4.0
+		ol.omni_range = 4.5
+		Luz.macia(ol)
 		add_child(ol)
 	# plantas nos cantos
 	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 2.2), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8),
@@ -900,7 +917,7 @@ func _decor() -> void:
 	var up := SpotLight3D.new()
 	up.position = sp + Vector3(0.8, 0.1, -0.8)
 	up.look_at_from_position(up.position, sp + Vector3(0, 1.5, 0))
-	up.light_energy = 3.0
+	up.light_energy = 2.8
 	up.spot_range = 4.0
 	up.light_color = Color(1, 0.85, 0.65)
 	add_child(up)
@@ -1074,6 +1091,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_F, KEY_ESCAPE]:
 			juke_tela.fecha()
 		return
+	if livro.aberto():
+		return
 	if casa.tv_clipes.aberto():
 		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_F, KEY_ESCAPE]:
 			casa.tv_clipes.fecha()
@@ -1109,6 +1128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_throw_bottle()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and held != null and not Teclas.segura(KEY_E):
 			_drink()
+		elif event.button_index == MOUSE_BUTTON_LEFT and held == null and livro.clica():
+			pass
+		elif event.button_index == MOUSE_BUTTON_LEFT and item == "livro" and held == null:
+			livro.le()
 		elif event.button_index == MOUSE_BUTTON_LEFT and item in ARMAS and held == null:
 			_fire()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -1158,7 +1181,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_olhos(delta)
 	var input := Vector2.ZERO
-	if not stunned and armario == null and (pause_panel == null or not (pause_panel.visible or options.visible)):
+	if not stunned and armario == null and not livro.aberto() and (pause_panel == null or not (pause_panel.visible or options.visible)):
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") if item != "celular" else Vector2.ZERO   # no celular, as setas são dele
 		if cel.digitando:
 			input = Vector2.ZERO
@@ -1211,7 +1234,7 @@ func _physics_process(delta: float) -> void:
 	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
 	_net_tick(delta)
 	var aqui: String = Casa.sala_de(player.global_position)
-	juke_tela.tocador.vai_para("" if aqui == "quintal" else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
+	juke_tela.tocador.vai_para("" if aqui == "quintal" else "porao" if aqui in ["pavio", "deposito"] else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
 	_move_remotes(delta)
 	_hands(delta)
 	_gun_cd -= delta
@@ -1235,6 +1258,8 @@ func _held_hint() -> String:
 		return "[W] e [S] Pegar embalo   [C] Descer"
 	if item == "filmadora":
 		return filma.dica()
+	if item == "livro":
+		return "Clique: ler"
 	if held == null:
 		return ""
 	if int(held.get_meta("tipo")) < 0:
@@ -1252,6 +1277,9 @@ func _option() -> Dictionary:
 	var quem := _na_mira(2.3)   # olhando bem para um bicho: conversa com ele
 	if quem in npcs and not quem.down:
 		return {"hint": "[F] Falar com %s" % str(Chars.by_id(quem.look).get("name", "")), "act": func(): ordens.abre(quem)}
+	var lv: Dictionary = livro.opcao()
+	if not lv.is_empty():
+		return lv
 	var near := _near_table()
 	if not near.is_empty():
 		return {"hint": "[F] Jogar %s" % near.name, "act": _enter_table}
@@ -1315,7 +1343,7 @@ func _hands(delta: float) -> void:
 	var keys := [KEY_Q, KEY_E]
 	var busy: bool = stunned or (pause_panel != null and (pause_panel.visible or options.visible))
 	for i in 2:
-		if item == "celular" or item in ["filmadora", "fita"] and i == 1:
+		if item in ["celular", "livro"] or item in ["filmadora", "fita"] and i == 1:
 			toon.arm_pose[i] = 0
 			if not third and my_seat.is_empty():
 				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
@@ -1703,6 +1731,8 @@ func _my_state() -> Array:
 		it = cel.estado()
 	elif item == "filmadora":
 		it = filma.estado()
+	elif item == "livro":
+		it = livro.estado()
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
 		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting, it, Bebida.nivel(),
 		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null]
@@ -1832,6 +1862,7 @@ func _on_states(states: Dictionary) -> void:
 			cel.recebe_item(id, it)
 			filma.recebe_item(id, it)
 			fita.recebe_item(id, it)
+			livro.recebe_item(id, it)
 			if r.toon.carry != null and is_instance_valid(r.toon.carry):
 				r.toon.carry.queue_free()
 			r.toon.carry = null
@@ -1878,28 +1909,20 @@ func _on_my_voice(data: PackedByteArray) -> void:
 
 
 func _play_voice(id: int, data: PackedByteArray) -> void:
+	if remotes.has(id):
+		cel.ouve_de_fora(id, data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5)
 	if remotes.has(id) and not cel.recebe_voz(id, data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5):
 		remotes[id].voice.push(data, Settings.player_volume(str(remotes[id].get("name", ""))) * 1.5)   # (o volume geral já está no canal "Voice")
 
 
 ## Indicador do microfone (canto de baixo): mostra se está captando e se está mandando a voz.
 func _mic_tick(delta: float) -> void:
-	if mic_label == null:
-		return
-	if not Settings.voice_chat:
-		mic_label.text = "🎤 voz desligada (Opções)"
-		mic_label.modulate = Color(1, 1, 1, 0.5)
+	if mic_icone == null:
 		return
 	_mic_silent = 0.0 if Settings.mic_peak > 0.002 else _mic_silent + delta
-	if _mic_silent > 6.0:
-		mic_label.text = "🎤 ✕ sem som no microfone"
-		mic_label.modulate = Color(1, 0.5, 0.4)
-	elif Settings.talking:
-		mic_label.text = "🎤 falando..." + ("" if Net.mode != Net.Mode.SOLO else " (ninguém conectado)")
-		mic_label.modulate = Color(0.5, 1, 0.6)
-	else:
-		mic_label.text = "🎤"
-		mic_label.modulate = Color(1, 1, 1, 0.6)
+	var mudo := not Settings.voice_chat or _mic_silent > 6.0
+	mic_icone.get_child(0).visible = mudo   # a barra cortando o ícone
+	mic_icone.modulate = Color(1, 0.45, 0.38, 0.85) if mudo else (Color(0.5, 1, 0.6) if Settings.talking else Color(1, 1, 1, 0.5))
 	for r in remotes.values():   # boca do amigo mexe com a voz dele
 		r.toon.mic_level = r.voice.level
 	if cel.em_ligacao() and remotes.has(cel._peer(cel.chamada.com)):
@@ -2092,6 +2115,10 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			cel.evento(data, _from)
 		"tv":
 			casa.tv_clipes.evento(data, _from)
+		"cel_linha":
+			cel.linha(data, _from)
+		"cel_fala":
+			cel.fala_de_fora(data, _from)
 		"cel_bicho":
 			if data.size() == 2:
 				cel._bicho_segura(int(data[0]), bool(data[1]))
@@ -2433,10 +2460,12 @@ func _build_inventory(layer: CanvasLayer) -> void:
 	for q in RodaInstr.LISTA:
 		cat[q[0]] = [q[1], "Toca de verdade com o teclado do computador.", _icon("item_" + str(q[0]))]
 	cat["fita"] = ["Fita", "O vídeo que você tirou da filmadora. Coloque no videocassete da sala de música.", _icon("item_fita")]
+	cat["livro"] = ["Livro", "Da estante da sala de música. Clique para abrir e ler onde quiser.", _icon("item_livro")]
 	inv_panel = preload("res://scripts/mochila.gd").new()
 	layer.add_child(inv_panel)
 	inv_panel.monta(cat, hotbar)
 	inv_panel.pegou.connect(_equip)
+	livro.setup(self, layer)
 	_update_hotbar()
 
 
@@ -2467,6 +2496,7 @@ func _equip(id: String) -> void:
 	cel.mostra(id == "celular")
 	filma.mostra(id == "filmadora")
 	fita.mostra(id == "fita")
+	livro.mostra(id == "livro")
 	if arma != null:
 		arma.queue_free()
 		arma = null
@@ -2741,13 +2771,17 @@ func _hud() -> void:
 	cruz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cruz.draw.connect(_desenha_mira)
 	layer.add_child(cruz)
-	mic_label = Label.new()
-	mic_label.position = Vector2(16, 680)
-	mic_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	mic_label.position = Vector2(16, -40)
-	mic_label.add_theme_font_size_override("font_size", 18)
-	mic_label.add_theme_constant_override("outline_size", 6)
-	layer.add_child(mic_label)
+	mic_icone = UITema.figura("microphone", 22)
+	mic_icone.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	mic_icone.position = Vector2(16, -38)
+	mic_icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var barra := Line2D.new()   # cortado = não está captando (ou a voz está desligada)
+	barra.points = PackedVector2Array([Vector2(1, 1), Vector2(21, 21)])
+	barra.width = 3.0
+	barra.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	barra.end_cap_mode = Line2D.LINE_CAP_ROUND
+	mic_icone.add_child(barra)
+	layer.add_child(mic_icone)
 	# suas fichas, no canto (as mesmas em todos os jogos)
 	var cart := HBoxContainer.new()
 	cart.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -2794,6 +2828,9 @@ func _hud() -> void:
 			pause_panel.visible = false
 			mapa.abre()], ["Configurações", "gear", UITema.BTN, func():
 			pause_panel.visible = false
+			options.visible = true], ["Volume da voz de cada um", "speaker-high", UITema.BLUE, func():
+			pause_panel.visible = false
+			options.aba = 1
 			options.visible = true], ["Teclas", "keyboard", UITema.BLUE, func():
 			pause_panel.visible = false
 			options.aba = 7

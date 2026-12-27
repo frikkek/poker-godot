@@ -18,6 +18,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Roda := preload("res://scripts/roulette/roda.gd")
 
 const SEATS := 5
+const Mesa := preload("res://scripts/roulette/mesa.gd")   # pano, borda, pé e bandejas (a mesma do salão)
 const TABLE_Y := 0.76
 const RX := 1.5
 const RZ := 1.05
@@ -232,15 +233,16 @@ func _free_seat() -> int:
 
 
 func _add_bot() -> void:
+	if Chars.pedido != "" and _free_seat() == -1:   # mesa cheia: o escolhido entra no lugar de um bicho
+		_remove_bot()
 	var s := _free_seat()
 	if s == -1 or game != null:
 		return
-	for c in Chars.LIST:
-		if not looks.has(c.id) and c.id != DEALER_ID:
-			kinds[s] = "bot"
-			names[s] = c.name
-			looks[s] = c.id
-			return
+	var c := Chars.sorteia(looks, [DEALER_ID])
+	if not c.is_empty():
+		kinds[s] = "bot"
+		names[s] = c.name
+		looks[s] = c.id
 
 
 func _remove_bot() -> void:
@@ -610,7 +612,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces)
 	for s in SEATS:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 	if lobby:
@@ -830,60 +832,7 @@ func _build_room() -> void:
 
 
 func _build_table() -> void:
-	var top := CylinderMesh.new()
-	top.top_radius = 1.0
-	top.bottom_radius = 1.0
-	top.height = 0.04
-	top.radial_segments = 64
-	var felt := MeshInstance3D.new()
-	felt.mesh = top
-	felt.material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
-	felt.scale = Vector3(RX, 1, RZ)
-	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
-	world.add_child(felt)
-	var rail := TorusMesh.new()
-	rail.inner_radius = 0.96
-	rail.outer_radius = 1.08
-	rail.rings = 64
-	var rm := MeshInstance3D.new()
-	rm.mesh = rail
-	rm.material_override = _mat(Color(0.18, 0.08, 0.05), 0.4)
-	rm.scale = Vector3(RX, 1.4, RZ)
-	rm.position = Vector3(0, TABLE_Y, 0)
-	world.add_child(rm)
-	Moveis.leather(rm)
-	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
-	# friso de latão na beira do pano
-	var trim := TorusMesh.new()
-	trim.inner_radius = 0.952
-	trim.outer_radius = 0.962
-	trim.rings = 96
-	var tm := MeshInstance3D.new()
-	tm.mesh = trim
-	tm.material_override = Moveis.Mat.brass(Color(0.9, 0.65, 0.28))
-	tm.scale = Vector3(RX, 0.6, RZ)
-	tm.position = Vector3(0, TABLE_Y, 0)
-	world.add_child(tm)
-	# pano de apostas pintado no feltro (as fichas ficam em cima das casas)
-	var tex: Texture2D = preload("res://assets/sala/pano_roleta.png")
-	var q := QuadMesh.new()
-	q.size = Vector2(tex.get_width(), tex.get_height()) / 128.0 * CELL
-	var lay := MeshInstance3D.new()
-	lay.mesh = q
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.95
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	lay.material_override = m
-	lay.rotation.x = -PI / 2
-	lay.position = Vector3(LAYOUT.x + 7.0 * CELL, TABLE_Y + 0.0015, LAYOUT.y + 2.3 * CELL)
-	world.add_child(lay)
-	for s in [-1, 1]:   # bandejas de fichas da crupiê
-		var rack: Node3D = Moveis.model("roleta_fichas")
-		rack.position = Vector3(s * 0.78, TABLE_Y, -0.42)
-		rack.rotation.y = s * 0.35
-		world.add_child(rack)
+	Mesa.monta(world, Settings.FELT_COLORS[Settings.felt_color])
 	marker = Node3D.new()
 	marker.visible = false
 	world.add_child(marker)
@@ -1060,6 +1009,8 @@ func _build_hud() -> void:
 	right.add_child(btn_cam)
 	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(Viva.botao())
+	right.add_child(OptionsMenu.vozes(self))
+	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "roleta"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
@@ -1171,7 +1122,7 @@ func _build_hud() -> void:
 		func():
 			_remove_bot()
 			_after_change(),
-		_start_match])
+		_start_match], func(): return looks, [DEALER_ID])
 	lobby_panel = sg.painel
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes

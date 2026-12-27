@@ -110,6 +110,25 @@ func _ready() -> void:
 	abre(0)
 
 
+## Botão das mesas que abre direto o volume da voz de cada amigo (só aparece jogando em rede).
+static func vozes(cena: Node) -> Button:
+	var b := T.botao_icone("speaker-high", "Volume da voz de cada amigo", func():
+		var o: Control = cena.options
+		if o.visible and o.aba == 1:
+			o.fecha()
+		else:
+			o.visible = true
+			o.abre(1))
+	var olha := func(): b.visible = Net.is_host() or Net.is_client()
+	var t := Timer.new()
+	t.wait_time = 1.0
+	t.autostart = true
+	t.timeout.connect(olha)
+	b.add_child(t)
+	olha.call()
+	return b
+
+
 func fecha() -> void:
 	if visible:
 		visible = false
@@ -256,6 +275,7 @@ func _tela() -> void:
 	_escolha("Qualidade", "baixe se o jogo travar", ["Baixa", "Média", "Alta"], Settings.quality, func(i): Settings.quality = i)
 	_escolha("Limite de quadros", "menos quadros esquenta menos o PC", Settings.LIMITES_FPS, Settings.limite_fps, func(i): Settings.limite_fps = i)
 	_liga("Nome em cima da cabeça", "tecla N liga e desliga na hora", Settings.mostra_nomes, Settings.nomes)
+	_liga("Filtro escuro no Pavio Curto", "imagem de fita velha, só nessa mesa", Settings.filtro_pavio, func(on): Settings.filtro_pavio = on)
 	_liga("Mostrar quadros por segundo", "", Settings.mostra_fps, func(on): Settings.mostra_fps = on)
 	var r := _linha("Pasta das fotos e vídeos", Settings.fotos.pasta())
 	var escolher := T.botao("Escolher", "house", T.BLUE, 15)

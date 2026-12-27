@@ -203,15 +203,16 @@ func _free_seat() -> int:
 
 
 func _add_bot() -> void:
+	if Chars.pedido != "" and _free_seat() == -1:   # mesa cheia: o escolhido entra no lugar de um bicho
+		_remove_bot()
 	var s := _free_seat()
 	if s == -1 or game != null:
 		return
-	for c in Chars.LIST:
-		if not looks.has(c.id):
-			kinds[s] = "bot"
-			names[s] = c.name
-			looks[s] = c.id
-			return
+	var c := Chars.sorteia(looks)
+	if not c.is_empty():
+		kinds[s] = "bot"
+		names[s] = c.name
+		looks[s] = c.id
 
 
 func _remove_bot() -> void:
@@ -625,7 +626,7 @@ func _update_hud() -> void:
 	bandeja.visible = not lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces)
 
 	for s in SEATS:
 		var tag: Label3D = tags[_v(s)]
@@ -915,17 +916,10 @@ func _build_room() -> void:
 
 
 ## Mesa quadrada: tampo de feltro, borda de madeira, quatro pés.
-func _build_table() -> void:
-	var wood := Color(0.36, 0.17, 0.07)
-	_box(Vector3(HALF * 2 + 0.16, 0.06, HALF * 2 + 0.16), wood, Vector3(0, TABLE_Y - 0.04, 0)).material_override = Moveis.Mat.wood(wood)
-	_box(Vector3(HALF * 2, 0.02, HALF * 2), wood, Vector3(0, TABLE_Y - 0.01, 0)).material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
-	var rim := Moveis.Mat.wood(wood.darkened(0.2))
-	for sx in [-1.0, 1.0]:   # borda levantada
-		_box(Vector3(0.08, 0.04, HALF * 2 + 0.16), wood, Vector3(sx * (HALF + 0.04), TABLE_Y + 0.01, 0)).material_override = rim
-		_box(Vector3(HALF * 2, 0.04, 0.08), wood, Vector3(0, TABLE_Y + 0.01, sx * (HALF + 0.04))).material_override = rim
-		for sz in [-1.0, 1.0]:
-			if not Moveis.leg(world, TABLE_Y - 0.07, 0.16, Vector3(sx * (HALF - 0.06), 0, sz * (HALF - 0.06))):
-				_box(Vector3(0.08, TABLE_Y - 0.07, 0.08), wood.darkened(0.35), Vector3(sx * (HALF - 0.05), (TABLE_Y - 0.07) / 2, sz * (HALF - 0.05)))
+func _build_table() -> void:   # tools/blender_mobilia.py; o pano fica em TABLE_Y e vai até HALF
+	var m: Node3D = Moveis.model("jogo_mesa_domino")
+	world.add_child(m)
+	Moveis.Mat.felt_of(m, Settings.FELT_COLORS[Settings.felt_color])
 
 
 func _build_chair(seat: Node3D) -> void:
@@ -1007,6 +1001,8 @@ func _build_hud() -> void:
 	menu_row.add_child(info_btn)
 	menu_row.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	menu_row.add_child(Viva.botao())
+	menu_row.add_child(OptionsMenu.vozes(self))
+	menu_row.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "domino"))
 	menu_row.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 	var log_panel := PanelContainer.new()
@@ -1059,7 +1055,7 @@ func _build_hud() -> void:
 		func():
 			_remove_bot()
 			_after_change(),
-		_start_match])
+		_start_match], func(): return looks)
 	lobby_panel = sg.painel
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes

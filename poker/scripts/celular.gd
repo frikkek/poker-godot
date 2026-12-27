@@ -34,6 +34,9 @@ var voz: Node3D                 # voz do amigo na ligação
 var _abre := 0.0
 var _bate_t := 0.0
 var _bate_i := 0
+var _linha := {}                # quem mais está numa ligação: id → [com quem, validade em s] (para ouvir de perto)
+var _fora := {}                 # id → alto-falantezinho no aparelho dele
+var _avisa := 0.0
 var _na_mao := {}               # dono → {no, ligando}
 var _bichos_no_tel := {}        # índice do bicho → true
 var _toque: AudioStreamPlayer
@@ -149,6 +152,7 @@ func liga(c: String) -> void:
 func _comeca() -> void:
 	chamada.fase = "ligado"
 	chamada.t = 0.0
+	_avisa = 0.0
 	_toque.stop()
 	_calado = 0.0
 	Conversa.pausa = _peer(chamada.com) == 0
@@ -174,6 +178,8 @@ func desliga() -> void:
 
 
 func _fim(motivo: String) -> void:
+	if em_ligacao():
+		Net.lobby_event_send("cel_linha", [""])
 	_toque.stop()
 	Conversa.pausa = false
 	digitando = false
@@ -214,6 +220,7 @@ func _bicho_fala(c: String, t: String) -> void:
 	var secs := clampf(t.length() * 0.065, 1.4, 5.0)
 	chamada["fala"] = t
 	_calado = -secs
+	Net.lobby_event_send("cel_fala", [c, t])
 	Fala.speak(self, t, float(Chars.by_id(c).get("pitch", 1.0)), secs, c)
 	var n := _bicho(c)
 	if n != null:
@@ -333,6 +340,96 @@ func recebe_voz(id: int, data: PackedByteArray, volume: float) -> bool:
 		return false
 	voz.push(data, volume)
 	return true
+
+
+## Aviso para todos: com quem estou na linha ("" = ninguém). Vai de novo de tempos em tempos, para quem chegar depois.
+func _conta_linha() -> void:
+	Net.lobby_event_send("cel_linha", [chamada.com if em_ligacao() else ""])
+
+
+func linha(d: Array, de: int) -> void:
+	if d.size() != 1 or not lobby.remotes.has(de) or str(d[0]).length() > 24:
+		return
+	if str(d[0]) == "":
+		_linha.erase(de)
+	else:
+		_linha[de] = [str(d[0]), 9.0]
+
+
+## Alto-falantezinho do aparelho de alguém: baixo e fininho, só quem está bem do lado escuta.
+func _aparelho(dono: int) -> Node3D:
+	if _fora.has(dono) and is_instance_valid(_fora[dono]):
+		return _fora[dono]
+	if AudioServer.get_bus_index("TelefoneFora") == -1:
+		AudioServer.add_bus()
+		var b := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(b, "TelefoneFora")
+		AudioServer.set_bus_send(b, "Voice")
+		var hp := AudioEffectHighPassFilter.new()
+		hp.cutoff_hz = 700.0
+		AudioServer.add_bus_effect(b, hp)
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 3000.0
+		AudioServer.add_bus_effect(b, lp)
+	var v: Node3D = preload("res://scripts/voice_out.gd").new()
+	lobby.add_child(v)
+	_longe(v.player)
+	_fora[dono] = v
+	return v
+
+
+func _longe(p: AudioStreamPlayer3D) -> void:
+	p.bus = "TelefoneFora"
+	p.unit_size = 0.75
+	p.max_distance = 6.0
+	p.max_db = 0.0
+
+
+## Alguém falou: se essa voz está saindo do telefone de quem está perto de mim, escuto também.
+func ouve_de_fora(id: int, data: PackedByteArray, volume: float) -> void:
+	for dono in _linha:
+		if dono != id and _linha[dono][0] == "p%d" % id and _perto(dono):
+			_aparelho(dono).push(data, volume)
+
+
+func _perto(dono: int) -> bool:
+	return lobby.remotes.has(dono) and lobby.remotes[dono].node.global_position.distance_to(lobby.player.global_position) < 6.5
+
+
+## O bicho do outro lado da linha falou no telefone de um amigo.
+func fala_de_fora(d: Array, dono: int) -> void:
+	if d.size() != 2 or not _perto(dono) or str(d[1]).length() > 300:
+		return
+	var c := str(d[0])
+	var som := Fala.recorded(c, str(d[1]))
+	if som == null or Settings.bot_voice == 0:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = som
+	p.pitch_scale = Fala.VOICE_PITCH.get(c, 1.0)
+	p.add_to_group("abafa")
+	_longe(p)
+	_aparelho(dono).add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+func _move_aparelhos(delta: float) -> void:
+	_avisa -= delta
+	if em_ligacao() and _avisa <= 0.0:
+		_avisa = 3.5
+		_conta_linha()
+	for dono in _linha.keys():
+		_linha[dono][1] -= delta
+		if _linha[dono][1] <= 0.0 or not lobby.remotes.has(dono):
+			_linha.erase(dono)
+	for dono in _fora.keys():
+		if not lobby.remotes.has(dono):
+			if is_instance_valid(_fora[dono]):
+				_fora[dono].queue_free()
+			_fora.erase(dono)
+		elif is_instance_valid(_fora[dono]):
+			_fora[dono].global_position = lobby.remotes[dono].toon.head.global_position + Vector3(0, 0.1, 0)
 
 
 func opcao() -> Dictionary:
@@ -489,6 +586,7 @@ func _process(delta: float) -> void:
 			_calado += delta
 			if _calado > 11.0:
 				_bicho_fala(c, Chars._nova(c, Falas.parte(c, Falas.LINHA)))
+	_move_aparelhos(delta)
 	if vista != null:
 		_poe_vista(delta)
 	for dono in _na_mao.keys():   # as mãos depois do aparelho: assim não ficam um quadro para trás
@@ -1150,7 +1248,7 @@ func _d_chamada(_cor: Color) -> void:
 	_t(0, y + 74, s, 15, Color(1, 1, 1, 0.75), L, HORIZONTAL_ALIGNMENT_CENTER)
 	if chamada.fase == "ligado":
 		if _peer(chamada.com) == 0:
-			var ls := _linhas(str(chamada.get("fala", "")), 15, L - 24)
+			var ls := _linhas(Idioma.t(str(chamada.get("fala", ""))), 15, L - 24)
 			for i in mini(ls.size(), 4):
 				_t(12, y + 98 + i * 18, ls[i], 15, Color(1, 0.95, 0.75), L - 24, HORIZONTAL_ALIGNMENT_CENTER)
 			_campo("Fale, ou Enter para escrever" if Settings.voice_chat else "Enter para escrever")

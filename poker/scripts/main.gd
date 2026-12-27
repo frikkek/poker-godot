@@ -325,22 +325,27 @@ func _add_bot(seat := -1) -> void:
 		seat = _free_seat()
 	if seat == -1 or kinds[seat] != "empty":
 		return
-	var pick: Dictionary = Chars.LIST[randi() % Chars.LIST.size()]
-	var free: Array = []
-	for c in Chars.LIST:
-		if not looks.has(c.id):
-			free.append(c)
-	var forced := OS.get_cmdline_user_args().find("--looks")   # teste: escolhe os bichos
-	if forced != -1:
-		for id in OS.get_cmdline_user_args()[forced + 1].split(","):
-			if not looks.has(id) and Chars.by_id(id).has("name"):
-				free = [Chars.by_id(id)]
-				break
-	if not free.is_empty():
-		pick = free[randi() % free.size()] if forced == -1 else free[0]
+	var pick := Chars.sorteia(looks)
+	if pick.is_empty():
+		return
 	table.set_seat(seat, pick.name, START_STACK)
 	kinds[seat] = "bot"
 	looks[seat] = pick.id
+
+
+## Botão da carinha: chama o bicho escolhido; com a mesa cheia (ou no torneio contra os bichos) ele troca de lugar com um que já está sentado.
+func _chama_escolhido() -> void:
+	if not tournament and _free_seat() != -1:
+		_add_bot()
+	else:
+		var bichos: Array = range(SEATS).filter(func(i): return kinds[i] == "bot" and not Viva.ausentes(self).has(i))
+		var pick := Chars.sorteia(looks)
+		if bichos.is_empty() or pick.is_empty():
+			return
+		var s: int = bichos.pick_random()
+		table.players[s].name = pick.name
+		looks[s] = pick.id
+	_after_change()
 
 
 func new_hand() -> void:
@@ -641,7 +646,6 @@ func _process(delta: float) -> void:
 	head_pivots[0].rotation = Vector3(head_pitch, head_yaw, 0)
 	_tick_turn_timer()
 	_update_mouths(delta)
-	_update_bubbles()
 	_toon_idle()
 	if not state.is_empty():
 		_anda_cartas(delta)
@@ -1490,14 +1494,13 @@ func _build_hud() -> void:
 	btn_open_room.visible = Net.mode == Net.Mode.SOLO
 	btn_copy_ip = UITheme.botao_icone("plug", "Copiar IP", func(): pass)
 	btn_copy_ip.visible = false
-	btn_add_bot = UITheme.botao_icone("smiley", "Chamar mais um bicho", func():
-		_add_bot()
-		_after_change())
-	btn_add_bot.visible = false
+	btn_add_bot = UITheme.botao_icone("smiley", "Escolher um bicho para a mesa", func():
+		preload("res://scripts/ui/escolhe_bicho.gd").abre(layer, func(): return looks, [], _chama_escolhido))
+	btn_add_bot.visible = Net.mode == Net.Mode.SOLO
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)", _toggle_view)
 	log_btn = UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_open_room, btn_copy_ip, btn_add_bot, UITheme.botao_icone("cards", "Combinações do poker (H)", _toggle_cheat), log_btn, btn_cam,
-			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:
+			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "poker"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:
 		right_col.add_child(b)
 
 	# --- lado direito, acima das jogadas: o que aconteceu (últimas jogadas)
@@ -1712,7 +1715,7 @@ func _build_hud() -> void:
 	sounds = {"card": Sfx.card(), "chip": Sfx.chip(), "turn": Sfx.turn(), "win": Sfx.win(), "tick": Sfx.tick(),
 		"chips": Sfx.chips(), "rake": Sfx.chips_rake(), "fold": Sfx.card_away(), "shuffle": Sfx.shuffle()}
 
-	_build_bubbles(layer)
+	_build_voz(layer)
 	options = OptionsMenu.new()
 	options.visible = false
 	layer.add_child(options)
@@ -2255,8 +2258,6 @@ func _toggle_players_panel() -> void:
 
 const SAY_CHANCE := {"allin": 0.9, "raise": 0.5, "fold": 0.3, "call": 0.2, "check": 0.12}
 
-var bubbles: Array = []       # por posição visual: balão de fala (2D)
-var _bubble_until: Array = []
 var _blip_player: AudioStreamPlayer
 var _next_talk := 0.0
 var _last_sfx := {}
@@ -2268,54 +2269,11 @@ func _talk_mult() -> float:
 	return [0.0, 0.35, 0.7][clampi(Settings.talk_level, 0, 2)]
 
 
-func _build_bubbles(layer: CanvasLayer) -> void:
+func _build_voz(layer: CanvasLayer) -> void:
 	_blip_player = AudioStreamPlayer.new()
 	_blip_player.bus = "SFX"
 	_blip_player.max_polyphony = 4
 	add_child(_blip_player)
-	for v in SEATS:
-		var p := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 0.98, 0.92)
-		sb.border_color = Color(0.08, 0.06, 0.06)
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(14)
-		sb.content_margin_left = 12
-		sb.content_margin_right = 12
-		sb.content_margin_top = 6
-		sb.content_margin_bottom = 8
-		p.add_theme_stylebox_override("panel", sb)
-		var l := Label.new()
-		l.add_theme_font_override("font", font)
-		l.add_theme_font_size_override("font_size", 17)
-		l.add_theme_color_override("font_color", Color(0.1, 0.07, 0.07))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		p.add_child(l)
-		p.visible = false
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		layer.add_child(p)
-		bubbles.append(p)
-		_bubble_until.append(0.0)
-
-
-## Posiciona os balões em cima da cabeça de quem fala.
-func _update_bubbles() -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	for v in bubbles.size():
-		var p: PanelContainer = bubbles[v]
-		if not p.visible:
-			continue
-		if now > _bubble_until[v] or toons[v] == null:
-			p.visible = false
-			continue
-		var head_pos: Vector3 = toons[v].head.global_position + Vector3(0, 0.42, 0)
-		if _cam().is_position_behind(head_pos):
-			p.modulate.a = 0.0
-			continue
-		p.modulate.a = 1.0
-		var sp: Vector2 = _cam().unproject_position(head_pos) * view3d.scale.x
-		var vr := get_viewport_rect().size
-		p.position = Vector2(clampf(sp.x - p.size.x / 2, 8, vr.x - p.size.x - 8), clampf(sp.y - p.size.y, 8, vr.y - TRAY_H - p.size.y))
 
 
 ## Mostra uma reação/fala (todo mundo chama isto; o host também manda para os amigos).
@@ -2328,20 +2286,9 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 		return
 	if kind != "":
 		t.react(kind)
-	if text == "" or v >= bubbles.size():
+	if text == "":
 		return
-	var p: PanelContainer = bubbles[v]
-	var l: Label = p.get_child(0)
-	l.text = _wrap(preload("res://scripts/idioma.gd").t(text), 26)
-	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	p.size = Vector2.ZERO
-	p.reset_size()
-	p.visible = true
-	var secs := clampf(1.6 + text.length() * 0.055, 2.0, 4.5)
-	_bubble_until[v] = Time.get_ticks_msec() / 1000.0 + secs
-	p.pivot_offset = Vector2(p.size.x / 2, p.size.y)
-	p.scale = Vector2(0.3, 0.3)
-	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(p, "scale", Vector2.ONE, 0.22)
+	preload("res://scripts/ui/papo.gd").diz(self, str(looks[seat]), text)
 	var syll := clampi(text.length() / 4, 2, 10)
 	t.talk(syll * 0.11)
 	var pitch: float = Chars.by_id(str(looks[seat])).get("pitch", 1.0)
@@ -2452,21 +2399,6 @@ func _toon_idle() -> void:
 	if b != -1:
 		_toon(b, "think", "idle", 0.7)
 
-## Quebra o texto em linhas de até "n" letras (sem cortar palavras).
-func _wrap(text: String, n: int) -> String:
-	var lines: Array[String] = []
-	var cur := ""
-	for w in text.split(" "):
-		if cur != "" and cur.length() + 1 + w.length() > n:
-			lines.append(cur)
-			cur = w
-		else:
-			cur = w if cur == "" else cur + " " + w
-	if cur != "":
-		lines.append(cur)
-	return "\n".join(lines)
-
-# ---------------------------------------------------------------- torneio
 
 ## Você quebrou um bicho: ele tinha apostado o item pessoal, que vai para a sua estante de troféus.
 func _win_item(seat: int) -> void:

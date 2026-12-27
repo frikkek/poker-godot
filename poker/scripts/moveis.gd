@@ -1,4 +1,4 @@
-## Móveis do Blender usados dentro dos jogos de mesa (tools/blender_modelos.py e tools/blender_jogos.py):
+## Móveis do Blender usados dentro dos jogos de mesa (tools/blender_mobilia.py, blender_estofados.py e blender_jogos.py):
 ## cadeira estofada, pé torneado, perna torneada e taco. Os materiais ganham textura (materiais.gd).
 extends RefCounted
 
@@ -25,8 +25,8 @@ static func model(name: String) -> Node3D:
 
 
 ## Cadeira estofada do salão no lugar (o encosto fica atrás, em +Z do lugar).
-static func chair(seat: Node3D) -> bool:
-	var c := model("cadeira")
+static func chair(seat: Node3D, modelo := "cadeira") -> bool:
+	var c := model(modelo)
 	if c == null:
 		return false
 	c.rotation.y = PI

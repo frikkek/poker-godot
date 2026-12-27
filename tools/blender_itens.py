@@ -585,28 +585,6 @@ def bateria():
         t.name = "X_BAQ%d" % i
 
 
-def camera():
-    """Câmera compacta antiga (frente para +Y): corpo de metal com couro, lente saltada, visor, disparador e flash."""
-    c, p, m, v = mat("couro", (0.16, 0.11, 0.09)), mat("prata", PRATA), mat("painel", (0.05, 0.05, 0.065)), mat("vidro_lente", (0.12, 0.2, 0.42))
-    caixa(c, (0.15, 0.052, 0.072), (0, 0, 0.042), 0.012, 4)
-    caixa(p, (0.152, 0.054, 0.026), (0, 0, 0.089), 0.01, 4)
-    caixa(p, (0.152, 0.054, 0.01), (0, 0, 0.006), 0.004, 3)
-    caixa(p, (0.05, 0.05, 0.022), (0, 0, 0.11), 0.008, 3)   # corcova do visor
-    caixa(m, (0.03, 0.004, 0.014), (0, -0.0255, 0.108), 0.002, 2)
-    caixa(m, (0.03, 0.004, 0.012), (0, 0.0255, 0.11), 0.002, 2)
-    lathe(p, [(0.041, 0), (0.041, 0.012), (0.037, 0.014), (0.037, 0.03), (0.034, 0.033), (0.03, 0.03), (0.028, 0.022)], (0, 0.025, 0.048), (-90, 0, 0), steps=48)
-    lathe(m, [(0.0385, 0.015), (0.0385, 0.022), (0.037, 0.022)], (0, 0.025, 0.048), (-90, 0, 0), steps=48)
-    lathe(m, [(0.029, 0.027), (0.018, 0.02), (0.016, 0.018)], (0, 0.025, 0.048), (-90, 0, 0), steps=40)
-    lathe(v, [(0.019, 0.0195), (0.012, 0.0245), (0, 0.0262)], (0, 0.025, 0.048), (-90, 0, 0), steps=40)
-    lathe(mat("vermelho", (0.85, 0.12, 0.1)), [(0, 0.012), (0.008, 0.011), (0.009, 0), (0, 0)], (-0.052, 0, 0.101), steps=24)
-    lathe(p, [(0, 0.011), (0.013, 0.011), (0.0135, 0.009), (0.0135, 0), (0, 0)], (0.05, 0, 0.101), steps=30)
-    caixa(p, (0.036, 0.012, 0.024), (0.05, 0.026, 0.088), 0.004, 3)   # flash
-    caixa(mat("tecla_luz", (0.92, 0.96, 1.0)), (0.03, 0.004, 0.018), (0.05, 0.0325, 0.088), 0.002, 2)
-    for s in (-1, 1):   # alça
-        ring(p, (0.077 * s, 0, 0.082), 0.007, 0.0018, (0, 90, 0))
-    tube(c, [(-0.079, 0, 0.078), (-0.088, -0.02, 0.02), (-0.05, -0.034, -0.035), (0.05, -0.034, -0.035), (0.088, -0.02, 0.02), (0.079, 0, 0.078)], 0.0035)
-
-
 def _de_lado(o, c):
     """Vira uma placa (feita de frente, no zero) para o lado: a espessura passa a ser em X."""
     from mathutils import Matrix
@@ -689,7 +667,35 @@ def fita():
         caixa(k, (0.0015, 0.0216, 0.02), (0.0585 + i * 0.0016 - 0.003, 0, -0.012), 0.0004, 1)
 
 
-TODOS = [fita, filmadora, camera, sapato, luvas_juntas, luva, celular, sax, flauta, ocarina, escaleta, keytar, violao, bateria]
+def livro():
+    """Livro aberto, páginas para quem segura (-Y). O jogo pinta "capa" com a cor de cada livro."""
+    cp, c2, pg, li, ou = mat("capa", (0.48, 0.16, 0.13)), mat("capa_escura", (0.3, 0.1, 0.08)), mat("folha_livro", (0.96, 0.92, 0.82)), mat("tinta_livro", (0.45, 0.38, 0.33)), mat("ouro", OURO)
+    H, W = 0.2, 0.142
+    f = lambda t: -0.004 - 0.016 * math.sin(min(1, t * 1.15) * math.pi) ** 0.7 * (1 - t * .55) - 0.006 * (1 - t)   # barriga da folha
+    for s in (-1, 1):
+        placa(cp, W + .004, H + .012, .0045, .006, (s * (W / 2 + .004), .0075, 0), .0015)
+        for k in range(4):   # blocos de folhas em degraus
+            n = 18
+            top = [(s * (.001 + (W - .004 - k * .0012) * i / n), f(i / n) * (1 - k * .2)) for i in range(n + 1)]
+            h = H / 2 - k * .0008
+            malha(pg, [[(x, y, z) for x, y in top] for z in ((h, -h) if s > 0 else (-h, h))])
+        base = [(s * (.001 + (W - .004) * i / 18), f(i / 18)) for i in range(19)]
+        for z in (-H / 2, H / 2):
+            malha(pg, [[(x, y, z) for x, y in base], [(x, .0055, z) for x, y in base]][::(1 if (z > 0) == (s > 0) else -1)])
+        malha(pg, [[(base[-1][0], f(1), z) for z in (-H / 2, H / 2)], [(base[-1][0], .0055, z) for z in (-H / 2, H / 2)]][::(1 if s > 0 else -1)])
+        for r in range(11):   # linhas de texto
+            z = H / 2 - .024 - r * .0142
+            fim = .86 if r % 5 != 4 else .55
+            pts = [(s * (.001 + (W - .004) * t), f(t) - .0011, z) for t in ([.14 + (fim - .14) * i / 8 for i in range(9)] if s > 0 else [1 - .14 - (fim - .14) * i / 8 for i in range(9)])]
+            tube(li, pts, .0008)
+    tube(c2, [(0, .0085, -H / 2 - .006), (0, .0085, H / 2 + .006)], .0065)
+    for z in (-.07, -.025, .025, .07):
+        ring(ou, (0, .0085, z), .0066, .0009, (0, 0, 0))
+    placa(ou, .062, .04, .001, .004, (.075, .0102, .045), .0003)
+    tube(mat("marcador", (.75, .1, .1)), [(.004, -.009, H / 2), (.006, -.012, .02), (.004, -.012, -H / 2), (.008, -.006, -H / 2 - .035)], .0022)
+
+
+TODOS = [livro, fita, filmadora, sapato, luvas_juntas, luva, celular, sax, flauta, ocarina, escaleta, keytar, violao, bateria]
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for f in TODOS:

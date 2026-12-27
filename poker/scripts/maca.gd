@@ -55,7 +55,6 @@ var _pisca := 2.0
 var _cartas: Array = []         # [hora, destino] das cartas que a mão ainda vai dar
 var _bracos: Array = []         # [ombro, pivô do cotovelo, luva, lado]
 var _maos: Array = []
-var _bolha: Label3D
 var _juntas: Node3D
 
 
@@ -116,17 +115,6 @@ func _ready() -> void:
 	_juntas = (load("res://assets/models/item_luvas_juntas.glb") as PackedScene).instantiate()
 	_juntas.scale = Vector3.ONE * LUVA
 	add_child(_juntas)
-	_bolha = Label3D.new()
-	_bolha.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bolha.font_size = 40
-	_bolha.pixel_size = 0.0024
-	_bolha.outline_size = 14
-	_bolha.width = 520
-	_bolha.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bolha.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_bolha.position = Vector3(0, 1.78, 0)
-	_bolha.no_depth_test = true
-	add_child(_bolha)
 
 
 func _mat(c: Color, r: float) -> StandardMaterial3D:
@@ -159,7 +147,6 @@ func _pouso(s: float) -> Vector3:
 func diz(texto: String) -> void:
 	if texto == "":
 		return
-	_bolha.text = texto
 	_boca = Fala.volume_da_fala("maca", texto)
 	var st := Fala.recorded("maca", texto)
 	_dur = (st.get_length() if st != null else 0.06 * texto.length() + 0.6)
@@ -196,10 +183,6 @@ func _process(delta: float) -> void:
 		_fala_t -= delta
 		var u := 1.0 - _fala_t / _dur
 		abre = float(_boca[clampi(int(u * _boca.size()), 0, _boca.size() - 1)]) / 255.0 if _boca.size() > 0 else absf(sin(_t * 11.0)) * 0.6
-		_bolha.modulate.a = 1.0
-	else:
-		_bolha.modulate.a = move_toward(_bolha.modulate.a, 0.0, delta * 0.7)
-	_bolha.outline_modulate.a = _bolha.modulate.a
 	_abre = lerpf(_abre, abre, clampf(delta * 22.0, 0.0, 1.0))
 	if _forma >= 0:
 		malha.set_blend_shape_value(_forma, _abre)

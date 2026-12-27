@@ -354,3 +354,19 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Ferramentas de 3D** que o usuário mandou: avaliadas em `referencias/ferramentas_3d.md`; nada instalado.
 - **Câmera em 1ª pessoa** (`olhar.gd`, `_nos_olhos`): altura dos olhos de cada bicho, recuada ao olhar para a frente e deslizando para a frente do pescoço ao olhar para baixo.
 - **Próximo (0.22):** Pavio Curto sombrio com mesa quadrada, jukebox, mesa da roleta e cenário refeito no Blender. Depois: itens interagíveis, giz, esquilo e leopardo-das-neves.
+
+## v0.21.1 — filmadora leve
+- O visor da filmadora usa imagem pequena (15 por segundo, sem sombras); acabou a travada ao pegá-la (111 → 15 ms) e a mão tremendo ao virar a câmera (68 → 1,7 mm). PC fraco grava menos quadros em vez de engasgar.
+
+## v0.22.0 — porão do Pavio Curto, cenário refeito, luz natural e estante de livros
+- **Pavio Curto** (`pavio/`): mesa quadrada escura no **porão** do depósito (`porao.gd`, alçapão e escada), cadeiras temáticas, escopeta e só os itens combinados, cada um com sua animação (`usos.gd`). Ninguém vê a contagem de cartuchos. PROTOCOL 11.
+- **Chatzinho dos bichos** (`ui/papo.gd`): ícone no canto; passa o mouse para ler, clica para prender. Texto em inglês quando o jogo está em inglês.
+- **Volume por pessoa** (botão de vozes nas opções). **Ligação** ouvida baixinho por quem está perto. Vozes atrás de porta já saíam abafadas.
+- **Cenário inteiro refeito no Blender**: `blender_quintal.py`, `blender_moveis_casa.py`, `blender_mobilia.py` (salão), `blender_salao.py` (jukebox e mesa da roleta), `blender_faroeste.py` (alvos e saloon), piano em `blender_casa.py`. Os mesmos tamanhos e origens dos antigos. Materiais novos em `materiais.gd` (tecido, pedra, casca, cromado).
+- **Luz** (`luz.gd`): um céu invisível de duas cores ilumina tudo por igual e reflete nos metais; as lâmpadas são enfeite que também acende. Os tetos ficam na camada `Luz.TETO`, onde as lâmpadas não batem (era daí o clarão). `tests/luz_shot.tscn` fotografa cada sala e mede o que estourou.
+- **Estante** (`livro.gd`, `ui/leitor.gd`): livros e quadrinhos em domínio público, em português e inglês. O livro vai na mochila, os amigos veem a capa, e ele lembra a página. Acervo em `assets/livros`, montado por `tools/montar_livros.py`; direitos em `CREDITOS_LIVROS.md`.
+- **Estante**: livros de verdade na prateleira do meio, título na lombada, pega e devolve pela mira, sem janela (`livros_estante.gd`, `livro.gd`). 24 textos e 4 ilustrados; fontes em `CREDITOS_LIVROS.md`.
+- **Manual da Casa**: regras dos 7 jogos com fotos e sumário clicável (`tools/manual/`), na estante e no botão do livrinho de cada mesa. No livro, a mão segura por trás da capa e leva a folha (`livro.gd`, `retrato.gd mao`).
+- **Bichos nas mesas**: sorteados (`Chars.sorteia`) ou escolhidos num quadro com retratos (`ui/escolhe_bicho.gd`); com a mesa cheia, o escolhido troca de lugar com outro. A sala de espera mostra o retrato de cada um com a roupa e o chapéu que está usando (`ui/retrato.gd`). Mesa do dominó nova no jogo.
+- **Pesquisa no GitHub** para os próximos modos: `referencias/github_proximos_modos.md` (nada instalado).
+- **Próximo, nesta ordem:** 1. salão de jogos ABERTO e temático no lugar do corredor de salinhas; 2. mapa na tecla M visto de cima, por andar, com os jogadores; 3. as coisas pequenas pedidas (levantar da mesa sem sair da partida, bebida no suporte...); jogos novos e coisas gigantes por último; depois o jogo de propriedades original ("Donos da Noite"), itens interagíveis e o resto da memória `o-que-falta`. Cada jogo novo: equipe de 5 ou 6 agentes, um foco cada.

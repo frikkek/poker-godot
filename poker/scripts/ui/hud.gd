@@ -134,7 +134,7 @@ static func aviso(l: Label, sua_vez: bool) -> void:
 # ---------------------------------------------------------------- sala de espera
 
 ## Painel de espera pronto. acoes = [chamar bicho, tirar bicho, começar]. Devolve {painel, vagas, botoes, corpo}.
-static func saguao(layer: CanvasLayer, titulo: String, icone: String, regras: String, acoes: Array) -> Dictionary:
+static func saguao(layer: CanvasLayer, titulo: String, icone: String, regras: String, acoes: Array, sentados := Callable(), fora: Array = []) -> Dictionary:
 	var painel := PanelContainer.new()
 	var sb := caixa(Color(0.07, 0.055, 0.07, 0.96), 18, 28, 20)
 	sb.border_color = UITheme.GOLD.darkened(0.3)
@@ -162,6 +162,7 @@ static func saguao(layer: CanvasLayer, titulo: String, icone: String, regras: St
 	corpo.add_child(r)
 	var vagas := GridContainer.new()
 	vagas.columns = 2
+	vagas.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vagas.add_theme_constant_override("h_separation", 10)
 	vagas.add_theme_constant_override("v_separation", 8)
 	corpo.add_child(vagas)
@@ -181,12 +182,19 @@ static func saguao(layer: CanvasLayer, titulo: String, icone: String, regras: St
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(acoes[k])
 		botoes.add_child(b)
+		if k == 0 and sentados.is_valid():
+			b.tooltip_text = "Senta um bicho sorteado"
+			var e := UITheme.botao("Escolher", "users-three", UITheme.BLUE.darkened(0.25), 19)
+			e.custom_minimum_size = Vector2(0, 48)
+			e.focus_mode = Control.FOCUS_NONE
+			e.pressed.connect(func(): load("res://scripts/ui/escolhe_bicho.gd").abre(layer, sentados, fora, acoes[0]))
+			botoes.add_child(e)
 	return {"painel": painel, "vagas": vagas, "botoes": botoes, "corpo": corpo}
 
 
 ## Um cartão por lugar da mesa. notas = texto pequeno de cada lugar (ex.: "Time A"); cores = barrinha do lado.
-static func enche_vagas(vagas: GridContainer, kinds: Array, names: Array, meu: int, notas: Array = [], cores: Array = []) -> void:
-	var chave := str([kinds, names, meu])
+static func enche_vagas(vagas: GridContainer, kinds: Array, names: Array, meu: int, looks: Array, faces: Dictionary, notas: Array = [], cores: Array = []) -> void:
+	var chave := str([kinds, names, meu, looks, hash(faces)])
 	if vagas.get_meta("chave", "") == chave:
 		return
 	vagas.set_meta("chave", chave)
@@ -195,16 +203,19 @@ static func enche_vagas(vagas: GridContainer, kinds: Array, names: Array, meu: i
 		var tipo: String = kinds[s]
 		var vazio: bool = not tipo in ["you", "peer", "bot"]
 		var p := PanelContainer.new()
-		var sb := caixa(Color(1, 1, 1, 0.03) if vazio else Color(1, 1, 1, 0.09), 10, 12, 7)
+		var sb := caixa(Color(1, 1, 1, 0.03) if vazio else Color(1, 1, 1, 0.09), 10, 12, 5)
 		sb.border_color = UITheme.GOLD if s == meu else (cores[s] if s < cores.size() else Color(1, 1, 1, 0.12))
 		sb.border_width_left = 4
 		p.add_theme_stylebox_override("panel", sb)
-		p.custom_minimum_size = Vector2(245, 42)
+		p.custom_minimum_size = Vector2(265, 60)
 		vagas.add_child(p)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 9)
 		p.add_child(row)
-		row.add_child(UITheme.figura("smiley" if tipo == "bot" else "user-circle", 24, Color(1, 1, 1, 0.25) if vazio else UITheme.INK))
+		if vazio:
+			row.add_child(UITheme.figura("user-circle", 40, Color(1, 1, 1, 0.25)))
+		else:
+			row.add_child(load("res://scripts/ui/retrato.gd").novo(str(looks[s]), 48, null if s == meu else faces.get(s, PackedByteArray())))
 		var nm := texto("Lugar vago" if vazio else str(names[s]), 17, Color(1, 1, 1, 0.35) if vazio else UITheme.INK)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)

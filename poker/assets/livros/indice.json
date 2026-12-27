@@ -1,0 +1,275 @@
+[
+ {
+  "id": "manual_en",
+  "titulo": "House Manual",
+  "autor": "POR-CARIA",
+  "ano": "2026",
+  "idioma": "en",
+  "cor": "#5a1f3a",
+  "manual": true
+ },
+ {
+  "id": "manual_pt",
+  "titulo": "Manual da Casa",
+  "autor": "POR-CARIA",
+  "ano": "2026",
+  "idioma": "pt",
+  "cor": "#5a1f3a",
+  "manual": true
+ },
+ {
+  "id": "en_aesop",
+  "titulo": "Aesop’s Fables",
+  "autor": "Aesop (translated by George Fyler Townsend)",
+  "ano": "1867",
+  "idioma": "en",
+  "cor": "#7a5230",
+  "nota": "A selection of 43 complete fables."
+ },
+ {
+  "id": "en_alice",
+  "titulo": "Alice’s Adventures in Wonderland",
+  "autor": "Lewis Carroll",
+  "ano": "1865",
+  "idioma": "en",
+  "cor": "#b3202a",
+  "nota": "Chapters I to V, complete (the book has 12)."
+ },
+ {
+  "id": "en_canterville_ghost",
+  "titulo": "The Canterville Ghost",
+  "autor": "Oscar Wilde",
+  "ano": "1887",
+  "idioma": "en",
+  "cor": "#4a4e69"
+ },
+ {
+  "id": "en_gift_of_the_magi",
+  "titulo": "The Gift of the Magi",
+  "autor": "O. Henry",
+  "ano": "1905",
+  "idioma": "en",
+  "cor": "#8a2f3c"
+ },
+ {
+  "id": "en_jeremy_fisher",
+  "titulo": "The Tale of Mr. Jeremy Fisher",
+  "autor": "Beatrix Potter",
+  "ano": "1906",
+  "idioma": "en",
+  "cor": "#6d8f86"
+ },
+ {
+  "id": "en_just_so",
+  "titulo": "Just So Stories",
+  "autor": "Rudyard Kipling",
+  "ano": "1902",
+  "idioma": "en",
+  "cor": "#a3462b",
+  "nota": "A selection of 5 complete stories (the book has 12)."
+ },
+ {
+  "id": "en_monkeys_paw",
+  "titulo": "The Monkey’s Paw",
+  "autor": "W. W. Jacobs",
+  "ano": "1902",
+  "idioma": "en",
+  "cor": "#3a2e39",
+  "nota": "A complete spooky story (mild horror)."
+ },
+ {
+  "id": "en_open_window",
+  "titulo": "The Open Window",
+  "autor": "Saki (H. H. Munro)",
+  "ano": "1914",
+  "idioma": "en",
+  "cor": "#6b7f4e",
+  "nota": "A complete short story, from “Beasts and Super-Beasts”."
+ },
+ {
+  "id": "en_peter_rabbit",
+  "titulo": "The Tale of Peter Rabbit",
+  "autor": "Beatrix Potter",
+  "ano": "1902",
+  "idioma": "en",
+  "cor": "#8c9a7b"
+ },
+ {
+  "id": "en_professors_yarn",
+  "titulo": "The Professor’s Yarn",
+  "autor": "Mark Twain",
+  "ano": "1883",
+  "idioma": "en",
+  "cor": "#5b3a29",
+  "nota": "A complete poker story: chapter 36 of “Life on the Mississippi”."
+ },
+ {
+  "id": "en_three_men_in_a_boat",
+  "titulo": "Three Men in a Boat (To Say Nothing of the Dog)",
+  "autor": "Jerome K. Jerome",
+  "ano": "1889",
+  "idioma": "en",
+  "cor": "#2f6f6a",
+  "nota": "Chapters I to III, complete (the book has 19)."
+ },
+ {
+  "id": "en_treasure_island",
+  "titulo": "Treasure Island",
+  "autor": "Robert Louis Stevenson",
+  "ano": "1883",
+  "idioma": "en",
+  "cor": "#1f4e5f",
+  "nota": "Chapters 1 to 5, complete (the book has 34)."
+ },
+ {
+  "id": "hokusai_manga_5",
+  "titulo": "Hokusai Manga, volume 5",
+  "autor": "Katsushika Hokusai",
+  "ano": "1816",
+  "idioma": "ja",
+  "cor": "#c4502a",
+  "nota": "Volume 5 completo (a série tem 15). Mangá no sentido antigo: caderno de desenhos, sem história. Cada imagem é uma página dupla. Texto em japonês, sem tradução.",
+  "paginas": 33,
+  "direita_para_esquerda": true,
+  "proporcao": 1.266,
+  "capa": 0.698
+ },
+ {
+  "id": "macaco_e_caranguejo",
+  "titulo": "Battle of the Monkey and the Crab",
+  "autor": "Kobayashi Eitaku (desenhos), David Thomson (texto em inglês)",
+  "ano": "1886",
+  "idioma": "en",
+  "cor": "#7c8a5a",
+  "nota": "Obra completa. Livro ilustrado japonês (Japanese Fairy Tale Series nº 3), em inglês. Não é mangá no sentido moderno.",
+  "paginas": 18,
+  "direita_para_esquerda": false,
+  "proporcao": 0.614,
+  "capa": 0.679
+ },
+ {
+  "id": "momotaro",
+  "titulo": "Momotaro, or Little Peachling",
+  "autor": "Kobayashi Eitaku (desenhos), David Thomson (texto em inglês)",
+  "ano": "1886",
+  "idioma": "en",
+  "cor": "#6fa3a8",
+  "nota": "Obra completa. Livro ilustrado japonês (Japanese Fairy Tale Series nº 1), em inglês. Não é mangá no sentido moderno.",
+  "paginas": 22,
+  "direita_para_esquerda": false,
+  "proporcao": 0.621,
+  "capa": 0.679
+ },
+ {
+  "id": "pt_a_chinela_turca",
+  "titulo": "A Chinela Turca",
+  "autor": "Machado de Assis",
+  "ano": "1882",
+  "idioma": "pt",
+  "cor": "#8b2e2e",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_a_igreja_do_diabo",
+  "titulo": "A Igreja do Diabo",
+  "autor": "Machado de Assis",
+  "ano": "1884",
+  "idioma": "pt",
+  "cor": "#701c1c",
+  "nota": "Conto completo. Grafia original da época."
+ },
+ {
+  "id": "pt_conto_de_escola",
+  "titulo": "Conto de Escola",
+  "autor": "Machado de Assis",
+  "ano": "1884",
+  "idioma": "pt",
+  "cor": "#3f5f7f",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_contos_populares",
+  "titulo": "Contos Populares do Brasil",
+  "autor": "Sílvio Romero (recolhidos por)",
+  "ano": "1885",
+  "idioma": "pt",
+  "cor": "#3d7a3a",
+  "nota": "Seleção de 5 contos completos. Grafia original da época."
+ },
+ {
+  "id": "pt_ideias_de_canario",
+  "titulo": "Ideias de Canário",
+  "autor": "Machado de Assis",
+  "ano": "1899",
+  "idioma": "pt",
+  "cor": "#d1b13a",
+  "nota": "Conto completo. Grafia original da época."
+ },
+ {
+  "id": "pt_o_dicionario",
+  "titulo": "O Dicionário",
+  "autor": "Machado de Assis",
+  "ano": "1899",
+  "idioma": "pt",
+  "cor": "#6a4c35",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_o_homem_que_sabia_javanes",
+  "titulo": "O Homem que Sabia Javanês",
+  "autor": "Lima Barreto",
+  "ano": "1911",
+  "idioma": "pt",
+  "cor": "#2f7a6b",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_plebiscito",
+  "titulo": "Plebiscito",
+  "autor": "Artur Azevedo",
+  "ano": "1894",
+  "idioma": "pt",
+  "cor": "#b5533c",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_teoria_do_medalhao",
+  "titulo": "Teoria do Medalhão",
+  "autor": "Machado de Assis",
+  "ano": "1882",
+  "idioma": "pt",
+  "cor": "#a67c1a",
+  "nota": "Conto completo. Grafia original da época."
+ },
+ {
+  "id": "pt_um_apologo",
+  "titulo": "Um Apólogo",
+  "autor": "Machado de Assis",
+  "ano": "1885",
+  "idioma": "pt",
+  "cor": "#c08a3e",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "pt_uma_embaixada",
+  "titulo": "Uma Embaixada",
+  "autor": "Artur Azevedo",
+  "ano": "1894",
+  "idioma": "pt",
+  "cor": "#7d5a8c",
+  "nota": "Conto completo."
+ },
+ {
+  "id": "rocket_book",
+  "titulo": "The Rocket Book",
+  "autor": "Peter Newell",
+  "ano": "1912",
+  "idioma": "en",
+  "cor": "#1f4a55",
+  "nota": "História completa. Livro ilustrado americano em versos, em inglês. A folha de rosto rasgada do exemplar não entrou.",
+  "paginas": 46,
+  "direita_para_esquerda": false,
+  "proporcao": 0.767,
+  "capa": 0.75
+ }
+]

@@ -1,6 +1,6 @@
 ## Falas dos bichos nos jogos de mesa (dominó, blackjack, roleta, Cartada, sinuca).
 ## O host (ou o jogo solo) escolhe a fala com pick() e manda o texto junto com a reação
-## (Net.broadcast_toon); todo mundo mostra com show(): balão em cima do boneco + voz gravada.
+## (Net.broadcast_toon); todo mundo mostra com show(): voz gravada + uma linha no chatzinho do canto (ui/papo.gd).
 extends RefCounted
 
 const Chars := preload("res://scripts/characters.gd")
@@ -60,50 +60,13 @@ static func plateia(host: Node, quem: int, kind: String, kinds: Array, faz: Call
 				break
 
 
-## Todos: balão 3D em cima do boneco e a voz (o som sai do próprio boneco).
+## Todos: a voz (o som sai do próprio boneco) e a frase no chatzinho do canto.
 static func show(host: Node, toon: Node3D, look: String, text: String) -> void:
 	if toon == null or text == "":
 		return
-	var old: Variant = toon.get_meta("balao") if toon.has_meta("balao") else null   # (Variant: o balão antigo pode já ter sumido)
-	if is_instance_valid(old):
-		old.free()
-	var secs := clampf(1.6 + text.length() * 0.055, 2.0, 4.5)
-	var l := Label3D.new()
-	l.name = "Balao"
-	l.text = _wrap(preload("res://scripts/idioma.gd").t(text), 24)
-	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	l.font_size = 48
-	l.pixel_size = 0.0025
-	l.add_to_group("rotulo")   # encolhe perto da câmera (settings.gd)
-	l.outline_size = 12
-	l.outline_modulate = Color(0.08, 0.05, 0.03)
-	l.modulate = Color(1, 0.97, 0.88)
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.render_priority = 5
-	toon.set_meta("balao", l)
-	host.add_child(l)   # (filho do boneco não aparece: o boneco esconde o que não é dele)
-	l.global_position = toon.global_transform * Vector3(0, 0.5, -0.4)   # na frente do peito: não tapa o rosto de ninguém
-	l.scale = Vector3.ONE * 0.3
-	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(secs)
-	tw.tween_property(l, "modulate:a", 0.0, 0.3)
-	tw.tween_callback(l.queue_free)
+	preload("res://scripts/ui/papo.gd").diz(host, look, text)
 	var syll := clampi(text.length() / 4, 2, 10)
 	if toon.has_method("talk"):
 		toon.talk(syll * 0.11)
 	var pitch: float = Chars.by_id(look).get("pitch", 1.0)
 	Fala.speak(host, text, pitch, syll * 0.11, look, toon)
-
-
-static func _wrap(t: String, width: int) -> String:
-	var out := ""
-	var line := ""
-	for w in t.split(" "):
-		if line.length() + w.length() + 1 > width and line != "":
-			out += line + "\n"
-			line = w
-		else:
-			line = w if line == "" else line + " " + w
-	return out + line

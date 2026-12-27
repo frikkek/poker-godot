@@ -22,8 +22,8 @@ func _ready() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.position = Vector3(0, 0, 3)
 	vp.add_child(cam)
-	for it in [["celular", Vector3(8, 25, 12)], ["sax", Vector3(5, 65, 0)], ["flauta", Vector3(35, 0, 35)], ["ocarina", Vector3(40, 180, 25)], ["escaleta", Vector3(55, 0, 30)], ["keytar", Vector3(70, 0, -35)], ["violao", Vector3(82, 0, -48)], ["bateria", Vector3(62, 0, -14)], ["pistola", Vector3(0, 90, 0)], ["escopeta", Vector3(0, 90, 0)], ["pavio_olho", Vector3(25, 12, 0)], ["pavio_manivela", Vector3(-28, 150, 0)], ["pavio_pimenta", Vector3(-65, 180, 0)], ["pavio_panela", Vector3(38, 20, 0)],
-			["pavio_bolo", Vector3(-38, 215, 0)], ["pavio_ima", Vector3(72, 0, 20)], ["pavio_espelho", Vector3(80, 0, 25)], ["pavio_sineta", Vector3(15, 0, -18)], ["pavio_bacamarte", Vector3(0, 90, 0)]]:
+	for it in [["livro", Vector3(-20, 25, 10)], ["celular", Vector3(8, 25, 12)], ["sax", Vector3(5, 65, 0)], ["flauta", Vector3(35, 0, 35)], ["ocarina", Vector3(40, 180, 25)], ["escaleta", Vector3(55, 0, 30)], ["keytar", Vector3(70, 0, -35)], ["violao", Vector3(82, 0, -48)], ["bateria", Vector3(62, 0, -14)], ["pistola", Vector3(0, 90, 0)], ["escopeta", Vector3(0, 90, 0)], ["pavio_lupa", Vector3(62, 0, -35)], ["pavio_cerveja", Vector3(18, 195, 8)], ["pavio_cigarro", Vector3(62, 0, -25)], ["pavio_algemas", Vector3(60, 0, 20)],
+			["pavio_serra", Vector3(80, 0, -45)], ["pavio_remedio", Vector3(15, 190, 10)], ["pavio_inversor", Vector3(48, 20, 0)], ["pavio_telefone", Vector3(55, 0, -20)], ["pavio_adrenalina", Vector3(75, 0, -45)], ["pavio_controle", Vector3(65, 0, -20)], ["pavio_escopeta", Vector3(0, 90, 0)]]:
 		var so := OS.get_cmdline_user_args()   # nomes = só esses
 		if so.size() > 0 and not str(it[0]) in so:
 			continue

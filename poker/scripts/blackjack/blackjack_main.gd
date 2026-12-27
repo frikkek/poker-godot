@@ -214,15 +214,16 @@ func _free_seat() -> int:
 
 
 func _add_bot() -> void:
+	if Chars.pedido != "" and _free_seat() == -1:   # mesa cheia: o escolhido entra no lugar de um bicho
+		_remove_bot()
 	var s := _free_seat()
 	if s == -1 or game != null:
 		return
-	for c in Chars.LIST:
-		if not looks.has(c.id) and c.id != "maca":   # ela é a dealer
-			kinds[s] = "bot"
-			names[s] = c.name
-			looks[s] = c.id
-			return
+	var c := Chars.sorteia(looks, ["maca"])
+	if not c.is_empty():
+		kinds[s] = "bot"
+		names[s] = c.name
+		looks[s] = c.id
 
 
 func _remove_bot() -> void:
@@ -693,7 +694,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	Hud.enche_vagas(lobby_list, kinds, names, my_seat)
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces)
 	for s in SEATS:
 		tags[s].text = ""   # nomes ficam na faixa de cima, como no poker
 	_update_player_bar()
@@ -843,6 +844,7 @@ func _show_banner(text: String, won: bool) -> void:
 func _toon_event(seat: int, kind: String, text: String) -> void:
 	if seat < 0:   # o dealer fala
 		dealer_toon.diz(text)
+		preload("res://scripts/ui/papo.gd").diz(self, "maca", text)
 		return
 	if seat < 0 or seat >= SEATS:
 		return
@@ -1133,7 +1135,7 @@ func _build_hud() -> void:
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_cam, info_btn,
-			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave)]:
+			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "blackjack"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave)]:
 		right_col.add_child(b)
 
 	# --- histórico (L): escondido como no poker
@@ -1247,7 +1249,7 @@ func _build_hud() -> void:
 		func():
 			_remove_bot()
 			_after_change(),
-		_start_match])
+		_start_match], func(): return looks, ["maca"])
 	lobby_panel = sg.painel
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes

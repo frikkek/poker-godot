@@ -12,6 +12,8 @@ const COURO := Color(0.74, 0.36, 0.17)
 const ESCURO := Color(0.2, 0.09, 0.06)
 const LINHA := Color(1.0, 0.82, 0.5, 0.75)
 
+const SOLTOS := ["fita", "livro"]   # só entram quando você pega um
+
 signal pegou(id: String)
 signal arrumou
 
@@ -182,12 +184,12 @@ func confere() -> void:
 	for l: Array in [barra, bolsa]:
 		for i in l.size():
 			var id: String = str(l[i]) if l[i] != null else "-"
-			if id != "-" and (not itens.has(id) or vi.has(id) or id == "fita"):
+			if id != "-" and (not itens.has(id) or vi.has(id) or id in SOLTOS):
 				id = "-"
 			vi[id] = true
 			l[i] = id
 	for id: String in itens:
-		if not vi.has(id) and id != "fita":
+		if not vi.has(id) and not id in SOLTOS:
 			poe(id)
 
 

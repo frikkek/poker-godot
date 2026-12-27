@@ -154,18 +154,9 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.55, 0.54)
-	env.ambient_light_energy = 0.5
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	preload("res://scripts/luz.gd").ambiente(env, Color(0.95, 0.86, 0.77), Color(0.52, 0.44, 0.4), Color(0.42, 0.33, 0.28), 0.8)
 	env.ssao_enabled = true
 	env.ssao_intensity = 1.6
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_hdr_threshold = 1.7
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -174,7 +165,7 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 	glass.albedo_color = accent.lightened(0.4)
 	glass.emission_enabled = true
 	glass.emission = accent.lightened(0.15)
-	glass.emission_energy_multiplier = 1.8
+	glass.emission_energy_multiplier = 1.0
 	var gold := Mat.brass(Color(0.85, 0.62, 0.25))
 	var walls := _walls(size)
 	for s in [[0, -0.36], [0, 0.42], [2, 0.0], [3, 0.0], [1, -0.28], [1, 0.28]]:
@@ -197,8 +188,8 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 		var ol := OmniLight3D.new()
 		ol.position = Vector3(0, 0.15, 0.4)
 		ol.light_color = accent
-		ol.light_energy = 0.9
-		ol.omni_range = 3.6
+		ol.light_energy = 0.95
+		ol.omni_range = 4.2
 		ol.light_specular = 0.2
 		root.add_child(ol)
 	# luminária(s) da mesa
@@ -217,12 +208,12 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 		spot.position = Vector3(x, 2.38, 0)
 		spot.rotation_degrees = Vector3(-90, 0, 0)
 		spot.light_color = Color(1.0, 0.9, 0.72)
-		spot.light_energy = 3.0 if xs.size() == 1 else 2.1
+		spot.light_energy = 2.3 if xs.size() == 1 else 1.7
 		spot.spot_range = 5.0
 		spot.spot_angle = 62.0
 		spot.spot_angle_attenuation = 1.6
 		spot.light_size = 0.3
-		spot.light_specular = 0.12
+		spot.light_specular = 0.0   # senão a lâmpada vira uma elipse branca na borda da mesa
 		spot.shadow_enabled = true
 		spot.shadow_opacity = 0.65
 		world.add_child(spot)
@@ -245,7 +236,7 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 	var fill := OmniLight3D.new()   # luz fraca para os rostos não sumirem
 	fill.position = Vector3(0, 1.7, 0.6)
 	fill.light_color = Color(1.0, 0.84, 0.68)
-	fill.light_energy = 0.75
+	fill.light_energy = 0.8
 	fill.omni_range = 5.0
 	fill.light_specular = 0.1
 	world.add_child(fill)

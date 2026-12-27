@@ -22,7 +22,8 @@ var _lida: Array = [null]            # onde a tarefa deixa o que leu
 var _lendo := ""
 var _ruins := 0
 ## lugar → [pasta das músicas do jogo, de onde sai o som, silêncio entre uma e outra (s)]
-const LUGARES := {"cassino": ["res://assets/musicas", Vector3(0, 1.3, -8.0), 0.0], "sala": ["res://assets/musicas/sala", Vector3(12.45, 0.75, 5.6), 100.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
+const LUGARES := {"cassino": ["res://assets/musicas", Vector3(0, 1.3, -8.0), 0.0], "sala": ["res://assets/musicas/sala", Vector3(12.45, 0.75, 5.6), 100.0],
+	"porao": ["res://assets/musicas/porao", Vector3(3.4, 1.0, -1.5), 0.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
 var lugar := "cassino"
 var pausada := false                 # a pessoa apertou pausa
 var _quer := "cassino"

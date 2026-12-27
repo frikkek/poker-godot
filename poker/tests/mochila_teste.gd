@@ -32,7 +32,7 @@ func tecla(k: int) -> void:
 func inteira() -> bool:   # nada sumiu e nada dobrou
 	var l: Array = (Settings.barra + Settings.bolsa).filter(func(x): return x != "-")
 	l.sort()
-	var q: Array = inv_panel.itens.keys().filter(func(x): return x != "fita")
+	var q: Array = inv_panel.itens.keys().filter(func(x): return not x in inv_panel.SOLTOS)
 	q.sort()
 	return l == q
 

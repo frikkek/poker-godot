@@ -233,15 +233,16 @@ func _free_seat() -> int:
 
 
 func _add_bot() -> void:
+	if Chars.pedido != "" and _free_seat() == -1:   # mesa cheia: o escolhido entra no lugar de um bicho
+		_remove_bot()
 	var s := _free_seat()
 	if s == -1 or game != null:
 		return
-	for c in Chars.LIST:
-		if not looks.has(c.id):
-			kinds[s] = "bot"
-			names[s] = c.name
-			looks[s] = c.id
-			return
+	var c := Chars.sorteia(looks)
+	if not c.is_empty():
+		kinds[s] = "bot"
+		names[s] = c.name
+		looks[s] = c.id
 
 
 func _remove_bot() -> void:
@@ -584,7 +585,7 @@ func _update_hud() -> void:
 	lobby_panel.visible = lobby
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
-	Hud.enche_vagas(lobby_list, kinds, names, my_seat, range(SEATS).map(func(s): return "Time A" if s % 2 == 0 else "Time B"), range(SEATS).map(func(s): return UITheme.BLUE if s % 2 == 0 else UITheme.RED))
+	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces, range(SEATS).map(func(s): return "Time A" if s % 2 == 0 else "Time B"), range(SEATS).map(func(s): return UITheme.BLUE if s % 2 == 0 else UITheme.RED))
 	for s in SEATS:
 		tags[s].text = names[s] if kinds[s] != "empty" and s != my_seat else ""
 		tags[s].modulate = Color.WHITE
@@ -1439,6 +1440,8 @@ func _build_hud() -> void:
 	right.add_child(UITheme.botao_icone("eye", "Trocar a câmera (V)", _next_view))
 	right.add_child(preload("res://scripts/gestos_mesa.gd").botao())
 	right.add_child(Viva.botao())
+	right.add_child(OptionsMenu.vozes(self))
+	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "sinuca"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
 	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
 
@@ -1466,7 +1469,7 @@ func _build_hud() -> void:
 		func():
 			_remove_bot()
 			_after_change(),
-		_start_match])
+		_start_match], func(): return looks)
 	lobby_panel = sg.painel
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes

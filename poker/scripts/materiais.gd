@@ -156,6 +156,65 @@ static func marble(color: Color) -> StandardMaterial3D:
 	return m
 
 
+## Pano comum (colchas, almofadas, toalhas): trama miudinha, sem brilho.
+static func cloth(color: Color) -> StandardMaterial3D:
+	var key := "tecido_%s" % color.to_html()
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.albedo_texture = noise("fibra", 0.25, false, Vector2.ONE, _ramp(Color(0.88, 0.88, 0.88), Color(1.05, 1.05, 1.05)), 256)
+	m.normal_enabled = true
+	m.normal_texture = noise("trama", 0.3, true, Vector2.ONE, null, 256)
+	m.normal_scale = 0.3
+	m.roughness = 0.92
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(4, 4, 4)
+	_cache[key] = m
+	return m
+
+
+## Pedra (escala 2, manchada) e casca de árvore (esticada para cima).
+static func rough(color: Color, casca := false) -> StandardMaterial3D:
+	var key := "%s_%s" % ["casca" if casca else "pedra", color.to_html()]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.albedo_texture = noise("casca" if casca else "pedra", 0.03, false, Vector2.ONE, _ramp(Color(0.55, 0.53, 0.5), Color(1.2, 1.2, 1.18)), 256)
+	m.normal_enabled = true
+	m.normal_texture = noise("casca" if casca else "pedra", 0.05, true, Vector2.ONE, null, 256)
+	m.normal_scale = 0.9 if casca else 0.6
+	m.roughness = 0.95
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(4, 1.1, 4) if casca else Vector3(2.4, 2.4, 2.4)
+	_cache[key] = m
+	return m
+
+
+## Metal cromado de torneiras, puxadores e frisos.
+static func chrome(color: Color) -> StandardMaterial3D:
+	var key := "cromado_%s" % color.to_html()
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = 0.85
+	m.roughness = 0.2
+	_cache[key] = m
+	return m
+
+
+## Pinta o pano da mesa com a cor escolhida nas Opções.
+static func felt_of(root: Node, color: Color) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m != null and m.resource_name.begins_with("feltro"):
+				mi.set_surface_override_material(s, felt(color))
+
+
 ## Troca os materiais lisos de um modelo do Blender pelos com textura (pelo nome do material).
 static func apply_to(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
@@ -181,6 +240,14 @@ static func apply_to(root: Node) -> void:
 				nu = brass(c)
 			elif nm.begins_with("marmore"):
 				nu = marble(c)
+			elif nm.begins_with("tecido"):
+				nu = cloth(c)
+			elif nm.begins_with("pedra") or nm.begins_with("argamassa"):
+				nu = rough(c)
+			elif nm.begins_with("casca"):
+				nu = rough(c, true)
+			elif nm == "cromado":
+				nu = chrome(c)
 			elif nm.begins_with("tabela"):
 				nu = felt(c)
 			if nu != null:

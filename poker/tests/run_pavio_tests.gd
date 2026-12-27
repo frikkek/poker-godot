@@ -21,6 +21,8 @@ func novo(n: int, fila: Array, s := 7) -> RefCounted:
 	g.cheios = fila.count(true)
 	g.secos = fila.count(false)
 	g.gastos = []
+	g.eram = []
+	g.invertido = false
 	for p in g.players:
 		p.truques = []
 	return g
@@ -42,37 +44,60 @@ func _init() -> void:
 	check(g.evento.tipo == "tiro" and g.players[0].truques.size() == 2, "a mesa anima o tiro e todos ganham truques")
 
 	g = novo(2, [true, false, true])
-	g.players[0].truques = ["pimenta", "olho"]
-	check(g.usa(0, "bolo") != "", "não usa o que não tem")
-	check(g.usa(0, "olho") == "" and g.players[0].sabe.size() == 1 and g.snapshot(1).sabe.is_empty(), "o olho só conta para quem usou")
+	g.players[0].truques = ["serra", "lupa", "cigarro", "serra"]
+	check(g.usa(0, "cerveja") != "", "não usa o que não tem")
+	check(g.usa(0, "lupa") == "" and g.players[0].sabe == {0: true} and g.snapshot(1).sabe.is_empty(), "a lupa mostra o da agulha, só para quem usou")
 	check(not g.snapshot(0).has("fila") and not g.snapshot(1).has("fila"), "ninguém recebe a ordem da fila")
-	g.usa(0, "pimenta")
+	g.players[0].truques.append("lupa")
+	check(g.usa(0, "lupa") != "" and g.players[0].truques.has("lupa"), "lupa repetida não gasta")
+	check(g.usa(0, "serra") == "" and g.usa(0, "serra") != "", "não serra duas vezes")
 	g.atira(0, 1)
-	check(g.players[1].vidas == 2 and not g.pimenta, "pimenta tira duas e acaba")
+	check(g.players[1].vidas == 2 and not g.serrada, "cano serrado tira duas e volta ao normal")
 
-	g = novo(2, [true, true, true])
-	g.players[1].panela = true
-	g.atira(0, 1)
-	check(g.players[1].vidas == 4 and not g.players[1].panela, "panela segura um tiro")
-	g.players[0].espelho = true
-	g.atira(1, 0)
-	check(g.players[0].vidas == 4 and g.players[1].vidas == 3 and not g.players[0].espelho, "espelho devolve o tiro")
-	g.players[0].espelho = true
-	g.atira(0, 0)
-	check(g.players[0].vidas == 3 and g.players[0].espelho, "espelho não vale contra você mesmo")
+	g = novo(3, [true, false, true])
+	g.players[0].truques = ["cerveja", "cigarro", "cigarro", "remedio"]
+	g.players[0].vidas = 2
+	check(g.usa(0, "cerveja") == "" and g.gastos == [true] and g.turn == 0 and g.players[0].vidas == 2 and g.evento.cheio, "cerveja tira o cartucho sem atirar")
+	g.usa(0, "cigarro")
+	check(g.players[0].vidas == 3, "cigarro recupera uma")
+	g.usa(0, "remedio")
+	check(g.players[0].vidas in [4, 2], "remédio: cura ou faz mal")
+	g = novo(3, [true])
+	g.players[0].truques = ["cerveja"]
+	carga = g.carga
+	g.usa(0, "cerveja")
+	check(g.carga == carga + 1 and g.turn == 1 and g.evento.truque == "cerveja", "bombear o último acaba a vez e carrega de novo")
 
-	g = novo(3, [false, false, true, true])
-	g.players[0].truques = ["sineta", "ima", "manivela", "bolo"]
-	g.players[2].truques = ["pimenta"]
-	check(g.usa(0, "sineta") != "" and g.usa(0, "sineta", 0) != "", "sineta precisa de outra pessoa")
-	check(g.usa(0, "sineta", 1) == "" and g.usa(0, "ima", 2) == "" and g.players[0].truques.has("pimenta") and g.players[2].truques.is_empty(), "ímã puxa o truque")
-	check(g.usa(0, "ima", 2) != "" and g.usa(0, "bolo") != "", "sem ímã e com vida cheia não usa")
-	g.players[0].sabe = {0: false}
-	g.usa(0, "manivela")
-	check(g.players[0].sabe.is_empty() and g.fila.count(true) == 2, "manivela mistura sem mudar a conta")
-	g.fila = [false, true, true]
+	g = novo(3, [false, true, true])
+	g.players[0].truques = ["inversor", "telefone", "algemas", "controle"]
+	g.players[1].sabe = {0: false}
+	check(g.usa(0, "inversor") == "" and g.fila[0] and g.players[1].sabe[0] and g.faltam() == 2, "inversor vira o cartucho e não a conta")
+	check(absf(g.chance(0) - 1.0 / 3.0) < 0.01, "chance com o cartucho invertido")
+	g.usa(0, "telefone")
+	check(g.players[0].sabe.size() == 1 and not g.players[0].sabe.has(0) and int(g.snapshot(0).ouviu) > 0, "telefone conta um dos próximos")
+	check(g.usa(0, "algemas") != "" and g.usa(0, "algemas", 0) != "", "algemas precisam de outra pessoa")
+	check(g.usa(0, "algemas", 2) == "" and g.usa(0, "controle") == "" and g.sentido == -1, "prende e inverte o sentido")
 	g.atira(0, 1)
-	check(g.turn == 2 and not g.players[1].cochila, "quem cochila perde a vez")
+	check(g.players[1].vidas == 3 and g.turn == 1 and not g.players[2].preso, "a vez anda para trás e pula quem está preso")
+	check(g.eram == [false] and g.faltam() == 2, "a conta lembra o que o invertido era")
+
+	g = novo(3, [true, false, true])
+	g.players[0].truques = ["adrenalina", "adrenalina"]
+	g.players[1].truques = ["serra", "algemas", "adrenalina"]
+	check(g.usa(0, "adrenalina>adrenalina", 1) != "" and g.usa(0, "adrenalina>lupa", 1) != "" and g.usa(0, "adrenalina", 1) != "", "não rouba adrenalina nem o que não existe")
+	check(g.usa(0, "adrenalina>serra", 1) == "" and g.serrada and g.players[1].truques == ["algemas", "adrenalina"], "adrenalina pega e usa na hora")
+	check(g.usa(0, "adrenalina>algemas>2", 1) == "" and g.players[2].preso and g.players[0].truques.is_empty(), "adrenalina com algemas prende um terceiro")
+
+	g = novo(2, [true, false])
+	g.players[0].vidas = 1
+	for s in 40:   # o remédio pode derrubar
+		g = novo(2, [true, false], s)
+		g.players[0].vidas = 1
+		g.players[0].truques = ["remedio"]
+		g.usa(0, "remedio")
+		if g.players[0].vidas == 0:
+			break
+	check(g.players[0].vidas == 0 and g.winner == 1 and g.phase == "round_over", "remédio que faz mal pode tirar da rodada")
 
 	g = novo(2, [true, false, true])
 	check(absf(g.chance(0) - 2.0 / 3.0) < 0.01, "chance pela conta")
@@ -97,7 +122,7 @@ func _init() -> void:
 			if e != "":
 				check(false, "bicho fez jogada inválida: %s %s" % [mv, e])
 				n = 9999
-			if g.players.any(func(p): return p.truques.size() > PG.MAX_TRUQUES + 1 or p.vidas < 0 or p.vidas > PG.VIDAS):
+			if g.players.any(func(p): return p.truques.size() > PG.MAX_TRUQUES or p.vidas < 0 or p.vidas > PG.VIDAS):
 				check(false, "conta estourou")
 				n = 9999
 		jogadas += n

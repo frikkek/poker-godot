@@ -134,25 +134,7 @@ static func braco(rig: Node3D, toon: Node3D, look: Dictionary) -> void:
 static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera: Camera3D, boca: Callable, tipo := "pistola") -> void:
 	var grande := tipo == "escopeta"
 	toca(host, Sfx.get_sound("escopeta") if grande else Sfx.bang(), from, 0.0, 3.0 if grande else 0.0)
-	# estrela amarela do clarão (cresce e some)
-	var star := MeshInstance3D.new()
-	var star_mesh := SphereMesh.new()
-	star_mesh.radius = 0.07
-	star_mesh.height = 0.14
-	star_mesh.radial_segments = 6
-	star_mesh.rings = 2
-	star.mesh = star_mesh
-	var stm := StandardMaterial3D.new()
-	stm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stm.albedo_color = Color(1, 0.9, 0.3)
-	star.material_override = stm
-	host.add_child(star)
-	star.global_position = from
-	star.scale = Vector3.ONE * 0.2
-	var stw := star.create_tween()
-	stw.tween_property(star, "scale", Vector3(1.8, 1.8, 0.6) * (1.7 if grande else 1.0), 0.05)
-	stw.tween_property(star, "scale", Vector3.ZERO, 0.1)
-	stw.tween_callback(star.queue_free)
+	clarao(host, from, (0.75 if grande else 0.42) * (1.5 if remote else 1.0))
 	for k in 6:   # fiozinho de fumaça saindo do cano depois do tiro
 		Net.after(host, 0.12 + k * 0.12, func():
 			var q: Variant = boca.call()
@@ -167,23 +149,9 @@ static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera
 	Net.after(flash, 0.08, flash.queue_free)
 	for spot in [from, hit]:
 		for k in 5:
-			var mi := MeshInstance3D.new()
-			var sm := SphereMesh.new()
 			var small: bool = spot == from and not remote
-			sm.radius = 0.018 if small else 0.05
-			sm.height = sm.radius * 2
-			mi.mesh = sm
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color(0.85, 0.85, 0.8, 0.85) if spot == from else Color(0.15, 0.15, 0.15, 0.85)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mi.material_override = m
-			host.add_child(mi)
-			mi.global_position = spot
-			var tw := mi.create_tween().set_parallel()
-			tw.tween_property(mi, "global_position", spot + Vector3(randf_range(-0.3, 0.3), randf_range(0.1, 0.5), randf_range(-0.3, 0.3)), 0.7)
-			tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.7)
-			tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
-			tw.chain().tween_callback(mi.queue_free)
+			fumaca(host, spot, 0.028 if small else 0.06, Color(0.85, 0.85, 0.8, 0.7) if spot == from else Color(0.15, 0.15, 0.15, 0.8),
+				Vector3(randf_range(-0.3, 0.3), randf_range(0.1, 0.5), randf_range(-0.3, 0.3)) * (0.6 if small else 1.0))
 	var word := Label3D.new()
 	word.text = "KABUM!" if grande else "BANG!"
 	word.font_size = 64
@@ -203,24 +171,76 @@ static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera
 	tw2.tween_callback(word.queue_free)
 
 
-static func fumaca(host: Node, at: Vector3, r: float, c: Color, drift: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = r * 2
-	mi.mesh = sm
+static var _nuvem: GradientTexture2D
+static var _raios: ImageTexture
+
+
+static func _macio(tex: Texture2D, tam: float, cor: Color) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * tam
+	n.mesh = q
 	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = m
-	host.add_child(mi)
-	mi.global_position = at
-	var tw := mi.create_tween().set_parallel()
-	tw.tween_property(mi, "global_position", at + drift, 0.8)
-	tw.tween_property(mi, "scale", Vector3.ONE * 3.0, 0.8)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.8)
-	tw.chain().tween_callback(mi.queue_free)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.albedo_texture = tex
+	m.albedo_color = cor
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+## Bafo macio de fumaça que sobe, cresce e some.
+static func fumaca(host: Node, at: Vector3, r: float, c: Color, drift: Vector3, secs := 0.9) -> void:
+	if _nuvem == null:
+		_nuvem = GradientTexture2D.new()
+		_nuvem.fill = GradientTexture2D.FILL_RADIAL
+		_nuvem.fill_from = Vector2(0.5, 0.5)
+		_nuvem.fill_to = Vector2(1.0, 0.5)
+		var g := Gradient.new()
+		g.colors = [Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.4), Color(1, 1, 1, 0)]
+		g.offsets = [0.0, 0.45, 1.0]
+		_nuvem.gradient = g
+	var n := _macio(_nuvem, r * 3.0, c)
+	host.add_child(n)
+	n.global_position = at
+	var tw := n.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(n, "global_position", at + drift, secs)
+	tw.tween_property(n, "scale", Vector3.ONE * 3.4, secs)
+	tw.tween_property(n.material_override, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(n.queue_free)
+
+
+## Clarão do tiro: miolo branco e pontas de fogo desiguais.
+static func clarao(host: Node, at: Vector3, tam: float) -> void:
+	if _raios == null:
+		var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
+		var pontas := [1.0, 0.55, 0.8, 0.5, 0.95, 0.6, 0.75, 0.45, 0.9, 0.5]
+		for y in 128:
+			for x in 128:
+				var v := Vector2(x - 63.5, y - 63.5) / 64.0
+				var a := fposmod(v.angle() / TAU, 1.0) * pontas.size()
+				var i := int(a)
+				var f := absf(a - i - 0.5) * 2.0
+				var raio: float = lerpf(float(pontas[i]), 0.26, pow(f, 0.6))
+				var k := clampf(1.0 - v.length() / raio, 0.0, 1.0)
+				im.set_pixel(x, y, Color(1, lerpf(0.42, 1.0, minf(1.0, k * 2.2)), lerpf(0.05, 0.9, clampf(k * 2.4 - 0.6, 0.0, 1.0)), minf(1.0, k * 4.0)))
+		im.generate_mipmaps()
+		_raios = ImageTexture.create_from_image(im)
+	var n := _macio(_raios, tam, Color.WHITE)
+	n.material_override.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	n.material_override.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	host.add_child(n)
+	var cam := host.get_viewport().get_camera_3d()
+	n.global_transform = Transform3D((cam.global_basis.orthonormalized() if cam != null else Basis.IDENTITY) * Basis(Vector3.BACK, randf() * TAU), at)
+	n.scale = Vector3.ONE * 0.3
+	var tw := n.create_tween()
+	tw.tween_property(n, "scale", Vector3.ONE, 0.04)
+	tw.tween_property(n, "scale", Vector3.ONE * 0.5, 0.09)
+	tw.parallel().tween_property(n.material_override, "albedo_color:a", 0.0, 0.09)
+	tw.tween_callback(n.queue_free)
 
 
 ## Som num ponto da sala (corta os compridos com fade).

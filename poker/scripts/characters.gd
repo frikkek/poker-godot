@@ -574,6 +574,27 @@ static func by_id(key: String) -> Dictionary:
 	return base
 
 
+## Só o id de cada visual (sem a roupa).
+static func ids_de(visuais: Array) -> Array:
+	return visuais.map(func(v): return str(v).get_slice("#", 0))
+
+
+static var pedido := ""   # bicho escolhido no quadro (ui/escolhe_bicho.gd); vazio = sorteado
+
+
+## Quem senta na próxima cadeira: o escolhido ou um sorteado que ainda não está na mesa ({} = não sobrou ninguém).
+static func sorteia(sentados: Array, fora: Array = []) -> Dictionary:
+	var ja := ids_de(sentados)
+	var livres: Array = LIST.filter(func(c): return not c.id in ja and not c.id in fora)
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--looks")   # teste: escolhe os bichos, na ordem
+	for id in [pedido] + (Array(args[i + 1].split(",")) if i != -1 else []):
+		for c in livres:
+			if c.id == id:
+				return c
+	return {} if livres.is_empty() else livres.pick_random()
+
+
 ## Chave de um visual (dicionário do by_id), sem sobras no fim.
 static func key_of(c: Dictionary) -> String:
 	var out := str(c.get("id", "human"))

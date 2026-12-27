@@ -40,8 +40,8 @@ func _ready() -> void:
 			sc._do(gi, "call")
 		var t: Node3D = sc.toons[sc.order[gi]]
 		ok(t.gesture == "comemorar", "levantou o braço para gritar")
-		var b: Variant = t.get_meta("balao") if t.has_meta("balao") else null
-		ok(is_instance_valid(b) and "LTIMA" in b.text, "gritou: " + (b.text.replace("\n", " ") if is_instance_valid(b) else "nada"))
+		var b: Array = sc.get_node("Papo").linhas if sc.has_node("Papo") else []
+		ok(not b.is_empty() and "LTIMA" in str(b[-1][1]), "gritou: " + (str(b[-1]) if not b.is_empty() else "nada"))
 		await get_tree().create_timer(0.7).timeout
 		if a.size() > 0:
 			get_viewport().get_texture().get_image().save_png(a[0] + "%d.png" % quem)
