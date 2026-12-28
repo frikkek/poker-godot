@@ -113,6 +113,9 @@ func _exit_tree() -> void:
 func _boneco(seat: int) -> Node3D:
 	if seat < 0 or seat >= cena.kinds.size():
 		return null
+	var de_pe: Node3D = load("res://scripts/levanta.gd").boneco_de(cena, seat)   # levantou da cadeira: vale o boneco que anda
+	if de_pe != null:
+		return de_pe
 	var v: int = cena._v(seat) if cena.has_method("_v") else seat
 	return cena.toons[v] if v < cena.toons.size() and is_instance_valid(cena.toons[v]) else null
 
@@ -124,6 +127,8 @@ func _joga() -> bool:   # já sentado na partida (não no saguão), com boneco
 ## Quem está mais perto do ponto da tela.
 func _na_mira(ponto: Vector2) -> int:
 	var cam: Camera3D = cena.camera if cena.get("camera") != null else get_viewport().get_camera_3d()
+	if cam != null and cam.get_viewport().get_camera_3d() != null:
+		cam = cam.get_viewport().get_camera_3d()
 	var melhor := 170.0
 	var quem := -1
 	if cam == null:

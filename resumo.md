@@ -5,7 +5,13 @@ _Última atualização: 2026-12-28_
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
-- Versão publicada: **0.30.1** (https://github.com/frikkek/poker-godot/releases/tag/v0.30.1; conferir em `build/sobe.txt` se já terminou de subir). Junta a 0.29.0 e a 0.30.0, que ficaram só como rascunho no GitHub. A cópia do usuário fica em `build/PorCaria.exe`.
+- Versão publicada (Latest no GitHub): **0.28.0**. A **0.30.1 está pronta no código, mas NÃO foi exportada nem enviada**. O `build/PorCaria.exe` dele é a 0.30.0. As releases v0.29.0 e v0.30.0 ficaram como rascunho.
+- **RETOMAR AQUI (parou em 28/12 por limite de uso):**
+  1. Já feito para a 0.30.1: nick e roupa na hora; em pé na mesa (mouse, emotes, gestos, garrafa, câmera nos olhos); bebida vale na mesa (1 garrafa nada, 2 tontura, 3 bêbado); corrida com mão fechada, cotovelo a 90° e joelho alto. `levanta_eventos` passou no blackjack e no dominó.
+  2. Falta testar: `levanta_eventos -- main` (poker), roleta, Cartada e Donos; `online_levanta`; `passo_teste`; `viva_teste`; olhar as fotos da garrafa na mão e da tela bêbada (`ev_*_g.png`, `ev_*_b.png`).
+  3. Fazer antes de enviar, se for rápido: jogador caído com colisão e voz no corpo; áudio certo da TV (os canais mudos tocam músicas da sala: `tv_canais.gd`, `CANAIS`).
+  4. Atualizar `build/notas30.md`, `publica.sh 0.30.1`, enviar com `sobe.sh`, trocar o exe com o jogo fechado, changelog com imagens.
+  5. Livros: pelo tamanho, `en_alice`, `en_treasure_island`, `en_three_men_in_a_boat` e `en_just_so` parecem só trechos: conferir e trocar por obras curtas completas nas duas línguas.
 - **Envio lento:** `tools/publicar/sobe.sh <V>` sobe em segundo plano e publica sozinho; olhar `build/sobe.txt`.
 - **Trabalho liberado por ele.** Seguir a **ORDEM NOVA** abaixo: ajustes leves primeiro, coisa grande no fim. Testar, publicar, mandar o que mudou com imagens e seguir. Ele vai ditando pedidos: anotar aqui sempre.
 - `prints/x.png` aparece modificado no git de propósito: não incluir em commit.
@@ -86,6 +92,12 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - **0.30.0 FEITA (28/12):** banco da praça, gata no caixote, cartas da Cartada, garçons/pista do quintal/basquete fora, portas, grilos, passos, cumprimento, dança na discoteca, eco, corte de barulho, fila da voz, tiros (som, sem preto, escopeta, bala, recarga com a mão, nome na cabeça), botões redondos. **Ficou para a próxima:** medidas dos outros assentos (`medidas_teste` mede; cadeiras das mesas a 0,42 e bancos altos), interfaces de cada jogo, vida e munição no estilo de poker, medir o atraso do microfone com ele, grito junto com o tiro.
 - Sobras da lista da 0.30.0: **tabela única de medidas do boneco** e conferir todos os assentos; interfaces de todos os jogos (simples, ícones, vida e munição no estilo de poker); atraso do microfone.
 - **0.31.0, bonecos e conversas**
+  - **Levou tiro (28/12):** o jogador caído (corpo mole) continua com colisão, para os outros empurrarem, e a voz sai de onde o corpo está, não de onde levou o tiro. **TV:** os áudios dos canais estão errados, pôr os certos.
+  - **Livros (28/12):** sempre **completos**, nunca cortados no meio. Preferir obras curtas (fábulas, contos) de **até ~30 minutos** de leitura. **Nas duas línguas**, traduzindo quando não houver versão pronta. Conferir se algum dos atuais está cortado.
+  - **Personalização (28/12):** **presets** de personagem editado (salvar, dar nome, trocar com um clique). **Tirar os bonecos clássicos.** **Bigode, barba, cachimbo, charuto e tudo da boca e do pescoço encaixados em cada bicho** (cada um tem boca, dente e pescoço em lugar diferente: tabela por bicho, foto de todos com `acessorio_shot` e corrigir um por um). A barba atual é "um monte de bola": pode ficar, mas pôr **mais barbas** e mais opções.
+  - **Mãos com mais animação:** o cumprimento sai com a mão toda dura; dedos e pulso soltos em todos os gestos. "Isso é um negócio que tem que ficar bonitinho", ele já pediu várias vezes.
+  - **Rabo com física solta** em quem tem rabo (jacaré primeiro): mole na medida, nem duro nem gelatina.
+  - **Armas e itens também em pé nas salas de jogo** (hoje só no salão).
   - **PRIMEIRO, chat no canto (estilo Roblox):** nada de balão em cima da cabeça. Em cima à esquerda, como já é nas mesas (`ui/papo.gd`): nome do bicho bem pequeno e a fala. Dá para digitar. Duas abas para escolher: **Mundo** (bichos e todos) e **Players** (só gente).
   - **Andar único de cada bicho** (a gata Madame Mia, vidente: mão na cintura, desfilando, charmosa), corrida melhor, mais poses paradas próprias.
   - Rig melhor sem perder o jeito duro e engraçado; **roupa atravessando** consertada em todos; física simples e leve nas roupas soltas.

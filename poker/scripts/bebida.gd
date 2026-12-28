@@ -9,7 +9,10 @@ const TIPOS := [
 	["Café do Bento", -0.45], ["Coquetel Abacaxi", 0.14], ["Chope", 0.08]]
 const PIMENTA := 6
 const GOLES := 5
-const PASSA := 0.0045   # quanto o nível cai por segundo (cheio → sóbrio em ~3,5 min)
+const PASSA := 0.006    # quanto passa por segundo, em garrafas (cheio → sóbrio em ~6 min)
+## Por dentro a conta é em garrafas: 1 não dá nada, 2 dão a primeira tontura, com 3 está bêbado, com 4 trança as pernas.
+const FIRME := 1.4       # até aqui ninguém sente nada
+const CHEIO := 3.8       # daqui para cima é o máximo
 
 static var _nivel := 0.0
 static var _quando := 0.0
@@ -21,16 +24,21 @@ static func _now() -> float:
 
 
 static func nivel() -> float:
+	return clampf((_dose() - FIRME) / (CHEIO - FIRME), 0.0, 1.0)
+
+
+static func _dose() -> float:
 	return maxf(0.0, _nivel - (_now() - _quando) * PASSA)
 
 
 static func beber(k: int) -> void:
-	_nivel = clampf(nivel() + float(TIPOS[k][1]), 0.0, 1.0)
+	var f := float(TIPOS[k][1])
+	_nivel = clampf(_dose() + (0.15 + f * 0.44 if f > 0.0 else f), 0.0, CHEIO)
 	_quando = _now()
 
 
 static func definir(v: float) -> void:
-	_nivel = clampf(v, 0.0, 1.0)
+	_nivel = lerpf(FIRME, CHEIO, clampf(v, 0.0, 1.0)) if v > 0.0 else 0.0
 	_quando = _now()
 
 

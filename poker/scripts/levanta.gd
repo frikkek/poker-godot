@@ -49,6 +49,8 @@ var _envia := 0.0
 var _gole_cd := 0.0
 var _avisei := false
 var _juke := Vector3.INF
+var _olho := 0.0                 # altura dos olhos, já suavizada
+var _tonto := Vector3.ZERO       # bêbado: demora para arrancar e parar
 
 
 static func serve(cena: Node) -> bool:
@@ -77,6 +79,15 @@ static func em_pe(cena: Node, cadeira: int) -> bool:
 	return _atual.de_pe if cadeira == int(cena.my_seat) else _atual.outros.has(cadeira)
 
 
+## O boneco que anda, de quem está de pé (null = está sentado).
+static func boneco_de(cena: Node, cadeira: int) -> Node3D:
+	if not is_instance_valid(_atual) or _atual.m != cena:
+		return null
+	if cadeira == int(cena.my_seat):
+		return _atual.boneco if _atual.de_pe else null
+	return _atual.outros[cadeira].boneco if _atual.outros.has(cadeira) else null
+
+
 # ---------------------------------------------------------------- montagem
 
 func _ready() -> void:
@@ -87,6 +98,7 @@ func _ready() -> void:
 	cam.fov = 74
 	cam.near = 0.03
 	raiz.add_child(cam)
+	Bebida.tela(m.world)   # a tontura vale aqui também
 	var c := Moveis.model("carrinho_bar")
 	c.position = CARRINHO
 	c.rotation.y = -PI / 2
@@ -177,11 +189,14 @@ func levanta() -> void:
 		return
 	de_pe = true
 	_avisei = false
+	get_viewport().gui_release_focus()   # um campo de texto com o foco prendia o teclado e o mouse
 	var l := _lugar(s)
 	pos = livre(l.global_transform * Vector3(0.62, 0, 0.35))
 	yaw = l.global_rotation.y
 	pitch = -0.15
 	boneco = _novo_boneco(s, 2)
+	_olho = 0.0
+	_tonto = Vector3.ZERO
 	_sentado(s).visible = false
 	if copos.has(s):   # leva a bebida junto
 		na_mao = int(copos[s].tipo)
@@ -224,6 +239,7 @@ func senta() -> void:
 func _novo_boneco(s: int, camada: int) -> Node3D:
 	var t: Node3D = Toon.new()
 	t.standing = true
+	t.para_ao_andar = true
 	raiz.add_child(t)
 	t.setup(Chars.by_id(str(m.looks[s])), camada)
 	t.set_meta("key", str(m.looks[s]))
@@ -311,8 +327,14 @@ func _process(delta: float) -> void:
 		if str(m.kinds[c]) == "empty":
 			_tira_copo(c)
 			break
+	var alto := Bebida.nivel()
+	if s >= 0 and _sentado(s) != null:
+		_sentado(s).bebado = alto
+		if m.get("camera") is Camera3D:
+			m.camera.rotation.z = _balanco(alto)
 	if not de_pe:
 		return
+	boneco.bebado = alto
 	_sentado(s).visible = false
 	if str(boneco.get_meta("key")) != str(m.looks[s]):
 		boneco.queue_free()
@@ -337,7 +359,12 @@ func _anda(delta: float, menu: bool) -> void:
 				dir += k[1]
 	dir = dir.limit_length(1.0)
 	var antes := pos
-	pos = livre(pos + Basis(Vector3.UP, yaw) * Vector3(dir.x, 0, dir.y) * (CORRE if Teclas.segura(KEY_SHIFT) else ANDA) * delta)
+	var alto := Bebida.nivel()
+	var quer := Basis(Vector3.UP, yaw) * Vector3(dir.x, 0, dir.y) * (CORRE if Teclas.segura(KEY_SHIFT) or teste.has("corre") else ANDA)
+	if alto > 0.05:   # bêbado: mais devagar e puxando para os lados, como no salão
+		quer = quer.rotated(Vector3.UP, sin(Time.get_ticks_msec() / 620.0) * 0.75 * alto) * (1.0 - 0.5 * alto)
+	_tonto = _tonto.lerp(quer, clampf(delta * lerpf(16.0, 2.2, alto), 0.0, 1.0))
+	pos = livre(pos + _tonto * delta)
 	vel = lerpf(vel, pos.distance_to(antes) / maxf(delta, 0.001), clampf(delta * 12.0, 0.0, 1.0))
 	boneco.position = pos
 	boneco.rotation.y = lerp_angle(boneco.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
@@ -345,14 +372,23 @@ func _anda(delta: float, menu: bool) -> void:
 
 
 func _camera() -> void:
-	boneco.olhos(not terceira)
-	cam.cull_mask = 0xFFFFF if terceira else (0xFFFFF & ~2)
-	cam.rotation = Vector3(pitch, yaw, 0)
-	var p := pos + Vector3(0, 1.5, 0)
-	if terceira:
+	var fora: bool = terceira or boneco.emote != "" or boneco.mole != null   # dançando, a câmera sai para você se ver
+	boneco.olhos(not fora)
+	cam.cull_mask = 0xFFFFF if fora else (0xFFFFF & ~2)
+	cam.rotation = Vector3(pitch, yaw, _balanco(Bebida.nivel()))
+	if boneco.emote == "" and boneco.mole == null:   # a altura dos olhos de cada bicho, sem o sobe e desce do passo
+		var h: float = clampf(boneco.olhos_mundo().y + 0.05, 0.7, 1.5)
+		_olho = h if _olho == 0.0 else lerpf(_olho, h, clampf(get_process_delta_time() * 3.0, 0.0, 1.0))
+	var p := pos + Vector3(0, _olho, 0)
+	if fora:
 		p += cam.basis * Vector3(0.4, 0.2, 2.0)
 		p = Vector3(clampf(p.x, -4.8, 4.8), clampf(p.y, 0.3, 3.0), clampf(p.z, -4.8, 4.8))
 	cam.position = p
+
+
+func _balanco(alto: float) -> float:
+	var t := Time.get_ticks_msec() / 1000.0
+	return (sin(t * 0.9) + sin(t * 1.7) * 0.4) * 0.09 * alto
 
 
 func _textos(menu: bool) -> void:
@@ -618,6 +654,8 @@ func _input(e: InputEvent) -> void:
 	var foco := get_viewport().gui_get_focus_owner()
 	if foco is LineEdit or foco is TextEdit or m.options.visible:
 		return
+	if de_pe and _roda_aberta():   # escolhendo gesto ou emote: o mouse é da roda
+		return
 	if e is InputEventKey:
 		var k := Teclas.de(e, "mesa")
 		if e.pressed and not e.echo and k == KEY_T:
@@ -647,6 +685,11 @@ func _input(e: InputEvent) -> void:
 		if e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			gole()
 		get_viewport().set_input_as_handled()
+
+
+func _roda_aberta() -> bool:
+	var g: Variant = load("res://scripts/gestos_mesa.gd")._atual
+	return is_instance_valid(g) and (g.aberta or g.emotes.visible)
 
 
 func _som(nome: String, onde: Vector3, db := -8.0) -> void:
