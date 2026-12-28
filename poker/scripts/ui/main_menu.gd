@@ -70,8 +70,10 @@ func _ready() -> void:
 	name_edit.custom_minimum_size = Vector2(0, 42)
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_changed.connect(func(t):
-		Settings.player_name = t if t.strip_edges() != "" else "Jogador"
-		Settings.save_settings())
+		Settings.muda_nome(t))
+	Net.hook(self, Settings.nome_mudou, func():   # trocou na Personalização
+		if not name_edit.has_focus():
+			name_edit.text = Settings.player_name)
 	eu.add_child(name_edit)
 	eu.add_child(UITheme.figura("poker-chip", 30, UITheme.GOLD))
 	var fic := Label.new()

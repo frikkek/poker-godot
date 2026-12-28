@@ -969,21 +969,7 @@ func _player() -> void:
 	player.add_child(cs)
 	player.floor_snap_length = 0.2
 	player.safe_margin = 0.02
-	toon = Toon.new()
-	toon.standing = true
-	toon.setup(Chars.by_id(Settings.look_key()), 2)
-	toon.scale = Vector3.ONE * 1.25
-	player.add_child(toon)
-	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -4.0)
-	if toon.face_quad != null:
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		toon.face_quad.material_override = m
-	_set_layer(toon, 1)          # 1ª pessoa: vê o próprio corpo olhando para baixo...
-	_set_layer(toon.head, 2)     # ...menos a cabeça (a câmera fica dentro dela)
-	_set_layer(toon.tail, 2)     # ...e o rabo, que balançava na frente dos olhos
+	_veste()
 	cam_pivot = Node3D.new()
 	cam_pivot.position = Vector3(0, EYE, 0)
 	player.add_child(cam_pivot)
@@ -1706,6 +1692,8 @@ func _spawn_bottle(origin: Vector3, vel: Vector3, kind: int, mine: bool) -> void
 # ---------------------------------------------------------------- mundo em rede
 
 func _net_setup() -> void:
+	Net.hook(self, Settings.look_changed, _me_mudei.bind(true))
+	Net.hook(self, Settings.nome_mudou, _me_mudei.bind(false))
 	Settings.voice_chunk.connect(_on_my_voice)
 	preload("res://scripts/conversa.gd").liga(self, func(de: int) -> Array:   # quem falou: eu (0) ou um amigo
 		var onde: Node3D = player if de == 0 else (remotes[de].node if remotes.has(de) else null)
@@ -1838,6 +1826,9 @@ func _on_roster(payload: Dictionary) -> void:
 			continue
 		var look := str(players[id][1])
 		if remotes.has(id) and remotes[id].look == look:
+			if remotes[id].name != str(players[id][0]):
+				remotes[id].name = str(players[id][0])
+				remotes[id].tag.text = remotes[id].name
 			continue
 		var pos := Vector3(0, 0.05, 2.8)
 		if remotes.has(id):   # trocou de visual: refaz o boneco
@@ -2114,6 +2105,12 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		if data[k] is float and not is_finite(data[k]):
 			return
 	match kind:
+		"nome":   # um amigo trocou o nick
+			if Net.is_host() and data.size() == 1 and data[0] is String and roster.has(_from):
+				var nick := str(data[0]).strip_edges().substr(0, 16)
+				if nick != "" and nick != str(roster[_from][0]):
+					roster[_from][0] = nick
+					_send_roster()
 		"olhar":
 			if data.size() == 1 and remotes.has(_from):
 				remotes[_from]["olhar"] = clampf(float(data[0]), -1.3, 1.1)
@@ -2987,9 +2984,60 @@ func tira_bichos(tira: bool) -> void:
 	Net.start_group("lobby")
 
 
+## O meu boneco com o visual de agora. Trocar de roupa no guarda-roupa refaz ele na hora.
+func _veste() -> void:
+	var antes := toon
+	toon = Toon.new()
+	toon.standing = true
+	toon.setup(Chars.by_id(Settings.look_key()), 2)
+	toon.scale = Vector3.ONE * 1.25
+	player.add_child(toon)
+	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -4.0)
+	if toon.face_quad != null:
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		toon.face_quad.material_override = m
+	_set_layer(toon, 1)          # 1ª pessoa: vê o próprio corpo olhando para baixo...
+	_set_layer(toon.head, 2)     # ...menos a cabeça (a câmera fica dentro dela)
+	_set_layer(toon.tail, 2)     # ...e o rabo, que balançava na frente dos olhos
+	if antes != null:
+		toon.rotation = antes.rotation
+		player.remove_child(antes)
+		antes.queue_free()
+
+
+## Mudei a roupa ou o nick: o meu boneco troca já; os amigos recebem quando eu paro de clicar (meio segundo).
+var _aviso_n := 0
+func _me_mudei(roupa: bool) -> void:
+	if roupa and toon.mole == null and Chars.key_of(toon.look) != Chars.key_of(Chars.by_id(Settings.look_key())):
+		_veste()
+	if Net.mode == Net.Mode.SOLO:
+		return
+	_aviso_n += 1
+	var n := _aviso_n
+	await get_tree().create_timer(0.5).timeout
+	if n != _aviso_n or not is_inside_tree():
+		return
+	if Net.is_client():
+		Net.send_look()
+		Net.lobby_event_send("nome", [Settings.player_name])
+	elif roster.has(1):
+		roster[1] = [Settings.player_name, Settings.look_key()]
+		lobby_faces[1] = Settings.load_face().save_png_to_buffer()
+		_send_roster()
+		Net.broadcast_faces(lobby_faces)
+
+
 ## Guarda-roupa dos quartos: abre a personalização ali mesmo.
 func abre_armario() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_equip("")   # mãos livres: o boneco vai ser refeito
+	if held != null:
+		held.queue_free()
+		held = null
+		toon.carry = null
 	var ed: Control = preload("res://scripts/ui/customize.gd").new()
 	armario = ed
 	ed.closed.connect(func():

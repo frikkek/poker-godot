@@ -5,7 +5,7 @@ _Última atualização: 2026-12-28_
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
-- Versão publicada: **0.30.0** (https://github.com/frikkek/poker-godot/releases/tag/v0.30.0), que junta a 0.29.0 (a 0.29.0 não chegou a ir para o GitHub: a internet dele leva ~1 h por envio). A cópia do usuário fica em `build/PorCaria.exe`.
+- Versão publicada: **0.30.1** (https://github.com/frikkek/poker-godot/releases/tag/v0.30.1; conferir em `build/sobe.txt` se já terminou de subir). Junta a 0.29.0 e a 0.30.0, que ficaram só como rascunho no GitHub. A cópia do usuário fica em `build/PorCaria.exe`.
 - **Envio lento:** `tools/publicar/sobe.sh <V>` sobe em segundo plano e publica sozinho; olhar `build/sobe.txt`.
 - **Trabalho liberado por ele.** Seguir a **ORDEM NOVA** abaixo: ajustes leves primeiro, coisa grande no fim. Testar, publicar, mandar o que mudou com imagens e seguir. Ele vai ditando pedidos: anotar aqui sempre.
 - `prints/x.png` aparece modificado no git de propósito: não incluir em commit.
@@ -221,6 +221,9 @@ Servem para estudar ideias e regras. Nada de copiar nomes, arte, código ou sons
 - Dois testes falham às vezes sem ser erro: `mole_teste` ("para de mexer") e `olhos_jogos` (precisa de argumentos).
 
 # Histórico
+
+## 0.30.1 (2026-12-28)
+- **Nick e roupa na hora:** o nick também se troca na Personalização (menu e guarda-roupa do salão). No salão, o boneco é refeito a cada escolha (`_veste()`) e os amigos recebem meio segundo depois (`_me_mudei`, evento "nome"; mesma versão de rede). Antes só valia ao entrar de novo. Teste: `online_roupa`.
 
 ## 0.30.0 (2026-12-28)
 - Ajustes rápidos pedidos por ele (lista em ORDEM NOVA). Rede: PROTOCOL 18.

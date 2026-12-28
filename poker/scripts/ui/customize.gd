@@ -30,8 +30,16 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
 	left.add_child(title)
+	var nick := LineEdit.new()
+	nick.placeholder_text = "Seu nome"
+	nick.text = Settings.player_name
+	nick.max_length = 16
+	nick.custom_minimum_size = Vector2(0, 40)
+	nick.text_changed.connect(func(t): Settings.muda_nome(t))
+	nick.text_submitted.connect(func(_t): nick.release_focus())
+	left.add_child(nick)
 	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(360, 440)
+	svc.custom_minimum_size = Vector2(360, 396)
 	svc.stretch = true
 	svc.gui_input.connect(_on_preview_input)
 	left.add_child(svc)

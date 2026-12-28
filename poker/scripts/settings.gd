@@ -63,6 +63,7 @@ const VOICE_MODES := ["Resmungo (sons)", "Voz do personagem", "Bichês (língua 
 var hat := ""               # chapéu escolhido (Roupas.CHAPEUS)
 var visual := {}           # resto do guarda-roupa: {rosto, pescoco, costas, roupa, estampa, camisa, calca, sapato}
 var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos (só muda na sua tela)
+signal nome_mudou             # trocou o nick (salão avisa os amigos)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos textos (idioma.gd)
@@ -200,6 +201,13 @@ const FACE_SIZE := 256
 
 ## Rosto desenhado pelo jogador (ou um rosto padrão se nunca desenhou).
 ## Seu visual como chave de rede: "bicho" ou "bicho#chapéu".
+func muda_nome(t: String) -> void:
+	t = t.strip_edges().substr(0, 16)
+	player_name = t if t != "" else "Jogador"
+	save_settings()
+	nome_mudou.emit()
+
+
 func look_key() -> String:
 	var v := visual.duplicate()
 	v["id"] = character
