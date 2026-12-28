@@ -193,6 +193,7 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - Conversor de PDF para livro do jogo; Ursinho Pooh (texto inglês de 1926) a partir de 01/01/2027.
 - Água e fogo com física simples; dono da mesa encerrar a partida; diminuir o tamanho do exe (cerca de 1 GB).
 - Trello com as notas de cada versão (falta ele conectar a conta). Pista de kart.
+- **Filmadora (28/12; "bem pra frente", perto do fim da fila):** melhorar a gravação. Vídeo **com áudio** (inclusive filmando em movimento), que **toque direito na TV** com som. **Comprimir bastante** vídeo e áudio para o arquivo pesar pouco. Hoje: `filmadora.gd` grava .avi 854x480 a 30 quadros e já tem captura de som (`AudioEffectCapture`); `tv_clipes.gd` toca. Primeiro conferir com um clipe de verdade se o som sai e fica sincronizado (`filma_teste -- grava`), e medir o tamanho por minuto.
 - Pista de skate: por último de tudo.
 
 ## Como ele gosta de trabalhar
