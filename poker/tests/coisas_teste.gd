@@ -105,7 +105,10 @@ func _roda() -> void:
 	pitch = 0.0
 	await espera(0.3)
 	coisas.joga()
-	await espera(1.2)
+	for _q in 12:
+		await espera(0.1)
+		if OS.get_cmdline_user_args().has("ver"):
+			print("   ", coisas.lista[u].estado, " ", coisas.lista[u].corpo.global_position, " v ", coisas.lista[u].corpo.linear_velocity.length())
 	ok(coisas.lista[u].estado == "some", "o copo quebrou na parede")
 	coisas.lista[u].volta = 0.1
 	await espera(0.7)

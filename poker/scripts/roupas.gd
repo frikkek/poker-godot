@@ -591,6 +591,15 @@ static func _canto(id: String, cabeca: MeshInstance3D, boca: Vector3, meia: floa
 	return _cantos[id]
 
 
+## Onde está a pele (z) na frente de um ponto do rosto; 9 = não tem rosto ali.
+static func _pele(tm: TriangleMesh, cabeca: MeshInstance3D, p: Vector3) -> float:
+	if tm == null:
+		return 9.0
+	var inv := cabeca.transform.affine_inverse()
+	var h: Dictionary = tm.intersect_ray(inv * Vector3(p.x, p.y, -1.2), (inv.basis * Vector3.BACK).normalized())
+	return 9.0 if h.is_empty() else (cabeca.transform * (h.position as Vector3)).z
+
+
 ## Coisa no canto da boca. Quem fuma solta fumacinha (toon.smoke_from).
 static func na_boca(t: Node3D, kind: String, cabeca: MeshInstance3D, boca: Vector3, meia: float) -> void:
 	if kind in ["", "nada"] or not BOCAS.has(kind):
@@ -686,10 +695,22 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 		"bigode", "bigodao":
 			var big := kind == "bigodao"
 			var c := Color(0.2, 0.12, 0.07)
+			var tm := cabeca.mesh.generate_triangle_mesh() if cabeca != null else null
 			for s in [-1.0, 1.0]:
-				for k in 6:
-					var f := k / 5.0
-					t._ball(h, (0.024 if big else 0.016) * (1.0 - f * 0.65), c, boca + Vector3((0.012 + f * (0.13 if big else 0.07)) * s, 0.03 + (sin(f * 3.6) * -0.02 + f * f * 0.06 if big else -f * 0.012), -0.012 + f * f * 0.05), Vector3.ONE, k % 2 == 0)
+				var z := boca.z
+				var antes := Vector3.INF
+				for k in 9:
+					var f := k / 8.0
+					var raio := (0.024 if big else 0.016) * (1.0 - f * 0.65)
+					var q := boca + Vector3((0.010 + f * (0.13 if big else 0.07)) * s, 0.03 + (sin(f * 3.6) * -0.02 + f * f * 0.06 if big else -f * 0.012), 0)
+					var pele := _pele(tm, cabeca, q)
+					if pele < 5.0:   # segue a curva do focinho; onde ele acaba, a ponta sai reta para o lado
+						z = pele if k == 0 else clampf(pele, z - 0.004, z + (0.009 if big else 0.02))
+					q.z = z - raio * 0.45
+					t._ball(h, raio, c, q, Vector3.ONE, k % 2 == 0)
+					if antes != Vector3.INF:   # um fio só, sem vão entre as bolinhas
+						t._limb(h, antes, q, raio, c)
+					antes = q
 		"barba":
 			var c := Color(0.35, 0.2, 0.1)
 			for k in 9:

@@ -52,6 +52,8 @@ FORMAS = {
     "dachshund": [tab(1.0, 1.02, 0.98, 1.0, 1.0), tab(1.0, 1.08, 1.1, 1.1, 1.02), tab(1.05, 1.02, 1.0, 1.02, 1.0), 0.92, 1.02, "pata", "pata"],
     "monkey": [tab(1.0, 1.02, 0.96, 0.98, 0.98), tab(1.0, 1.1, 1.08, 1.02, 1.0), tab(1.05, 1.02, 0.96, 1.0, 1.0), 1.0, 0.95, "pata", "pata"],
     "rabbit": [tab(1.02, 1.08, 0.94, 0.92, 0.95), tab(1.0, 1.1, 1.02, 0.98, 0.98), tab(1.2, 1.05, 0.9, 0.95, 1.0), 0.93, 0.92, "pata", "pata"],
+    "squirrel": [tab(1.08, 1.12, 0.96, 0.92, 0.95), tab(1.02, 1.18, 1.1, 0.98, 0.98), tab(1.25, 1.1, 0.92, 0.95, 1.0), 0.92, 0.9, "pata", "pata"],
+    "snowleopard": [tab(1.08, 1.14, 1.04, 0.98, 0.98), tab(1.04, 1.18, 1.14, 1.06, 1.0), tab(1.12, 1.06, 0.98, 1.0, 1.0), 1.0, 1.1, "pata", "pata"],
     "duck": [tab(1.12, 1.28, 1.2, 1.0, 0.92), tab(1.05, 1.3, 1.36, 1.12, 0.95), tab(1.3, 1.3, 1.05, 0.95, 0.95), 0.98, 0.94, "pena", "ave"],
     "apple": [tab(0.98, 1.0, 0.94, 0.94, 0.95), tab(1.0, 1.06, 1.0, 0.98, 1.0), tab(1.05, 1.0, 0.95, 1.0, 1.0), 0.95, 0.9, "mao", "sapato"],
     "toucan": [tab(1.05, 1.1, 1.02, 0.98, 0.92), tab(1.0, 1.1, 1.15, 1.12, 0.95), tab(1.15, 1.1, 0.95, 0.95, 1.0), 0.96, 0.92, "pena", "ave"],
@@ -497,6 +499,36 @@ def corpo(nome, traje=False, roupa=False):
         pintar(o, mat("cor_pe", PE), lambda p: fimcalca - p.z)
     if nome == "frog":   # mãos e pés laranja, como luvas da natureza
         pintar(o, mat("cor_ra", (1.0, 0.45, 0.1)), lambda p: max(-0.236 - p.z, min(desce(p) - (L1 + L2 - 0.012), dtorso(p) - dbraco(p)) if p.z > -0.16 and abs(p.x) > 0.2 else -1))
+    if nome == "snowleopard":   # almofadas pretas na palma e pintas nas patas
+        def almofada(p):
+            m = -1.0
+            for n_, mx, _p, _b in finas:
+                q = mx.inverted() @ p
+                l = -1 if n_ == "D" else 1   # lado da palma
+                if abs(q.x) > 0.06 or abs(q.y) > 0.12 or q.z < -0.18 or q.z > 0.03 or q.x * l < 0.002:
+                    continue
+                m = max(m, 1 - math.hypot(q.y / 0.026, (q.z + 0.03) / 0.017))
+                for dn, dd in dedos("pata", l).items():
+                    a = Vector(dd[0][2])
+                    m = max(m, 1 - math.hypot((q.y - a.y) / 0.0095, (q.z - a.z - 0.004) / 0.0125))
+            return m
+        escura = mat("cor_pinta", (0.13, 0.12, 0.14))
+        pintar(o, escura, almofada)
+        def pintas(p):
+            m = -1.0
+            if p.z < fimcalca + 0.01:   # peito do pé, visto de cima
+                q = p - J["pe_" + ("E" if p.x < 0 else "D")][0]
+                if p.z > chao + 0.022:
+                    m = max(1 - math.hypot((q.x - x) / 0.0088, (q.y - y) / 0.0115) for x, y in ((0, 0.075), (0.026, 0.062), (-0.026, 0.062), (0.012, 0.045), (-0.03, 0.036), (0.036, 0.03)))
+                return m
+            for n_, mx, _p, _b in finas:   # costas da mão
+                q = mx.inverted() @ p
+                l = -1 if n_ == "D" else 1
+                if q.x * l > -0.004 or abs(q.y) > 0.07 or q.z < -0.13 or q.z > 0.02:
+                    continue
+                m = max([m] + [1 - math.hypot((q.y - y) / 0.0068, (q.z - z) / 0.0085) for y, z in ((0.0, -0.008), (0.02, -0.018), (-0.02, -0.02), (0.006, -0.034), (-0.031, -0.044), (0.031, -0.047), (0.0, -0.062))])
+            return m
+        pintar(o, escura, pintas)
     # --- tecido com espessura: camisa, manga, calça e gola saltam um pouco da pele
     grosso = {"camisa": 0.0065, "barriga": 0.0065, "manga": 0.0065, "calca": 0.003, "perna": 0.005, "gola": 0.0095, "sapato": 0.004, "sola": 0.007}
     if traje:

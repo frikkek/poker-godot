@@ -574,6 +574,9 @@ func _musica() -> void:
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
 	for x in [-0.54, 0.0, 0.54]:
 		assento(Vector3(15.6 + x, 0, 2.94), PI, 0.448)
+	movel(s, "casa_criado_mudo", Vector3(16.95, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
+	movel(s, "controle_tv", Vector3(17.03, 0.47, 3.02), 2.9, 1.25, false)
+	ponto(s, Vector3(16.95, 0, 3.05), 1.15, "[F] Trocar de canal", func(): tv_clipes.controle())
 	movel(s, "casa_criado_mudo", Vector3(12.45, 0, 5.6), PI / 2)
 	movel(s, "casa_radio", Vector3(12.45, 0.5, 5.6), PI / 2, 1.15, false)
 	ponto(s, Vector3(12.9, 0, 5.6), 1.2, "[F] Rádio", func(): lobby.juke_tela.abre())
@@ -714,15 +717,21 @@ void fragment() {
 	tv_clipes = preload("res://scripts/tv_clipes.gd").new()
 	add_child(tv_clipes)
 	tv_clipes.setup(lobby, self, t, Vector3(15.2, 1.0, 0.7), rack)
+	tv_canais = preload("res://scripts/tv_canais.gd").new()
+	add_child(tv_canais)
+	tv_canais.setup(lobby, self, Vector3(15.2, 1.0, 0.7))
 
 
 var tv_clipes: Node
+var tv_canais: Node                  # os canais de filme (estado "tv" 5, 6 e 7)
 var balancos: Node
 
 
 ## O clipe da filmadora toma a tela; quando acaba, volta o canal que estava.
 func clipe_na_tv(on: bool) -> void:
-	_tv_mat.set_shader_parameter("canal", 5 if on else clampi(int(estado.get("tv", 0)), 0, 4))
+	var c := clampi(int(estado.get("tv", 0)), 0, 7)
+	_tv_mat.set_shader_parameter("clipe", tv_clipes.vp.get_texture() if on else tv_canais.vp.get_texture())
+	_tv_mat.set_shader_parameter("canal", 5 if on else mini(c, 5))
 	_luzes["tv"].light_energy = 1.0 if on or int(estado.get("tv", 0)) > 0 else 0.0
 
 
@@ -969,11 +978,23 @@ func evento(data: Array) -> void:
 		_aplica(str(data[0]), int(data[1]))
 
 
+## O que vai para quem chega: tudo como está, e o ponto do filme na televisão.
+func pacote() -> Dictionary:
+	var e := estado.duplicate()
+	if tv_canais != null and tv_canais.canal > 0:
+		e["tv_t"] = tv_canais.segundos()
+	return e
+
+
 ## Quem chega no meio recebe como tudo está.
 func recebe(e: Dictionary) -> void:
 	for k in e:
+		if k == "tv_t":   # em que segundo do ciclo está o canal de filme
+			continue
 		if int(estado.get(k, -1)) != int(e[k]):
 			_aplica(str(k), int(e[k]), true)
+	if e.has("tv_t"):
+		tv_canais.acerta(float(e.tv_t))
 
 
 func _aplica(nome: String, v: int, calado := false) -> void:
@@ -1001,6 +1022,7 @@ func _aplica(nome: String, v: int, calado := false) -> void:
 		return
 	estado[nome] = v
 	if nome == "tv" and _tv_mat != null:
+		tv_canais.liga(v)
 		if not tv_clipes.ocupada():
 			clipe_na_tv(false)
 		if not calado:

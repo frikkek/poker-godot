@@ -10,9 +10,10 @@ const LOTACAO := 12
 const VOLTA := 4.0
 const PROTEGE := 2.0
 const ALVOS := [10, 20, 30, 50]
-const MINUTOS := [3, 5, 10]
-const MAPAS := ["oeste", "vegas", "sombrio", "sorteio"]
-const PADRAO := {"modo": "mata", "alvo": 20, "minutos": 5, "bichos": 5, "nivel": 1, "fogo_amigo": false, "mapa": "oeste"}
+const MINUTOS := [2, 3, 5, 10]
+const RODADAS := [1, 2, 3, 4, 6]
+const MAPAS := ["oeste", "vegas", "sombrio", "sorteio", "casa"]
+const PADRAO := {"modo": "mata", "alvo": 20, "rodadas": 3, "minutos": 5, "bichos": 5, "nivel": 1, "fogo_amigo": false, "mapa": "oeste"}
 
 var regras := PADRAO.duplicate()
 var fase := "espera"          # espera, jogo, fim
@@ -36,7 +37,7 @@ static func limpa(d: Variant) -> Dictionary:
 				r[k] = bool(v)
 			continue
 		if k == "modo":
-			if v is String and v in ["mata", "ondas"]:
+			if v is String and v in ["mata", "ondas", "esconde"]:
 				r[k] = v
 			continue
 		if k == "mapa":
@@ -49,8 +50,11 @@ static func limpa(d: Variant) -> Dictionary:
 		match k:
 			"alvo": r[k] = n if n in ALVOS else r[k]
 			"minutos": r[k] = n if n in MINUTOS else r[k]
+			"rodadas": r[k] = n if n in RODADAS else r[k]
 			"bichos": r[k] = clampi(n, 0, 10)
 			"nivel": r[k] = clampi(n, 0, 2)
+	if r.mapa == "casa" and r.modo != "esconde":   # a casa é só do esconde-esconde
+		r.mapa = "oeste"
 	return r
 
 
@@ -70,6 +74,11 @@ func sai(id: int) -> void:
 ## Ondas de esqueletos: todo mundo do mesmo lado, sem relógio e sem alvo de pontos (ondas_regras.gd).
 func ondas() -> bool:
 	return str(regras.modo) == "ondas"
+
+
+## Esconde-esconde: time 0 procura, time 1 vira objeto. Rodadas e relógio são do arena_esconde.gd.
+func esconde() -> bool:
+	return str(regras.modo) == "esconde"
 
 
 func inimigos(a: int, b: int) -> bool:
@@ -142,6 +151,8 @@ func completa_times() -> void:
 
 ## Só começa se existir alguém para enfrentar.
 func pode_comecar() -> bool:
+	if esconde():
+		return gente.size() >= 2
 	if ondas():
 		return not gente.is_empty()
 	for a in gente:
@@ -323,14 +334,14 @@ func passa(delta: float) -> Dictionary:
 				ev.encheu.append(id)
 	if not ondas():
 		tempo = maxf(0.0, tempo - delta)
-	if tempo <= 0.0 and not ondas():
+	if tempo <= 0.0 and not ondas() and not esconde():
 		fase = "fim"
 	ev.fim = fase == "fim"
 	return ev
 
 
 func _confere_fim() -> void:
-	if ondas():
+	if ondas() or esconde():
 		return
 	for l in placar():
 		if int(l.pontos) >= int(regras.alvo):
@@ -343,7 +354,7 @@ func placar() -> Array:
 	var out: Array = []
 	for id in gente:
 		var f: Dictionary = gente[id]
-		if int(f.time) < 0:
+		if int(f.time) < 0 or esconde():
 			out.append({"nome": f.nome, "pontos": int(f.pontos), "time": -1, "id": id, "quedas": int(f.quedas), "cor": Color(0.92, 0.9, 0.84)})
 			continue
 		if not t.has(f.time):

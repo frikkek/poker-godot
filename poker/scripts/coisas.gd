@@ -229,6 +229,8 @@ func _lanca(id: String, tipo: String, de: Vector3, v: Vector3, mordida: int, meu
 	d.t = 0.0
 	d.volta = 0.0
 	d["vivo"] = true
+	d["vel"] = v.length()   # parede bem na frente: a batida vem antes do primeiro quadro
+	d["vel0"] = v.length()
 	var b: RigidBody3D = d.corpo
 	b.visible = true
 	b.global_transform = Transform3D(Basis.IDENTITY, de)
@@ -368,7 +370,7 @@ func _bateu(id: String, o: Node) -> void:
 	if d.estado != "solta" or not d.get("vivo", false):
 		return
 	d.vivo = false
-	var forca: float = maxf(b.linear_velocity.length(), float(d.get("vel", 0.0)))   # a batida já freou: vale a velocidade de antes
+	var forca: float = maxf(b.linear_velocity.length(), maxf(float(d.get("vel", 0.0)), float(d.get("vel0", 0.0))))   # a batida já freou (às vezes um quadro antes do aviso): vale a velocidade de antes
 	var em := b.global_position
 	if TIPOS[d.tipo][4] and (forca > 2.5 or d.t < 0.6 and forca > 1.6):   # vidro quebra
 		lobby._play_at(Sfx.glass(), em, 0.5, -4.0)
@@ -403,6 +405,7 @@ func _physics_process(delta: float) -> void:
 			if b.freeze:
 				continue
 			d.t += delta
+			d["vel0"] = d.get("vel", 0.0)
 			d["vel"] = b.linear_velocity.length()
 			if b.global_position.y < Casa.chao(b.global_position) - 1.0 or Casa.sala_de(b.global_position) == "":
 				_some(d)

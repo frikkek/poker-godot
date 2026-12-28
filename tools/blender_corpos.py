@@ -219,6 +219,24 @@ def rabos():
     clear()   # pompom do coelho
     blob("p", mat("cor_pompom", (1, 0.98, 0.97)), [((0, -0.155, 0.1), 0.05)] + [((math.cos(a) * 0.036, -0.172 - 0.018 * (k % 2), 0.1 + math.sin(a) * 0.036), 0.027) for k in range(8) for a in [k * 2 * math.pi / 8]] + [((0, -0.2, 0.1), 0.022)], voxel=0.006, it=1)
     save("rabo_rabbit")
+    def macio(P, R, n=5):   # curva suave pelos pontos (Catmull-Rom), sem quina
+        T = lambda r: r if isinstance(r, tuple) else (r, r, r)
+        Q = [tuple(p) + T(r) for p, r in zip(P, R)]
+        Q = [Q[0]] + Q + [Q[-1]]
+        out = []
+        for i in range(1, len(Q) - 2):
+            for k in range(n + (i == len(Q) - 3)):
+                t = k / n
+                out.append([0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*Q[i - 1:i + 3])])
+        return [tuple(q[:3]) for q in out], [tuple(max(0.004, x) for x in q[3:]) for q in out]
+    # rabão do esquilo: nasce fino, sobe cheio nas costas e enrola para fora na ponta
+    P, R = macio([(0, -0.1, 0.06), (0.0, -0.2, 0.03), (0.0, -0.295, 0.1), (0.0, -0.29, 0.26), (0.0, -0.29, 0.42), (0.0, -0.37, 0.53), (0.0, -0.475, 0.5), (0.0, -0.47, 0.42)],
+                 [0.036, (0.06, 0.06, 0.055), (0.09, 0.08, 0.08), (0.118, 0.09, 0.1), (0.128, 0.095, 0.1), (0.118, 0.088, 0.085), (0.085, 0.062, 0.062), (0.035, 0.03, 0.03)])
+    rabo("squirrel", "pele", P, R, [(0.7, 2, ("cor_ponta", (1.0, 0.86, 0.62)))], voxel=0.0085, it=4, n=3)
+    # rabo comprido e gordo do leopardo-das-neves, com anéis e ponta escura
+    esc = ("cor_pinta", (0.13, 0.12, 0.14))
+    P, R = macio([(0, -0.1, 0.08), (0.06, -0.23, 0.02), (0.18, -0.3, 0.07), (0.25, -0.3, 0.2), (0.22, -0.27, 0.34), (0.27, -0.27, 0.46), (0.36, -0.28, 0.45)], [0.045, 0.056, 0.063, 0.066, 0.066, 0.06, 0.04])
+    rabo("snowleopard", "pele", P, R, [(a, a + 0.04, esc) for a in (0.17, 0.28, 0.39, 0.5, 0.61, 0.72)] + [(0.84, 2, esc)], voxel=0.0075, n=3)
     clear()   # rabo do pato: penas curtas para cima e o cachinho do marreco
     for k in range(3):
         x = (k - 1) * 0.045

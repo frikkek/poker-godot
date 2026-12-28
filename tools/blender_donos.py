@@ -610,44 +610,24 @@ def martelo():
     salva("martelo")
 
 
-def hexagono(a, n=6, m=0):
-    """Contorno de hexágono de cantos redondos; a = do centro ao meio do lado. Um lado fica na frente. m = pontos iguais no contorno."""
-    c = max(.012, .085 - (.98 - a))
-    d, pts = (a - c) / math.cos(math.pi / 6), []
-    for k in range(6):
-        g = math.radians(-60 + k * 60)
-        for i in range(n + 1):
-            q = g + math.radians(-30 + 60 * i / n)
-            pts.append((math.cos(g) * d + math.cos(q) * c, math.sin(g) * d + math.sin(q) * c))
-    if not m:
-        return pts
-    ac = [0]
-    for p, q in zip(pts, pts[1:] + pts[:1]):
-        ac.append(ac[-1] + math.dist(p, q))
-    r, i = [], 0
-    for k in range(m):
-        s = ac[-1] * k / m
-        while ac[i + 1] < s:
-            i += 1
-        t = (s - ac[i]) / (ac[i + 1] - ac[i])
-        p, q = pts[i], pts[(i + 1) % len(pts)]
-        r.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
-    return r
+def roda(a, n=96):
+    """Contorno redondo da mesa (raio a), começando na frente."""
+    return [(math.sin(math.tau * k / n) * a, -math.cos(math.tau * k / n) * a) for k in range(n)]
 
 
 def mesa():
-    """Mesa hexagonal para seis (0,98 m do centro ao meio do lado): calçada da praça no tampo, borda entalhada com um nicho de notas e uma
-    plaquinha por lado, pé central torneado com seis garras, que saem na direção dos cantos.
+    """Mesa redonda para seis (raio de 0,98 m): calçada da praça no tampo, borda entalhada com um nicho de notas e uma
+    plaquinha por lugar, pé central torneado com seis garras.
     "lugar_0" a "lugar_5": as plaquinhas; a 0 fica na frente (+Z no Godot) e as outras seguem de 60 em 60 graus para +X."""
     clear()
     md, m2, la = mat("madeira", (.36, .15, .07)), mat("madeira_escura", (.2, .08, .04)), metal("latao", OURO, .3)
     R, T = .98, .76
-    hx = lambda a, z: [(x, y, z) for x, y in hexagono(a)]
-    folha(imagem("impresso_mesa", "mesa.png", .6), hexagono(.876), T - .001, 2.04, 2.04)
-    malha(la, [hx(a, z) for a, z in ((.8735, T - .003), (.874, T - .0004), (.8755, T), (.879, T), (.8805, T - .0006))], True)
+    aro_em = lambda a, z: [(x, y, z) for x, y in roda(a)]
+    folha(imagem("impresso_mesa", "mesa.png", .6), roda(.876), T - .001, 2.04, 2.04)
+    malha(la, [aro_em(a, z) for a, z in ((.8735, T - .003), (.874, T - .0004), (.8755, T), (.879, T), (.8805, T - .0006))], True)
     # borda: anel fechado, com os nichos cavados
     perf = [(.88, T - .04), (.88, T - .002), (.882, T), (R - .014, T), (R - .006, T - .002), (R - .001, T - .008), (R, T - .016), (R - .002, T - .024), (R - .01, T - .03), (R - .018, T - .033), (R - .03, T - .04)]
-    aro = malha(md, [hx(*p) for p in perf + perf[:1]], True)
+    aro = malha(md, [aro_em(*p) for p in perf + perf[:1]], True)
     bm = bmesh.new()
     bm.from_mesh(aro.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
@@ -675,9 +655,9 @@ def mesa():
         malha(la, [[(x * e, -.909 + y * f, z) for x, y in q] for e, f, z in ((.985, .90, T - .001), (.988, .92, T + .0007), (1.0, 1.0, T + .0007), (1.005, 1.03, T - .001))], True)
         move(desde(a), gira(k))
     m = 54 * 4   # gomos entalhados embaixo da borda
-    malha(md, [[(x * (1 - e * (i % 4 == 0) / r), y * (1 - e * (i % 4 == 0) / r), z) for i, (x, y) in enumerate(hexagono(r, 6, m))] for r, z, e in ((R - .018, T - .033, 0), (R - .01, T - .043, .007), (R - .012, T - .055, .009), (R - .03, T - .067, .004), (R - .048, T - .069, 0))], True)
-    malha(la, [hx(a, z) for a, z in ((R - .048, T - .068), (R - .044, T - .072), (R - .048, T - .077))], True)
-    malha(m2, [hx(a, z) for a, z in ((R - .048, T - .076), (R - .054, T - .08), (R - .088, T - .084), (.55, T - .09), (.3, T - .1))], True)
+    malha(md, [[(x * (1 - e * (i % 4 == 0) / r), y * (1 - e * (i % 4 == 0) / r), z) for i, (x, y) in enumerate(roda(r, m))] for r, z, e in ((R - .018, T - .033, 0), (R - .01, T - .043, .007), (R - .012, T - .055, .009), (R - .03, T - .067, .004), (R - .048, T - .069, 0))], True)
+    malha(la, [aro_em(a, z) for a, z in ((R - .048, T - .068), (R - .044, T - .072), (R - .048, T - .077))], True)
+    malha(m2, [aro_em(a, z) for a, z in ((R - .048, T - .076), (R - .054, T - .08), (R - .088, T - .084), (.55, T - .09), (.3, T - .1))], True)
     lathe(md, [(.32, T - .095), (.325, T - .108), (.3, T - .122), (.235, T - .132), (.2, T - .148), (.165, T - .172), (.13, T - .2), (.118, T - .222), (.14, T - .234), (.146, T - .248), (.138, T - .26), (.112, T - .268)], steps=48)
     lathe(la, [(.111, T - .266), (.121, T - .271), (.123, T - .279), (.121, T - .287), (.111, T - .292)], steps=40)
     # balaústre bojudo com caneluras
@@ -696,7 +676,7 @@ def mesa():
             lathe(la, [(.024, 0), (.024, .004), (.016, .007), (.013, .004), (.008, .008), (0, .01)], (s * .031, -.185, .172), (0, s * 90, 0), steps=12)
         ball(la, (0, -.1665, .142 + .002), (.013, .006, .013), seg=10)
         move(desde(a), Matrix.Rotation(math.radians(30 + g * 60), 4, "Z"))
-    for x, y in hexagono(R - .056, 6, 36):   # tachas de latão
+    for x, y in roda(R - .056, 36):   # tachas de latão
         ball(la, (x, y, T - .083), (.006, .006, .005), seg=6)
     junta("mesa")
     cor = liso("cor", COR, .2)

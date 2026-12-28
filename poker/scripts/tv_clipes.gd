@@ -137,6 +137,16 @@ func usa(tv := false) -> void:
 		abre()
 
 
+## O controle remoto: cada aperto, o próximo canal (se está passando uma fita, tira a fita).
+func controle() -> void:
+	lobby._play_at(Sfx.get_sound("clique"), Vector3(16.92, 0.5, 3.0), 0.0, -8.0)
+	if fase != "":
+		Net.lobby_event_send("tv", ["para", chave])
+		_apaga()
+		return
+	casa.muda("tv", preload("res://scripts/tv_canais.gd").seguinte(int(casa.estado.get("tv", 0))))
+
+
 func _some_fita() -> void:
 	fita_fora = ""
 	_dentro = false
@@ -198,7 +208,7 @@ func abre() -> void:
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 10)
 	v.add_child(g)
-	for q in [["Desligar", "eye", 0], ["Chiado", "record", 1], ["Deserto", "globe-hemisphere-west", 2], ["Cores", "cards", 3], ["Tênis", "target", 4]]:
+	for q in [["Desligar", "eye-slash", 0], ["Desenhos", "paint-brush", 5], ["Cinema mudo", "film-reel-fill", 6], ["Comerciais antigos", "megaphone", 7], ["Chiado", "record", 1], ["Tênis", "target", 4]]:
 		var b := UITema.botao(q[0], q[1], UITema.BLUE if q[2] > 0 else UITema.RED, 17)
 		b.custom_minimum_size = Vector2(218, 44)
 		b.focus_mode = Control.FOCUS_NONE

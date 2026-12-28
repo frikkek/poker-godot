@@ -13,6 +13,13 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
 - **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
 
+## 0.27.0 (2026-12-28)
+- **Levantar no meio da partida** (`levanta.gd`): T sai da cadeira, anda, pega bebida no carrinho, põe no porta-copo; a cadeira fica guardada e há aviso da vez. Vale em todas as mesas menos Pavio Curto e sinuca. PROTOCOL 15.
+- **Dois bichos novos** (26 no total): Zé Pinhão (esquilo, serra de Lages) e Duda Nevasca (leopardo-das-neves, de Belém), com roupa, pose, falas, vozes e conversas.
+- **Canais na TV** (`tv_canais.gd`, `assets/tv`): 10 curtas mudos em domínio público em 3 canais, em ciclo igual para todos; controle ao lado do sofá.
+- Mesa do Donos da Praça redonda; bigode que segue o rosto; taco parado na vez certa; aviso "ÚLTIMA CARTA!" no canto.
+- Esconde-esconde já começado (`arena_esconde.gd`), com o botão escondido até ficar pronto.
+
 ## 0.26.0 (2026-12-28): Noite dos Ossos
 - Segundo modo da cripta: até 12 juntos contra ondas de esqueletos nos três mapas do mata-mata. 7 tipos (Osso, Meio-osso, Canela, Cozinheiro, Pavio, Durão e Rei dos Ossos), ossos desenhados todos juntos (MultiMesh) e corpo sem animação gravada.
 - Dentes de ouro compram armas, munição, 4 bebidas, Caixão da sorte e Forja; prêmios no chão; socorro segurando E; bichos ajudam.

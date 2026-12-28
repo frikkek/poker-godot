@@ -993,29 +993,30 @@ def tabuleiro(en):
 
 
 def mesa():
-    """Tampo da mesa hexagonal (textura de 2,04 m): a calçada da praça em fiadas paralelas aos lados, em tons calmos, para o
-    tabuleiro, as notas e as placas aparecerem. O pano de pedra acaba a 0,875 m do centro (meio de cada lado)."""
+    """Tampo da mesa redonda (textura de 2,04 m): a calçada da praça em anéis, em tons calmos, para o
+    tabuleiro, as notas e as placas aparecerem. O pano de pedra acaba a 0,875 m do centro."""
     N = 4096
     k = N / 2.04
     y, x = np.mgrid[0:N, 0:N].astype(np.float32)
     x, y = (x - N / 2 + .5) / k, (y - N / 2 + .5) / k      # y para baixo = +Z do jogo
     sorteio = np.random.default_rng(11).random(1 << 16)
     T = .0125
-    lado = np.round(np.arctan2(x, y) / (math.pi / 3)) % 6
-    g = lado * math.pi / 3
-    h, u = x * np.sin(g) + y * np.cos(g), x * np.cos(g) - y * np.sin(g)
-    kh, ku = np.floor(h / T), np.floor(u / T + .5)
-    hc, uc = (kh + .5) * T, ku * T
-    fh, fu = h / T - kh, u / T + .5 - ku
+    h, u = np.hypot(x, y), np.arctan2(x, y) / math.tau + .5      # distância do centro e volta (0 a 1)
+    kh = np.floor(h / T)
+    hc = (kh + .5) * T
+    n = np.maximum(6, np.round(hc * math.tau / T))      # pedrinhas de cada anel
+    ku = np.floor(u * n)
+    uc = (ku + .5) / n
+    fh, fu = h / T - kh, u * n - ku
     cor = np.empty((N, N, 3), np.float32)
     cor[:] = (30, 74, 78)
-    cor[np.floor((hc + .02 * np.cos(uc * math.tau / .2)) / .047) % 2 == 0] = (44, 100, 102)
+    cor[np.floor((hc + .02 * np.cos(uc * math.tau * 26)) / .047) % 2 == 0] = (44, 100, 102)
     ouro, verm = (206, 156, 62), (122, 34, 34)
     for a, b, c in ((.7875, .8, ouro), (.8, .8625, verm), (.8625, 2, ouro)):
         cor[(hc >= a) & (hc < b)] = c
-    cor[(np.abs(((uc / .125 + .5) % 1) - .5) * 2 * .055 + np.abs(hc - .83125) < .029) & (hc >= .8) & (hc < .8625)] = (224, 190, 110)
+    cor[(np.abs(((uc * 42 + .5) % 1) - .5) * 2 * .055 + np.abs(hc - .83125) < .029) & (hc >= .8) & (hc < .8625)] = (224, 190, 110)
     junta = np.minimum(np.minimum(fh, 1 - fh), np.minimum(fu, 1 - fu)) < .07
-    cor *= np.where(junta, .6, .88 + .2 * sorteio[((kh * 911 + ku * 37 + lado * 5077) % 65536).astype(int)])[..., None]
+    cor *= np.where(junta, .6, .88 + .2 * sorteio[((kh * 911 + ku * 37) % 65536).astype(int)])[..., None]
     Image.fromarray(np.clip(cor, 0, 255).astype(np.uint8)).resize((TAM, TAM), Image.LANCZOS).save(os.path.join(SAI, "mesa.png"), optimize=True)
 
 

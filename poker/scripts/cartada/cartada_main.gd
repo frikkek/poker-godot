@@ -639,6 +639,8 @@ func _anda_leques(delta: float) -> void:
 		var base: Transform3D = seat_nodes[seat].global_transform * Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(-0.08, TABLE_Y + 0.19, -0.36))
 		var pe: Transform3D = m.passo(delta, toons[seat].pe_das_cartas(base, seat_nodes[seat].global_position.y + TABLE_Y), int(l.n))
 		toons[seat].cartas = pe if int(l.n) > 0 else null
+		if Viva.Levanta.em_pe(self, seat):   # levantou da cadeira: o leque fica deitado na mesa, virado para baixo
+			pe = seat_nodes[seat].global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-0.05, TABLE_Y + 0.012, -0.58))
 		l.no.global_transform = pe
 		for k in l.no.get_child_count():
 			var x := m.carta(k)
@@ -802,7 +804,7 @@ func _toon_event(seat: int, kind: String, text: String) -> void:
 	if t != null and kind != "":
 		t.react(kind)
 	if kind == "ultima":
-		Net.toast("ÚLTIMA CARTA!  %s só tem mais uma" % names[seat])
+		Net.toast("ÚLTIMA CARTA!  %s só tem mais uma" % names[seat], 4.0, true)
 	if t != null and text != "":
 		BichoFala.show(self, t, str(looks[seat]), text)
 

@@ -355,6 +355,27 @@ const LISTA := [
 		"Que coincidência! Eu também tô vendo!",
 		"O futuro é uma coisa linda, né, querido?",
 	]],
+	["esquilo", "leopardo", [
+		"Duda, tu que é da neve, não tem frio nunca?",
+		"Frio? Mana, eu tô procurando frio desde que cheguei em Belém.",
+		"Vem pra Lages! Lá o vento corta até a orelha!",
+		"Me leva na bochecha?",
+		"Não cabe. Tá cheia de ficha.",
+	]],
+	["caramelo", "esquilo", [
+		"Um esquilo! Um esquilo de verdade! Posso correr atrás?",
+		"Não, tchê! A gente tá num jogo de cartas!",
+		"E depois do jogo?",
+		"Depois do jogo eu te dou três segundos de vantagem.",
+		"Fechou! Melhor dia da minha vida!",
+	]],
+	["gata", "leopardo", [
+		"Prima, você cresceu um bocado.",
+		"É só pelo, mana. Molhada eu fico do teu tamanho.",
+		"E o seu futuro? Quer que eu leia a almofadinha?",
+		"Lê aí! Tem ar condicionado nele?",
+		"Vejo... vejo um ventilador. Quebrado.",
+	]],
 	["coelho", "coruja", [
 		"Professor, escolha uma carta.",
 		"A chance de o senhor acertar é de uma em cinquenta e duas.",

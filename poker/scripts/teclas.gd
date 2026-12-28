@@ -10,7 +10,7 @@ const ACOES := {
 		[KEY_M, "ir direto para um lugar"], [KEY_R, "recarregar"], [KEY_J, "próxima música"], [KEY_N, "mostrar ou esconder os nomes"]],
 	"mesa": [[KEY_Q, "gestos com a mão (segurar)"], [KEY_B, "emotes (segurar)"], [KEY_V, "trocar a câmera"], [KEY_F, "Poker: desistir"], [KEY_C, "Poker: pagar  ·  Cartada: comprar  ·  Donos da Praça: ver de cima"],
 		[KEY_R, "Poker: aumentar"], [KEY_A, "Poker: all-in"], [KEY_H, "Blackjack: pedir carta"], [KEY_S, "Blackjack: parar"], [KEY_D, "Blackjack: dobrar"],
-		[KEY_P, "Cartada: passar"], [KEY_U, "Cartada: gritar ÚLTIMA!"], [KEY_G, "Cartada: pegar no pulo"], [KEY_X, "Sinuca: tirar o efeito"], [KEY_SPACE, "Sinuca: força  ·  próxima mão"], [KEY_L, "histórico"], [KEY_N, "mostrar ou esconder os nomes"]]}
+		[KEY_P, "Cartada: passar"], [KEY_U, "Cartada: gritar ÚLTIMA!"], [KEY_G, "Cartada: pegar no pulo"], [KEY_X, "Sinuca: tirar o efeito"], [KEY_SPACE, "Sinuca: força  ·  próxima mão"], [KEY_T, "levantar da cadeira"], [KEY_E, "dar um gole"], [KEY_L, "histórico"], [KEY_N, "mostrar ou esconder os nomes"]]}
 
 static var trocas := {"salao": {}, "mesa": {}}   # grupo → {tecla de fábrica: tecla escolhida}
 

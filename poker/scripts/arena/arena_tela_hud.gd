@@ -179,6 +179,11 @@ func poe(d: Dictionary) -> void:
 	if _mudou("ondas", bool(d.get("ondas", false))):
 		_tempo.visible = not _v.ondas
 		_placar.visible = not _v.ondas
+	if _mudou("esconde", bool(d.get("esconde", false))) and _v.esconde:
+		_placar.visible = false
+	if _mudou("objeto", bool(d.get("objeto", false))) or bool(d.get("esconde", false)):
+		_cantos[1].visible = not _v.objeto and vida > 0.0
+		mira.visible = not _v.objeto
 	if _mudou("tempo", maxi(0, ceili(d.get("tempo", 0.0)))):
 		var s: int = _v.tempo
 		_tempo.text = "%d:%02d" % [s / 60, s % 60]

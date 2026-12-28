@@ -8,6 +8,7 @@ extends RefCounted
 
 const Chars := preload("res://scripts/characters.gd")
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
+const Levanta := preload("res://scripts/levanta.gd")
 const CHEGA := 0.3    # chance de um bicho chegar entre as rodadas
 const VAI := 0.1      # chance de um bicho ir embora
 
@@ -16,6 +17,7 @@ static var _atual: Node
 
 static func liga(m: Node) -> void:
 	_atual = m
+	Levanta.liga(m)
 	m.set_meta("vendo", {})      # id → [nome, rosto, visual]: quem só assiste
 	m.set_meta("ausentes", [])   # cadeiras de gente com um bicho jogando no lugar
 	if Net.is_client() and int(m.my_seat) < 0:
@@ -178,6 +180,17 @@ static func _poe(m: Node, s: int) -> void:   # na ordem das cadeiras
 # ---------------------------------------------------------------- "um bicho joga por mim"
 
 static func botao() -> Button:
+	var b := _botao()
+	b.ready.connect(func(): _par.call_deferred(b))   # do lado dele, o de levantar da cadeira
+	return b
+
+
+static func _par(b: Button) -> void:
+	if is_instance_valid(b) and is_instance_valid(_atual) and Levanta.serve(_atual):
+		b.add_sibling(Levanta.botao())
+
+
+static func _botao() -> Button:
 	return UITheme.botao_icone("monitor", "Assistir: um bicho joga por você\n(clique de novo para voltar)", func():
 		if is_instance_valid(_atual):
 			_clicou(_atual))

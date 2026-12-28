@@ -6,11 +6,12 @@ const UITheme := preload("res://scripts/ui/ui_theme.gd")
 ## campo → [nome, [[valor, texto]...]]
 const REGRAS := [
 	["alvo", "Pontos", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]],
-	["minutos", "Minutos", [[3, "3"], [5, "5"], [10, "10"]]],
+	["minutos", "Minutos", [[2, "2"], [3, "3"], [5, "5"], [10, "10"]]],
+	["rodadas", "Rodadas", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [6, "6"]]],
 	["bichos", "Bichos", [[0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9"], [10, "10"]]],
 	["nivel", "Nível", [[0, "Fácil"], [1, "Normal"], [2, "Difícil"]]],
 	["fogo_amigo", "Fogo amigo", [[false, "Não"], [true, "Sim"]]]]
-const MAPAS := [["oeste", "Velho Oeste", ""], ["vegas", "Cassino", "poker-chip"], ["sombrio", "Vila Fantasma", ""], ["sorteio", "Sorteio", "shuffle"]]
+const MAPAS := [["oeste", "Velho Oeste", ""], ["vegas", "Cassino", "poker-chip"], ["sombrio", "Vila Fantasma", ""], ["casa", "A casa", "house"], ["sorteio", "Sorteio", "shuffle"]]
 
 var tela: Control
 var _hash := 0
@@ -46,17 +47,18 @@ func poe(d: Dictionary) -> void:
 			eu = j
 	var dono: bool = d.get("anfitriao", false)
 	_corpo.add_child(_topo(d.get("regras", {}), dono))
-	_corpo.add_child(_mapas(str(d.get("regras", {}).get("mapa", "oeste")), dono))
-	var ondas := str(d.get("regras", {}).get("modo", "mata")) == "ondas"
-	_corpo.add_child(_turma(d.get("jogadores", [])) if ondas else _times(d.get("jogadores", []), int(eu.get("time", -1))))
-	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, ondas))
+	var modo := str(d.get("regras", {}).get("modo", "mata"))
+	_corpo.add_child(_mapas(str(d.get("regras", {}).get("mapa", "oeste")), dono, modo == "esconde"))
+	var ondas := modo == "ondas"
+	_corpo.add_child(_turma(d.get("jogadores", []), ondas) if modo != "mata" else _times(d.get("jogadores", []), int(eu.get("time", -1))))
+	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, modo))
 
 
 func _topo(r: Dictionary, dono: bool) -> Control:
 	var h := P.linha(18)
-	var ondas := str(r.get("modo", "mata")) == "ondas"
-	for m in [["mata", "Mata-mata", "target"], ["ondas", "Noite dos Ossos", "skull"]]:   # os dois modos da arena
-		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if (m[0] == "ondas") == ondas else UITheme.BTN, 19)
+	var modo := str(r.get("modo", "mata"))
+	for m in [["mata", "Mata-mata", "target"], ["ondas", "Noite dos Ossos", "skull"]]:   # os modos (falta pronto: ["esconde", "Esconde-esconde", "eye-slash"]) da arena
+		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if m[0] == modo else UITheme.BTN, 17)
 		b.custom_minimum_size = Vector2(0, 40)
 		b.focus_mode = FOCUS_NONE
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -69,7 +71,7 @@ func _topo(r: Dictionary, dono: bool) -> Control:
 	h.add_child(vao)
 	for g in REGRAS:
 		var campo: String = g[0]
-		if ondas and not campo in ["bichos", "nivel"]:
+		if not campo in {"mata": ["alvo", "minutos", "bichos", "nivel", "fogo_amigo"], "ondas": ["bichos", "nivel"], "esconde": ["rodadas", "minutos", "bichos", "nivel"]}.get(modo, []):
 			continue
 		var ops: Array = g[2]
 		var k := 0
@@ -92,7 +94,7 @@ func _topo(r: Dictionary, dono: bool) -> Control:
 		if dono:
 			l.add_child(_seta("caret-right", campo, ops[posmod(k + 1, ops.size())][0]))
 		h.add_child(v)
-	h.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(tela, "arena_ondas" if ondas else "arena"))
+	h.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(tela, {"ondas": "arena_ondas", "esconde": "arena_esconde"}.get(modo, "arena")))
 	var x := UITheme.botao_icone("sign-out", "Sair", func(): tela.sair.emit(), 34)
 	x.size_flags_vertical = SIZE_SHRINK_CENTER
 	h.add_child(x)
@@ -100,10 +102,12 @@ func _topo(r: Dictionary, dono: bool) -> Control:
 
 
 ## Um botão por mapa, e o sorteio. Só o anfitrião troca; os outros veem qual está aceso.
-func _mapas(atual: String, dono: bool) -> Control:
+func _mapas(atual: String, dono: bool, casa := false) -> Control:
 	var h := P.linha(8)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for m in MAPAS:
+		if m[0] == "casa" and not casa:
+			continue
 		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if m[0] == atual else UITheme.BTN, 15)
 		b.custom_minimum_size = Vector2(0, 32)
 		b.disabled = not dono and m[0] != atual
@@ -161,7 +165,7 @@ func _times(js: Array, meu: int) -> Control:
 
 
 ## Ondas: todo mundo do mesmo lado, numa turma só.
-func _turma(js: Array) -> Control:
+func _turma(js: Array, ondas := true) -> Control:
 	var meio := CenterContainer.new()
 	meio.size_flags_vertical = SIZE_EXPAND_FILL
 	var p := PanelContainer.new()
@@ -173,7 +177,7 @@ func _turma(js: Array) -> Control:
 	g.add_theme_constant_override("v_separation", 8)
 	p.add_child(g)
 	for j: Dictionary in js:
-		if not bool(j.get("bicho", false)):
+		if ondas and not bool(j.get("bicho", false)):
 			j = j.merged({"arma": "pistola"}, true)
 		var c := _cartao(j, P.cor(-1))
 		c.custom_minimum_size.x = 230
@@ -197,9 +201,9 @@ func _cartao(j: Dictionary, c: Color) -> Control:
 	return p
 
 
-func _baixo(arma: String, dono: bool, ondas := false) -> Control:
+func _baixo(arma: String, dono: bool, modo := "mata") -> Control:
 	var h := P.linha(12)
-	if not ondas:   # nas ondas todo mundo começa com o revólver e compra o resto
+	if modo != "ondas":   # nas ondas todo mundo começa com o revólver e compra o resto
 		h.add_child(P.armas(arma, func(a: String): tela._arma(a)))
 	var vao := Control.new()
 	vao.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -210,7 +214,7 @@ func _baixo(arma: String, dono: bool, ondas := false) -> Control:
 		e.pressed.connect(func(): tela.equilibra.emit())
 		var b := UITheme.botao("Começar", "play", UITheme.GREEN, 20)
 		b.pressed.connect(func(): tela.comeca.emit())
-		e.visible = not ondas
+		e.visible = modo == "mata"
 		for x: Button in [e, b]:
 			x.focus_mode = FOCUS_NONE
 			x.size_flags_vertical = SIZE_SHRINK_CENTER

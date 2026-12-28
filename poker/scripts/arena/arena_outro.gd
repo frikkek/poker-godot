@@ -8,6 +8,7 @@ const Chars := preload("res://scripts/characters.gd")
 const ESCALA := 1.25
 const ATRASO := 0.1
 const CAMADA := 8
+const OBJETO := 64
 
 
 ## O boneco de sempre, que também agacha: o quadril desce, os joelhos dobram e os pés ficam no chão.
@@ -51,6 +52,11 @@ var quer_agachar := false
 var mirando := 0.0
 var correndo := false
 var protegido := false
+var disfarce: Node3D = null    # objeto que eu virei
+var meio := 0.78               # altura em que miram
+var sem_nome := false
+var _casco: StaticBody3D
+var _anda_t := 0.0
 var alvo_pos := Vector3.ZERO   # último lugar que chegou (o host confere tiro com ele)
 var _fila: Array = []       # [hora, pos, giro, altura, andar, agachado, mirando]
 var _relogio := 0.0
@@ -131,6 +137,7 @@ func pinta(time: int, amigo: bool) -> void:
 
 
 func nasce(p: Vector3, giro: float, qual: String) -> void:
+	despe()
 	vivo = true
 	visible = true
 	collision_layer = CAMADA
@@ -155,6 +162,7 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 
 func morre(golpe: Vector3, onde: Vector3) -> void:
 	vivo = false
+	despe()
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	arma.some()
@@ -185,7 +193,7 @@ func recebe(st: Array) -> void:
 	if _fila.size() > 20:
 		_fila.pop_front()
 	correndo = int(st[6]) & 1 == 1
-	if vivo:
+	if vivo and disfarce == null:
 		var n := str(st[9])
 		if n.is_valid_int() and int(n) >= 0 and int(n) < Regras.NOMES.size() and arma.tipo != Regras.NOMES[int(n)]:
 			arma.troca(Regras.NOMES[int(n)])
@@ -215,6 +223,9 @@ func _process(delta: float) -> void:
 		return
 	if not local:
 		_segue()
+	if disfarce != null:
+		_anda_objeto(delta)
+		return
 	agachado = move_toward(agachado, 1.0 if quer_agachar else 0.0, delta * 7.0)
 	molda(_corpo, _cabeca, agachado)
 	toon.agacha = agachado
@@ -231,7 +242,7 @@ func _process(delta: float) -> void:
 	_passa_som(v)
 	_pisca_protegido()
 	var c := get_viewport().get_camera_3d()
-	rotulo.visible = bool(rotulo.get_meta("amigo", false)) or (c != null and c.global_position.distance_to(global_position) < 9.0 and not Arma.longe(self, global_position, 9.0) and _na_mira(c))
+	rotulo.visible = bool(rotulo.get_meta("amigo", false)) and not sem_nome or (c != null and c.global_position.distance_to(global_position) < 9.0 and not Arma.longe(self, global_position, 9.0) and _na_mira(c))
 
 
 ## Nome de inimigo só aparece para quem está com a mira perto dele e sem parede no meio.
@@ -284,3 +295,78 @@ func olho() -> Vector3:
 ## O estado que o host manda deste corpo (bichos).
 func estado(nasc: int) -> Array:
 	return [global_position.x, global_position.y, global_position.z, olhar.x, 0.0, nasc & 15, 1 if correndo else 0, "", quer_agachar, str(Regras.NOMES.find(arma.tipo)), mirando, Vector3(olhar.y, andar.x, andar.z), null]
+
+
+# ---------------------------------------------------------------- disfarce (esconde-esconde)
+
+## Vira um objeto: o boneco some e fica só o modelo, com a caixa dele para levar tiro.
+func disfarca(no: Node3D, c: AABB, qual: int) -> void:
+	despe()
+	disfarce = no
+	add_child(no)
+	_casco = casco(c, qual)
+	no.add_child(_casco)
+	meio = c.size.y * 0.5
+	toon.visible = false
+	arma.some()
+	collision_layer = 0
+	_cabeca.disabled = true
+	molda_objeto(_corpo, c)
+
+
+## Cápsula de andar do tamanho do objeto (nunca mais larga que uma pessoa: passa em qualquer porta).
+static func molda_objeto(corpo: CollisionShape3D, c: AABB) -> void:
+	var s := corpo.shape as CapsuleShape3D
+	s.radius = clampf(minf(c.size.x, c.size.z) * 0.5, 0.1, 0.28)
+	s.height = clampf(c.size.y, s.radius * 2.0, 1.1)
+	corpo.position.y = s.height * 0.5
+
+
+## Objeto andando: vai de pulinho e balançando; parado, fica igual aos de verdade.
+static func balanca(no: Node3D, t: float, v: float) -> void:
+	var k := clampf(v / 2.5, 0.0, 1.0)
+	no.position.y = absf(sin(t * 9.0)) * 0.07 * k
+	no.rotation.z = sin(t * 9.0) * 0.1 * k
+
+
+func _anda_objeto(delta: float) -> void:
+	var v := Vector2(andar.x, andar.z).length()
+	_anda_t = _anda_t + delta if v > 0.2 else 0.0
+	disfarce.rotation.y = lerp_angle(disfarce.rotation.y, olhar.x, clampf(delta * 14.0, 0.0, 1.0))
+	balanca(disfarce, _anda_t, v)
+	var c := get_viewport().get_camera_3d()
+	rotulo.visible = not sem_nome and c != null and c.global_position.distance_to(global_position) < 14.0
+	if _brilha != null:
+		_brilha.visible = false
+
+
+## Volta a ser gente.
+func despe() -> void:
+	if disfarce == null:
+		return
+	disfarce.queue_free()
+	disfarce = null
+	_casco = null
+	meio = 0.78
+	toon.visible = true
+	_cabeca.disabled = false
+	(_corpo.shape as CapsuleShape3D).radius = 0.25
+	if vivo:
+		collision_layer = CAMADA
+
+
+## Corpo que leva tiro e segura quem anda, com a forma da caixa.
+static func casco(c: AABB, id := 0) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.collision_layer = OBJETO
+	b.collision_mask = 0
+	var f := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = c.size
+	f.shape = s
+	f.position = c.get_center()
+	b.add_child(f)
+	b.set_meta("piso", "madeira")
+	if id != 0:
+		b.set_meta("quem", id)
+	return b

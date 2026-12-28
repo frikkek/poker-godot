@@ -26,6 +26,7 @@ const LUGARES := {"cassino": ["res://assets/musicas", Vector3(0, 1.3, -8.0), 0.0
 	"porao": ["res://assets/musicas/porao", Vector3(3.4, 1.0, -1.5), 0.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
 var lugar := "cassino"
 var pausada := false                 # a pessoa apertou pausa
+var tv := false                      # a televisão está passando filme: o rádio da sala abaixa
 var _quer := "cassino"
 var _espera := 0.0
 var _abafado := 0.0
@@ -277,7 +278,7 @@ func _process(delta: float) -> void:
 			_toca(_lida[0])
 		elif not playing:
 			proxima()
-	_abafado = lerpf(_abafado, lerpf(0.0, -26.0, clampf(abafa, 0.0, 1.0)), clampf(delta * 3.0, 0.0, 1.0))
+	_abafado = lerpf(_abafado, lerpf(0.0, -26.0, clampf(maxf(abafa, 1.0 if tv and lugar == "sala" else 0.0), 0.0, 1.0)), clampf(delta * 3.0, 0.0, 1.0))
 	volume_db = _abafado - 50.0 * _corta * _corta + (-3.0 if lugar == "sala" else 0.0)
 
 

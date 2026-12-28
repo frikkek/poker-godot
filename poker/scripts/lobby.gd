@@ -1767,7 +1767,7 @@ func _net_setup() -> void:
 
 func _send_roster() -> void:
 	Net.room_players = roster.size()
-	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.estado, "coisas": coisas.pacote(), "musica": instr.pacote()}
+	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.pacote(), "coisas": coisas.pacote(), "musica": instr.pacote()}
 	Net.lobby_send_roster(payload)
 	_on_roster(payload)
 

@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 14   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 15   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -14,6 +14,8 @@ signal state_received(snap: Dictionary)          # cliente: estado novo da mesa
 var last_state := {}     # cliente: último estado recebido (para a cena que acabou de carregar)
 var last_faces := {}
 signal heads_received(heads: Dictionary)         # {cadeira: [yaw, pitch]}
+signal anda(seat: int, dados: PackedFloat32Array)                 # todos: quem levantou da cadeira (levanta.gd)
+signal anda_de(peer_id: int, dados: PackedFloat32Array)           # host
 signal faces_received(faces: Dictionary)         # {cadeira: PackedByteArray PNG}
 signal peer_joined(peer_id: int, name: String, face_png: PackedByteArray, look: String)   # host
 signal peer_left(peer_id: int)                   # host
@@ -191,7 +193,8 @@ func ping_ms() -> int:
 
 
 ## Aviso no alto da tela, em qualquer cena (conexão caiu, voltou, mesa cheia...).
-func toast(text: String, secs := 4.0) -> void:
+## canto = pequeno, no alto à esquerda (coisa do jogo, que não pode passar na frente de ninguém).
+func toast(text: String, secs := 4.0, canto := false) -> void:
 	if _toast == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 100
@@ -206,6 +209,10 @@ func toast(text: String, secs := 4.0) -> void:
 		_toast.add_theme_constant_override("outline_size", 8)
 		_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(_toast)
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if canto else Control.PRESET_CENTER_TOP)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_END if canto else Control.GROW_DIRECTION_BOTH
+	_toast.position = Vector2(20, 96) if canto else Vector2(_toast.position.x, 90)
+	_toast.add_theme_font_size_override("font_size", 16 if canto else 22)
 	_toast.text = text
 	_toast.visible = true
 	after(self, secs, func():
@@ -568,6 +575,28 @@ func broadcast_heads(heads: Dictionary) -> void:
 @rpc("authority", "unreliable_ordered")
 func _heads(heads: Dictionary) -> void:
 	heads_received.emit(heads)
+
+
+## Quem levantou da cadeira: o cliente manda para o host, e o host repassa para os outros com o número da cadeira.
+func manda_anda(seat: int, d: PackedFloat32Array) -> void:
+	if is_client():
+		if _online():
+			_anda_up.rpc_id(1, d)
+		return
+	for id in members:
+		_anda.rpc_id(id, seat, d)
+
+
+@rpc("any_peer", "unreliable_ordered")
+func _anda_up(d: PackedFloat32Array) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if is_host() and members.has(id) and d.size() == 6:
+		anda_de.emit(id, d)
+
+
+@rpc("authority", "unreliable_ordered")
+func _anda(seat: int, d: PackedFloat32Array) -> void:
+	anda.emit(seat, d)
 
 
 ## host → todos: rostos desenhados

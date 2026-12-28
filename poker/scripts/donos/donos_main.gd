@@ -1,4 +1,4 @@
-## Mesa do Donos da Praça (até 6): comprar, trocar e construir em volta de um tabuleiro, numa mesa de seis lados.
+## Mesa do Donos da Praça (até 6): comprar, trocar e construir em volta de um tabuleiro, numa mesa redonda.
 ## O que fica em cima da mesa e as animações: donos_tabuleiro.gd. Interface da partida: donos_tela.gd. Regras: donos_game.gd.
 ## Modos (Net.mode): SOLO, HOST ou CLIENT. O host roda o jogo e manda o estado; os outros pedem ações por texto ("donos:[nome, arg]").
 extends Control
@@ -22,7 +22,7 @@ const Tela := preload("res://scripts/donos/donos_tela.gd")
 
 const SEATS := 6
 const TABLE_Y := 0.76
-const RAIO := 0.98               # do centro ao meio de cada lado da mesa
+const RAIO := 0.98               # raio da mesa
 const CADEIRA := 1.38
 const OWN_LAYER := 2
 const SEAT_PREF := [3, 2, 4, 1, 5]
@@ -887,7 +887,7 @@ func _build_room() -> void:
 
 func _build_table() -> void:
 	var m := Moveis.model("donos_mesa")
-	if m == null or Tab._caixa(m).size.x < RAIO * 1.9:   # provisória, até o modelo de seis lados existir
+	if m == null or Tab._caixa(m).size.x < RAIO * 1.9:   # provisória, até o modelo existir
 		if m != null:
 			m.free()
 		m = MeshInstance3D.new()
@@ -895,7 +895,7 @@ func _build_table() -> void:
 		cm.top_radius = 1.13
 		cm.bottom_radius = 1.11
 		cm.height = 0.05
-		cm.radial_segments = 6
+		cm.radial_segments = 64
 		m.rotation.y = PI / 6
 		m.mesh = cm
 		m.material_override = Tab._tinta(Color(0.3, 0.16, 0.08), 0.0)

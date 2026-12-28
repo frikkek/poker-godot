@@ -4,7 +4,7 @@
 ## Uso: var m := ArenaMapa.cria("oeste"); add_child(m); m.monta(); m.luz()
 extends Node3D
 
-const MAPAS := {"oeste": "Velho Oeste", "vegas": "Cassino", "sombrio": "Vila Fantasma"}
+const MAPAS := {"oeste": "Velho Oeste", "vegas": "Cassino", "sombrio": "Vila Fantasma", "casa": "A casa"}
 const TAM := Rect2(-30, -22, 60, 44)   # o do sombrio; cada mapa tem o seu em tam()
 const CEL := 0.5            # malha de caminhos
 const RAIO := 0.28          # meia largura do bicho
@@ -58,6 +58,8 @@ static func cria(qual: String) -> Node3D:
 			return load("res://scripts/arena/arena_mapa_vegas.gd").new()
 		"sombrio":
 			return load("res://scripts/arena/arena_mapa_sombrio.gd").new()
+		"casa":
+			return load("res://scripts/arena/arena_mapa_casa.gd").new()
 	return load("res://scripts/arena/arena_mapa_oeste.gd").new()
 
 
@@ -447,6 +449,18 @@ func _reto(a: Vector3, b: Vector3) -> bool:
 			if not achou:
 				return false
 	return true
+
+
+## Já dá para perguntar caminhos?
+func pronto() -> bool:
+	return true
+
+
+## Um lugar qualquer onde dá para ficar de pé.
+func ponto_solto() -> Vector3:
+	_caminhos()
+	var ids := _astar.get_point_ids()
+	return _astar.get_point_position(ids[randi() % ids.size()])
 
 
 func pontos_de_ronda() -> Array:

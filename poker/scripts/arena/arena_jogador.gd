@@ -39,6 +39,11 @@ var mirando := 0.0
 var agachado := 0.0
 var correndo := false
 var travado := false            # menu aberto: não obedece
+var disfarce: Node3D = null     # objeto que eu virei (esconde-esconde): câmera de fora e sem arma
+var meio := 0.78
+var giro_objeto := 0.0
+var _casco: StaticBody3D
+var _anda_t := 0.0
 var turbo := 1.0                # café coado: corre mais
 var rec_k := 1.0                # pimenta: recarrega mais rápido
 var teste := {}                 # testes: {anda: Vector2, corre, agacha, mira, atira, pula}
@@ -92,6 +97,7 @@ func prepara(look: String) -> void:
 
 
 func nasce(p: Vector3, giro: float, qual: String) -> void:
+	despe()
 	vivo = true
 	visible = true
 	collision_layer = Outro.CAMADA
@@ -127,6 +133,7 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 
 func morre(golpe: Vector3, onde: Vector3) -> void:
 	vivo = false
+	despe()
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	correndo = false
@@ -143,7 +150,7 @@ func morre(golpe: Vector3, onde: Vector3) -> void:
 
 
 func pega(qual: String) -> void:
-	if qual == atual or not vivo or not (qual == principal or qual in ["pistola", "frigideira"]):
+	if qual == atual or not vivo or disfarce != null or not (qual == principal or qual in ["pistola", "frigideira"]):
 		return
 	if atual != "" and atual != "frigideira":
 		antes = atual
@@ -210,7 +217,7 @@ func frigideira() -> void:
 
 
 func joga() -> void:
-	if not vivo or abacaxis <= 0 or arma.ocupada() and _rec < 0.0 or _golpe_t >= 0.0:
+	if not vivo or disfarce != null or abacaxis <= 0 or arma.ocupada() and _rec < 0.0 or _golpe_t >= 0.0:
 		return
 	_rec = -1.0
 	abacaxis -= 1
@@ -231,6 +238,9 @@ func entrada(e: InputEvent) -> void:
 		yaw = wrapf(yaw - e.relative.x * s, -PI, PI)
 		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.45)
 		arma.tremida = (arma.tremida + e.relative * 0.001 * (1.0 - mirando * 0.7)).limit_length(0.1)
+	elif disfarce != null:
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			giro_objeto += deg_to_rad(15.0) * (1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 	elif e is InputEventMouseButton and e.pressed:
 		match e.button_index:
 			MOUSE_BUTTON_WHEEL_UP: roda(-1)
@@ -307,6 +317,9 @@ func _process(delta: float) -> void:
 	if not vivo or toon == null:
 		return
 	delta = minf(delta, 0.1)
+	if disfarce != null:
+		_de_fora(delta)
+		return
 	_cd -= delta
 	var solto := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not travado
 	var quer_mira: bool = bool(teste.get("mira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and atual != "frigideira" and _rec < 0.0 and arma._joga < 0.0 and _solta_t < 0.0 and not (atual == "olheiro" and arma._ferrolho_t >= 0.3)
@@ -386,13 +399,14 @@ func _physics_process(delta: float) -> void:
 		if _tecla(KEY_W): i.y -= 1
 		if _tecla(KEY_S): i.y += 1
 	i = i.limit_length(1.0)
-	var quer_baixo: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL))
+	var quer_baixo: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL)) and disfarce == null
 	if not quer_baixo and agachado > 0.3 and _teto():
 		quer_baixo = true
 	agachado = move_toward(agachado, 1.0 if quer_baixo else 0.0, delta * 7.0)
-	Outro.molda(_corpo, _cabeca, agachado)
+	if disfarce == null:
+		Outro.molda(_corpo, _cabeca, agachado)
 	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
-	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * float(Dados.ARMAS[atual].peso) * turbo
+	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * (float(Dados.ARMAS[atual].peso) if disfarce == null else 0.95) * turbo
 	if mirando > 0.1:
 		v *= 0.55
 	var quero := Basis(Vector3.UP, yaw) * Vector3(i.x, 0, i.y) * v
@@ -415,7 +429,9 @@ func _physics_process(delta: float) -> void:
 	if not no_chao and is_on_floor() and queda < -3.0:
 		_caindo = clampf(-queda * 0.018, 0.0, 0.2)
 		_pisa(1.4)
-	if is_on_floor():
+	if disfarce != null and h.length() > 0.4:   # objeto só vira enquanto anda; parado, quem gira é a rodinha
+		giro_objeto = lerp_angle(giro_objeto, yaw, clampf(delta * 8.0, 0.0, 1.0))
+	if is_on_floor() and disfarce == null:
 		_passo += h.length() * delta
 		if _passo > (1.9 if correndo else 1.35):
 			_passo = 0.0
@@ -455,4 +471,63 @@ static func move_subindo(c: CharacterBody3D, delta: float) -> void:
 
 
 func estado(nasc: int) -> Array:
-	return [global_position.x, global_position.y, global_position.z, yaw, 0.0, nasc & 15, 1 if correndo else 0, "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
+	return [global_position.x, global_position.y, global_position.z, yaw if disfarce == null else wrapf(giro_objeto, -PI, PI), 0.0, nasc & 15, 1 if correndo else 0, "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
+
+
+# ---------------------------------------------------------------- disfarce (esconde-esconde)
+
+## Vira um objeto: o boneco some e fica só o modelo, com a caixa dele para levar tiro.
+func disfarca(no: Node3D, c: AABB, qual: int) -> void:
+	despe()
+	disfarce = no
+	add_child(no)
+	_casco = Outro.casco(c, qual)
+	no.add_child(_casco)
+	meio = c.size.y * 0.5
+	toon.visible = false
+	arma.some()
+	collision_layer = 0
+	_cabeca.disabled = true
+	Outro.molda_objeto(_corpo, c)
+	giro_objeto = yaw if _anda_t <= 0.0 and giro_objeto == 0.0 else giro_objeto
+	arma.luneta(false)
+	mirando = 0.0
+	agachado = 0.0
+	velocity.y = 0.0
+
+
+## Virei objeto: a câmera fica atrás, por cima, e não atravessa parede.
+func _de_fora(delta: float) -> void:
+	_anda_t = _anda_t + delta if Vector2(velocity.x, velocity.z).length() > 0.3 else 0.0
+	disfarce.rotation.y = giro_objeto
+	Outro.balanca(disfarce, _anda_t, Vector2(velocity.x, velocity.z).length())
+	_pivo.position = Vector3(0, maxf(meio * 1.6, 0.55), 0)
+	_pivo.rotation = Vector3(clampf(pitch, -1.35, 0.6), yaw, 0)
+	var de := _pivo.global_position
+	var dir := (_pivo.global_basis * Vector3(0.0, 0.12, 1.0)).normalized()
+	var longe := 2.3 + meio
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + dir * longe, 1))
+	if not h.is_empty():
+		longe = maxf(0.25, de.distance_to(h.position) - 0.18)
+	camera.global_position = de + dir * longe
+	camera.fov = lerpf(camera.fov, FOV, clampf(delta * 8.0, 0.0, 1.0))
+
+## Volta a ser gente.
+func despe() -> void:
+	if disfarce == null:
+		return
+	disfarce.queue_free()
+	disfarce = null
+	_casco = null
+	meio = 0.78
+	toon.visible = true
+	_cabeca.disabled = false
+	(_corpo.shape as CapsuleShape3D).radius = 0.25
+	if vivo:
+		collision_layer = Outro.CAMADA
+	camera.position = Vector3.ZERO
+	giro_objeto = 0.0
+	if vivo:
+		arma.tipo = ""
+		atual = ""
+		pega(principal)

@@ -28,6 +28,7 @@ var ficha := {}                   # vida e munição (arena_regras); esqueleto p
 var veloc := 3.6
 var alcance_golpe := 1.3
 var parado := false
+var foge := false                 # escondido no esconde-esconde: só vai para onde mandam e fica quieto
 
 var alvo: Node3D                  # quem ele persegue
 var alvo_id := 0
@@ -117,6 +118,16 @@ func _physics_process(delta: float) -> void:
 	_esconde -= delta
 	_bomba_cd -= delta
 	_rec_ate -= delta
+	if foge:
+		var p := _segue_rota()
+		if p == Vector3.ZERO and corpo.is_on_floor():
+			corpo.andar = Vector3.ZERO
+			corpo.velocity = Vector3.ZERO
+			return
+		if p != Vector3.ZERO:
+			corpo.olhar.x = lerp_angle(corpo.olhar.x, atan2(-p.x, -p.z), clampf(delta * 8.0, 0.0, 1.0))
+		_anda(p * 4.6, delta)
+		return
 	var quero := _combate(delta) if vendo and _visto_ha > _reage else _procura(delta)
 	_anda(quero, delta)
 
@@ -265,7 +276,7 @@ func _vira(p: Vector3, delta: float, k := 1.0) -> float:
 
 
 func _anda(quero: Vector3, delta: float) -> void:
-	quero *= float(Dados.ARMAS[arma].peso) if arma != "" else 1.0
+	quero *= float(Dados.ARMAS[arma].peso) if arma != "" and not foge else 1.0
 	if corpo.quer_agachar:
 		quero *= 0.5
 	for q in corpo.get_parent().get_children():   # não se empilham
@@ -330,7 +341,7 @@ func _combate(delta: float) -> Vector3:
 	_erro = _erro.lerp(_erro_quer, clampf(delta * 4.0, 0.0, 1.0))
 	var va: Vector3 = alvo.velocity if alvo.get("andar") == null else alvo.get("andar")
 	var foco := lerpf(1.0, 0.45, clampf(_visto_ha / 3.0, 0.0, 1.0)) * clampf(longe / 10.0, 0.25, 2.2) * (1.0 + va.length() * 0.09)
-	var falta := _vira(alvo.global_position + Vector3(0, 0.78, 0) + _erro * foco, delta)
+	var falta := _vira(alvo.global_position + Vector3(0, float(alvo.get("meio")) if alvo.get("meio") != null else 0.78, 0) + _erro * foco, delta)
 	corpo.mirando = move_toward(corpo.mirando, 1.0 if longe > 7.0 and tipo != "frigideira" and _rec_ate <= 0.0 else 0.0, delta * 6.0)
 	_atira(tipo, ficha_arma, longe, falta)
 	# pernas

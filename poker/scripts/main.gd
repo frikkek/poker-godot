@@ -838,6 +838,10 @@ func _anda_cartas(delta: float) -> void:
 		var c1: Node3D = card_nodes.get("h%d_1" % seat)
 		if c0 == null or c1 == null:
 			continue
+		if Viva.Levanta.em_pe(self, seat):   # levantou da cadeira: as cartas ficam deitadas na mesa, viradas para baixo
+			for j in 2:
+				([c0, c1][j] as Node3D).global_transform = seat_nodes[v].global_transform * Transform3D(Basis(Vector3.UP, 0.15 - j * 0.3) * Basis(Vector3.RIGHT, PI), Vector3(-0.05 + j * 0.1, TABLE_Y + 0.006 + j * 0.003, -0.62))
+			continue
 		var m := _mexe_de(v)
 		if agora < maxf(float(c0.get_meta("voa", 0.0)), float(c1.get_meta("voa", 0.0))):
 			m.n = 2

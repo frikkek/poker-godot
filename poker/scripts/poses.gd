@@ -9,7 +9,7 @@ const ANDAR := {
 	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
 	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
 	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03],
-	"coelho": [1.1, 2.8, 1.2, 0.05], "pato": [2.3, 0.8, 0.6, -0.1], "maca": [0.7, 0.6, 0.5, -0.04]}
+	"coelho": [1.1, 2.8, 1.2, 0.05], "esquilo": [1.0, 2.7, 0.8, 0.14], "leopardo": [1.6, 0.8, 1.0, 0.04], "pato": [2.3, 0.8, 0.6, -0.1], "maca": [0.7, 0.6, 0.5, -0.04]}
 
 
 ## Pose parada no instante t. peito = curva da coluna; hip/rot = quadril; head = cabeça;
@@ -217,6 +217,27 @@ static func parado(id: String, t: float) -> Dictionary:
 			peito = Vector3(0.05, 0.06 * v, 0)
 			head = Vector3(0.02 + 0.04 * absf(v), 0.3 * v, 0.06 * v)
 			fr = Vector3(0.01, 0.022 * maxf(0.0, sin(t * 15.0)) * smoothstep(0.55, 0.8, sin(t * 0.8)), 0)
+		"esquilo":   # patinhas juntas roendo um pinhão invisível, olha para os lados aos trancos e treme de café
+			var c := fmod(t, 5.0)
+			var lado := 0.45 * (float(c > 1.2 and c < 2.0) - float(c > 3.1 and c < 3.8))
+			var roi := 0.008 * sin(t * 24.0) * float(sin(t * 1.3) > 0.0)
+			hip = Vector3(0.0015 * sin(t * 40.0), -0.01, 0)
+			peito = Vector3(-0.1, 0.3 * lado, 0)
+			head = Vector3(0.08 + 0.4 * roi, lado, 0.05 * lado)
+			hl = Vector3(0.04, 0.26 + roi, -0.2)
+			hr = Vector3(0.04, 0.26 - roi, -0.2)
+			pl = Vector3(1, -0.1, 0.3)
+			pr = pl
+		"leopardo":   # dá tchau com a pata aberta de tempos em tempos; no resto se abana com a outra mão, de calor
+			var c := fmod(t, 10.0)
+			var tchau := smoothstep(1.0, 1.5, c) * (1.0 - smoothstep(4.2, 4.8, c))
+			var abana := smoothstep(5.8, 6.3, c) * (1.0 - smoothstep(9.0, 9.6, c))
+			hip = Vector3(sin(t * 1.1) * 0.015, 0, 0)
+			rot = Vector3(0, 0, sin(t * 1.1) * 0.03)
+			peito = Vector3(0.03, 0, -sin(t * 1.1) * 0.03)
+			head = Vector3(-0.04 * abana, 0.12 * sin(t * 0.6), 0.12 * tchau + 0.05 * sin(t * 1.1))
+			hr = Vector3(0.17, 0.09, -0.06).lerp(Vector3(0.25 + 0.035 * sin(t * 9.0) * tchau, 0.44, -0.13), tchau).lerp(Vector3(0.13, 0.36 + 0.02 * sin(t * 16.0), -0.2), abana)
+			pr = Vector3(1, 0.1, 0.2).lerp(Vector3(0.05, 0.05, -1), tchau)
 		"maca":   # de crupiê: mãos cruzadas na frente, cara de tédio e um suspiro de vez em quando
 			var sus := smoothstep(0.75, 1.0, sin(t * 0.5))
 			hl = Vector3(0.035, 0.13 + 0.012 * resp, -0.2)

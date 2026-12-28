@@ -699,6 +699,62 @@ def monkey(c):   # Zeca Orelhão: colete de circo com galões dourados, camisa l
     c.depois(f)
 
 
+def squirrel(c):   # Zé Pinhão: colete de lã verde cheio de bolsos com pinhão, camisa xadrez de flanela e lenço
+    lã, xa, br = cor("colete_mato", (0.24, 0.36, 0.2)), tec("xadrez_creme"), cor("couro_esc", (0.28, 0.15, 0.08))
+    pi, pi2 = cor("pinhao", (0.6, 0.27, 0.1)), cor("pinhao_ponta", (0.93, 0.78, 0.5))
+    c.calca(cor("calca_marrom", (0.36, 0.25, 0.16)))
+    c.pinta(xa, c.tronco(0.05), 0.005)
+    c.pinta(xa, c.manga(0.25), 0.0105)
+    c.pinta(cor("punho_mato", (0.86, 0.76, 0.6)), lambda p: min(c.manga(0.25)(p), c.desce(p) - 0.232), 0.0125)
+    c.pinta(lã, lambda p: min(c.tronco(0.06)(p), 0.038 - c.desce(p) if p.z > 0.2 and c.dbraco(p) < 0.03 else 1), 0.0125)
+    abertura(c, xa, 0.014, 0.05, 0.06, g=0.004)
+
+    def f(s):
+        for x in (-1, 1):
+            bolso(s, lã, 0.08 * x, 0.125, 0.032, 0.03, br, REDONDO)
+            for k in (-1, 0, 1):   # pinhões saindo do bolso
+                s.forma(pi, [(-0.0065, -0.014), (0.0065, -0.014), (0.0075, 0.004), (0, 0.016), (-0.0075, 0.004)], (0.08 + k * 0.0155) * x, 0.16 + 0.004 * (k == 0), e=0.007)
+                s.botao(pi2, (0.08 + k * 0.0155) * x, 0.174 + 0.004 * (k == 0), 0.0035, 0.007)
+            s.fio(br, [(0.018 * x, 0.08), (0.03 * x, 0.2), (0.05 * x, 0.31)], 0.0038, sobe=1.0)
+        s.fio(br, [(-0.098, 0.3), (-0.02, 0.215), (0.07, 0.19)], 0.0062, sobe=1.1)   # bandoleira
+        for k in range(4):
+            s.forma(pi, [(-0.0062, -0.013), (0.0062, -0.013), (0.007, 0.004), (0, 0.015), (-0.007, 0.004)], -0.082 + k * 0.025, 0.291 - k * 0.026, e=0.013)
+        le = cor("lenco_mato", (0.85, 0.32, 0.12))
+        s.volta(le, 0.325, 0.013, 0.02, 0.4)
+        s.forma(le, [(-0.028, 0.012), (0.028, 0.012), (0.004, -0.04), (-0.004, -0.04)], 0, 0.284, e=0.01)
+    c.depois(f)
+
+
+def snowleopard(c):   # Duda Nevasca: jaqueta de neve azul em gomos, gola de pelúcia, zíper e florzinha de gelo
+    az, es, br = cor("neve_azul", (0.36, 0.62, 0.86)), cor("neve_esc", (0.2, 0.4, 0.68)), cor("pelucia_neve", (0.98, 0.97, 0.95))
+    c.calca(cor("calca_neve", (0.2, 0.23, 0.36)))
+    c.pinta(az, c.tronco(0.05), 0.0165)
+    c.pinta(az, c.manga(0.262), 0.0145)
+    c.pinta(es, lambda p: min(c.tronco(0.05)(p), p.z - 0.24), 0.0165)
+    c.pinta(es, lambda p: min(c.manga(0.262)(p), 0.05 - c.desce(p)), 0.0145)
+
+    def f(s):
+        for z in (0.105, 0.15, 0.195, 0.24):   # costura dos gomos
+            s.volta(es, z, 0.0032, 0.0, 0.1)
+        for d in (0.09, 0.135, 0.18, 0.225):
+            s.pulso(es, d, 0.0032, 0.1)
+        s.fio(cor("ziper", (0.85, 0.87, 0.92)), [(0, 0.062), (0, 0.31)], 0.0042, sobe=0.9)
+        s.gola_fofa(br, 0.322, 0.026, 17, 0.012)
+        for d in (0.262,):
+            s.pulso(br, d, 0.0135, 0.2)
+        s.volta(br, 0.062, 0.013, 0.0, 0.3)
+        for k in range(3):   # floco de neve bordado no peito
+            a = math.pi * k / 3
+            dx, dz = math.cos(a) * 0.019, math.sin(a) * 0.019
+            s.fio(br, [(0.066 - dx, 0.212 - dz), (0.066 + dx, 0.212 + dz)], 0.0028, sobe=1.0)
+        for k in range(6):
+            a = math.pi * k / 3
+            s.botao(br, 0.066 + math.cos(a) * 0.021, 0.212 + math.sin(a) * 0.021, 0.0042, 0.004)
+        for x in (-1, 1):
+            s.fio(es, [(0.062 * x, 0.128), (0.09 * x, 0.092)], 0.0045, sobe=1.0)
+    c.depois(f)
+
+
 def dachshund(c):   # Bruna: suéter marinho de tranças, gola alta
     la, cl = tec("trico_marinho"), cor("marinho_claro", (0.2, 0.27, 0.52))
     esc = cor("marinho_esc", (0.085, 0.115, 0.28))
@@ -799,4 +855,4 @@ def apple(c):   # Seu Maçã: crupiê de colete verde, camisa branca, elástico 
     c.depois(f)
 
 
-ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, chihuahua, monkey, dachshund, rabbit, duck, apple)}
+ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, squirrel, snowleopard, chihuahua, monkey, dachshund, rabbit, duck, apple)}

@@ -63,6 +63,7 @@ var use_orbit := false           # câmera em volta da mesa
 var orbit: Node3D
 var cam_h := 0.34                # altura e distância da câmera da mira
 var cam_d := 0.95
+var _solta_ad := true            # A/D ainda apertados de quando eu passeava
 var tip := Vector2.ZERO          # onde o taco pega na branca (efeito)
 var tip_pad: Control
 var _pull := 0.0
@@ -344,9 +345,10 @@ func _run_bot() -> void:
 	var tw := create_tween()
 	var from := aim
 	var to: float = from + wrapf(float(shot[0]) - from, -PI, PI)
-	tw.tween_method(func(a: float): aim = a, from, to, 1.7).set_trans(Tween.TRANS_SINE)
+	var dele := func() -> bool: return game != null and game.phase == "aim" and game.turn == gi and kinds[order[gi]] == "bot"   # um amigo pegou o lugar no meio: o taco agora é dele
+	tw.tween_method(func(a: float): if dele.call(): aim = a, from, to, 1.7).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(0.35)
-	tw.tween_method(func(p: float): power = p, 0.0, float(shot[1]), 0.9)
+	tw.tween_method(func(p: float): if dele.call(): power = p, 0.0, float(shot[1]), 0.9)
 	await tw.finished
 	_bot_busy = false
 	if game == null or game.phase != "aim" or game.turn != gi or kinds[order[gi]] != "bot":
@@ -803,8 +805,12 @@ func _process(delta: float) -> void:
 			turn_dir -= 1.0
 		if Teclas.segura(KEY_D, "mesa"):
 			turn_dir += 1.0
-		if turn_dir != 0.0:
+		if turn_dir == 0.0:
+			_solta_ad = false
+		elif not _solta_ad:   # a vez chegou com o A ou o D apertado (estava passeando): só vale depois de soltar
 			aim = wrapf(aim + turn_dir * delta * (0.15 if Teclas.segura(KEY_SHIFT, "mesa") else 0.9), -PI, PI)
+	elif not _my_turn():
+		_solta_ad = true
 	_update_mouse_mode()
 	tip_pad.visible = _my_turn() and not placing
 	tip_pad.queue_redraw()
@@ -946,7 +952,7 @@ func _place_cue_and_cameras() -> void:
 		(ghost.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.25)
 	if show_cue:
 		var from := cb
-		var pull := 0.035 + power * 0.3 + sin(Time.get_ticks_msec() * 0.004) * 0.006   # respira na mira
+		var pull := 0.035 + power * 0.3 + (0.0 if _my_turn() else sin(Time.get_ticks_msec() * 0.004) * 0.006)   # os outros respiram na mira; o meu taco só mexe comigo
 		var tp := tip if _my_turn() else Vector2.ZERO
 		if _stroke_t >= 0.0:
 			from = _stroke_from
