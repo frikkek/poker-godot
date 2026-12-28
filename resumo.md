@@ -53,6 +53,12 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - **Coisas que estouram:** barril de água fura e jorra água, garrafas, caixas. "Um negócio bem complexo mesmo."
 - Junto das balas espalhadas pelo mapa, pôr também **itens de comer**.
 - Ele perguntou se vale trocar de engine: recomendei **ficar no Godot**.
+- **Deitar com a arma no Alt** (mata-mata e Noite dos Ossos): deitado = precisão máxima. Os amigos veem deitado, e a hitbox deita junto.
+- **Inspecionar a arma** com um botão: a pistola gira no dedo, as outras o boneco vira e olha dos lados.
+- **Mira física da pistola** (olhar pela alça e massa): "muito ruim ainda".
+- **Escopeta** = maior dano de todos de perto. **Sniper (AWP, o nosso Olheiro)** = dano fixo de longe; sem mirar, a pior precisão de todas.
+- **Piano do cenário** tocável; levou tiro, faz barulho de piano estourando.
+- **Mesas do cenário** altas demais para os bonecos: diminuir (usar a tabela de medidas do boneco).
 
 ### Noite dos Ossos (reformular)
 > **DESENHO QUE VALE (28/12, ele corrigiu; passa por cima do que estiver diferente abaixo).** Ele achou o modo atual "todo errado": é para **defender uma área**.
