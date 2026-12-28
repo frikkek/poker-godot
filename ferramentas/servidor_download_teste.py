@@ -3,6 +3,12 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(s,*a): pass
     def do_GET(s):
         if s.path=="/404": s.send_error(404); return
+        if s.path=="/grande":   # do tamanho do jogo de verdade
+            b=b"y"*4000000; s.send_response(200); s.send_header("Content-Length",str(270*len(b))); s.end_headers()
+            try:
+                for i in range(270): s.wfile.write(b)
+            except OSError: pass
+            return
         n=40; bloco=b"x"*500000
         s.send_response(200); s.send_header("Content-Length",str(n*len(bloco))); s.end_headers()
         try:

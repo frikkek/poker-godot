@@ -70,12 +70,15 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 10. **Estilo Prop Hunt do Garry's Mod:** poder **definir quem procura**; quem morre fica em **câmera livre** vendo tudo (hoje quem é achado passa a procurar). O outro jogo que ele lembra, com cópias de si mesmo, fica para depois.
 
 ### Sempre
-- A cada versão publicada, trocar também o `build\PorCaria.exe` dele e conferir o atualizador do GitHub.
+- A cada versão publicada, trocar também o `build\PorCaria.exe` dele e conferir o atualizador do GitHub (da 0.20 à 0.28 ele recusava arquivo acima de 400 MB; consertado na 0.29.0, mas quem tem versão velha precisa baixar a 0.29 à mão uma vez). O limite do GitHub é 2 GB por arquivo: não deixar o jogo passar disso.
 - Som de passos desligado em todos os pisos (`LIGADO` em `passos.gd`), a pedido dele.
 
 ### Dentro dos modos da cripta (pedido de 28/12)
 - No mata-mata, Ossos e esconde-esconde: usar **telefone, instrumentos e emotes** no meio da partida, para fazer graça.
 - No esconde-esconde, quem virou objeto também toca: o som sai para todos, mas o caçador **não vê** o instrumento.
+
+### Modo novo: arena de itens aleatórios (inspirado no Item Asylum, do Roblox)
+- Todos lutam entre si e cada um recebe itens sorteados. Wiki que ele mandou (ler antes de desenhar o modo): https://item-asylum-wiki.fandom.com/wiki/Item_Asylum_Wiki . Nomes, itens, visual e sons têm que ser nossos.
 
 ### Modo novo: misturado com os NPCs (mais para a frente)
 - Mapa grande cheio de NPCs fazendo tarefas; os jogadores parecem NPCs e têm tarefas para cumprir. Os caçadores precisam descobrir quem é gente. Se matarem NPCs demais, perdem. Tarefas prontas antes do tempo: os escondidos ganham; acabou o tempo: os caçadores ganham.

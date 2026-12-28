@@ -15,7 +15,7 @@ const DOWNLOAD_PREFIX := "https://github.com/" + REPO + "/releases/download/"
 const ASSET := "PorCaria.exe"
 const OLD_ASSET := "PokerDosAmigos.exe"   # nome antigo: as versões velhas ainda procuram por ele
 const SUMS := "SHA256SUMS.txt"
-const MAX_SIZE := 400 * 1024 * 1024
+const MAX_SIZE := 2000000000   # o jogo tem mais de 1 GB; o GitHub aceita até 2 GB por arquivo (com 400 MB aqui, nada atualizava desde a 0.20)
 const TEMPO_LISTA := 30.0    # s: respostas pequenas (versões, lista de verificação)
 
 var latest := ""             # versão nova achada ("" = nenhuma)
@@ -88,6 +88,7 @@ func _ready() -> void:
 
 func _fetch(url: String) -> Array:
 	_http.download_file = ""
+	_http.body_size_limit = 8 * 1024 * 1024
 	_http.timeout = TEMPO_LISTA
 	var err := _http.request(url, ["User-Agent: PorCaria-updater", "Accept: application/vnd.github+json"])
 	if err != OK:

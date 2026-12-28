@@ -42,12 +42,14 @@ func _initialize() -> void:
 	faz.call("/lento", 5.0)
 	faz.call("/parado", 4.0)
 	faz.call("/404", 5.0)
-	while res.size() < 3:
+	faz.call("/grande", 5.0)
+	while res.size() < 4:
 		await create_timer(0.2).timeout
 	print(res)
 	_check(res["/lento"].r[0] == HTTPRequest.RESULT_SUCCESS and res["/lento"].r[1] == 200, "download lento termina")
 	_check(res["/lento"].seg > 32.0, "e passou dos 30 s que cortavam antes")
 	_check(res["/lento"].tam == 20000000, "arquivo inteiro no disco")
+	_check(res["/grande"].r[0] == HTTPRequest.RESULT_SUCCESS and res["/grande"].tam == 1080000000, "arquivo do tamanho do jogo (1 GB) chega inteiro")
 	_check(res["/parado"].r[0] == HTTPRequest.RESULT_TIMEOUT, "conexão parada: desiste")
 	_check(res["/parado"].seg < 12.0, "desiste logo depois do limite")
 	_check(res["/404"].r[1] == 404, "arquivo que não existe: código 404")
