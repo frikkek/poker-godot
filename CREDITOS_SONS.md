@@ -51,3 +51,6 @@ Cortados por `tools/cortar_sons_mundo.py`.
 **BigSoundBank** (Joseph Sardin, https://bigsoundbank.com, CC0): 0165 passos em tábua, 0514 sapato em piso duro, 1253 passos na grama, 1988/1989/1990 armas sendo carregadas, 1357/1359 cápsulas, 0572/0573 objetos cortando o ar, 0399 chuveiro, 0030 lareira, 0144 fritura, 1158 geladeira, 0308 câmera, 2134 televisão, 3061 interruptor, 1113/1114/3081 mordida na maçã, 0487 garrafas, 0666 cadeira.
 
 **OpenGameArt** (https://opengameart.org/content/..., CC0): fantozzis-footsteps-grasssand-stone, 100-cc0-sfx-2, 75-cc0-breaking-falling-hit-sfx, 100-cc0-metal-and-wood-sfx, 12-coin-sound-effects, deep-bone-crackbreak-sfx, bones-rattle, bones-2, skeletonsfxshortpack, zombie-skeleton-monster-voice-effects, 2-gun-reloads, shotgun-reload-sound-effects, gun-reload-sounds, 37-hitspunches, explosion-0, the-free-firearm-sound-library.
+
+## Músicas da discoteca (Toca do Grave)
+Todas de **Kevin MacLeod** ([incompetech.com](https://incompetech.com)), licença [Creative Commons Atribuição 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), convertidas para OGG: Disco con Tutti, Funkorama, Boogie Party, Disco Medusae, Disco Lounge, Who Likes to Party, Electrodoodle, Club Diver.

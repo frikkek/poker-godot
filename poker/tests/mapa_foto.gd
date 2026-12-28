@@ -18,6 +18,7 @@ func _ready() -> void:
 	l.casa.set_process(false)
 	for s in l.casa.salas:
 		l.casa.salas[s].visible = true
+	l.casa.discoteca.get_node("Teto").visible = false
 	var v := SubViewport.new()
 	v.size = Vector2i(Mapa.AREA.size * 30.0)
 	v.msaa_3d = Viewport.MSAA_4X

@@ -22,7 +22,7 @@ func _ready() -> void:
 		if cam != null:
 			var L: Control = cam.get_child(0)
 			var c: Array = L._caps.filter(func(x): return x[2] == j[1])
-			ok(c.size() == 1 and L.par == int(c[0][1]) / 2 and L._caps.size() == 12, j[0] + ": no capítulo certo (página %d de %d)" % [int(c[0][1]) if c.size() else -1, L._paginas.size()])
+			ok(c.size() == 1 and L.par == int(c[0][1]) / 2 and L._caps.size() == 13, j[0] + ": no capítulo certo (página %d de %d)" % [int(c[0][1]) if c.size() else -1, L._paginas.size()])
 			await get_tree().create_timer(0.9).timeout
 			if foto != "":
 				await RenderingServer.frame_post_draw

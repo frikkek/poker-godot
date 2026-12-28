@@ -13,7 +13,10 @@ const TIPOS := {
 	"banana": ["Banana", 0.04, 3, -1, false], "pao": ["Pão", 0.04, 3, -1, false], "rosquinha": ["Rosquinha", 0.03, 3, -1, false],
 	"algodao_doce": ["Algodão-doce", 0.06, 3, -1, false], "pipoca": ["Pipoca", 0.06, 4, -1, false], "amendoim": ["Amendoim", 0.035, 4, -1, false],
 	"copo_uisque": ["Uísque", 0.04, 0, 3, true], "copo_limonada": ["Limonada", 0.045, 0, 7, true], "jarra": ["Jarra de limonada", 0.08, 0, 7, true],
-	"xicara": ["Café", 0.035, 0, 8, true], "casca_banana": ["Casca de banana", 0.03, 0, -1, false],
+	"xicara": ["Café", 0.035, 0, 8, true],
+	"chope": ["Chope", 0.045, 0, 10, true], "taca_vinho": ["Vinho", 0.04, 0, 0, true], "coquetel": ["Coquetel", 0.04, 0, 9, true],
+	"hamburguer": ["Hambúrguer", 0.05, 3, -1, false], "batata_frita": ["Batata frita", 0.045, 3, -1, false], "pizza": ["Pizza", 0.05, 3, -1, false],
+	"coxinha": ["Coxinha", 0.04, 3, -1, false], "pudim": ["Pudim", 0.05, 3, -1, false], "casca_banana": ["Casca de banana", 0.03, 0, -1, false],
 	"pelucia_urso": ["Ursinho", 0.1, 0, -1, false], "pelucia_sapo": ["Sapinho", 0.1, 0, -1, false], "pelucia_coelho": ["Coelhinho", 0.1, 0, -1, false],
 	"pelucia_polvo": ["Polvinho", 0.1, 0, -1, false], "pelucia_abacaxi": ["Abacaxi de óculos", 0.1, 0, -1, false]}
 const VOLTA := 40.0
@@ -32,6 +35,8 @@ func setup(l: Node3D) -> void:
 	# cantos de conversa: copo, copo e amendoim em cada mesinha (0,8 do tamanho)
 	var k := 0
 	for c in [Vector3(-4.9, 0, -5.3), Vector3(4.9, 0, -5.3), Vector3(-5.0, 0, 0.2), Vector3(4.9, 0, 0.2), Vector3(-4.6, 0, 4.2), Vector3(4.6, 0, 4.2)]:
+		if absf(c.z) > 2.0:   # mesa do restaurante: quem põe a mesa é o garçom
+			continue
 		_poe("copo_uisque", c + Vector3(0.16, 0.467, -0.08))
 		_poe(["xicara", "copo_uisque", "copo_limonada"][k % 3], c + Vector3(-0.12, [0.455, 0.467, 0.477][k % 3], -0.16))
 		_poe(["amendoim", "rosquinha", "pipoca"][k % 3], c + Vector3(-0.22, [0.445, 0.447, 0.497][k % 3], 0.03))
@@ -51,6 +56,24 @@ func setup(l: Node3D) -> void:
 		_poe(q[0], p + Vector3(q[1], q[3], -float(q[2])), q[4])
 
 
+## Vidro que quase some de frente e aparece nas bordas: a cor da bebida passa.
+static var _vidro_m: ShaderMaterial
+static func _vidro() -> ShaderMaterial:
+	if _vidro_m == null:
+		var s := Shader.new()
+		s.code = """shader_type spatial;
+render_mode cull_back, depth_draw_never;
+void fragment() {
+	float b = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = vec3(0.86, 0.93, 1.0); ROUGHNESS = 0.05; SPECULAR = 0.7;
+	ALPHA = mix(0.045, 0.6, b);
+}"""
+		_vidro_m = ShaderMaterial.new()
+		_vidro_m.shader = s
+		_vidro_m.render_priority = 1
+	return _vidro_m
+
+
 static func modelo(tipo: String, mordida := 0) -> Node3D:
 	var f := "res://assets/models/coisa_%s%s.glb" % [tipo, "_%d" % mordida if mordida > 0 else ""]
 	var n := Brinquedos.model(("coisa_" + tipo) + ("_%d" % mordida if mordida > 0 and ResourceLoader.exists(f) else ""))
@@ -58,11 +81,8 @@ static func modelo(tipo: String, mordida := 0) -> Node3D:
 		var me := (mi as MeshInstance3D).mesh
 		for i in me.get_surface_count():
 			var s := me.surface_get_material(i) as BaseMaterial3D
-			if s != null and s.resource_name == "vidro" and s.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-				s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				s.albedo_color.a = 0.35
-				s.roughness = 0.04
-				s.render_priority = 1
+			if s != null and s.resource_name == "vidro":
+				me.surface_set_material(i, _vidro())
 	return n
 
 
@@ -102,7 +122,7 @@ func _nova(id: String, tipo: String, onde: Transform3D) -> Dictionary:
 	elif TIPOS[tipo][4] or tipo in ["pipoca", "amendoim"]:
 		var cil := CylinderShape3D.new()
 		cil.radius = 0.04
-		cil.height = {"jarra": 0.18, "copo_limonada": 0.1, "copo_uisque": 0.08, "pipoca": 0.14, "amendoim": 0.036}.get(tipo, 0.056)
+		cil.height = {"jarra": 0.18, "chope": 0.12, "taca_vinho": 0.164, "coquetel": 0.126, "copo_limonada": 0.1, "copo_uisque": 0.08, "pipoca": 0.14, "amendoim": 0.036}.get(tipo, 0.056)
 		cs.shape = cil
 	else:
 		var s := SphereShape3D.new()
@@ -351,6 +371,22 @@ func cria(tipo: String, de: Vector3, v: Vector3) -> void:
 	_avisa(["joga", id, tipo, de.x, de.y, de.z, v.x, v.y, v.z, 0])
 
 
+## O garçom serviu: aparece parada na mesa. Devolve o id.
+func serve(tipo: String, em: Vector3, giro: float) -> String:
+	_n += 1
+	var id := "s%d_%d" % [_eu(), _n]
+	_limpa_soltas()
+	_servida(id, tipo, em, giro)
+	_avisa(["serve", id, tipo, em.x, em.y, em.z, giro])
+	return id
+
+
+func _servida(id: String, tipo: String, em: Vector3, giro: float) -> void:
+	var d := _nova(id, tipo, Transform3D(Basis(Vector3.UP, giro), em))
+	d.estado = "solta"
+	lobby._play_at(Sfx.get_sound("tinido"), em, 0.3, -8.0)
+
+
 func na_mao(tipo: String) -> void:
 	_n += 1
 	var id := "p%d_%d" % [_eu(), _n]
@@ -517,6 +553,9 @@ func evento(data: Array, de: int) -> void:
 		"nova":
 			if data.size() == 3 and not lista.has(id) and lista.size() < 400 and data[2] is String:
 				_guarda(_nova(id, data[2], Transform3D.IDENTITY), de)
+		"serve":
+			if data.size() == 7 and not lista.has(id) and lista.size() < 400 and data[2] is String and not data[3] is String:
+				_servida(id, data[2], Vector3(data[3], data[4], data[5]), float(data[6]))
 		"pega":
 			if lista.has(id):
 				if minha == id:   # os dois ao mesmo tempo: fica com quem tem o número menor

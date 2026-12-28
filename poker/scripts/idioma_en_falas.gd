@@ -2942,4 +2942,16 @@ Prima, você cresceu um bocado. => Cousin, you've grown quite a bit.
 E o seu futuro? Quer que eu leia a almofadinha? => And your future? Shall I read your toe beans?
 Lê aí! Tem ar condicionado nele? => Go ahead! Does it have air conditioning?
 Vejo... vejo um ventilador. Quebrado. => I see... I see a fan. A broken one.
+Anotado! Já trago. => Got it! Coming right up.
+Excelente escolha, chefe! => Excellent choice, chief!
+É pra já! => Right away!
+Deixa comigo, não demora nada. => Leave it to me, won't take long.
+Saindo no capricho! => One special, coming up!
+Boa pedida! Eu volto num pulo. => Good pick! I'll be back in a jiffy.
+Prontinho! Bom apetite. => All set! Enjoy your meal.
+Aqui está. Cuidado que tá uma delícia. => Here you go. Careful, it's delicious.
+Serviço de primeira! Aproveita. => First-class service! Enjoy.
+Fresquinho do balcão! => Fresh from the counter!
+Com os cumprimentos da casa. => Compliments of the house.
+Voilà! Não caiu nem uma gota. => Voilà! Not a single drop spilled.
 """

@@ -2,7 +2,7 @@
 ## Assim um mundo cheio (12 amigos + bichos) cabe num pacote só e não engasga a conexão.
 ## Quem usa é o net.gd; o resto do jogo continua vendo listas normais.
 ## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD]  (mãos: Vector3 a partir dos pés, ou null)
-## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, bebendo]
+## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, o que leva (0 nada, 1 caneca, 2 bandeja, 3+ bandeja com o item do cardápio)]
 ## Brinquedo: [x, y, z, quatérnio]
 ## Esqueletos (ondas): [número, x, y, z, giro] em fila
 extends RefCounted
@@ -101,8 +101,9 @@ static func pack_world(states: Dictionary) -> PackedByteArray:
 		_put_pos(b, float(s[1]))
 		b.put_16(roundi(wrapf(float(s[2]), -PI, PI) * 10000.0))
 		b.put_u8(clampi(roundi(float(s[3]) * 20.0), 0, 255))
-		b.put_u8((1 if bool(s[5]) else 0) | (2 if bool(s[7]) else 0) | (4 if s.size() > 9 and bool(s[9]) else 0))
+		b.put_u8((1 if bool(s[5]) else 0) | (2 if bool(s[7]) else 0))
 		b.put_u8(clampi(roundi((float(s[8]) if s.size() > 8 else 0.0) * 255.0), 0, 255))
+		b.put_u8(clampi(int(s[9]), 0, 255) if s.size() > 9 else 0)
 		_put_str(b, str(s[4]))
 	var o: Array = states.get("o", [])
 	b.put_u8(o.size())
@@ -140,7 +141,7 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 	if b.get_available_bytes() < 1:
 		return {"p": p, "n": n}
 	for _k in b.get_u8():
-		if b.get_available_bytes() < 12:
+		if b.get_available_bytes() < 13:
 			break
 		var x := b.get_16() / POS
 		var y := b.get_16() / POS
@@ -149,7 +150,8 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 		var walk := b.get_u8() / 20.0
 		var flags := b.get_u8()
 		var drunk := b.get_u8() / 255.0
-		n.append([x, z, yaw, walk, _get_str(b), flags & 1 == 1, y, flags & 2 == 2, drunk, flags & 4 == 4])
+		var mao := b.get_u8()
+		n.append([x, z, yaw, walk, _get_str(b), flags & 1 == 1, y, flags & 2 == 2, drunk, mao])
 	var o: Array = []
 	if b.get_available_bytes() >= 1:
 		for _k in b.get_u8():

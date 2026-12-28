@@ -23,6 +23,15 @@ const ITENS := {
 	"copo_limonada": {"formas": [[Vector3(0, -0.03, 0), Vector3(0, 0.02, 0), 0.0335]], "jeito": "lado"},
 	"jarra": {"formas": [[Vector3(0, 0.03, 0), Vector3(0, 0.075, 0), 0.051]], "jeito": "lado", "gira": 180.0},
 	"xicara": {"formas": [[Vector3(0, -0.008, 0), Vector3(0, 0.016, 0), 0.0365]], "jeito": "lado", "gira": 180.0},
+	"chope": {"formas": [[Vector3(0, -0.03, 0), Vector3(0, 0.03, 0), 0.0405]], "jeito": "lado", "gira": 180.0},
+	"taca_vinho": {"formas": [[Vector3(0, -0.068, 0), Vector3(0, -0.012, 0), 0.0065], [Vector3(0, 0.036, 0), Vector3(0, 0.045, 0), 0.034]], "jeito": "lado"},
+	"coquetel": {"formas": [[Vector3(0, 0.018, 0), Vector3(0, 0.04, 0), 0.035]], "jeito": "lado"},
+	"hamburguer": {"formas": [[Vector3(0, -0.004, 0), Vector3(0, 0.022, 0), 0.05]], "jeito": "bola"},
+	"batata_frita": {"formas": [[Vector3(-0.014, -0.045, 0), Vector3(-0.014, 0.0, 0), 0.0195], [Vector3(0.014, -0.045, 0), Vector3(0.014, 0.0, 0), 0.0195]], "jeito": "lado", "gira": 90.0},
+	"pizza": {"formas": [[Vector3(-0.066, 0.003, -0.04), Vector3(-0.071, 0.003, 0.0), 0.011], [Vector3(-0.071, 0.003, 0.0), Vector3(-0.066, 0.003, 0.04), 0.011], [Vector3(-0.05, 0.0, 0), Vector3(0.04, 0.0, 0), 0.007],
+		[Vector3(-0.04, 0.0, -0.025), Vector3(-0.04, 0.0, 0.025), 0.007]], "jeito": "palma", "gira": -90.0},
+	"coxinha": {"formas": [[Vector3(0, -0.012, 0), Vector3(0, -0.006, 0), 0.0375], [Vector3(0, 0.01, 0), Vector3(0, 0.04, 0), 0.016]], "jeito": "lado"},
+	"pudim": {"formas": [[Vector3(-0.03, -0.024, 0), Vector3(0.03, -0.024, 0), 0.008], [Vector3(0, -0.024, -0.03), Vector3(0, -0.024, 0.03), 0.008], [Vector3(0, -0.016, 0), Vector3(0, -0.016, 0), 0.02]], "jeito": "palma"},
 	"casca_banana": {"formas": [[Vector3(0, 0.022, 0), Vector3(0, 0.022, 0), 0.02], [Vector3(-0.055, 0.004, 0), Vector3(0.055, 0.004, 0), 0.004], [Vector3(0, 0.004, -0.055), Vector3(0, 0.004, 0.055), 0.004]], "jeito": "palma"},
 	"pelucia": {"formas": [[Vector3(0, -0.045, 0), Vector3(0, -0.045, 0), 0.066], [Vector3(-0.04, -0.095, 0.03), Vector3(-0.04, -0.095, 0.07), 0.024], [Vector3(0.04, -0.095, 0.03), Vector3(0.04, -0.095, 0.07), 0.024]], "jeito": "palma"},
 	"pelucia_polvo": {"formas": [[Vector3(0, 0.0, 0), Vector3(0, 0.0, 0), 0.074]], "jeito": "palma"},
@@ -72,6 +81,7 @@ static func auto(n: Node3D, alto: float) -> Dictionary:
 ## Para onde vão os dedos e a palma (frente e direita do boneco): [dedos, palma].
 static func mao(p: Dictionary, frente: Vector3, direita: Vector3) -> Array:
 	match str(p.jeito):
+		"bandeja": return [(frente * 0.9 - direita * 0.45).normalized(), Vector3.UP]   # palma reta por baixo
 		"palma": return [(frente * 0.95 - direita * 0.35).normalized(), (Vector3.UP * 0.96 - direita * 0.2).normalized()]
 		"bola": return [(frente * 0.8 + Vector3.UP * 0.45 - direita * 0.2).normalized(), (Vector3.UP * 0.55 - direita * 0.75).normalized()]
 	return [frente, -direita]
@@ -108,6 +118,9 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 	em.x -= lado * passo
 	f = f.map(func(q): return [q[0] + em, q[1] + em, q[2]])
 	var pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	if p.has("pose"):
+		em.x += lado * float(p.get("folga", 0.0))
+		return {"pose": p.pose, "x": Transform3D(rel.scaled(Vector3.ONE * ESCALA), em * e), "formas": f}
 	var casco := not j.has("pola")
 	var gr := CASCO if casco else DEDO
 	for q in 3:

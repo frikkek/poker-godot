@@ -23,9 +23,10 @@ var _lendo := ""
 var _ruins := 0
 ## lugar → [pasta das músicas do jogo, de onde sai o som, silêncio entre uma e outra (s)]
 const LUGARES := {"cassino": ["res://assets/musicas", Vector3(0, 1.3, -8.0), 0.0], "sala": ["res://assets/musicas/sala", Vector3(12.45, 0.75, 5.6), 100.0],
-	"porao": ["res://assets/musicas/porao", Vector3(3.4, 1.0, -1.5), 0.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
+	"porao": ["res://assets/musicas/porao", Vector3(3.4, 1.0, -1.5), 0.0], "disco": ["res://assets/musicas/disco", Vector3(25.8, -1.6, 15.0), 0.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
 var lugar := "cassino"
 var pausada := false                 # a pessoa apertou pausa
+var pulos := 0                       # músicas puladas na discoteca (igual para todos)
 var tv := false                      # a televisão está passando filme: o rádio da sala abaixa
 var _quer := "cassino"
 var _espera := 0.0
@@ -67,7 +68,7 @@ static func music_dirs() -> Array[String]:
 
 
 static func find_tracks(onde := "cassino") -> Array[String]:
-	var minhas := minhas_musicas() if onde == "cassino" else ([] as Array[String])
+	var minhas := minhas_musicas("disco" if onde == "disco" else "") if onde in ["cassino", "disco"] else ([] as Array[String])   # discoteca: a pasta musicas/disco
 	if Settings.jukebox_fonte == 0 and not minhas.is_empty():
 		return minhas
 	var out: Array[String] = []
@@ -80,10 +81,12 @@ static func find_tracks(onde := "cassino") -> Array[String]:
 
 
 ## Músicas da pasta da pessoa (a mesma música em duas pastas conta uma vez).
-static func minhas_musicas() -> Array[String]:
+static func minhas_musicas(sub := "") -> Array[String]:
 	var out: Array[String] = []
 	var nomes := {}
 	for d in music_dirs():
+		if sub != "":
+			d = d.path_join(sub)
 		var dir := DirAccess.open(d)
 		if dir == null:
 			continue
@@ -110,6 +113,7 @@ func _opcoes() -> void:
 		return
 	_fonte = Settings.jukebox_fonte
 	_guarda.erase("cassino")
+	_guarda.erase("disco")
 	if lugar != "cassino":
 		return
 	var novas := find_tracks()
@@ -191,6 +195,10 @@ func comeca() -> void:
 	var a := on_air(Time.get_unix_time_from_system(), lengths)
 	index = a[0]
 	stream = streams[index]
+	if lugar == "disco" and pulos % streams.size() != 0:   # alguém trocou a música na cabine: todos pulam o mesmo tanto
+		index = (index + pulos) % streams.size()
+		stream = streams[index]
+		a[1] = fmod(a[1], maxf(stream.get_length() - 1.0, 1.0))
 	if a[1] >= stream.get_length():   # o rádio está quieto entre uma música e outra
 		_silencio = maxf(0.5, lengths[index] - a[1])
 		titulo = ""
@@ -198,6 +206,19 @@ func comeca() -> void:
 		return
 	_nome(faixas[index])
 	play(a[1])
+
+
+## Trocaram a música na cabine do DJ (discoteca.gd): a conta do relógio anda "n" músicas.
+func pula_disco(n: int) -> void:
+	if n == pulos:
+		return
+	pulos = maxi(n, 0)
+	if lugar != "disco" or faixas.is_empty():
+		return
+	if radio:
+		comeca()
+	else:   # músicas da pasta da pessoa
+		proxima()
 
 
 func _acabou() -> void:

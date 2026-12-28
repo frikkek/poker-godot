@@ -58,6 +58,8 @@ const FOV := 72.0
 var yaw := 0.0
 var pitch := -0.15
 var _aponta_cd := 0
+var garcons: Node3D             # garcons.gd
+var camada: CanvasLayer         # onde ficam os painéis
 var ordens: Control             # painel de pedidos aos bichos (tecla F)
 var mapa: Control               # "Ir para..." (tecla M)
 var tables: Array = []          # [{pos, game, name}]
@@ -162,6 +164,12 @@ func _ready() -> void:
 	cel.process_priority = -9
 	add_child(cel)
 	cel.setup(self)
+	garcons = preload("res://scripts/garcons.gd").new()
+	add_child(garcons)
+	garcons.setup(self)
+	for c in casa.salas_jogos.rodas:   # as rodas do salão (casa_jogos.gd) e o sofá da direita
+		garcons.mesas.append({"c": c, "y": 0.695 if absf(c.z) > 2.0 else 0.427, "r": 0.34 if absf(c.z) > 2.0 else 0.27})
+	garcons.mesas.append({"c": Vector3(ROOM.x / 2 - 3.0, 0, 0.5) * SET, "y": 0.427, "r": 0.27, "ate": 1.7})
 	filma = preload("res://scripts/filmadora.gd").new()
 	filma.process_priority = -7   # antes do boneco: senão a mão corre atrás da filmadora com um quadro de atraso
 	add_child(filma)
@@ -1099,6 +1107,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if ordens != null and ordens.tecla(event):
 		return
+	if garcons != null and garcons.aberto():
+		garcons.painel.tecla(event)
+		return
 	if casa == null:
 		return
 	if inv_panel != null and inv_panel.visible:
@@ -1263,7 +1274,7 @@ func _physics_process(delta: float) -> void:
 	toon.voando = not player.is_on_floor() and absf(player.velocity.y) > 1.0
 	_net_tick(delta)
 	var aqui: String = Casa.sala_de(player.global_position)
-	juke_tela.tocador.vai_para("" if aqui == "quintal" else "porao" if aqui in ["pavio", "deposito"] else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
+	juke_tela.tocador.vai_para("" if aqui == "quintal" else "porao" if aqui in ["pavio", "deposito"] else "disco" if aqui in ["disco", "descida"] else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
 	_move_remotes(delta)
 	_hands(delta)
 	_gun_cd -= delta
@@ -1331,6 +1342,9 @@ func _option() -> Dictionary:
 	if not ta.is_empty():
 		return ta
 	var o: Dictionary = toys.option(player.position)
+	if not o.is_empty():
+		return o
+	o = garcons.opcao()
 	return o if not o.is_empty() else casa.opcao(player.position)
 
 
@@ -1485,7 +1499,7 @@ func _spawn_npcs(ids: Array, puppet := false) -> void:
 
 ## Garrafa ou copo do bar na direção da mira (até ~2,8 m).
 func _aimed_bottle() -> Dictionary:
-	if held != null or toys.holding >= 0 or player.position.x > (BAR_AT.x + 3.0) * SET or absf(player.position.z - BAR_AT.z * SET) > 3.4 * SET:
+	if held != null or toys.holding >= 0 or (player.position.x > (BAR_AT.x + 3.0) * SET or absf(player.position.z - BAR_AT.z * SET) > 3.4 * SET) and not (player.position.y < -1.0 and Vector2(player.position.x - 19.9, player.position.z - 18.6).length() < 2.6):
 		return {}
 	var o := camera.global_position
 	var f := -camera.global_basis.z
@@ -1728,10 +1742,12 @@ func _net_setup() -> void:
 		return
 	var ids: Array = []
 	for c in Chars.LIST:
-		if c.id != "maca":   # está trabalhando na mesa de blackjack
+		if not c.id in ["maca", "coaxo"]:   # um está na mesa de blackjack, o outro na cabine da discoteca
 			ids.append(c.id)
 	ids.shuffle()
-	_spawn_npcs(ids.slice(0, 8))
+	var equipe: int = garcons.QUANTOS
+	_spawn_npcs(ids.slice(0, 7) + ids.slice(7, 7 + equipe).map(garcons.farda))
+	garcons.contrata(npcs.slice(7))
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
 		lobby_faces[1] = Settings.load_face().save_png_to_buffer()
@@ -1802,7 +1818,7 @@ func _net_tick(delta: float) -> void:
 		p[id] = up_states[id]
 	var n: Array = []
 	for npc in npcs:
-		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking, npc.global_position.y, npc.toon.sitting, npc.toon.bebado, npc.toon.carry != null])
+		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking, npc.global_position.y, npc.toon.sitting, npc.toon.bebado, npc.levando])
 	Net.lobby_broadcast({"p": p, "n": n, "o": toys.pack()})
 	_on_states({"p": p})
 
@@ -1951,7 +1967,7 @@ func _on_states(states: Dictionary) -> void:
 				npcs[i].toon.sitting = bool(n[i][7])
 			if n[i].size() >= 10:
 				npcs[i].toon.bebado = float(n[i][8])
-				npcs[i].mug(bool(n[i][9]))
+				npcs[i].leva(int(n[i][9]))
 		toys.unpack(states.get("o", []))
 
 
@@ -2176,6 +2192,10 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 					_manda(npcs[int(data[0])], data[1], remotes[_from].node)
 		"casa":
 			casa.evento(data)
+		"pede":
+			garcons.evento(data, _from)
+		"garcom":
+			garcons.recebe_fala(data)
 		"cel":
 			cel.evento(data, _from)
 		"tv":
@@ -2859,6 +2879,7 @@ const UITema := preload("res://scripts/ui/ui_theme.gd")
 func _hud() -> void:
 	Bebida.tela(self)
 	var layer := CanvasLayer.new()
+	camada = layer
 	add_child(layer)
 	hint = Label.new()
 	hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # já vem na língua e com a tecla da pessoa

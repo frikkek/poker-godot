@@ -33,6 +33,9 @@ func _ready() -> void:
 			if nome[0] == "g" and nome.length() < 4:
 				c = Bebida.garrafa(int(nome.substr(1)))
 				t.carry_grip = 0.09
+			elif nome.begins_with("bandeja"):   # bandeja0, bandeja6...: com o item do cardápio
+				c = load("res://scripts/garcons.gd").bandeja(int(nome.substr(7)))
+				t.carry_grip = 0.0
 			else:
 				var mord := int(nome.right(1)) if nome.right(1).is_valid_int() else 0
 				nome = nome.left(-2) if mord > 0 else nome

@@ -642,6 +642,9 @@ func _pista() -> void:
 		casa.programa("quintal", PISTA + p, PISTA + Vector3(0, 0, -6), "danca")
 
 
+var rodas: Array = []           # os centros, para os garçons
+
+
 ## Cantos de conversa do salão: tapete, mesinha e poltronas em roda, com o caminho do meio livre até a praça.
 func _conversa() -> void:
 	var cen: Node3D = casa.lobby.get_node("Cenario")
@@ -652,10 +655,11 @@ func _conversa() -> void:
 	casa.caixa(pai, Vector3(2.3, 0.02, 12.6), Vector3(0, 0.004, -2.2), casa._cor(Color(0.45, 0.04, 0.06), 0.0, 0.95))
 	for x in [-1.08, 1.08]:
 		casa.caixa(pai, Vector3(0.07, 0.024, 12.6), Vector3(x, 0.004, -2.2), Mat.brass(Color(0.85, 0.62, 0.25)))
-	# rodas de poltronas: [centro, quantas, giro]
+	# rodas de poltronas e mesas do restaurante: [centro, quantas, giro]
 	for d in [[Vector3(-4.9, 0, -5.3), 4, PI / 4], [Vector3(4.9, 0, -5.3), 4, PI / 4], [Vector3(-5.0, 0, 0.2), 4, PI / 4], [Vector3(4.9, 0, 0.2), 3, 0.0],
 			[Vector3(-4.6, 0, 4.2), 4, PI / 4], [Vector3(4.6, 0, 4.2), 4, PI / 4]]:
 		var c: Vector3 = d[0]
+		rodas.append(c)
 		var tap := CylinderMesh.new()
 		tap.height = 0.016
 		for q in [[1.95, Color(0.75, 0.55, 0.2)], [1.86, Color(0.13, 0.2, 0.16) if c.z > -2.0 and c.z < 2.0 else Color(0.3, 0.05, 0.08)]]:
@@ -663,6 +667,20 @@ func _conversa() -> void:
 			t.top_radius = q[0]
 			t.bottom_radius = q[0]
 			_malha(pai, t, casa._cor(q[1], 0.0, 0.95), c + Vector3(0, 0.006 if q[0] > 1.9 else 0.01, 0), 0.0)
+		var bistro := absf(c.z) > 2.0   # as quatro rodas das pontas são as mesas do restaurante (garcons.gd)
+		if bistro:
+			casa._peca(pai, "rest_mesa", c, c.x + c.z)
+			casa._luzinha(pai, c + Vector3(0, 0.95, 0), Color(1, 0.62, 0.3), 0.55, 1.9)
+			for l in 2:
+				casa.parede_fis(pai, Vector3(0.88, 0.69, 0.5), c + Vector3(0, 0.345, 0), l * PI / 2)
+			for k in 4:
+				var a: float = k * PI / 2 + PI / 4
+				var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 0.88
+				var g := atan2(-cos(a), -sin(a))
+				casa._peca(pai, "rest_cadeira", p, g)
+				casa.parede_fis(pai, Vector3(0.36, 0.8, 0.36), p + Vector3(0, 0.4, 0), g)
+				casa.lobby._seat(p / 0.8, g, Vector3(0, 0.545, 0.02), true)
+			continue
 		casa._peca(pai, "mesinha", c, 0.0, 0.8)
 		casa.parede_fis(pai, Vector3(0.75, 0.5, 0.75), c + Vector3(0, 0.25, 0))
 		for k in int(d[1]):

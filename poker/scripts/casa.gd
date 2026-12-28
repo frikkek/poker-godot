@@ -25,6 +25,8 @@ const SALAS := {
 	"jogos": [Rect2(-18, -41.2, 35, 32.4), 8.4, "grama", 3.0, "tijolo", 1.8, Color(0.72, 0.66, 1.0), 0.75],   # a Praça da Sorte, a céu aberto: quem monta é o casa_jogos.gd
 	"deposito": [Rect2(17, -17.7, 7, 8.9), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 0.75],
 	"pavio": [Rect2(17, -25.7, 8, 8), 3.2],   # o porão, 3,2 m abaixo: quem monta é o pavio/porao.gd
+	"descida": [Rect2(11, 11.6, 5, 1.8), 3.2],   # escada da discoteca, ao lado da sala dos fundos: quem monta é o discoteca.gd
+	"disco": [Rect2(16, 9.4, 11, 11.2), 3.9],    # a Toca do Grave, também 3,2 m abaixo
 	"quintal": [Rect2(-38, -20, 20, 22), 6.0, "grama", 3.0, "tijolo", 1.8, Color(0.55, 0.62, 1.0), 0.5]}
 ## Portas: [sala, sala, centro (x, z), a parede é um plano de x fixo?, largura, tipo]
 const PORTAS := [
@@ -35,6 +37,7 @@ const PORTAS := [
 	["musica", "cozinha", Vector2(21, 6), true, 1.2, "dupla"],
 	["cassino", "jogos", Vector2(0, -8.8), false, 3.4, "arco"],
 	["jogos", "deposito", Vector2(17, -16.9), true, 1.3, "dupla"], ["deposito", "pavio", Vector2(21, -17.7), false, 1.5, "alcapao"],
+	["fundos", "descida", Vector2(11, 12.5), true, 1.3, "dupla"], ["descida", "disco", Vector2(16, 12.5), true, 1.8, "arco"],
 	["jogos", "quintal", Vector2(-18, -18.2), true, 1.5, "dupla"]]
 
 const ARCO_H := 2.8              # altura da passagem para a praça dos jogos
@@ -46,6 +49,7 @@ var estado := {}                # torneira aberta, luz apagada... (o host passa 
 var _portas: Array = []
 var _vistas := ""             # salas à mostra agora
 var salas_jogos: Node3D
+var discoteca: Node3D
 var _fogos: Array = []
 var fogueira := Vector3.INF      # onde fica o fogo que queima quem pisa
 var _onde := ""
@@ -60,6 +64,7 @@ var _mats := {}
 ## e por isso o mapa dos bichos continua plano (ver chao()).
 const FUNDO := -3.2
 const VAO := Rect2(20.25, -16.4, 1.5, 2.5)      # o buraco no chão (x, z)
+const DESCIDA := Rect2(11.9, 11.6, 4.1, 1.8)      # a escada da discoteca desce para +x
 const ESCADA := Rect2(20.25, -17.65, 1.5, 3.75)   # começa em z = -13.9 e desce para o fundo da casa
 static var _cenas := {}
 
@@ -79,7 +84,7 @@ static func sala_de(p: Vector3) -> String:
 ## Tipo de chão naquele ponto, para o som dos passos (passos.gd).
 static func piso_em(p: Vector3) -> String:
 	if p.y < -1.0:
-		return "pedra"   # porão
+		return "piso" if p.z > 0.0 else "pedra"   # discoteca e porão
 	var s := sala_de(p)
 	if s in ["jogos", "quintal"]:
 		return (load("res://scripts/casa_jogos.gd") as GDScript).piso_em(p)
@@ -95,7 +100,9 @@ static func chao(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z)
 	if ESCADA.has_point(q):
 		return FUNDO * (ESCADA.end.y - q.y) / ESCADA.size.y
-	return FUNDO if (SALAS["pavio"][0] as Rect2).has_point(q) else 0.0
+	if DESCIDA.has_point(q):
+		return FUNDO * (q.x - DESCIDA.position.x) / DESCIDA.size.x
+	return FUNDO if (SALAS["pavio"][0] as Rect2).has_point(q) or (SALAS["disco"][0] as Rect2).has_point(q) else 0.0
 
 
 func setup(l: Node3D) -> void:
@@ -106,7 +113,7 @@ func setup(l: Node3D) -> void:
 			n.name = s
 			add_child(n)
 			salas[s] = n
-			if s != "pavio":
+			if not s in ["pavio", "descida", "disco"]:
 				_casca(s)
 	for i in PORTAS.size():
 		_porta(i)
@@ -120,6 +127,9 @@ func setup(l: Node3D) -> void:
 	salas_jogos = preload("res://scripts/casa_jogos.gd").new()
 	add_child(salas_jogos)
 	salas_jogos.monta(self)
+	discoteca = preload("res://scripts/discoteca.gd").new()
+	salas["disco"].add_child(discoteca)
+	discoteca.monta(self)
 	Net.after(self, 0.4, _mapa)
 
 
@@ -285,12 +295,12 @@ func _porta(i: int) -> void:
 		return
 	var g := Node3D.new()
 	add_child(g)
-	g.position = Vector3(d[2].x, 0, d[2].y)
+	g.position = Vector3(d[2].x, FUNDO if d[1] == "disco" else 0.0, d[2].y)
 	g.rotation.y = PI / 2 if d[3] else 0.0   # no espaço da porta a parede fica no eixo X
 	var w: float = d[4]
 	var fundo := 0.34 if d[0] == "cassino" else 0.28
 	var m := Mat.wood(Color(0.36, 0.17, 0.08))
-	var alto := PORTA_H if d[5] != "arco" else ARCO_H   # arco: passagem larga, sem folha nenhuma (sempre à vista dos dois lados)
+	var alto := PORTA_H if d[5] != "arco" else ARCO_H - (0.5 if d[1] == "disco" else 0.0)   # arco: passagem larga, sem folha nenhuma (sempre à vista dos dois lados)
 	if d[5] == "arco":
 		m = Mat.brass(Color(0.8, 0.58, 0.22))
 	for s in [-1.0, 1.0]:
@@ -963,7 +973,7 @@ func _fundos() -> void:
 		movel(s, "casa_caixote", c[0], c[1])
 	for c in [Vector3(10.4, 0, 16.4), Vector3(9.8, 0, 16.5), Vector3(1.6, 0, 9.4)]:
 		movel(s, "casa_barril", c)
-	_quadro(s, 2, Vector3(10.86, 1.32, 13.0), -PI / 2, 1.1)
+	_quadro(s, 2, Vector3(10.86, 1.32, 14.9), -PI / 2, 1.1)
 
 
 # ---------------------------------------------------------------- estados (torneira, luz, televisão...)
@@ -1020,7 +1030,12 @@ func _aplica(nome: String, v: int, calado := false) -> void:
 				tw.tween_interval(0.9)
 				tw.tween_method(gira, 1.7, 0.0, 0.3)
 		return
+	if nome == "disco_f":   # fumaça: acontece e passa
+		discoteca.aplica(nome, v, calado)
+		return
 	estado[nome] = v
+	if nome.begins_with("disco_") and discoteca != null:
+		discoteca.aplica(nome, v, calado)
 	if nome == "tv" and _tv_mat != null:
 		tv_canais.liga(v)
 		if not tv_clipes.ocupada():
@@ -1087,7 +1102,7 @@ func _mapa() -> void:
 			var p := _ponto(Vector2i(x, y))
 			var livre := sala_de(p) != "" and not _beira(p)
 			if livre:
-				q.transform.origin = p + Vector3(0, 0.75 if not ESCADA.has_point(Vector2(p.x, p.z)) else 1.0, 0)
+				q.transform.origin = p + Vector3(0, 0.75 if not ESCADA.has_point(Vector2(p.x, p.z)) and not DESCIDA.has_point(Vector2(p.x, p.z)) else 1.0, 0)
 				for h in esp.intersect_shape(q, 6):
 					if h.collider is StaticBody3D:
 						livre = false

@@ -1,5 +1,5 @@
 ## Uma noite inteira só com bichos (e eu parado comprando), acelerada: as ondas passam, ninguém fica preso e a noite acaba.
-## Uso: Godot --headless --path poker res://tests/ondas_partida.tscn -- [oeste|vegas|sombrio] [bichos]
+## Uso: Godot --headless --path poker res://tests/ondas_partida.tscn -- [oeste|vegas|sombrio|ossos] [bichos]
 ## Com janela: -- <mapa> --shot <base.png> fotografa os tipos de esqueleto, as barracas e a luta.
 extends Node3D
 
@@ -39,6 +39,7 @@ func _ready() -> void:
 	ok(m.O.postos.size() == 12, "as %d barracas couberam" % m.O.postos.size())
 	var f: Dictionary = m.R.gente[1]
 	f.dentes = 20000
+	await _portas(m, f)
 	for k in m.O.postos.size():   # compra de tudo, uma vez em cada barraca
 		var p: Dictionary = m.O.postos[k]
 		var r: PackedVector3Array = m.mapa.caminho(m.jogador.global_position, p.p)
@@ -100,6 +101,8 @@ func _ready() -> void:
 		if m.R.gente[id].vivo:
 			m.O._machuca(id, 9999.0, Vector3.ZERO, Vector3.ZERO)
 	ok(m.R.fase == "fim", "caiu todo mundo: a noite acabou")
+	var rec: Dictionary = Settings.recordes.get("ossos_" + qual, {})
+	ok(int(rec.get("onda", 0)) == m.O.onda and rec.turma == ["Teste"], "recorde guardado: %s" % rec)
 	m._fim_t = 0.05
 	await espera(1.0)
 	ok(m.R.fase == "espera" and not m.O.ativa and m.O.ossos.is_empty(), "voltou limpo para a espera")
@@ -109,6 +112,44 @@ func _ready() -> void:
 	ok(m.R.fase == "jogo" and not m.O.ativa and m.jogador.vivo and int(m.jogador.pente[m.jogador.principal]) > 0, "e o mata-mata continua funcionando")
 	print("ONDAS PARTIDA: %d falhas" % falhas)
 	get_tree().quit(1 if falhas > 0 else 0)
+
+
+## Portas trancadas: ninguém passa nem nasce do outro lado; abrir custa dentes e libera o caminho.
+func _portas(m: Node3D, f: Dictionary) -> void:
+	var ps: Array = m.mapa.portas
+	if ps.is_empty():
+		return
+	ok(ps.size() - m.mapa.portas_abertas().size() == ps.size(), "as %d portas começam trancadas" % ps.size())
+	var longe: Vector3 = m.O.postos[10].p
+	ok(not m.mapa.alcanca(longe) and m.mapa.caminho(m.jogador.global_position, longe).is_empty(), "a forja fica fechada no começo")
+	var viva: Array = m.O._gente_viva()
+	var certo := true
+	for _i in 200:
+		certo = certo and m.mapa.alcanca(m.O._buraco(viva))
+	ok(certo, "esqueleto só nasce onde dá para chegar")
+	ok(m.bichos.values().all(func(b): return b.ronda.size() < m.mapa.ronda.size() and not b.ronda.is_empty()), "e os bichos só passeiam por ali")
+	for k in ps.size():
+		var no: Node3D = m.mapa._trancas[k].no
+		var de := no.global_position + Vector3(0, 1, 0) + no.global_basis.z * 1.5
+		ok(not m.livre(de, de - no.global_basis.z * 3.0), "porta %d segura bala" % k)
+		m.pede("z_porta", [k])
+		ok(m.mapa.porta_fechada(k), "de longe não abre")
+		m.jogador.global_position = no.global_position + no.global_basis.z * 1.3 + Vector3(0, 0.1, 0)
+		var antes: int = f.dentes
+		var pobre: int = f.dentes
+		f.dentes = 100
+		m.pede("z_porta", [k])
+		ok(m.mapa.porta_fechada(k), "sem dentes não abre")
+		f.dentes = pobre
+		m.pede("z_porta", [k])
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		ok(not m.mapa.porta_fechada(k) and int(f.dentes) == antes - int(ps[k][3]) and m.livre(de, de - Vector3(0, 0, 0) - (Basis(Vector3.UP, deg_to_rad(ps[k][2])) * Vector3(0, 0, 3.0))), "abriu por %d" % int(ps[k][3]))
+	for q in m.mapa.ronda + m.mapa.nascer.map(func(l): return l.p):
+		if not m.mapa.alcanca(q):
+			ok(false, "ainda não se chega em %s" % q)
+	m.jogador.global_position = m.mapa.partida + Vector3(0, 0.1, 0)
+	f.dentes = 20000
 
 
 func espera(s: float) -> void:
@@ -201,6 +242,17 @@ func _fotos(m: Node3D, base: String) -> void:
 	cam.global_position = meio + Vector3(0, 1.3, 0) - frente * 1.2
 	cam.look_at(meio + frente * 4.0 + Vector3(0, 0.5, 0))
 	await _foto(base.replace(".png", "_cai.png"))
+	for k in mini(2, m.mapa.portas.size()):   # porta trancada e porta caindo
+		var no: Node3D = m.mapa._trancas[k].no
+		var z := signf((m.O._partida() - no.global_position).dot(no.global_basis.z))
+		cam.global_position = no.global_position + no.global_basis * Vector3(0.9, 1.4, 3.1 * z)
+		cam.look_at(no.global_position + Vector3(0, 1.15, 0))
+		eu.global_position = cam.global_position - Vector3(0, 1.3, 0)
+		await espera(0.2)
+		await _foto(base.replace(".png", "_porta%d.png" % k))
+		m._conta("ar_z_porta", [k, 1])
+		await espera(0.6)
+		await _foto(base.replace(".png", "_abre%d.png" % k))
 	for k in m.O.postos.size():
 		var q: Dictionary = m.O.postos[k]
 		if q.tipo in ["caixao", "forja", "costureira", "ferro"]:

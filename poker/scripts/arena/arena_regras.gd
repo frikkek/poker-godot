@@ -12,7 +12,7 @@ const PROTEGE := 2.0
 const ALVOS := [10, 20, 30, 50]
 const MINUTOS := [2, 3, 5, 10]
 const RODADAS := [1, 2, 3, 4, 6]
-const MAPAS := ["oeste", "vegas", "sombrio", "sorteio", "casa"]
+const MAPAS := ["oeste", "vegas", "sombrio", "sorteio", "casa", "ossos"]
 const PADRAO := {"modo": "mata", "alvo": 20, "rodadas": 3, "minutos": 5, "bichos": 5, "nivel": 1, "fogo_amigo": false, "mapa": "oeste"}
 
 var regras := PADRAO.duplicate()
@@ -53,6 +53,8 @@ static func limpa(d: Variant) -> Dictionary:
 			"rodadas": r[k] = n if n in RODADAS else r[k]
 			"bichos": r[k] = clampi(n, 0, 10)
 			"nivel": r[k] = clampi(n, 0, 2)
+	if r.mapa == "ossos" and r.modo == "esconde":
+		r.mapa = "sombrio"
 	if r.mapa == "casa" and r.modo != "esconde":   # a casa é só do esconde-esconde
 		r.mapa = "oeste"
 	return r

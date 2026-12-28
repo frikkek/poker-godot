@@ -210,6 +210,11 @@ func poe(d: Dictionary) -> void:
 			_dica_t.text = tr("Segure para levantar %s") % str(p.nome)
 			_dica_p.text = ""
 			_dica_e.visible = false
+		elif p.has("porta"):
+			_dica_t.text = tr("Abrir")
+			_dica_p.text = str(int(p.preco))
+			_dica_p.add_theme_color_override("font_color", UITheme.GOLD if int(d.saldo) >= int(p.preco) else UITheme.RED.lightened(0.25))
+			_dica_e.visible = false
 		else:
 			var t: String = p.tipo
 			_dica_t.text = tr(str(OR.VENDE[t][0])) + (" (%s)" % tr("munição") if bool(p.municao) else "")

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b4jqwe3x46xli"
+path="res://.godot/imported/Who Likes to Party.ogg-b6e1b340d7e7140e5ce4f5c926f43360.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/disco/Who Likes to Party.ogg"
+dest_files=["res://.godot/imported/Who Likes to Party.ogg-b6e1b340d7e7140e5ce4f5c926f43360.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

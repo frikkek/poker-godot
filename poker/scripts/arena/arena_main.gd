@@ -381,7 +381,7 @@ func comeca() -> void:
 	if not R.pode_comecar():
 		aviso("Falta alguém para enfrentar")
 		return
-	troca_mapa(Regras.MAPAS.slice(0, 3).pick_random() if R.regras.mapa == "sorteio" else str(R.regras.mapa))
+	troca_mapa((Regras.MAPAS.slice(0, 3) + (["ossos"] if not R.esconde() else ["casa"])).pick_random() if R.regras.mapa == "sorteio" else str(R.regras.mapa))
 	R.comeca()
 	_fim_t = 0.0
 	_lotacao = R.gente.size()
@@ -569,6 +569,8 @@ func _sincroniza() -> void:
 				_liga_bicho(id, c)
 			elif not manda() and f.vivo and R.fase == "jogo":   # já estava jogando quando eu cheguei: aparece com o próximo estado
 				c.nasce(Vector3(0, -50, 0), 0.0, f.arma)
+				if E.ativa:   # e já como o objeto que ele é
+					E._poe_veste(id)
 		corpos[id].pinta(int(f.time), R.ondas() or (meu_time >= 0 and int(f.time) == meu_time))
 
 
@@ -613,7 +615,7 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 		return
 	var f: Dictionary = R.gente[id]
 	match nome:
-		"z_ajuda", "z_compra":
+		"z_ajuda", "z_compra", "z_porta":
 			O.pedido(id, nome, a)
 		"e_vira", "e_provoca":
 			E.pedido(id, nome, a)
@@ -1237,7 +1239,7 @@ func _mostra_fase() -> void:
 			tela.remove_meta("fim")
 	elif not tela.has_meta("fim"):
 		tela.set_meta("fim", true)
-		_t("fim", [{"placar": _linhas_placar(), "linhas": R.gente.keys().map(ficha_de), "anfitriao": manda(), "onda": O.onda if O.ativa else 0}])
+		_t("fim", [{"placar": _linhas_placar(), "linhas": R.gente.keys().map(ficha_de), "anfitriao": manda(), "onda": O.onda if O.ativa else 0, "recorde": O.recorde() if O.ativa else {}}])
 
 
 func _some_todos() -> void:
@@ -1323,6 +1325,10 @@ func _camera_solta(delta: float) -> void:
 		var m := Vector3(t.get_center().x, 0.5, t.get_center().y)
 		_camera.global_position = m + Vector3(sin(_giro) * t.size.x * 0.35, 13.0, cos(_giro) * t.size.y * 0.36)
 		_camera.look_at(m)
+		if mapa_nome == "casa":   # a casa tem teto: passeia pela praça
+			var pr := Vector3(-0.5, 1.5, -25.0)
+			_camera.global_position = pr + Vector3(sin(_giro) * 11.0, 4.5, cos(_giro) * 11.0)
+			_camera.look_at(pr)
 		return
 	_morto_t += delta
 	var alvo := jogador.global_position + Vector3(0, 0.6, 0)

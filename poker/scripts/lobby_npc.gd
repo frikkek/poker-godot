@@ -108,6 +108,8 @@ var _antes := ""
 var _pensa := 0.0
 var _passo := Vector3.ZERO
 var _passo_t := 0.0
+var levando := 0                  # o que carrega (ver leva)
+var garcom := false               # trabalha no restaurante (só o host sabe)
 var _mandado := false             # cumprindo um pedido: não para para acenar nem desiste no caminho
 
 
@@ -138,7 +140,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.add_to_group("rotulo")
 	_tag.add_to_group("nomes")
 	add_child(_tag)
-	look = look_id
+	look = look_id.get_slice("#", 0)
 	floor_snap_length = 0.25
 	_say = Label3D.new()
 	_say.font_size = 30
@@ -173,17 +175,25 @@ func say(text: String, secs: float) -> void:
 
 ## Caneca de chope na mão (ou guarda).
 func mug(on: bool) -> void:
-	if on == (toon.carry != null):
+	if garcom and not on:   # garçom não larga a bandeja
 		return
-	if on:
-		var g: Node3D = preload("res://scripts/bebida.gd").garrafa(CANECA)
+	leva(1 if on else 0)
+
+
+## O que está na mão: 0 nada, 1 caneca, 2 bandeja vazia, 3+k bandeja com o item k do cardápio (garcons.gd). Vai na rede assim.
+func leva(c: int) -> void:
+	if c == levando:
+		return
+	levando = c
+	if toon.carry != null:
+		toon.carry.queue_free()
+		toon.carry = null
+	if c > 0:
+		var g: Node3D = preload("res://scripts/bebida.gd").garrafa(CANECA) if c == 1 else preload("res://scripts/garcons.gd").bandeja(c - 3)
 		add_child(g)
 		g.top_level = true
 		toon.carry = g
-		toon.carry_grip = 0.07
-	else:
-		toon.carry.queue_free()
-		toon.carry = null
+		toon.carry_grip = 0.07 if c == 1 else 0.0
 
 
 ## Botão vermelho: dança um tempo onde está.
@@ -199,7 +209,7 @@ func party(secs: float) -> void:
 
 
 func busy() -> bool:
-	return down or _mandado or ouvindo != null or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo"]
+	return down or _mandado or ouvindo != null or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo", "garcom"]
 
 
 # ---------------------------------------------------------------- intenções (host)
@@ -216,6 +226,10 @@ func _choose_intent() -> void:
 	face_to = Vector3.INF
 	partner = null
 	talking = false
+	if garcom:   # para onde vai quem diz é o garcons.gd
+		intent = "garcom"
+		_stay = 1e9
+		return
 	var tables: Array = pois.get("tables", [])
 	# vontades: quem anda muito quer sentar, quem está com sede vai ao bar, quem ficou sozinho procura conversa
 	var pesos := {"sentar": 0.35 + cansaco * 1.8, "mesa": 0.28, "bar": 0.2 + sede * 1.6, "conversa": 0.45 + solidao * 1.8, "casa": 0.8, "visita": 0.45, "passear": 0.25}
@@ -733,7 +747,7 @@ func _physics_process(delta: float) -> void:
 	give_hand -= delta
 	if give_hand <= 0.0:   # mão da caneca na frente do peito; sem caneca, solta
 		if salao == null or not salao.cel.ocupa(-1 - salao.npcs.find(self)):
-			toon.hold[1] = toon.global_transform * Vector3(0.17, 0.52, -0.27) if toon.carry != null else null
+			toon.hold[1] = toon.global_transform * (Vector3(0.17, 0.52, -0.27) if levando == 1 else Vector3(0.22, 0.74, -0.42)) if toon.carry != null else null
 	if not puppet:
 		toon.bebado = maxf(0.0, toon.bebado - delta * 0.006)
 	if puppet:
@@ -791,6 +805,8 @@ func _physics_process(delta: float) -> void:
 				pace = clampf(lider.global_position.distance_to(global_position) * 1.05, SPEED, 3.9) if is_instance_valid(lider) else pace
 			elif intent == "foge":
 				pace = 3.2
+			elif intent == "garcom":
+				pace = 2.3
 			elif intent == "panico":
 				pace = 3.5 if is_instance_valid(_presa) else 3.8
 			var vira := clampf((-toon.global_basis.z).normalized().dot(dir) * 0.8 + 0.35, 0.12, 1.0)   # primeiro vira, depois anda: ninguém sai andando de lado
@@ -862,8 +878,16 @@ func _do_intent(delta: float) -> void:
 				toon.bebado = minf(1.0, toon.bebado + 0.17)
 				if randf() < 0.45:
 					say(_papo(BEBADO_LINES + Falas.BEBADO if toon.bebado > 0.4 else BAR_LINES + Falas.BAR), 2.4)
+		"garcom":
+			pass
 		"sentar":
-			if randf() < 0.002 and toon.emote != "dormir":
+			if levando == 1:   # o garçom trouxe um chope
+				_sip_t -= delta
+				if _sip_t <= 0.0:
+					_sip_t = randf_range(4.0, 7.0)
+					salao._sip(toon, CANECA)
+					Net.lobby_event_send("bicho_gole", [salao.npcs.find(self), CANECA])
+			elif randf() < 0.002 and toon.emote != "dormir":
 				toon.play_emote(["rir", "pensar", "palmas", "joinha"].pick_random())
 		"conversa":
 			if not is_instance_valid(partner) or partner.partner != self:
@@ -904,7 +928,7 @@ func _do_intent(delta: float) -> void:
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
-	if _greet_cd > 0.0 or _mandado or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo"]:
+	if _greet_cd > 0.0 or _mandado or garcom or intent in ["conversa", "acenar", "seguir", "parado", "papo", "foge", "panico", "fogo"]:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -942,7 +966,7 @@ func knock(impulse: Vector3, onde := Vector3.INF) -> void:
 		_no_assento(false)
 	_leave_seat()
 	_larga_programa()
-	mug(false)
+	leva(0)
 	if intent in ["sentar", "casa"]:
 		intent = "passear"
 	_tag.visible = false

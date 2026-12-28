@@ -9,7 +9,7 @@ func _host() -> void:
 	check(await until(func(): return here() == "arena" and scene().R != null and de("Ana") != 0, 30.0), "a Ana entrou")
 	var a := scene()
 	a._regra("bichos", 1)
-	a._regra("mapa", "vegas")
+	a._regra("mapa", "ossos")
 	a._regra("modo", "ondas")
 	await pause(2.0)
 	a.comeca()
@@ -28,7 +28,7 @@ func _host() -> void:
 	var ana: Dictionary = a.R.gente[de("Ana")]
 	ana.dentes = 6000
 	a.O._acerta(de("Ana"))
-	check(await until(func(): return ana.pocoes.size() > 0 and ana.arma != "pistola", 12.0), "a Ana comprou: %s, %s" % [ana.arma, ana.pocoes])
+	check(await until(func(): return ana.pocoes.size() > 0 and ana.arma != "pistola", 25.0), "a Ana comprou: %s, %s" % [ana.arma, ana.pocoes])
 	for o in a.O.ossos.values():   # um pertinho dela, para ela atirar
 		o.global_position = a.O.lugar_perto(a.corpos[de("Ana")].global_position).p
 		break
@@ -77,6 +77,15 @@ func _friend() -> void:
 	check(await until(func(): return a.O.ativa and a.O.postos.size() == 12 and a.jogador.vivo, 25.0), "a noite está andando aqui também, com as barracas")
 	if me == "Ana":
 		check(await until(func(): return a.O.saldo > 5000, 20.0), "vi os meus dentes: %d" % a.O.saldo)
+		check(a.mapa.portas_abertas().is_empty(), "as portas estão trancadas aqui também")
+		for k: int in [1, 2]:
+			var d: Array = a.mapa.portas[k]
+			await _vai(a, Vector3(d[0], 0, d[1]) + (a.mapa.partida - Vector3(d[0], 0, d[1])).normalized() * 1.4)
+			a.pede("z_porta", [k])
+			a.pede("z_porta", [-1])
+			a.pede("z_porta", [99])
+			await pause(0.6)
+		check(a.mapa.portas_abertas() == [1, 2], "abri duas portas: %s" % [a.mapa.portas_abertas()])
 		for t in ["ferro", "fuzil"]:
 			var k := -1
 			for i in a.O.postos.size():
@@ -110,6 +119,8 @@ func _friend() -> void:
 			a.pede("z_ajuda", [1])
 			await pause(0.25)
 		check(await until(func(): return a.corpos[1].vivo, 3.0), "levantei o host")
+	else:
+		check(a.mapa.portas_abertas() == [1, 2], "cheguei com as mesmas portas abertas")
 	check(await until(func(): return not recado.is_empty(), 60.0), "recado do host")
 	if recado.is_empty():
 		return

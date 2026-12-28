@@ -249,7 +249,10 @@ const DESMAIO := ["Tá tudo girando...", "Acho que eu vou desmaiar.", "Opa. Baix
 const RISADA := ["Lembrei de uma piada!", "Para, não me faz rir!", "Olha a cara dele!"]
 const FRIO := ["Vou só esquentar um pouquinho.", "Que friozinho. Chega mais, fogueira.", "Será que queima mesmo?"]
 const QUEIMA := ["Minha bunda! Tá pegando fogo!", "Ai, ai, ai! Água! Água!", "Apaga! Apaga! Apaga!", "Tá quente, tá quente, tá quente!", "Quem assou o meu rabo?!", "Eu sabia que queimava!"]
-const EVENTOS := [DO_NADA, PUXA_DANCA, SURTO, SURTO_JUNTO, PEGA, DESMAIO, RISADA, FRIO, QUEIMA]
+## Garçom do restaurante (garcons.gd).
+const GARCOM_ANOTA := ["Anotado! Já trago.", "Excelente escolha, chefe!", "É pra já!", "Deixa comigo, não demora nada.", "Saindo no capricho!", "Boa pedida! Eu volto num pulo."]
+const GARCOM_SERVE := ["Prontinho! Bom apetite.", "Aqui está. Cuidado que tá uma delícia.", "Serviço de primeira! Aproveita.", "Fresquinho do balcão!", "Com os cumprimentos da casa.", "Voilà! Não caiu nem uma gota."]
+const EVENTOS := [GARCOM_ANOTA, GARCOM_SERVE, DO_NADA, PUXA_DANCA, SURTO, SURTO_JUNTO, PEGA, DESMAIO, RISADA, FRIO, QUEIMA]
 
 ## Pediram o piano no meio da música.
 const PIANO_LICENCA := ["Pode sentar, artista. O banco já está quentinho.", "Ih, é a sua vez? Capricha aí!", "Toma o piano. Eu fico na plateia."]

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dtpwjnwym87em"
+path="res://.godot/imported/Disco Lounge.ogg-944afd05d1beee930c864b276ef4306b.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/musicas/disco/Disco Lounge.ogg"
+dest_files=["res://.godot/imported/Disco Lounge.ogg-944afd05d1beee930c864b276ef4306b.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

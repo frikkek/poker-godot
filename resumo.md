@@ -13,6 +13,13 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
 - **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
 
+## 0.28.0 (2026-12-28)
+- **Esconde-esconde** (`arena_esconde.gd`): terceiro modo da cripta, nos mapas do mata-mata e dentro da própria casa (`arena_mapa_casa.gd` + `casa_casco.gd`). Quem se esconde vira objeto do cenário; quem é achado passa a procurar.
+- **Bar-restaurante** (`garcons.gd`, `ui/cardapio.gd`): quatro mesas de toalha vermelha no salão, cardápio de 12 itens no F, dois bichos de garçom que anotam, buscam e servem. O que chega é uma coisa de verdade (`coisas.gd`).
+- **Discoteca** (`discoteca.gd`): Toca do Grave, no porão da sala dos fundos. Luzes que seguem a música, DJ, telão, fumaça, bar e sofás; música, luzes e fumaça iguais para todos. Músicas do Kevin MacLeod (CC BY) ou a pasta `musicas/disco`.
+- **Noite dos Ossos**: Engenho dos Ossos, mapa próprio com portas pagas com dentes, e recorde da turma por mapa.
+- Vidro das bebidas deixa ver o líquido. Rede: PROTOCOL 16.
+
 ## 0.27.0 (2026-12-28)
 - **Levantar no meio da partida** (`levanta.gd`): T sai da cadeira, anda, pega bebida no carrinho, põe no porta-copo; a cadeira fica guardada e há aviso da vez. Vale em todas as mesas menos Pavio Curto e sinuca. PROTOCOL 15.
 - **Dois bichos novos** (26 no total): Zé Pinhão (esquilo, serra de Lages) e Duda Nevasca (leopardo-das-neves, de Belém), com roupa, pose, falas, vozes e conversas.

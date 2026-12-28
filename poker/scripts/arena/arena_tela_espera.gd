@@ -11,7 +11,7 @@ const REGRAS := [
 	["bichos", "Bichos", [[0, "0"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9"], [10, "10"]]],
 	["nivel", "Nível", [[0, "Fácil"], [1, "Normal"], [2, "Difícil"]]],
 	["fogo_amigo", "Fogo amigo", [[false, "Não"], [true, "Sim"]]]]
-const MAPAS := [["oeste", "Velho Oeste", ""], ["vegas", "Cassino", "poker-chip"], ["sombrio", "Vila Fantasma", ""], ["casa", "A casa", "house"], ["sorteio", "Sorteio", "shuffle"]]
+const MAPAS := [["oeste", "Velho Oeste", ""], ["vegas", "Cassino", "poker-chip"], ["sombrio", "Vila Fantasma", ""], ["ossos", "Engenho dos Ossos", "skull"], ["casa", "A casa", "house"], ["sorteio", "Sorteio", "shuffle"]]
 
 var tela: Control
 var _hash := 0
@@ -51,13 +51,16 @@ func poe(d: Dictionary) -> void:
 	_corpo.add_child(_mapas(str(d.get("regras", {}).get("mapa", "oeste")), dono, modo == "esconde"))
 	var ondas := modo == "ondas"
 	_corpo.add_child(_turma(d.get("jogadores", []), ondas) if modo != "mata" else _times(d.get("jogadores", []), int(eu.get("time", -1))))
+	var rec: Variant = Settings.recordes.get("ossos_" + str(d.get("regras", {}).get("mapa", "")))
+	if ondas and rec is Dictionary:
+		_corpo.add_child(P.recorde(rec, tr("Recorde: onda %d") % int(rec.get("onda", 0))))
 	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, modo))
 
 
 func _topo(r: Dictionary, dono: bool) -> Control:
 	var h := P.linha(18)
 	var modo := str(r.get("modo", "mata"))
-	for m in [["mata", "Mata-mata", "target"], ["ondas", "Noite dos Ossos", "skull"]]:   # os modos (falta pronto: ["esconde", "Esconde-esconde", "eye-slash"]) da arena
+	for m in [["mata", "Mata-mata", "target"], ["ondas", "Noite dos Ossos", "skull"], ["esconde", "Esconde-esconde", "eye-slash"]]:   # os modos da arena
 		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if m[0] == modo else UITheme.BTN, 17)
 		b.custom_minimum_size = Vector2(0, 40)
 		b.focus_mode = FOCUS_NONE
@@ -106,7 +109,7 @@ func _mapas(atual: String, dono: bool, casa := false) -> Control:
 	var h := P.linha(8)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for m in MAPAS:
-		if m[0] == "casa" and not casa:
+		if m[0] == "casa" and not casa or m[0] == "ossos" and casa:
 			continue
 		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if m[0] == atual else UITheme.BTN, 15)
 		b.custom_minimum_size = Vector2(0, 32)

@@ -99,13 +99,13 @@ func _pacote_postos() -> Array:
 
 
 func pacote() -> Dictionary:   # quem chega no meio
-	return {"onda": onda, "postos": _pacote_postos(), "ossos": ossos.values().filter(func(o): return o.vivo).map(func(o): return [o.id, OR.NOMES.find(o.tipo), o.global_position]), "premios": premios.keys().map(func(k): return [k, premios[k].tipo, premios[k].p])}
+	return {"onda": onda, "portas": M.mapa.portas_abertas(), "postos": _pacote_postos(), "ossos": ossos.values().filter(func(o): return o.vivo).map(func(o): return [o.id, OR.NOMES.find(o.tipo), o.global_position]), "premios": premios.keys().map(func(k): return [k, premios[k].tipo, premios[k].p])}
 
 
 func le(d: Dictionary) -> void:
 	if ativa:
 		return
-	acontece("ar_z_comeca", [d.get("postos", [])])
+	acontece("ar_z_comeca", [d.get("postos", []), d.get("portas", [])])
 	onda = int(d.get("onda", 1))
 	for o in d.get("ossos", []):
 		acontece("ar_z_nasce", [o[0], o[1], o[2], 0.0])
@@ -128,6 +128,9 @@ func limpa() -> void:
 		j.no.queue_free()
 	_jogados.clear()
 	ossada.limpa()
+	if M.mapa != null and M.mapa.has_method("abre_todas"):
+		M.mapa.abre_todas()
+		_ronda()
 	for c in M._caixas:
 		c.no.visible = true
 	ativa = false
@@ -142,6 +145,8 @@ func limpa() -> void:
 
 ## Onde ficam as barracas: encostadas numa parede, espalhadas, e longe do ponto onde todo mundo começa.
 func _escolhe_postos() -> Array:
+	if not M.mapa.barracas.is_empty():
+		return M.mapa.barracas.map(func(b): return {"tipo": b[0], "p": Vector3(b[1], 0, b[2]), "giro": deg_to_rad(b[3])})
 	var esp: PhysicsDirectSpaceState3D = M.get_world_3d().direct_space_state
 	var cand: Array = []
 	var meio: Vector3 = _partida()
@@ -191,6 +196,8 @@ func _escolhe_postos() -> Array:
 
 
 func _partida() -> Vector3:
+	if M.mapa.partida != Vector3.INF:
+		return M.mapa.partida
 	var m := Vector3.ZERO
 	var c: Vector2 = M._tam().get_center()
 	var l := INF
@@ -234,7 +241,7 @@ func mando(delta: float) -> void:
 		_monta_em -= 1
 		if _monta_em == 0:
 			postos = _escolhe_postos()
-			M._conta("ar_z_comeca", [_pacote_postos()])
+			M._conta("ar_z_comeca", [_pacote_postos(), []])
 		return
 	mortal = maxf(0.0, mortal - delta)
 	dobro = maxf(0.0, dobro - delta)
@@ -310,10 +317,10 @@ func _buraco(viva: Array) -> Vector3:
 	var bons: Array = []
 	for q in M.mapa.nascer.map(func(l): return l.p) + Array(M.mapa.pontos_de_ronda()):
 		var l: float = em.distance_to(q)
-		if l > 6.0 and l < 26.0 and viva.all(func(g): return g[1].global_position.distance_to(q) > 5.0):
+		if l > 6.0 and l < 26.0 and M.mapa.alcanca(q) and viva.all(func(g): return g[1].global_position.distance_to(q) > 5.0):
 			bons.append(q)
 	if bons.is_empty():
-		bons = M.mapa.nascer.map(func(l): return l.p)
+		bons = M.mapa.nascer.map(func(l): return l.p).filter(M.mapa.alcanca)
 	bons.sort_custom(func(a, b): return em.distance_to(a) < em.distance_to(b))
 	return bons.slice(0, 9).pick_random() + Vector3(randf_range(-0.3, 0.3), 0.02, randf_range(-0.3, 0.3))
 
@@ -627,6 +634,16 @@ func pedido(id: int, nome: String, a: Array) -> void:
 				return
 			f.dentes -= custa
 			_entrega(id, f, o, k)
+		"z_porta":
+			var k: int = a[0]
+			if not M.mapa.porta_fechada(k):
+				return
+			var d: Array = M.mapa.portas[k]
+			if Vector2(eu_em.x - d[0], eu_em.z - d[1]).length() > 3.4 or int(f.dentes) < int(d[3]):
+				return
+			f.dentes -= int(d[3])
+			M._conta("ar_z_porta", [k, id])
+			_acerta(id)
 
 
 ## Comprar isto não mudaria nada?
@@ -711,6 +728,10 @@ func acontece(kind: String, d: Array) -> void:
 			saldo = 500
 			for q in d[0]:
 				postos.append({"tipo": str(q[0]), "p": q[1], "giro": float(q[2]), "no": _barraca(str(q[0]), q[1], float(q[2]))})
+			M.mapa.fecha_portas()
+			for k in d[1]:
+				M.mapa.abre_porta(int(k)).queue_free()
+			_ronda()
 			for c in M._caixas:
 				c.no.visible = false
 			tela.zera()
@@ -839,6 +860,11 @@ func acontece(kind: String, d: Array) -> void:
 				elif p.tipo == "forja":
 					Arma.toca(M, "bate_metal", p.p + Vector3(0, 0.8, 0), 3.0, 0.9, 8.0)
 					Arma.faiscas(M, p.p + Vector3(0, 0.95, 0), Vector3.UP, 14, Color(1, 0.7, 0.25))
+		"ar_z_porta":
+			_derruba(int(d[0]))
+			_ronda()
+			if int(d[1]) != M.eu:
+				M.aviso(tr("%s abriu uma porta") % M.R.gente.get(int(d[1]), {}).get("nome", ""))
 		"ar_z_caixao":
 			_abre_caixao(int(d[0]), Regras.NOMES[int(d[1])])
 		"ar_z_caiu":
@@ -861,6 +887,52 @@ func _ouvido() -> Vector3:
 func _chao(p: Vector3) -> float:
 	var h: Dictionary = M.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.4, 0), p - Vector3(0, 6, 0), 1))
 	return h.position.y if not h.is_empty() else p.y
+
+
+# ---------------------------------------------------------------- portas e recorde
+
+func _ronda() -> void:   # os bichos da turma só passeiam por onde já abriu
+	for b in M.bichos.values():
+		b.ronda = M.mapa.pontos_de_ronda()
+
+
+## A porta abre: as tábuas tombam para o outro lado, batem no chão e somem.
+func _derruba(k: int) -> void:
+	var mo: Node3D = M.mapa.abre_porta(k)
+	if mo == null:
+		return
+	var em := mo.global_position
+	Arma.toca(M, "bate_metal", em + Vector3(0, 1, 0), 0.0, 0.8, 8.0)
+	Arma.toca(M, "madeira", em + Vector3(0, 1, 0), 3.0, 0.6, 10.0)
+	if DisplayServer.get_name() == "headless":
+		mo.queue_free()
+		return
+	Arma.faiscas(M, em + Vector3(0, 1.05, 0), Vector3.UP, 10, Color(1, 0.8, 0.35))
+	var lado := 1.0 if (mo.global_transform.affine_inverse() * M.jogador.global_position).z < 0.0 else -1.0
+	var tw := mo.create_tween()
+	tw.tween_property(mo, "rotation:x", PI / 2.0 * lado, 0.75).as_relative().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(mo, "position:y", 0.14, 0.75).as_relative()
+	tw.tween_callback(func():
+		Arma.toca(M, "madeira", em, 4.0, 0.8, 12.0)
+		Arma.Pistola.fumaca(M, em + Vector3(0, 0.15, 0), 0.6, Color(0.5, 0.45, 0.4, 0.5), Vector3(0, 0.4, 0), 1.4))
+	tw.tween_interval(2.2)
+	tw.tween_property(mo, "position:y", -0.6, 1.2).as_relative()
+	tw.tween_callback(mo.queue_free)
+
+
+## A melhor noite de cada mapa, com quem estava. Cada computador guarda a sua; devolve {onda, turma, novo}.
+func recorde() -> Dictionary:
+	var chave := "ossos_" + str(M.mapa_nome)
+	var velho: Dictionary = Settings.recordes.get(chave, {})
+	if onda <= int(velho.get("onda", 0)) or not M.R.gente.has(M.eu):
+		return {"onda": int(velho.get("onda", 0)), "turma": velho.get("turma", []), "novo": false}
+	var turma: Array = []
+	for g in M.R.gente.values():
+		if not g.bicho:
+			turma.append(str(g.nome))
+	Settings.recordes[chave] = {"onda": onda, "turma": turma}
+	Settings.save_settings()
+	return {"onda": onda, "turma": turma, "novo": true}
 
 
 # ---------------------------------------------------------------- barracas
@@ -1077,6 +1149,12 @@ func _meu_lado(delta: float) -> void:
 					melhor = l
 					var t: String = postos[k].tipo
 					perto = {"posto": k, "tipo": t, "preco": OR.preco(t, f.arma == t), "tem": pocoes.has(t) or t == "forja" and forjadas.has(f.arma), "municao": f.arma == t}
+			for k in M.mapa.portas.size():
+				var d: Array = M.mapa.portas[k]
+				var l := Vector2(j.global_position.x - d[0], j.global_position.z - d[1]).length()
+				if l < melhor and M.mapa.porta_fechada(k):
+					melhor = l
+					perto = {"porta": k, "preco": int(d[3]), "tem": false}
 	for id in M.R.gente:
 		var q: Dictionary = M.R.gente[id]
 		if not M.manda() and float(q.get("caido", 0.0)) > 0.0:
@@ -1094,9 +1172,9 @@ func _meu_lado(delta: float) -> void:
 
 
 func tecla(k: int) -> bool:
-	if k == KEY_E and perto.has("posto") and not perto.tem:
+	if k == KEY_E and (perto.has("posto") and not perto.tem or perto.has("porta")):
 		if saldo >= int(perto.preco):
-			M.pede("z_compra", [int(perto.posto)])
+			M.pede("z_porta" if perto.has("porta") else "z_compra", [int(perto.get("porta", perto.get("posto", 0)))])
 		else:
 			tela.falta()
 			Arma.toca(M, "sem_bala", _ouvido(), -4.0, 1.0, 3.0)
@@ -1109,6 +1187,9 @@ func radar() -> Array:
 	var pts: Array = []
 	for p in postos:
 		pts.append({"p": p.p, "cor": CORES.get(p.tipo, Color(1, 0.8, 0.35)) if p.tipo != "caixao" else Color(0.75, 0.45, 1)})
+	for k in M.mapa.portas.size():
+		if M.mapa.porta_fechada(k):
+			pts.append({"p": Vector3(M.mapa.portas[k][0], 0, M.mapa.portas[k][1]), "cor": Color(0.75, 0.42, 0.2)})
 	for p in premios.values():
 		pts.append({"p": p.p, "cor": Color(0.5, 1, 0.5)})
 	for o in ossos.values():

@@ -1,6 +1,6 @@
 """Cenário do mata-mata: lê a PLANTA dos mapas (poker/scripts/arena/arena_mapa_<mapa>.gd) e levanta as casas tábua por tábua, exatamente
 onde estão as colisões; também faz as peças soltas (carroça, poço, trem, lápides...). Modelos próprios, feitos por código.
-  "G:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup -P tools/blender_arena.py -- [oeste|vegas|sombrio|pecas|<peça>]...
+  "G:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup -P tools/blender_arena.py -- [oeste|vegas|sombrio|ossos|pecas|<peça>]...
 Saída: poker/assets/models/arena_<mapa>_<grupo>.glb e arena_<peça>.glb. Tudo aqui é escrito nas medidas do Godot (x, y para cima, z).
 Materiais: veio_x/y/z_<cor> (madeira com o veio nesse eixo), reboco_*, pedra_*, telha_*, tex_<arquivo>, ferro*, ouro*, acende_*, folha*.
 """
@@ -252,7 +252,7 @@ def parede(p, meio):
                 topo = sorte.uniform(0, .05) if h < 2.2 and y1 >= y + h - .01 else 0
                 P.cx(veio("y", cor, int(sorte.random() < .4)), (u0 + u1) / 2, (y0 + y1 - topo) / 2, sorte.uniform(-.006, .006), u1 - u0 - .007, y1 - y0 - topo, e * sorte.uniform(.86, .98), .008)
         elif base == "pedra":
-            pedras(P, a, b, y0, y1, e, y1 >= y + h - .01)
+            pedras(P, a, b, y0, y1, e, y1 >= y + h - .01, 2.1 if m == "pedra_muro" else 1)
         elif base == "sebe":
             sebe(c, (abs(P.d.x) * s[0] + abs(P.d.z) * e, s[1], abs(P.d.z) * s[0] + abs(P.d.x) * e))
         else:
@@ -320,17 +320,17 @@ def parede(p, meio):
         vao(P, p, v, base)
 
 
-def pedras(P, a, b, y0, y1, e, tampa):
+def pedras(P, a, b, y0, y1, e, tampa, k=1):   # k = pedra maior, para muro comprido
     yy = y0
     fim = y1 - (.1 if tampa else 0)
     while yy < fim - .02:
-        h = min(R.uniform(.2, .3), fim - yy)
-        if fim - yy - h < .1:
+        h = min(R.uniform(.2, .3) * k, fim - yy)
+        if fim - yy - h < .1 * k:
             h = fim - yy
         u = a
         while u < b - .01:
-            l = min(R.uniform(.26, .55), b - u)
-            if b - u - l < .16:
+            l = min(R.uniform(.26, .55) * k, b - u)
+            if b - u - l < .16 * k:
                 l = b - u
             P.cx(R.choice(("pedra", "pedra", "pedra_clara", "pedra_escura")), u + l / 2, yy + h / 2, 0, l - .012, h - .012, e * R.uniform(.9, 1.03), .035)
             u += l
@@ -338,7 +338,7 @@ def pedras(P, a, b, y0, y1, e, tampa):
     if tampa:
         u = a
         while u < b - .01:
-            l = min(R.uniform(.5, .8), b - u)
+            l = min(R.uniform(.5, .8) * k, b - u)
             l = b - u if b - u - l < .3 else l
             P.cx("pedra_clara", u + l / 2, y1 - .05, 0, l - .01, .1, e + .07, .025)
             u += l
@@ -1243,7 +1243,141 @@ def cacto():
     bola("flor", (0, 2.1, 0), (.08, .06, .08), 7)
 
 
-PECAS = [carroca, poco, banca, banco, lapide_a, lapide_b, lapide_c, arvore, pinheiro, moita, abobora, lampiao, cerca, cerca_oeste, cocho, bigorna, trem, carro, rocha, cacto]
+def tranca():
+    """Porta trancada do Engenho dos Ossos: tábuas pregadas, duas travas em X, corrente e cadeado. Vão de 1,8 x 2,3 m, largura em X."""
+    y = .06
+    k = 0
+    while y < 2.2:
+        h = min(R.uniform(.2, .27), 2.28 - y)
+        cx(veio("x", "escura" if k % 3 == 1 else "cinza", k % 2), (R.uniform(-.02, .02), y + h / 2, R.uniform(-.012, .012)), (1.8 - R.uniform(0, .07), h - .015, .07), rot=Matrix.Rotation(math.radians(R.uniform(-1.4, 1.4)), 3, "Z"))
+        for s in (-1, 1):
+            for lado in (-1, 1):
+                bola("ferro_claro", (s * .8, y + h / 2, lado * .045), .016, 6)
+        y += h
+        k += 1
+    for lado in (-1, 1):
+        for s in (-1, 1):
+            cx(veio("y", "escura", int(s > 0)), (s * .8, 1.14, lado * .055), (.13, 2.2, .045), q=.012)
+        viga(veio("y", "tabua"), (-.78, .22, lado * .095), (.78, 2.05, lado * .095), .15, .04)
+        viga(veio("y", "tabua", 1), (.78, .22, lado * .13), (-.78, 2.05, lado * .13), .15, .04)
+        n = 26
+        for i in range(n):   # corrente em barriga, elo sim, elo não, virado
+            t = i / (n - 1)
+            c = Vector((-.8 + 1.6 * t, 1.42 - .26 * math.sin(math.pi * t), lado * .165))
+            d = Vector((1.6, -.26 * math.pi * math.cos(math.pi * t), 0)).normalized()
+            b = Vector((0, 0, 1)) if i % 2 else d.cross(Vector((0, 0, 1)))
+            pts = [c + d * math.cos(TAU * q / 8) * .042 + b * math.sin(TAU * q / 8) * .024 for q in range(8)]
+            for q in range(8):
+                cil("ferro_claro", pts[q], pts[(q + 1) % 8], .009, n=5, tampa=False)
+        cx("ouro", (0, 1.02, lado * .175), (.17, .15, .06), q=.02)
+        for q in range(8):
+            a0, a1 = math.pi * q / 8, math.pi * (q + 1) / 8
+            cil("ferro_claro", (math.cos(a0) * .055, 1.095 + math.sin(a0) * .07, lado * .175), (math.cos(a1) * .055, 1.095 + math.sin(a1) * .07, lado * .175), .013, n=6)
+        cil("preto", (0, 1.03, lado * .2), (0, 1.03, lado * .208), .017, n=8)
+        cx("preto", (0, 1.0, lado * .204), (.013, .045, .008), q=0)
+
+
+def moenda():
+    """Moenda de cana: três rolos de ferro em pé numa mesa de pedra, engrenagens em cima e a trave."""
+    for x in (-.85, 0, .85):
+        for z in (-.4, .4):
+            cx(R.choice(("pedra", "pedra_clara", "pedra_escura")), (x, .34, z), (.83, .68, .73), q=.04)
+    cx(veio("x", "escura"), (0, .7, 0), (2.4, .06, 1.42), q=.015)
+    for i, x in enumerate((-.42, 0, .42)):
+        cil("ferro", (x, .73, 0), (x, 1.5, 0), .19, n=20)
+        for k in range(20):
+            a = TAU * k / 20
+            cil("ferro_claro", (x + math.cos(a) * .19, .76, math.sin(a) * .19), (x + math.cos(a) * .19, 1.47, math.sin(a) * .19), .014, n=5)
+        cil("ferro_claro", (x, 1.5, 0), (x, 1.98, 0), .05, n=10)
+        r = .2
+        cil("ferro", (x, 1.6, 0), (x, 1.7, 0), r, n=18)
+        for k in range(14):
+            a = TAU * (k + .5 * (i % 2)) / 14
+            cx("ferro", (x + math.cos(a) * (r + .015), 1.65, math.sin(a) * (r + .015)), (.05, .1, .035), -math.degrees(a), .006)
+    for s in (-1, 1):
+        cx(veio("y", "escura"), (s * .76, 1.4, 0), (.17, 1.38, .3), q=.02)
+        cil("ferro", (s * .76, 1.86, -.17), (s * .76, 1.86, .17), .03, n=8)
+    cx(veio("x", "escura", 1), (0, 2.08, 0), (1.76, .2, .34), q=.025)
+    cx(veio("z", "tabua"), (0, .8, .52), (.6, .05, .5), rot=Matrix.Rotation(.22, 3, "X"))   # bica do caldo
+    for s in (-1, 1):
+        cx(veio("z", "tabua", 1), (s * .3, .84, .52), (.04, .1, .5), rot=Matrix.Rotation(.22, 3, "X"))
+    for k in range(12):   # bagaço
+        a = (R.uniform(-1.1, 1.1), .74 + R.uniform(0, .03), R.uniform(-.65, -.25))
+        viga("palha", a, (a[0] + R.uniform(-.25, .25), a[1] + .02, a[2] + R.uniform(-.2, .2)), .02, .012, .002)
+
+
+def tacho():
+    """Tacho de cobre em cima do fogo de tijolo."""
+    n = 14
+    for l in range(5):
+        for k in range(n):
+            a = TAU * (k + .5 * (l % 2)) / n
+            if l < 3 and math.sin(a) > .86:   # boca do fogo, virada para +Z
+                continue
+            cx(R.choice(("tijolo_vermelho", "tijolo_vermelho", "tijolo_claro")), (math.cos(a) * .6, .075 + l * .145, math.sin(a) * .6), (.2, .135, .275), -math.degrees(a), .015)
+    cil("preto", (0, .01, 0), (0, .05, 0), .5, n=14)
+    for k in range(3):
+        a = k * 1.1
+        cil("casca", (math.cos(a) * .4, .1, .1 + math.sin(a) * .35), (-math.cos(a) * .4, .15, .1 - math.sin(a) * .2), .055, n=7)
+    for k in range(14):
+        cx("acende_chama", (R.uniform(-.3, .3), .12 + R.uniform(0, .08), R.uniform(-.1, .5)), (.07, .05, .06), R.uniform(0, 90), .015)
+    torno("tijolo_claro", [(.52, .73), (.74, .73), (.74, .79), (.52, .79)], (0, 0, 0), 20)
+    torno("ouro", [(.02, .5), (.34, .53), (.52, .66), (.6, .86), (.7, .92), (.7, .95), (.57, .89), (.48, .7), (.3, .58), (.02, .56)], (0, 0, 0), 26)
+    cil("vidro_c", (0, .80, 0), (0, .805, 0), .535, n=24)
+    for k in range(7):
+        bola("vidro_c", (R.uniform(-.35, .35), .805, R.uniform(-.35, .35)), (.05, .025, .05), 7)
+    for s in (-1, 1):
+        for q in range(6):
+            a0, a1 = math.pi * q / 6, math.pi * (q + 1) / 6
+            cil("ferro", (s * (.68 + math.sin(a0) * .1), .9, math.cos(a0) * .12), (s * (.68 + math.sin(a1) * .1), .9, math.cos(a1) * .12), .016, n=6)
+    viga(veio("y", "tabua"), (.1, .82, .1), (.62, 1.5, -.35), .035)   # escumadeira
+
+
+def cruzeiro():
+    """Cruzeiro de pedra em três degraus."""
+    for k, (l, h) in enumerate(((1.9, .16), (1.45, .15), (1.0, .13))):
+        cx(("pedra", "pedra_clara", "pedra")[k], (0, (0, .16, .31)[k] + h / 2, 0), (l, h, l), q=.03)
+    cx("pedra_clara", (0, .56, 0), (.56, .28, .5), q=.05)
+    cx("pedra", (0, 1.95, 0), (.27, 2.6, .23), q=.04)
+    cx("pedra", (0, 2.55, 0), (1.45, .26, .22), q=.04)
+    for p in ((-.76, 2.55), (.76, 2.55), (0, 3.28)):
+        cx("pedra_clara", (p[0], p[1], 0), (.2, .34, .27) if p[0] else (.35, .16, .27), q=.05)
+    for k in range(4):   # velas no pé
+        x, z = (-.32, .1, .3, -.12)[k], (.38, .4, .36, .43)[k]
+        h = (.12, .17, .09, .06)[k]
+        cil("pano", (x, .44, z), (x, .44 + h, z), .026, n=8)
+        cil("acende_chama", (x, .45 + h, z), (x, .51 + h, z), .014, .002, 6)
+    for k in range(40):   # hera
+        a = R.uniform(.45, 2.5)
+        p = Vector((R.uniform(-.14, .14), a, .125))
+        O.poe("folha" if k % 3 else "folha_clara", [p, p + Vector((.05, .02, .02)), p + Vector((.02, .09, .03)), p + Vector((-.04, .04, .02))], [(0, 1, 2, 3)], True)
+
+
+def cana():
+    """Touceira de cana."""
+    for k in range(13):
+        a, r = R.uniform(0, TAU), R.uniform(.03, .34)
+        p = Vector((math.cos(a) * r, 0, math.sin(a) * r))
+        d = Vector((math.cos(a) * .16, 1, math.sin(a) * .16)) + Vector((R.uniform(-.08, .08), 0, R.uniform(-.08, .08)))
+        alto = R.uniform(1.5, 2.2)
+        nos = 5
+        for i in range(nos):
+            q0, q1 = p + d * alto * i / nos, p + d * alto * (i + 1) / nos
+            cil("folha_clara" if i % 2 else "palha", q0, q1, .026, .022, 6, False)
+            cil("casca", q1 - d * .012, q1 + d * .012, .03, n=6, tampa=False)
+        topo = p + d * alto
+        for i in range(8):
+            b = R.uniform(0, TAU)
+            f = Vector((math.cos(b), 0, math.sin(b)))
+            l = f.cross(Vector((0, 1, 0))) * .028
+            base = topo - d * R.uniform(0, alto * .45)
+            m1 = base + f * R.uniform(.22, .36) + Vector((0, .34, 0))
+            m2 = m1 + f * R.uniform(.25, .4) + Vector((0, R.uniform(-.3, .02), 0))
+            O.poe("folha_clara" if i % 3 == 0 else "folha", [base - l * .5, base + l * .5, m1 + l, m1 - l], [(0, 1, 2, 3)], True)
+            O.poe("folha_clara" if i % 3 == 0 else "folha", [m1 - l, m1 + l, m2], [(0, 1, 2)], True)
+
+
+PECAS = [carroca, poco, banca, banco, lapide_a, lapide_b, lapide_c, arvore, pinheiro, moita, abobora, lampiao, cerca, cerca_oeste, cocho, bigorna, trem, carro, rocha, cacto, tranca, moenda, tacho, cruzeiro, cana]
 
 
 def pecas(so=None):
@@ -1258,9 +1392,9 @@ def pecas(so=None):
 
 
 if __name__ == "__main__":
-    quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["oeste", "vegas", "sombrio", "pecas"]
+    quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["oeste", "vegas", "sombrio", "ossos", "pecas"]
     for q in quais:
-        if q in ("oeste", "vegas", "sombrio"):
+        if q in ("oeste", "vegas", "sombrio", "ossos"):
             mapa(q)
         elif ":" in q:           # oeste:saloon = só esse grupo
             mapa(q.split(":")[0], q.split(":")[1].split(","))

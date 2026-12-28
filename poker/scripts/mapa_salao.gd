@@ -7,8 +7,9 @@ const Salas := preload("res://scripts/casa_jogos.gd")
 const JOGOS := [["Poker", "poker", "spade"], ["Dominó", "domino", "dice-five"], ["Blackjack", "blackjack", "club"], ["Roleta", "roulette", "record"], ["Cartada Maluca", "cartada", "cards"], ["Sinuca", "sinuca", "number-circle-eight"], ["Donos da Praça", "donos", "house"], ["Pavio Curto", "pavio", "target"], ["Mata-mata", "arena", "skull"]]
 ## nome, ícone, onde (x, z), giro em graus (0 = olhando para o fundo)
 const LUGARES := [["Salão", "house", Vector2(0, 2.8), 0.0], ["Praça da Sorte", "poker-chip", Vector2(0, -14.2), 0.0], ["Quintal", "globe-hemisphere-west", Vector2(-27.5, -4.6), 0.0], ["Sala de música", "music-notes", Vector2(13.4, 3.6), -90.0],
-	["Cozinha", "beer-stein", Vector2(22.2, 1.6), -120.0], ["Faroeste", "target", Vector2(-6, 10.4), 180.0], ["Porão da roleta-russa", "eye", Vector2(7.5, 9.9), 180.0]]
-const AREA := Rect2(-39, -42, 69, 60)   # pedaço do mundo que aparece no mapa (x, z)
+	["Cozinha", "beer-stein", Vector2(22.2, 1.6), -120.0], ["Faroeste", "target", Vector2(-6, 10.4), 180.0], ["Porão da roleta-russa", "eye", Vector2(7.5, 9.9), 180.0],
+	["Toca do Grave", "music-notes", Vector2(17.2, 13.6), -90.0]]
+const AREA := Rect2(-39, -42, 69, 64)   # pedaço do mundo que aparece no mapa (x, z)
 var salao: Node3D
 var _foto: TextureRect
 var _gente: Control
@@ -22,7 +23,7 @@ func monta(l: Node3D) -> void:
 	_foto = TextureRect.new()
 	_foto.texture = load("res://assets/mapa_casa.jpg")
 	_foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_foto.custom_minimum_size = AREA.size * 11.0
+	_foto.custom_minimum_size = AREA.size * 10.4
 	_foto.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_foto)
 	_gente = Control.new()
@@ -141,6 +142,7 @@ func vai(em: Vector3, giro: float) -> void:
 	if not salao.my_seat.is_empty():
 		salao._stand_up()
 	salao.toon.stop_emote()
+	em.y = preload("res://scripts/casa.gd").chao(em) + 0.05
 	salao.player.position = em + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.2, 0.2))
 	salao.player.velocity = Vector3.ZERO
 	salao.yaw = giro

@@ -32,6 +32,9 @@ func poe(d: Dictionary) -> void:
 		var t := P.texto(tr("Vocês chegaram na onda %d") % int(d.onda), 34, UITheme.GOLD, true)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(t)
+		var rec: Dictionary = d.get("recorde", {})
+		if int(rec.get("onda", 0)) > 0:
+			v.add_child(P.recorde(rec, tr("Recorde da turma!") if bool(rec.get("novo", false)) else tr("Recorde: onda %d") % int(rec.onda)))
 	var meio := P.linha(48)
 	v.add_child(meio)
 	var linhas: Array = d.get("linhas", [])

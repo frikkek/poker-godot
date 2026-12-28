@@ -4,7 +4,7 @@
 ## Uso: var m := ArenaMapa.cria("oeste"); add_child(m); m.monta(); m.luz()
 extends Node3D
 
-const MAPAS := {"oeste": "Velho Oeste", "vegas": "Cassino", "sombrio": "Vila Fantasma", "casa": "A casa"}
+const MAPAS := {"oeste": "Velho Oeste", "vegas": "Cassino", "sombrio": "Vila Fantasma", "casa": "A casa", "ossos": "Engenho dos Ossos"}
 const TAM := Rect2(-30, -22, 60, 44)   # o do sombrio; cada mapa tem o seu em tam()
 const CEL := 0.5            # malha de caminhos
 const RAIO := 0.28          # meia largura do bicho
@@ -24,6 +24,9 @@ var nasce_em: Array = []    # Vector2 ou Vector3
 var nascer: Array = []      # {p, giro}
 var caixas: Array = []
 var ronda: Array = []
+var portas: Array = []      # [x, z, giro, preço]: trancadas nas ondas, abertas no resto
+var barracas: Array = []    # [tipo, x, z, giro]: lugar certo de cada uma nas ondas (vazio = o jogo escolhe)
+var partida := Vector3.INF  # onde a turma começa nas ondas
 var altos: Array = []       # [nome, ponto alto, [meio de cada acesso]] (só para o teste)
 var chao_cores: Array = [Color(0.17, 0.20, 0.09), Color(0.36, 0.33, 0.13), Color(0.40, 0.25, 0.15), Color(0.60, 0.41, 0.25)]   # mato escuro/claro, terra escura/clara
 var capim_cores: Array = [Color(0.16, 0.2, 0.1), Color(0.62, 0.6, 0.26)]
@@ -47,6 +50,8 @@ var _mats := {}
 var _astar: AStar3D
 var _andares := {}          # célula -> [[y, rampa (-1 = chão reto), id]...]
 var _solidos: Array = []
+var _trancas := {}          # porta fechada → {no, ids}
+var _alcance := {}          # pontos aonde se chega com as portas de agora (vazio = todos)
 static var _feitos := {}    # nome do mapa -> {astar, andares}: os caminhos só se calculam uma vez
 static var _plantas := {}
 static var _caixas_de := {}
@@ -60,6 +65,8 @@ static func cria(qual: String) -> Node3D:
 			return load("res://scripts/arena/arena_mapa_sombrio.gd").new()
 		"casa":
 			return load("res://scripts/arena/arena_mapa_casa.gd").new()
+		"ossos":
+			return load("res://scripts/arena/arena_mapa_ossos.gd").new()
 	return load("res://scripts/arena/arena_mapa_oeste.gd").new()
 
 
@@ -400,6 +407,8 @@ func _perto(p: Vector3) -> int:
 				if maxi(absi(i), absi(j)) != r:
 					continue
 				for a: Array in _andares.get(c + Vector2i(i, j), []):
+					if _astar.is_point_disabled(a[2]):
+						continue
 					var n := _meio(c + Vector2i(i, j)).distance_to(Vector2(p.x, p.z)) + absf(a[0] - p.y) * 2.5
 					if n < nota:
 						nota = n
@@ -464,7 +473,118 @@ func ponto_solto() -> Vector3:
 
 
 func pontos_de_ronda() -> Array:
-	return ronda
+	return ronda if _alcance.is_empty() else ronda.filter(alcanca)
+
+
+# ---------------------------------------------------------------- portas trancadas (Noite dos Ossos)
+
+func fecha_portas() -> void:
+	abre_todas()
+	if portas.is_empty():
+		return
+	_caminhos()
+	for k in portas.size():
+		var p: Array = portas[k]
+		var b := Basis(Vector3.UP, deg_to_rad(p[2]))
+		var ids: Array = []
+		var c := _cel(Vector3(p[0], 0, p[1]))
+		for i in range(-3, 4):
+			for j in range(-3, 4):
+				var cel := c + Vector2i(i, j)
+				var m := _meio(cel) - Vector2(p[0], p[1])
+				var q := Vector3(m.x, 0, m.y) * b   # na medida da porta: x ao longo dela
+				if absf(q.x) < 1.2 and absf(q.z) < 0.6:
+					for a: Array in _andares.get(cel, []):
+						if a[0] < 1.0:
+							ids.append(a[2])
+							_astar.set_point_disabled(a[2], true)
+		var no := StaticBody3D.new()
+		no.collision_layer = 1
+		no.collision_mask = 0
+		no.set_meta("piso", "madeira")
+		no.transform = Transform3D(b, Vector3(p[0], 0, p[1]))
+		var cs := CollisionShape3D.new()
+		var cx := BoxShape3D.new()
+		cx.size = Vector3(1.86, 2.4, 0.3)
+		cs.shape = cx
+		cs.position.y = 1.2
+		no.add_child(cs)
+		var mo: Node3D = (load("res://assets/models/arena_tranca.glb") as PackedScene).instantiate()
+		mo.name = "Tabuas"
+		no.add_child(mo)
+		for mi: MeshInstance3D in mo.find_children("*", "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(s, material(mi.mesh.surface_get_material(s)))
+		for lado: float in [-1.0, 1.0]:
+			var r := Label3D.new()
+			r.text = str(int(p[3]))
+			r.font_size = 72
+			r.outline_size = 16
+			r.pixel_size = 0.0036
+			r.modulate = Color(1, 0.86, 0.45)
+			r.position = Vector3(0, 1.72, 0.24 * lado)
+			r.rotation.y = 0.0 if lado > 0.0 else PI
+			r.visibility_range_end = 15.0
+			no.add_child(r)
+		add_child(no)
+		_trancas[k] = {"no": no, "ids": ids}
+	_recalcula()
+
+
+func porta_fechada(k: int) -> bool:
+	return _trancas.has(k)
+
+
+func portas_abertas() -> Array:
+	return range(portas.size()).filter(func(k): return not _trancas.has(k))
+
+
+## Devolve as tábuas soltas, para quem chamou derrubar com gosto (null = já estava aberta).
+func abre_porta(k: int, conta := true) -> Node3D:
+	if not _trancas.has(k):
+		return null
+	var t: Dictionary = _trancas[k]
+	_trancas.erase(k)
+	for id in t.ids:
+		_astar.set_point_disabled(id, false)
+	var mo: Node3D = t.no.get_node("Tabuas")
+	mo.reparent(self)
+	t.no.queue_free()
+	if conta:
+		_recalcula()
+	return mo
+
+
+func abre_todas() -> void:
+	for k in _trancas.keys():
+		abre_porta(k, false).queue_free()
+	_alcance = {}
+
+
+func _exit_tree() -> void:   # os caminhos são guardados para a próxima vez: não deixar porta trancada neles
+	for t in _trancas.values():
+		for id in t.ids:
+			_astar.set_point_disabled(id, false)
+
+
+func _recalcula() -> void:
+	_alcance = {}
+	if _trancas.is_empty():
+		return
+	var comeco := _perto(partida)
+	var viu := {comeco: true}
+	var fila: Array = [comeco]
+	while not fila.is_empty():
+		for v in _astar.get_point_connections(fila.pop_back()):
+			if not viu.has(v) and not _astar.is_point_disabled(v):
+				viu[v] = true
+				fila.append(v)
+	_alcance = viu
+
+
+## Dá para chegar aqui com as portas de agora?
+func alcanca(p: Vector3) -> bool:
+	return _alcance.is_empty() or _alcance.has(_perto(p))
 
 
 func _nascer() -> void:

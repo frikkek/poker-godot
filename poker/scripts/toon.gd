@@ -2039,6 +2039,8 @@ func _process(delta: float) -> void:
 		if esq != null and _carga.has("x"):
 			var mx: Transform3D = body.global_transform * (_mao_x[1] as Transform3D)
 			carry.global_transform = Transform3D(mx.basis.orthonormalized(), mx.origin) * (_carga.x as Transform3D)
+			if str(carry.get_meta("pega", {}).get("jeito", "")) == "bandeja":   # bandeja nunca entorna
+				carry.global_basis = Basis(Vector3.UP, global_rotation.y).scaled(carry.global_basis.get_scale())
 		var b3 := global_basis.orthonormalized() * Basis(Vector3.RIGHT, carry_tilt)
 		if esq == null: carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), palm(1) - b3.y * carry_grip * 1.15)
 	if smoke_from != Vector3.ZERO and body.visible:

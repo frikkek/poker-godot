@@ -135,5 +135,14 @@ func _init() -> void:
 	r.sai(1)
 	r.sai(2)
 	check(r.placar().is_empty(), "todos saíram")
+	# esconde-esconde
+	r = novo(4)
+	r.regras.modo = "esconde"
+	check(r.esconde() and not r.ondas(), "modo esconde-esconde")
+	vai(r)
+	r.passa(9999.0)
+	check(r.fase == "jogo", "no esconde-esconde o relógio é do arena_esconde.gd")
+	var v: Dictionary = r.limpa({"modo": "esconde", "mapa": "casa"})
+	check(v.mapa == "casa" and r.limpa({"modo": "mata", "mapa": "casa"}).mapa != "casa", "a casa vale no esconde-esconde")
 	print("arena: %d certos, %d errados" % [ok, ruim])
 	quit(1 if ruim > 0 else 0)

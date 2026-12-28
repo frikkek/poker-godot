@@ -253,3 +253,13 @@ static func tabela(linhas: Array, com_ping := true) -> VBoxContainer:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			h.add_child(l)
 	return v
+
+
+## Linha do recorde da turma: troféu, a onda e quem estava.
+static func recorde(rec: Dictionary, texto_: String) -> Control:
+	var h := linha(10)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(icone("trophy", 24, UITheme.GOLD))
+	h.add_child(texto(texto_, 18, UITheme.GOLD, true))
+	h.add_child(texto(", ".join(PackedStringArray(rec.get("turma", []))), 15, FRACO))
+	return h

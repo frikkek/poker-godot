@@ -380,8 +380,8 @@ func nasceu(id: int) -> void:
 	for n in f.reserva:
 		if n != "frigideira":
 			f.reserva[n] = 999
+	f.vida = float(Dados.VIDA)
 	if int(f.time) == 1:
-		f.vida = float(Dados.VIDA)
 		_vira(id, randi() % tipos().size())
 	else:
 		veste.erase(id)
@@ -580,7 +580,7 @@ func _som_tela(n: String) -> void:
 
 
 func _poe_veste(id: int) -> void:
-	if not M.corpos.has(id) or not veste.has(id) or not M.corpos[id].vivo:
+	if not M.corpos.has(id) or not veste.has(id) or not M.corpos[id].vivo or int(M.R.gente.get(id, {}).get("time", 1)) == 0:
 		return
 	var m := molde(veste[id])
 	M.corpos[id].disfarca(m[0].duplicate(), m[1], id)
@@ -598,6 +598,8 @@ func nasceu_aqui(id: int) -> void:
 		j.collision_mask = 1 | 32 | (CAMADA if int(f.time) == 0 else 0)
 		if fase == "esconde":
 			tela.anuncia("Você procura" if int(f.time) == 0 else "Esconda-se!", Regras.CORES[int(f.time)].lightened(0.3) if int(f.time) >= 0 else Color.WHITE, 2.2)
+	if int(f.time) == 0:   # foi achado: agora procura
+		veste.erase(id)
 	if veste.has(id):
 		_poe_veste(id)
 

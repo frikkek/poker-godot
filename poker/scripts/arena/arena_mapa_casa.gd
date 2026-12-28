@@ -3,13 +3,13 @@
 extends "res://scripts/arena/arena_mapa.gd"
 
 const Casco := preload("res://scripts/arena/casa_casco.gd")
-const SALAS_BOAS := ["cassino", "cassino", "cassino", "musica", "musica", "corredor", "quarto1", "quarto2", "banheiro", "cozinha", "cozinha", "faroeste", "fundos", "deposito", "quintal", "quintal", "jogos", "jogos", "jogos"]
+const SALAS_BOAS := ["cassino", "cassino", "cassino", "musica", "musica", "corredor", "quarto1", "quarto2", "banheiro", "cozinha", "cozinha", "faroeste", "fundos", "deposito", "disco", "quintal", "quintal", "jogos", "jogos", "jogos"]
 var casco: Node3D
 
 
 func _init() -> void:
 	nome = "casa"
-	tamanho = Rect2(-39, -42, 69, 60)   # o mesmo pedaço da foto do mapa (mapa_salao.gd)
+	tamanho = Rect2(-39, -42, 69, 64)   # o mesmo pedaço da foto do mapa (mapa_salao.gd)
 
 
 func monta() -> void:

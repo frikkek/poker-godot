@@ -24,7 +24,7 @@ func _quem(b: Dictionary) -> Node3D:
 		if n.toon.sitting and n.global_position.distance_to(p) < 0.35:
 			return n.toon
 	for r in lobby.remotes.values():
-		if r.toon.sitting and r.node.global_position.distance_to(p) < 0.35:
+		if r.get("toon") != null and r.toon.sitting and r.node.global_position.distance_to(p) < 0.35:
 			return r.toon
 	return null
 
