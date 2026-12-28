@@ -75,7 +75,7 @@ func _ready() -> void:
 	e_tecla.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	tecla.add_child(e_tecla)
 	l.add_child(tecla)
-	_dica_t = P.texto("", 18)
+	_dica_t = P.texto("", 14)
 	l.add_child(_dica_t)
 	_dica_p = P.texto("", 18, UITheme.GOLD, true)
 	l.add_child(_dica_p)

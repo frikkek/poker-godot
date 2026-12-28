@@ -17,6 +17,7 @@ var _susto := 0.0
 var _fraco := 0.0
 var _vida: Label
 var _barra: ColorRect
+var _perdi: ColorRect       # o pedaço que acabou de sair, some devagar
 var _coracao: TextureRect
 var _escudo: TextureRect
 var _cantos: Array[Control] = []
@@ -73,6 +74,11 @@ func _ready() -> void:
 	trilho.size_flags_vertical = SIZE_SHRINK_CENTER
 	trilho.mouse_filter = MOUSE_FILTER_IGNORE
 	h.add_child(trilho)
+	_perdi = ColorRect.new()
+	_perdi.mouse_filter = MOUSE_FILTER_IGNORE
+	_perdi.color = Color(1, 0.35, 0.25)
+	_perdi.size = Vector2(0, 6)
+	trilho.add_child(_perdi)
 	_barra = ColorRect.new()
 	_barra.mouse_filter = MOUSE_FILTER_IGNORE
 	_barra.size = Vector2(BARRA, 6)
@@ -146,7 +152,7 @@ func poe(d: Dictionary) -> void:
 	var arma: String = d.get("arma", "")
 	var protegido: bool = d.get("protegido", false)
 	var ficha: Dictionary = P.Armas.ARMAS.get(arma, {})
-	mira.poe(d.get("abre", 10.0), arma == "frigideira", d.get("mirando", false) or vida <= 0.0, bool(d.get("luneta", false)) and vida > 0.0, d.get("recarregando", 0.0))
+	mira.poe(d.get("abre", 10.0), arma == "frigideira", d.get("mirando", false) or vida <= 0.0, bool(d.get("luneta", false)) and vida > 0.0, d.get("recarregando", 0.0), d.get("giro", 0.0))
 	if _mudou("vivo", vida > 0.0):
 		for c in _cantos:
 			c.visible = vida > 0.0
@@ -154,13 +160,20 @@ func poe(d: Dictionary) -> void:
 	if _mudou("protegido", protegido) or mv:
 		_vida.text = str(ceili(vida))
 		var f := clampf(vida / cheia, 0.0, 1.0)
+		if BARRA * f < _barra.size.x - 0.5 and f > 0.0:   # o pedaço perdido fica vermelho um instante
+			_perdi.size.x = maxf(_perdi.size.x, _barra.size.x)
+			var tw := create_tween()
+			tw.tween_interval(0.25)
+			tw.tween_property(_perdi, "size:x", BARRA * f, 0.35)
+		elif BARRA * f > _barra.size.x:
+			_perdi.size.x = 0.0
 		_barra.size.x = BARRA * f
 		var c := AZUL if protegido else (UITheme.INK if f > 0.5 else (UITheme.GOLD if f > 0.3 else UITheme.RED.lightened(0.2)))
 		_barra.color = c
 		_vida.add_theme_color_override("font_color", c)
 		_coracao.visible = not protegido
 		_escudo.visible = protegido
-		_fraco = 0.8 * (1.0 - f / 0.3) if f < 0.3 and vida > 0.0 else 0.0
+		_fraco = 0.8 * (1.0 - f / 0.35) if f < 0.35 and vida > 0.0 else 0.0
 		_pinta_borda()
 	if _mudou("arma", arma):
 		_arma.texture = P.tex_arma(arma)
@@ -249,7 +262,7 @@ func _gente(h: HBoxContainer, j: Dictionary) -> void:
 
 func levei(ang: float, dano: float) -> void:
 	mira.levei(ang, dano)
-	_susto = clampf(_susto + dano / 50.0, 0.35, 0.9)
+	_susto = clampf(_susto + dano / 80.0, 0.25, 0.7)
 	set_process(true)
 	_pinta_borda()
 

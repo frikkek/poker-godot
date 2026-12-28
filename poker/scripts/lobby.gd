@@ -1071,13 +1071,9 @@ func _desenha_mira() -> void:
 	if armada and not (mirando > 0.6 and not third):
 		var v := Vector2(player.velocity.x, player.velocity.z).length()
 		var g := 7.0 + v * 1.2 + _abre_mira * 14.0 + (9.0 if item == "escopeta" else 0.0) * (1.0 - mirando * 0.5)
-		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var o: Vector2 = Vector2(absf(d.y), absf(d.x))
-			var a: Vector2 = c + d * g
-			var r := Rect2(a, d * 8.0 + o * 2.0).abs()
-			r.position -= o
-			cruz.draw_rect(r.grow(1.0), escuro)
-			cruz.draw_rect(r, claro)
+		var minha := preload("res://scripts/mira_desenho.gd")
+		minha.desenha(cruz, c, minha.arruma(Settings.mira), g)   # a que a pessoa montou em Configurações > Mira
+		return
 	cruz.draw_rect(Rect2(c - Vector2.ONE * 2.0, Vector2.ONE * 4.0), escuro)
 	cruz.draw_rect(Rect2(c - Vector2.ONE, Vector2.ONE * 2.0), claro)
 
@@ -1245,7 +1241,7 @@ func _physics_process(delta: float) -> void:
 			return
 	var basis := Basis(Vector3.UP, yaw)
 	var dir := basis * Vector3(input.x, 0, input.y)
-	var speed := RUN if Teclas.segura(KEY_SHIFT) else WALK
+	var speed := RUN if Teclas.segura(KEY_SHIFT) and mirando < 0.1 else WALK   # mirando, só anda
 	if eventos.queimando():
 		speed = RUN * 1.35
 	var tipsy := Bebida.nivel()
@@ -1746,7 +1742,7 @@ func _net_setup() -> void:
 			ids.append(c.id)
 	ids.shuffle()
 	var equipe: int = garcons.QUANTOS
-	_spawn_npcs(ids.slice(0, 7) + ids.slice(7, 7 + equipe).map(garcons.farda))
+	_spawn_npcs([] if Net.sem_bichos else ids.slice(0, 7) + ids.slice(7, 7 + equipe).map(garcons.farda))
 	garcons.contrata(npcs.slice(7))
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
@@ -1991,7 +1987,7 @@ func _mic_tick(delta: float) -> void:
 	if mic_icone == null:
 		return
 	_mic_silent = 0.0 if Settings.mic_peak > 0.002 else _mic_silent + delta
-	var mudo := not Settings.voice_chat or _mic_silent > 6.0
+	var mudo := not Settings.mic_aberto() or _mic_silent > 6.0
 	mic_icone.get_child(0).visible = mudo   # a barra cortando o ícone
 	mic_icone.modulate = Color(1, 0.45, 0.38, 0.85) if mudo else (Color(0.5, 1, 0.6) if Settings.talking else Color(1, 1, 1, 0.5))
 	for r in remotes.values():   # boca do amigo mexe com a voz dele
@@ -2783,7 +2779,7 @@ func _free_seat() -> Dictionary:
 			continue
 		var p: Vector3 = s.pos
 		var d := Vector2(player.position.x - p.x, player.position.z - p.z).length()
-		if d < bd:
+		if d < bd and (d < 0.55 or de_frente(p, 0.0)):
 			bd = d
 			best = s
 	return best
@@ -2852,10 +2848,17 @@ func _cam_vem(de: Vector3) -> void:
 	_cam_tw.tween_property(cam_pivot, "position", fim, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
+## Estou olhando para este ponto? (só a direção no chão; "quanto": 1 = bem no meio, 0 = de lado)
+func de_frente(p: Vector3, quanto := 0.35) -> bool:
+	var d := Vector2(p.x - player.position.x, p.z - player.position.z)
+	var f := -Basis(Vector3.UP, yaw).z
+	return d.length() < 0.3 or Vector2(f.x, f.z).dot(d.normalized()) > quanto
+
+
 func _near_table() -> Dictionary:
 	for t in tables:
 		var p: Vector3 = t.pos * SET
-		if Vector2(player.position.x - p.x, player.position.z - p.z).length() < 2.2:
+		if Vector2(player.position.x - p.x, player.position.z - p.z).length() < 2.2 and de_frente(p, 0.6):
 			return t
 	return {}
 
@@ -2885,11 +2888,12 @@ func _hud() -> void:
 	hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # já vem na língua e com a tecla da pessoa
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	hint.position.y = -104
+	hint.position.y = -92
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 19)
-	hint.add_theme_color_override("font_color", Color(1, 0.85, 0.4))
-	hint.add_theme_constant_override("outline_size", 8)
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.82))
+	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
+	hint.add_theme_constant_override("outline_size", 4)
 	layer.add_child(hint)
 	status = Label.new()
 	status.position = Vector2(16, 40)
@@ -2958,14 +2962,11 @@ func _hud() -> void:
 			pause_panel.visible = false
 			mapa.abre()], ["Configurações", "gear", UITema.BTN, func():
 			pause_panel.visible = false
-			options.visible = true], ["Volume da voz de cada um", "speaker-high", UITema.BLUE, func():
-			pause_panel.visible = false
-			options.aba = 1
 			options.visible = true], ["Teclas", "keyboard", UITema.BLUE, func():
 			pause_panel.visible = false
 			options.aba = 7
 			options.visible = true], ["Voltar ao menu", "sign-out", Color(0.27, 0.25, 0.29), func():
-			_back_to_menu()]]:
+			preload("res://scripts/ui/sair.gd").pede(self, _back_to_menu, "Quer voltar ao menu?", "Se o mundo é seu, ele fecha para os amigos também." if Net.is_host() else "")]]:
 		var b := UITema.botao(spec[0], spec[1], spec[2], 18)
 		b.custom_minimum_size = Vector2(0, 42)
 		b.pressed.connect(spec[3])
@@ -2974,6 +2975,15 @@ func _hud() -> void:
 	options.visible = false
 	options.closed.connect(func(): pause_panel.visible = true)
 	layer.add_child(options)
+
+
+## Quem criou o mundo tira ou traz os bichos: o mundo abre de novo e os amigos vêm junto.
+func tira_bichos(tira: bool) -> void:
+	if Net.is_client() or tira == Net.sem_bichos:
+		return
+	Net.sem_bichos = tira
+	Net.veio_de = ""
+	Net.start_group("lobby")
 
 
 ## Guarda-roupa dos quartos: abre a personalização ali mesmo.

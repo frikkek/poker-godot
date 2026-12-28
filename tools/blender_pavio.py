@@ -360,7 +360,50 @@ def controle():
     return [b, parte("Luz", antes, (0, .034, .0175))]
 
 
-TODOS = [escopeta, ferradura, cheio, seco, lupa, cerveja, cigarro, isqueiro, algemas, serra, remedio, comprimido, inversor, telefone, adrenalina, controle]
+def maleta():
+    """Maleta gasta que traz os itens: abre para longe do dono (dobradiça em +Y). A Tampa gira sozinha."""
+    co, bo, la, fo, pr = liso("couro", (.2, .085, .045), .62), liso("couro_borda", (.1, .045, .028), .7), metal("latao", LATAO, .34), liso("forro", (.36, .05, .06), .95), liso("preto", ESCURO, .8)
+    L, P, A, e = .36, .25, .05, .009
+    def casco(z, alto, vira):      # quatro paredes e um fundo, com o vão para o outro lado
+        zf = z + e / 2 if vira > 0 else z + alto - e / 2
+        caixinha(co, (L, P, e), (0, 0, zf), .003)
+        caixinha(fo, (L - 2 * e, P - 2 * e, .003), (0, 0, zf + vira * .006), .001)
+        for sx in (-1, 1):
+            caixinha(co, (e, P, alto), (sx * (L - e) / 2, 0, z + alto / 2), .0035)
+            caixinha(fo, (.002, P - 2.4 * e, alto - .012), (sx * (L / 2 - e - .0008), 0, z + alto / 2 + vira * .002), 0)
+        for sy in (-1, 1):
+            caixinha(co, (L, e, alto), (0, sy * (P - e) / 2, z + alto / 2), .0035)
+            caixinha(fo, (L - 2.4 * e, .002, alto - .012), (0, sy * (P / 2 - e - .0008), z + alto / 2 + vira * .002), 0)
+        zb = z + alto if vira > 0 else z
+        for sy in (-1, 1):       # friso na boca
+            caixinha(bo, (L + .003, .006, .005), (0, sy * (P / 2 - .001), zb - vira * .0025), .001)
+        for sx in (-1, 1):
+            caixinha(bo, (.006, P + .003, .005), (sx * (L / 2 - .001), 0, zb - vira * .0025), .001)
+        for sx in (-1, 1):       # cantoneiras com rebite
+            for sy in (-1, 1):
+                q = (sx * (L / 2 - .011), sy * (P / 2 - .011), z + (.011 if vira > 0 else alto - .011))
+                caixinha(la, (.027, .027, .024), q, .006)
+                ball(la, (sx * (L / 2 + .0024), q[1], q[2]), (.0014, .0026, .0026), seg=8)
+    casco(0, A, 1)
+    for sx in (-1, 1):
+        for y in (-.075, .075):
+            ball(pr, (sx * .14, y, .001), (.008, .008, .003), seg=10)
+        caixinha(la, (.03, .005, .02), (sx * .11, -P / 2 - .001, A - .013), .002)
+        caixinha(la, (.034, .008, .008), (sx * .11, P / 2 + .001, A), .002)
+    for sx in (-1, 1):
+        ring(la, (sx * .042, -P / 2 - .004, .024), .007, .0022, (0, 90, 0))
+    tube(bo, [(sx * .042, -P / 2 - .004 - d, .02) for sx, d in ((-1, 0), (-1, .014), (-.8, .023), (0, .025), (.8, .023), (1, .014), (1, 0))], .0062)
+    antes = set(bpy.data.objects)
+    casco(A, .032, -1)
+    for sx in (-1, 1):       # fecho que cai sobre a chapinha de baixo
+        caixinha(la, (.02, .006, .022), (sx * .11, -P / 2 - .003, A + .004), .002)
+        ball(la, (sx * .11, -P / 2 - .0065, A + .003), (.004, .002, .004), seg=10)
+    for sx in (-1, 1):       # cintas de couro por cima
+        caixinha(bo, (.022, P + .002, .003), (sx * .11, 0, A + .0325), .001)
+    return [parte("Tampa", antes, (0, P / 2, A))]
+
+
+TODOS = [maleta, escopeta, ferradura, cheio, seco, lupa, cerveja, cigarro, isqueiro, algemas, serra, remedio, comprimido, inversor, telefone, adrenalina, controle]
 if __name__ == "__main__":
     so = sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else []
     for f in TODOS:

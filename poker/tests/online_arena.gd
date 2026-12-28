@@ -99,13 +99,13 @@ func _friend() -> void:
 			await get_tree().physics_frame
 			t += 1.0 / 60.0
 		say("a %.1f m do host" % a.jogador.global_position.distance_to(alvo.global_position))
-		for n in 14:
+		for n in 36:
 			if not alvo.vivo:
 				break
 			var d: Vector3 = alvo.global_position + Vector3(0, 0.75, 0) - a.jogador.olho()
 			a.jogador.yaw = atan2(-d.x, -d.z)
 			a.jogador.pitch = atan2(d.y, Vector2(d.x, d.z).length())
-			a.jogador.teste = {"mira": true, "atira": n > 0}
+			a.jogador.teste = {"mira": true, "atira": n % 3 == 1}
 			await pause(0.18)
 		a.jogador.teste = {}
 		check(not alvo.vivo, "derrubei o host")

@@ -109,9 +109,16 @@ func _entra(k: int, p: Vector3, de: int) -> void:
 
 func _process(delta: float) -> void:
 	_t -= delta
-	if garcons.is_empty() or _t > 0.0:
+	if _t > 0.0:
 		return
 	_t = 0.1
+	_recolhe()
+	if garcons.is_empty():   # mundo sem bichos: o pedido aparece na mesa
+		if not fila.is_empty():
+			fila[0]["espera"] = float(fila[0].get("espera", 1.2)) - 0.1
+			if fila[0].espera <= 0.0:
+				_poe_na_mesa(fila.pop_front())
+		return
 	_bichos -= 0.1
 	if _bichos <= 0.0:   # um bicho sentado também pede
 		_bichos = randf_range(16.0, 30.0)
@@ -122,6 +129,9 @@ func _process(delta: float) -> void:
 			fila.append({"k": 0, "pos": n.global_position, "npc": n, "de": 0})
 	for i in garcons.size():
 		_trabalha(garcons[i], i)
+
+
+func _recolhe() -> void:
 	for id in _servidos.keys():
 		_servidos[id] += 0.1
 		var d: Dictionary = lobby.coisas.lista.get(id, {})
@@ -234,11 +244,15 @@ func _serve(g: Dictionary) -> void:
 		g.ped.npc._stay = maxf(g.ped.npc._stay, 25.0)
 		lobby._play_at(Sfx.get_sound("tinido"), g.ped.pos + Vector3(0, 0.8, 0), 0.5, -10.0)
 		return
-	var tipo: String = MENU[g.ped.k]
-	var em := vaga(g.ped.pos, tipo)
+	_poe_na_mesa(g.ped)
+
+
+func _poe_na_mesa(ped: Dictionary) -> void:
+	var tipo: String = MENU[ped.k]
+	var em := vaga(ped.pos, tipo)
 	if em == Vector3.INF:
 		return
-	var id: String = lobby.coisas.serve(tipo, em, atan2(g.ped.pos.x - em.x, g.ped.pos.z - em.z))
+	var id: String = lobby.coisas.serve(tipo, em, atan2(ped.pos.x - em.x, ped.pos.z - em.z))
 	_servidos[id] = 0.0
 
 

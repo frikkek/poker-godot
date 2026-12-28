@@ -941,7 +941,7 @@ func _build_hud() -> void:
 	right.add_child(OptionsMenu.vozes(self))
 	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "donos"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
-	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
+	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave)))
 
 	var sg := Hud.saguao(layer, "Donos da Praça", "dice-five", "Compre, troque e construa. Quem para na sua casa paga aluguel. Vence quem juntar mais.",
 		[func():

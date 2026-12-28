@@ -68,6 +68,7 @@ var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos
 var mostra_nomes := true  # nome em cima da cabeça de cada um (tecla N)
 var talk_level := 1        # quanto os bichos do clube falam
 var bot_voice := 1         # 0 resmungo; 1 falada (TTS); 2 bichês (sílabas sintetizadas); 3 falada esquisita
+var mira := {}             # a mira do centro da tela (mira_desenho.gd)
 var filtro_pavio := true   # imagem escura e granulada no Pavio Curto
 var palavroes := true      # bichos falam palavrão quando perdem, levam tiro...
 # torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
@@ -158,6 +159,11 @@ static func fmt(v: int) -> String:
 
 signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
 var voice_chat := true     # mandar a sua voz para a mesa
+const MODOS_MIC := ["Sempre aberto", "Apertar para falar"]
+var modo_mic := 0          # 0 = aberto (a tecla liga e desliga o mudo), 1 = só enquanto segura a tecla
+var mudo := false          # mutado pela tecla (não fica salvo)
+var _segura_mic := false
+var _mic_aviso: CanvasLayer
 var mic_peak := 0.0        # volume bruto do microfone (medidor)
 var talking := false       # está mandando voz agora
 var voice_loopback := false  # teste: ouvir a própria voz (não fica salvo)
@@ -367,6 +373,7 @@ func load_settings() -> void:
 	idioma = "en" if str(cfg.get_value("game", "idioma", idioma)) == "en" else "pt"
 	bot_voice = cfg.get_value("game", "bot_voice3", bot_voice)
 	filtro_pavio = cfg.get_value("video", "filtro_pavio", filtro_pavio)
+	mira = preload("res://scripts/mira_desenho.gd").arruma(cfg.get_value("video", "mira", {}))
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
 	character = str(cfg.get_value("player", "character", character))
 	hat = str(cfg.get_value("player", "hat", hat))
@@ -394,6 +401,7 @@ func load_settings() -> void:
 	input_device = cfg.get_value("audio", "input_device", input_device)
 	mic_gain = cfg.get_value("audio", "mic_gain", mic_gain)
 	voice_chat = cfg.get_value("audio", "voice_chat", voice_chat)
+	modo_mic = clampi(int(cfg.get_value("audio", "modo_mic", modo_mic)), 0, 1)
 	limite_fps = cfg.get_value("video", "limite_fps", limite_fps)
 	mostra_fps = cfg.get_value("video", "mostra_fps", mostra_fps)
 	player_volumes = cfg.get_value("audio", "player_volumes", player_volumes)
@@ -434,6 +442,7 @@ func save_settings() -> void:
 	preload("res://scripts/teclas.gd").grava(cfg)
 	cfg.set_value("game", "bot_voice3", bot_voice)
 	cfg.set_value("video", "filtro_pavio", filtro_pavio)
+	cfg.set_value("video", "mira", mira)
 	cfg.set_value("game", "palavroes", palavroes)
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "hat", hat)
@@ -457,6 +466,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "input_device", input_device)
 	cfg.set_value("audio", "mic_gain", mic_gain)
 	cfg.set_value("audio", "voice_chat", voice_chat)
+	cfg.set_value("audio", "modo_mic", modo_mic)
 	cfg.set_value("video", "limite_fps", limite_fps)
 	cfg.set_value("video", "mostra_fps", mostra_fps)
 	cfg.set_value("audio", "player_volumes", player_volumes)
@@ -642,6 +652,7 @@ func _rotulos() -> void:
 
 func _process(delta: float) -> void:
 	_rotulos()
+	_tecla_mic()
 	if _fake_voice:
 		_fake_voice_tick(delta)
 		return
@@ -691,8 +702,11 @@ static func volume_da_voz(rms: float) -> float:
 ## Voz: só envia enquanto você fala (e um pouquinho depois, para não cortar o fim das palavras).
 func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 	if not voice_chat:
+		talking = false
 		return
-	if _voz_agora:
+	if not mic_aberto():
+		_talk_hold = 0.0   # mutado: nem o restinho da frase sai
+	elif _voz_agora:
 		_talk_hold = 0.45
 	else:
 		_talk_hold -= delta
@@ -786,7 +800,37 @@ func nomes(on: bool) -> void:
 		l.layers = int(on)
 
 
+func _teclas_mic() -> int:
+	return preload("res://scripts/teclas.gd").atual(KEY_Z)
+
+
+## O microfone pode mandar a voz agora?
+func mic_aberto() -> bool:
+	return voice_chat and (_segura_mic if modo_mic == 1 else not mudo)
+
+
+func _tecla_mic() -> void:
+	if _segura_mic and (not Input.is_key_pressed(_teclas_mic() as Key) or not get_window().has_focus()):
+		_segura_mic = false
+	var cena := get_tree().current_scene
+	# o salão já tem o microfone dele no canto
+	var mostra: bool = voice_chat and cena != null and not cena.scene_file_path.ends_with("lobby.tscn") and (Net.is_client() or Net.is_host() and not multiplayer.get_peers().is_empty())
+	if _mic_aviso == null:
+		if not mostra:
+			return
+		_mic_aviso = preload("res://scripts/ui/mic_aviso.gd").new()
+		add_child(_mic_aviso)
+	_mic_aviso.visible = mostra
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and voice_chat and int(event.keycode) == _teclas_mic() and not event.ctrl_pressed:
+		if modo_mic == 1:
+			_segura_mic = true
+		else:
+			mudo = not mudo
+			Net.toast("Microfone mutado" if mudo else "Microfone aberto", 1.2)
+		return
 	if not event is InputEventKey or not event.pressed or event.echo or get_tree().get_first_node_in_group("nomes") == null:
 		return
 	var cena := get_tree().current_scene

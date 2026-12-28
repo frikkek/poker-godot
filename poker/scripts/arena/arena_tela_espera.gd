@@ -98,7 +98,7 @@ func _topo(r: Dictionary, dono: bool) -> Control:
 			l.add_child(_seta("caret-right", campo, ops[posmod(k + 1, ops.size())][0]))
 		h.add_child(v)
 	h.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(tela, {"ondas": "arena_ondas", "esconde": "arena_esconde"}.get(modo, "arena")))
-	var x := UITheme.botao_icone("sign-out", "Sair", func(): tela.sair.emit(), 34)
+	var x := UITheme.botao_icone("sign-out", "Sair", func(): preload("res://scripts/ui/sair.gd").pede(self, func(): tela.sair.emit(), "Quer sair da cripta?", ""), 34)
 	x.size_flags_vertical = SIZE_SHRINK_CENTER
 	h.add_child(x)
 	return h

@@ -1,6 +1,7 @@
 ## O meio da tela: mira, luneta, marca de acerto, direção do dano e recarga. Só redesenha quando algo muda.
 extends Control
 
+const Desenho := preload("res://scripts/mira_desenho.gd")
 const OURO := Color(0.98, 0.76, 0.3)
 const VERMELHO := Color(1.0, 0.3, 0.24)
 
@@ -12,14 +13,17 @@ var recarga := 0.0
 var _acerto := 0.0        # 1 → 0
 var _cor := Color.WHITE
 var _grande := 1.0
-var _danos: Array = []    # [ângulo, quanto resta 1..0, força]
+var giro := 0.0           # para onde eu olho: o aviso continua apontando para o lado certo quando viro
+var _danos: Array = []    # [ângulo no mundo, quanto resta 1..0, força, há quanto tempo]
 
 
 func _ready() -> void:
 	set_process(false)
+	Settings.changed.connect(queue_redraw)
 
 
-func poe(px: float, so_ponto: bool, mira: bool, lente: bool, rec: float) -> void:
+func poe(px: float, so_ponto: bool, mira: bool, lente: bool, rec: float, olho := 0.0) -> void:
+	giro = olho
 	if absf(px - abre) < 0.3 and so_ponto == ponto and mira == mirando and lente == luneta and rec == recarga:
 		return
 	abre = px
@@ -38,12 +42,15 @@ func acertei(cabeca: bool, matou: bool) -> void:
 
 
 func levei(ang: float, dano: float) -> void:
+	ang -= giro
 	for d in _danos:   # o mesmo lado só acende de novo
-		if absf(angle_difference(d[0], ang)) < 0.25:
+		if absf(angle_difference(d[0], ang)) < 0.35:
+			d[0] = ang
 			d[1] = 1.0
-			d[2] = clampf(d[2] + dano / 60.0, 0.4, 1.0)
+			d[2] = clampf(d[2] + dano / 90.0, 0.4, 1.0)
+			d[3] = 0.0
 			return
-	_danos.append([ang, 1.0, clampf(0.4 + dano / 60.0, 0.4, 1.0)])
+	_danos.append([ang, 1.0, clampf(0.35 + dano / 70.0, 0.4, 1.0), 0.0])
 	if _danos.size() > 6:
 		_danos.pop_front()
 	set_process(true)
@@ -58,7 +65,8 @@ func zera() -> void:
 func _process(dt: float) -> void:
 	_acerto = maxf(0.0, _acerto - dt * (2.6 if _grande > 1.0 else 4.0))
 	for i in range(_danos.size() - 1, -1, -1):
-		_danos[i][1] -= dt * 0.9
+		_danos[i][1] -= dt * 0.75
+		_danos[i][3] += dt
 		if _danos[i][1] <= 0.0:
 			_danos.remove_at(i)
 	if _acerto <= 0.0 and _danos.is_empty():
@@ -79,11 +87,8 @@ func _draw() -> void:
 	elif ponto:
 		draw_circle(m, 3.0, Color(0, 0, 0, 0.55))
 		draw_circle(m, 2.0, Color.WHITE)
-	elif not mirando:
-		var g := maxf(abre, 3.0)
-		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-			_traco(m + d * g, m + d * (g + 8.0), Color(1, 1, 1, 0.95))
-		draw_circle(m, 1.5, Color(1, 1, 1, 0.8))
+	elif not mirando or Desenho.arruma(Settings.mira).mirando:
+		Desenho.desenha(self, m, Desenho.arruma(Settings.mira), abre)
 	if recarga > 0.0 and recarga < 1.0:
 		draw_arc(m, 24.0, 0.0, TAU, 48, Color(0, 0, 0, 0.4), 5.0, true)
 		draw_arc(m, 24.0, -PI / 2.0, -PI / 2.0 + TAU * recarga, 48, OURO, 3.0, true)
@@ -94,11 +99,40 @@ func _draw() -> void:
 			var u := d.normalized()
 			_traco(m + u * r, m + u * (r + 9.0 * _grande), c, 2.0 * _grande)
 	for d in _danos:
-		var meio: float = d[0] - PI / 2.0
-		var a := minf(1.0, d[1] * 1.5)
-		var meia: float = 0.16 + 0.16 * d[2]
-		draw_arc(m, 112.0, meio - meia, meio + meia, 20, Color(0.1, 0, 0, 0.45 * a), 11.0, true)
-		draw_arc(m, 112.0, meio - meia, meio + meia, 20, Color(VERMELHO, 0.9 * a), 7.0, true)
+		_golpe(m, d[0] + giro - PI / 2.0, minf(1.0, d[1] * 1.6), d[2], d[3])
+
+
+## De onde veio o golpe: a beirada da tela acende daquele lado e uma lâmina curva aponta para lá.
+func _golpe(m: Vector2, meio: float, a: float, forca: float, idade: float) -> void:
+	var fora := size.length() * 0.52
+	var meia := 0.5 + 0.25 * forca
+	var antes := PackedVector2Array()
+	for i in 13:
+		var u := i / 6.0 - 1.0
+		var dir := Vector2.from_angle(meio + u * meia)
+		var borda := minf(size.x * 0.5 / maxf(absf(dir.x), 0.001), size.y * 0.5 / maxf(absf(dir.y), 0.001))   # até a beirada
+		var par := PackedVector2Array([m + dir * borda * lerpf(0.9, 0.6, forca * (1.0 - u * u)), m + dir * minf(borda + 40.0, fora)])
+		if i > 0:
+			var v := (i - 1) / 6.0 - 1.0
+			var c0 := Color(0.9, 0.05, 0.03, 0.75 * a * forca * (1.0 - v * v))
+			var c1 := Color(0.9, 0.05, 0.03, 0.75 * a * forca * (1.0 - u * u))
+			draw_polygon(PackedVector2Array([antes[0], antes[1], par[1], par[0]]), PackedColorArray([Color(c0, 0.0), c0, c1, Color(c1, 0.0)]))
+		antes = par
+	# a lâmina entra com um tranco e assenta
+	var r := 150.0 + 34.0 * exp(-idade * 14.0)
+	var aba := 0.24 + 0.2 * forca
+	var grossa := 15.0 + 13.0 * forca
+	for camada in 2:
+		var g := grossa + (5.0 if camada == 0 else 0.0)
+		var e := aba + (0.02 if camada == 0 else 0.0)
+		var pts := PackedVector2Array()
+		for i in 17:
+			var u := i / 8.0 - 1.0
+			pts.append(m + Vector2.from_angle(meio + u * e) * (r + g * 0.5 * (1.0 - u * u) + g * 0.45 * pow(1.0 - absf(u), 6.0)))
+		for i in 15:
+			var u := 1.0 - (i + 1) / 8.0
+			pts.append(m + Vector2.from_angle(meio + u * e) * (r - g * 0.5 * (1.0 - u * u)))
+		draw_colored_polygon(pts, Color(0.12, 0, 0, 0.6 * a) if camada == 0 else Color(VERMELHO.lerp(Color(1, 0.9, 0.8), exp(-idade * 10.0) * 0.8), 0.95 * a))
 
 
 func _lente(m: Vector2) -> void:

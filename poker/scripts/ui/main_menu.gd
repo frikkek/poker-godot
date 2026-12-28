@@ -113,15 +113,17 @@ func _ready() -> void:
 	var vn: Dictionary = Net.virtual_network()
 	var sinal := UITheme.figura("wifi-slash" if vn.is_empty() else "wifi-high", 24, Color(1, 0.6, 0.4) if vn.is_empty() else Color(0.45, 0.95, 0.55))
 	sinal.mouse_filter = Control.MOUSE_FILTER_STOP
-	sinal.tooltip_text = "Radmin não detectado: só acha mundos na mesma casa" if vn.is_empty() else "%s conectado\nSeu IP: %s" % [vn.name, vn.ip]
+	sinal.tooltip_text = "Radmin não detectado: só acha mundos na mesma casa" if vn.is_empty() else "%s conectado" % vn.name
 	rooms_head.add_child(sinal)
 	if not vn.is_empty():
-		var ipb := UITheme.botao(str(vn.ip), "plug", Color(0.2, 0.19, 0.23), 14)
+		var ipb := UITheme.botao(OCULTO, "plug", Color(0.2, 0.19, 0.23), 14)
 		ipb.tooltip_text = "Seu IP no %s. Clique para copiar e mandar para o amigo." % vn.name
 		ipb.pressed.connect(func():
 			DisplayServer.clipboard_set(str(vn.ip))
 			status.text = "IP copiado.")
+		ipb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		rooms_head.add_child(ipb)
+		rooms_head.add_child(_olhinho(func(ve: bool): ipb.text = str(vn.ip) if ve else OCULTO))
 	rooms_box = VBoxContainer.new()
 	rooms_box.add_theme_constant_override("separation", 6)
 	rv.add_child(rooms_box)
@@ -140,7 +142,9 @@ func _ready() -> void:
 	ip_edit.custom_minimum_size = Vector2(0, 42)
 	ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ip_edit.text_submitted.connect(func(t): _join(t.strip_edges()))
+	ip_edit.secret = true
 	join_row.add_child(ip_edit)
+	join_row.add_child(_olhinho(func(ve: bool): ip_edit.secret = not ve, 42))
 	join_btn = UITheme.botao("Entrar", "sign-in", UITheme.BLUE, 18)
 	join_btn.pressed.connect(func(): _join(ip_edit.text.strip_edges()))
 	join_row.add_child(join_btn)
@@ -152,7 +156,7 @@ func _ready() -> void:
 	main_box.add_child(row)
 	for pair in [["Personalizar", "t-shirt", _open_customize], ["Troféus", "trophy", _show_trophies], ["Opções", "gear", func():
 			main_box.visible = false
-			options.visible = true], ["Sair", "sign-out", func(): get_tree().quit()]]:
+			options.visible = true], ["Sair", "sign-out", func(): preload("res://scripts/ui/sair.gd").pede(self, func(): get_tree().quit(), "Quer fechar o jogo?", "")]]:
 		var b := UITheme.botao(pair[0], pair[1], UITheme.BTN if pair[0] != "Sair" else Color(0.27, 0.25, 0.29), 18)
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -271,6 +275,21 @@ func _exit_tree() -> void:
 			pair[0].disconnect(pair[1])
 
 
+const OCULTO := "IP  ••••••••"
+
+
+## O IP fica escondido (transmissão, print, amigo olhando); o olhinho mostra e esconde.
+func _olhinho(muda: Callable, lado := 34) -> Button:
+	var b := UITheme.botao_icone("eye-slash", "Mostrar ou esconder o IP", func(): pass, lado)
+	b.set_meta("ve", false)
+	b.pressed.connect(func():
+		var ve: bool = not b.get_meta("ve")
+		b.set_meta("ve", ve)
+		b.icon = UITheme.icone("eye" if ve else "eye-slash")
+		muda.call(ve))
+	return b
+
+
 func _show_rooms(rooms: Array) -> void:
 	for c in rooms_box.get_children():
 		if c != rooms_empty:
@@ -280,7 +299,6 @@ func _show_rooms(rooms: Array) -> void:
 		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada", "sinuca": "Sinuca", "pavio": "Pavio Curto", "donos": "Donos da Praça", "arena": "Mata-mata"}.get(str(r.get("game", "poker")), "Mundo")
 		var b := UITheme.botao("%s de %s   %d/%d" % [kind, r.name, r.players, r.get("max", 12)], "globe-hemisphere-west", UITheme.BLUE, 16)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.tooltip_text = str(r.ip)
 		var ip: String = r.ip
 		b.pressed.connect(func(): _join(ip))
 		rooms_box.add_child(b)

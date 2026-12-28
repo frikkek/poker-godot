@@ -67,6 +67,9 @@ func _process(delta: float) -> void:
 		t = m.toons[seat]
 		if t == null:
 			return
+	visible = t.duble == null   # caiu da cadeira: ela volta junto com ele
+	if not visible:
+		return
 	_espera -= delta
 	if _espera <= 0.0:
 		_espera = randf_range(3.5, 6.5)

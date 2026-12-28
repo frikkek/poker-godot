@@ -1,17 +1,167 @@
-# Resumo do projeto — Poker (Godot)
+# Resumo do projeto: POR-CARIA (Godot)
 
 _Última atualização: 2026-12-28_
 
-## Estado atual
-Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
-- **Menu inicial**: nome do jogador, Jogar contra bots, Hospedar/Entrar (em breve), Opções, Sair.
-- **Opções** (salvas em `user://settings.cfg`): volumes (geral, música, efeitos, voz), modo de tela e tamanho da janela, sensibilidade do mouse e inverter Y, **desenhar rosto** do boneco, skin das cartas (clássica/preta neon) e cor do verso (vermelho/azul).
-- **Mesa 3D**: você vê pelos olhos do seu boneco (cadeira 0); botão direito + mouse vira a cabeça. Bots viram a cabeça para quem está jogando. Rostos desenhados num quadrado transparente na frente da cabeça.
-- **Cartas na mão**: cada jogador segura as cartas em leque; animação do monte até a mão; no showdown as cartas descem abertas para a mesa; quem desiste devolve ao monte.
-- **Fluxo da mão completo** (PDF seções 3–8): button, blinds, heads-up, ordem de ação, check/bet/call/raise/fold/all-in, aumento mínimo, all-in curto não reabre, side pots, split pot com ficha ímpar à esquerda do button.
-- Fichas 3D com as cores da referência, pote no meio, botão do dealer, placas com nome/fichas/ação.
-- **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
-- **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
+> **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
+
+## Situação agora
+- Versão publicada: **0.29.0** (https://github.com/frikkek/poker-godot/releases/tag/v0.29.0). A cópia do usuário fica em `build/PorCaria.exe`.
+- **Trabalho liberado por ele.** Lote 1 pronto (0.29.0). **Próximo: Pavio Curto (0.30.0). Logo depois, a reforma das interfaces (lote 4 subiu na fila a pedido dele):** tudo mais simples e organizado, ícones bonitos no lugar de textos, nada de botão ou texto gigante ocupando a tela, em todos os jogos e menus, começando pelos principais. **Vida e munição** da cripta com estilo de poker (fichas, cartas, naipes), combinando com o jogo. Pesquisar referências na internet, nos sites de interface e nos repositórios dos links abaixo. Depois os outros lotes na ordem abaixo. Testar, publicar, mandar o que mudou com imagens e seguir para o próximo. Ele vai ditando pedidos: anotar aqui sempre.
+- `prints/x.png` aparece modificado no git de propósito: não incluir em commit.
+
+## O que é o jogo hoje
+- Mundo 3D em primeira pessoa para andar com amigos: salão, casa, quintal, praça, porão e discoteca. Quem cria o mundo é o host; os amigos entram pela rede do Radmin (portas 7777 e 7778). Fichas de mentira.
+- **Mesas:** poker, dominó, blackjack, roleta, Cartada, sinuca, Pavio Curto e Donos da Praça. Dá para levantar no meio da partida (menos no Pavio Curto e na sinuca).
+- **Modos na cripta:** mata-mata (3 mapas, times), Noite dos Ossos (ondas de esqueletos, 4 mapas) e esconde-esconde (mapas do mata-mata e a casa).
+- 26 bichos com vozes, celular, filmadora, instrumentos, TV com filmes, livros, bar-restaurante com garçons, maquininhas. Português e inglês.
+
+## LISTA DE PEDIDOS EM ABERTO (ditada em 28/12/2026)
+
+### Ordem (aprovada por ele em 28/12)
+Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma semana saíram umas 12 versões grandes (0.17 a 0.28), cerca de 7% cada: o que resta dá um lote leve.
+- ~~**Lote 1**~~ **feito na 0.29.0:** 1, 2, 3, 14, 15, 17, 20, 26 e o volume dos amigos do 13.
+- **Depois que o limite voltar:** 2) texturas e luz (29, 16); 3) Noite dos Ossos (4 a 9); 4) interface e fonte (11, 12, 13); 5) assassino secreto e esconde-esconde (28, 10); 6) discoteca e DJ (18, 19); 7) mapas do mata-mata (27). Sons (21 a 24) e pasta de mídias (25) entram junto dos lotes.
+
+### Pavio Curto (PRÓXIMA VERSÃO, 0.30.0, logo depois da 0.29.0)
+- Tirar a barra de itens de baixo da tela. **8 lugares marcados** na mesa por pessoa; clicar no item na mesa e a mão pega. Adrenalina: clicar no item do outro, na mesa dele.
+- Itens chegam numa **maleta** na frente de cada um (modelo pronto: `pavio_maleta.glb`, a peça `Tampa` abre): a pessoa tira cada um e põe no lugar que quiser. Com prazo, para não travar o online.
+- **Carregar a espingarda:** ninguém recarrega na mão e nada de balas em roda. A arma aparece no meio, a câmera chega perto, mostra os cartuchos nela (de 2 a 8, sempre pelo menos um cheio e um seco, perto de meio a meio: 4 e 4, 5 e 3), a arma fecha, a câmera volta e começa.
+- **Até 6 de vida** e um **painelzinho analógico** (de objeto mesmo, na mesa) com a vida de todo mundo, no lugar dos nomes lá em cima.
+- Conferir de novo a tela das outras coisas com arma (ele pediu interfaces melhores).
+
+### Mata-mata
+1. **Inclinar no Q e no E** para espiar na quina da parede. Hoje o Q volta para a arma anterior (mudar de tecla) e o E é usar/socorrer nos Ossos (não pode brigar). Os amigos precisam ver o corpo inclinado, e a cabeça que leva tiro vai junto. Código: `arena_jogador.gd`, `arena_outro.gd`.
+2. **Derrapar (slide):** correndo + Ctrl, para jogadas mais interessantes.
+3. **Aviso de dano melhor:** ficar claro que está apanhando e de que lado. Hoje: `arena_tela_mira.gd` e `arena_tela_hud.gd` (`levei`).
+
+26. **Vida durar mais** no mata-mata: hoje se morre rápido demais. É um modo "pra ficar fazendo graça", não competitivo. Rever vida, dano e cura com boas referências.
+27. **Mapas do mata-mata mais estratégicos**, estudando boas referências de disposição.
+
+### Noite dos Ossos (reformular)
+4. **Lugar mais fechado**, sem tanta área aberta, e mapas mais estratégicos. Um deles bem no espírito dos mapas do COD Zombies (planta nossa).
+5. **Tábuas nas janelas e portas** por onde os esqueletos entram: eles arrancam, a gente prega de volta e **ganha dinheiro consertando**.
+6. **Mais sombrio:** pouca luz, difícil de enxergar, nada de clima animado.
+7. **Ler direito as wikis** do COD Zombies e do **Michael's Zombies** (Roblox, co-op; ele acha a melhor base) e ter tudo o que há lá: caixa misteriosa, a arma mais poderosa de todas (rara), todos os power-ups. Já existem: Caixão da sorte (caixa), 4 bebidas, Forja e 4 prêmios (`ondas_regras.gd`). Faltam as tábuas e a arma suprema; comparar o resto com as wikis.
+8. **Misturar ideias de dois FPS roguelike:** **CRUEL** (https://store.steampowered.com/app/2689470/CRUEL/) e **Mullet MadJack** (nome entendido do ditado; ele ainda não confirmou). Nomes, visual e sons nossos.
+   - **Pedido de 28/12 (mais detalhes; fazer no lote 3):**
+     - Dano dos esqueletos bem menor nas primeiras rodadas e número fixo por rodada, sem vir multidão (primeiro ajuste já na 0.29.0; conferir de novo com as wikis). Sozinho: morreu, acabou, vale o recorde. Com amigos: fica caído um tempo e alguém revive.
+     - A cada tantas rodadas vem um **chefe** junto (hoje: Rei dos Ossos de 5 em 5; caprichar).
+     - Esqueletos mais temáticos e sorteados: só **tênis e chapéu** (calça talvez; camisa não), e em **poucos** deles. O rapidinho com algo de corredor.
+     - **Classes** escolhidas antes: médico (revive mais rápido e, a cada 3 a 5 min, recupera um pouco da vida de alguém) e outras com um pouco mais de dano na arma delas. Cada classe começa com uma arma, com mais balas dela, e carrega mais balas dela.
+     - **Vários tipos de pistola inicial**, das antigas às modernas (nomes nossos).
+     - Animação de **olhar e rodar a arma** e **várias animações de recarga**. Ele lembra de um jogo com muitas animações de recarga e não sabe o nome: procurar.
+     - Os esqueletos **nunca nascem em lugar aleatório**: só em áreas certas, sempre as mesmas (janelas com tábuas, buracos), num mapa fechado.
+     - **Escopeta de perto:** o esqueleto voa para trás e se desmonta, osso para todo lado. Cada arma com o seu impacto.
+     - **Tiro na cabeça** com mais dano e mais dinheiro (reforçado na 0.29.0; mostrar bem na tela).
+     - **Terceira pessoa** como opção, com a câmera bem ajustada (sem entrar em parede).
+     - **Colisão:** não travar em quininhas; deslizar pelas quinas dos mapas.
+     - Vida dos esqueletos baixa no começo (primeiro ajuste na 0.29.0).
+     - **Mapa novo principal:** um prédio fechado e gigante de 3 ou 4 andares. Embaixo bem espaçoso; subindo, mais apertado, com salinhas. Áreas trancadas que se **paga para abrir**, subindo, e nelas ficam as outras armas à venda.
+     - **Baú (caixão da sorte)** em lugares fixos, alternando entre eles.
+     - **Cemitério do lado de fora**, à vista de longe (pelas janelas): os esqueletos saem das covas de lá, vêm andando, e dá para atirar neles no caminho. Também entram por outros pontos fixos.
+     - Wiki dele, tipos e comportamento dos zumbis: https://callofduty.fandom.com/wiki/Zombie
+     - Mapa de referência que ele mandou (Nuketown Zombies, só a ideia da planta): https://call-of-duty-zombies.fandom.com/pt-br/wiki/Nuketown_Zombies
+     - Left 4 Dead 2 (mandado por ele; olhar reviver, hordas e inimigos especiais): https://left4dead.fandom.com/wiki/Left_4_Dead_2
+     - Wikis dele: https://cruel.wiki.gg/ e https://michaels-zombies-roblox.fandom.com/wiki/Michael%27s_Zombies_Wiki
+9. **Jogar só com pessoas, sem NPC, ou sozinho:** já dá (Bichos em 0 na tela de espera); deixar mais claro na tela.
+
+### Esconde-esconde
+10. **Estilo Prop Hunt do Garry's Mod:** poder **definir quem procura**; quem morre fica em **câmera livre** vendo tudo (hoje quem é achado passa a procurar). O outro jogo que ele lembra, com cópias de si mesmo, fica para depois.
+
+### Dentro dos modos da cripta (pedido de 28/12)
+- No mata-mata, Ossos e esconde-esconde: usar **telefone, instrumentos e emotes** no meio da partida, para fazer graça.
+- No esconde-esconde, quem virou objeto também toca: o som sai para todos, mas o caçador **não vê** o instrumento.
+
+### Modo novo: misturado com os NPCs (mais para a frente)
+- Mapa grande cheio de NPCs fazendo tarefas; os jogadores parecem NPCs e têm tarefas para cumprir. Os caçadores precisam descobrir quem é gente. Se matarem NPCs demais, perdem. Tarefas prontas antes do tempo: os escondidos ganham; acabou o tempo: os caçadores ganham.
+- Ele não lembra o nome do jogo. Candidatos para conferir: SpyParty, Hidden in Plain Sight, Unspottable e o modo Guess Who do Garry's Mod.
+
+### Modo novo: assassino secreto (estilo Murder)
+28. Entra pelo **mesmo portal da cripta**. Um **assassino secreto** mata sem ser descoberto, um **detetive** e os **comuns** fazendo tarefinhas simples (consertar máquinas etc.), algumas **em dupla**. Lembra Among Us, mas é o estilo Murder. Usar os cenários que já existem. Pensado para gente de verdade, uns 6 ou mais; **deixar entrar com menos e pôr bots só para ele testar**. Nome, visual e regras próprios.
+
+### Interface e configurações
+11. **Botões e telas "sem graça":** redesenhar, com cara profissional; pegar ideias de outros jogos.
+12. **Fonte nova** que combine com o jogo: criar ou achar grátis (licença livre, com acentos). Hoje: Lilita One.
+13. **Configurações reformuladas.** O volume de cada amigo sai do ESC e vai para Áudio > Jogadores.
+14. **IP escondido** na entrada, com um olhinho para mostrar. (É o IP do Radmin, não o real.)
+15. **Opção de tirar todos os NPCs do mapa:** só quem criou o mundo, já dentro dele, e vale para todos. Ficam os dealers (a Maçã é obrigatória) e os que são só cenário. Combinado, se ele não disser o contrário: o sapo DJ fica; os garçons saem e o pedido do cardápio aparece direto na mesa.
+
+### Cenário e visual
+- **Pedido de 28/12, fazer no lote 2 (texturas e luz):**
+  - **Água com física** em todo lugar que tem água: ondas, respingo e anéis quando alguém entra ou algo cai, e não uma chapa parada. A **fonte do meio** também está dura: jatos e gotas caindo de verdade.
+  - **Nuvens no céu.**
+  - **Otimizar:** o que está em outra sala ou longe não roda nem desenha (bichos, luzes, sons, água, TV), e a memória cai. Em 28/12 o jogo aberto dele (0.28.0) usava 1,9 GB. Medir com `fps_teste` antes e depois.
+  - **Prédios de Las Vegas ao longe:** não se chega lá, então trocar por imagens recortadas mais bonitas, com a enganação dos mapas do GMod (um cenário pequeno e distante que parece enorme e acompanha a câmera).
+16. **Luz e cores mais naturais:** hoje está "sintético, não tá bonitinho". Pesquisar shaders e correção de cor de licença livre, cuidando do peso.
+29. **PRIORIDADE DE QUALIDADE: texturas de chão e parede.** Está "muito seco, muito liso". Achar o equilíbrio: textura de verdade e natural, sem ficar sintético, sem ultra detalhe e **leve**. Buscar texturas CC0 (ambientCG, Poly Haven). Combina com o item 16 (luz).
+17. **Janela da cozinha de verdade** (hoje são placas azuis; `_janela()` em `casa.gd`, a mesma dos quartos) ou tirar.
+18. **Discoteca muito maior:** quase do tamanho do salão, só que embaixo, com palco e mesa do DJ maiores.
+19. **Equipamento do sapo DJ refeito:** estudar fotos do CDJ-3000X e do mixer e modelar em detalhe, sem logo nem marca (`tools/blender_disco.py`).
+
+### Som
+20. **Passos altíssimos:** baixar bastante no mundo todo (`passos.gd` no salão; `PASSOS`/`pisada` em `arena_arma.gd`).
+21. **Som dos filmes da TV:** hoje é uma música nossa sem relação com a cena (`CANAIS` em `tv_canais.gd`; o som original foi tirado). Pôr som que combine com cada filme.
+22. **Áudios "muito ruins":** fazer a **lista de todos os sons** (129 diferentes em `poker/assets/sons`, fora vozes e instrumentos): nome, onde toca, duração e quais vale trocar. Ele vai mandando áudios melhores para encaixar.
+23. **Áudios que ele diz não ouvir:** falta ele dizer quais. Os que estão dentro do exe da 0.28.0 abriram todos sem erro. Conferir também nomes sem arquivo apontados por uma busca (campainha em `garcons.gd`, dados em `donos_main.gd`, virar em `livro.gd`; pode ser alarme falso).
+24. **Músicas dentro do exe**, sem pastas `musicas` e `sons` ao lado. Quando ele mandar uma música, ela entra no jogo. **Atenção:** o repositório e as versões são públicos; música ou áudio protegido (a do cassino é) não pode ser publicado. Avisar e procurar uma livre parecida.
+
+### Arquivos
+25. **Única pasta extra: `PorCaria Mídias`**, com `Fotos` e `Vídeos`. Hoje é `PorCaria - arquivos` (Audios, Fotos, Recebidos, Videos; `fotos.gd`). Passar o que já existe sem perder nada e decidir para onde vão Audios e Recebidos.
+
+### Pedidos mais antigos, ainda em aberto
+- Roleta russa na área dos jogos, com modos de blefe (cartas e dados, nome e visual nossos).
+- Vozes em inglês para os bichos, com sotaque por personagem.
+- Conversor de PDF para livro do jogo; Ursinho Pooh (texto inglês de 1926) a partir de 01/01/2027.
+- Água e fogo com física simples; dono da mesa encerrar a partida; diminuir o tamanho do exe (cerca de 1 GB).
+- Trello com as notas de cada versão (falta ele conectar a conta). Pista de kart.
+- Pista de skate: por último de tudo.
+
+## Como ele gosta de trabalhar
+- Responder em português simples; ele é iniciante e dita por voz (nomes podem vir trocados).
+- Publicar em lotes: algumas coisas leves e uma grande. A cada versão, mandar o changelog **com imagens** no chat e atualizar `build/PorCaria.exe` (só com o jogo fechado).
+- Gastar pouco: foco nas novidades. Jogo novo ou minigame com problema = 5 ou 6 agentes, um assunto cada; fora disso, sem agentes.
+- Modelos detalhados, nunca simples. Nada de mão ou dedo atravessando objeto: medir e olhar de perto antes de mostrar.
+- Pouco texto na tela, ícones pequenos. Nomes, visual e sons originais; só material de licença livre, com crédito nos `CREDITOS_*.md`.
+- Pavio Curto: nunca mostrar quantos cartuchos faltam. Não mostrar na tela o texto reconhecido da voz.
+
+## Links de referência
+Servem para estudar ideias e regras. Nada de copiar nomes, arte, código ou sons dos jogos.
+
+**Mandados por ele**
+- CRUEL (Noite dos Ossos): https://store.steampowered.com/app/2689470/CRUEL/
+- Buckshot Roulette (Pavio Curto): https://buckshot-roulette.fandom.com/wiki/Multiplayer
+- Poker Night at the Inventory (clima do poker): https://store.steampowered.com/app/3897800/Poker_Night_at_the_Inventory/
+- Design de interface, fontes e animação (usar nos itens 11 a 13): https://allo.joshpuckett.me/ , https://recent.design/ , https://60fps.design/ , https://wonderlist.design/ , https://beui.dev/ , https://icon.museum/ , https://www.scrolltide.co/ , https://benji.org/stageshow
+- Shaders (item 16): https://scrollshaders.com/
+- Repositórios de 3D e física: já avaliados em `referencias/ferramentas_3d.md`. Outros repositórios: `referencias/github_proximos_modos.md`.
+
+**Achados por busca em 28/12/2026 para a lista nova (ainda não lidos a fundo)**
+- Michael's Zombies: https://michaels-zombies-roblox.fandom.com/wiki/Stamin-Up (wiki; navegar a partir daí) e https://www.roblox.com/games/8054462345
+- COD Zombies: https://callofduty.fandom.com/wiki/Power-Ups (wiki; ver também caixa misteriosa, barreiras e vantagens)
+- Mullet MadJack: https://store.steampowered.com/app/2111190/MULLET_MADJACK/ (a vida é o tempo: matar dá mais tempo; melhorias a cada andar)
+- CRUEL, matérias: https://80.lv/articles/check-out-this-fast-run-gun-horror-fps-with-roguelike-elements e https://kotaku.com/cruel-boomer-shooter-retro-fps-pc-steam-2025-review-1851737479 (não achei wiki)
+- Murder do Garry's Mod: https://wiki.facepunch.com/gmod/gamemodes/Murder (o detetive vem de outro modo, o TTT)
+- Prop Hunt do Garry's Mod: falta achar uma boa página de regras.
+- CDJ-3000X: https://www.alphatheta.com/en/product/dj-player/cdj-3000x/black/ (mixer que costuma ir junto: DJM-A9 ou DJM-V10)
+- Texturas livres (CC0): https://ambientcg.com e https://polyhaven.com/textures . Sons: https://freesound.org (filtrar CC0) e https://kenney.nl/assets . Fontes: https://fonts.google.com (licença OFL)
+
+## O que tem na pasta
+- **Usar sempre `G:\jogos\GODOT`, não uma cópia baixada do GitHub:** as vozes gravadas (`poker/assets/vozes`), o reconhecedor de voz (`poker/assets/ouvir/ouvir.zip`), `vozes/`, `sons/`, `musicas/`, `build/`, `referencias/privado/` e os executáveis do Godot só existem no computador dele. Sem eles o jogo exporta incompleto.
+- `poker/`: o jogo. `tools/`: modelos do Blender e geradores. `ferramentas/`: vozes e reconhecimento. `referencias/`: regras e pesquisas. `logs/`: diário. `prints/`: fotos por versão.
+- `tools/publicar/`: `publica.sh` (exporta e confere), `envia.sh` (cria a versão no GitHub), `testes_regras.sh`, `testes_cenas.sh`, `testes_online.sh` e `folha.py` (junta fotos). Exportar sempre em `build/novo`; copiar para `build/PorCaria.exe` só com o jogo fechado.
+- O repositório é **público**: nunca enviar as pastas acima nem material protegido.
+- Testes e fotos sempre com `--teste`, para não mexer nas configurações dele, e com a janela fora da tela.
+- Dois testes falham às vezes sem ser erro: `mole_teste` ("para de mexer") e `olhos_jogos` (precisa de argumentos).
+
+# Histórico
+
+## 0.29.0 (2026-12-28)
+- **Mata-mata e Ossos:** inclinar (Q/E), derrapar (correndo + Ctrl), correr com a arma de lado, coice com caminho próprio por arma e bala onde a mira está, recarga mais lenta nas fortes, vida durando mais, aviso de dano com o lado, mapa do canto parado e inteiro.
+- **Mãos na arma:** `toon._prende_bracos` + `na_ultima_hora` (0 mm de folga em todas as poses), `tira_do_corpo`; `encaixe_armas` mede. Volante da costureira consertado no modelo.
+- **Ossos:** menos dano, menos vida e menos esqueletos no começo (`POR_RODADA`, `forca`, `juntos`), tiro na cabeça vale mais, sozinho não tem segunda chance.
+- **Pavio Curto:** sem mira nem textos ao apontar, quem leva o tiro cai com a cadeira e volta.
+- **Opções:** aba Mira, microfone aberto ou apertar para falar (tecla Z), volume de cada amigo, tirar os bichos do mundo (só o host), IP escondido.
+- **Interface:** confirmação antes de sair; os botões do canto não cobrem mais os nomes (`ui/sair.gd`).
 
 ## 0.28.0 (2026-12-28)
 - **Esconde-esconde** (`arena_esconde.gd`): terceiro modo da cripta, nos mapas do mata-mata e dentro da própria casa (`arena_mapa_casa.gd` + `casa_casco.gd`). Quem se esconde vira objeto do cenário; quem é achado passa a procurar.
@@ -56,16 +206,16 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - Voz por proximidade: usar o áudio 3D nativo do Godot + captura de microfone (sem FMOD).
 - O repositório VAMOS (assistente de poker com IA para navegador, Python/TypeScript, MIT) não tem nada de Godot; não usado.
 
-## Pendente de decisão
-- 12 jogadores: duas mesas ou 10 jogando + espectadores (mesa atual: 8 lugares).
-- Fonte própria baixada (licença livre OFL) para substituir as fontes do Windows — precisa de ok para baixar.
-- Publicar builds no GitHub (repositório + Releases).
-
-## Próximos passos
-1. Multiplayer: hospedar/entrar (host + clientes), sincronizar mesa, cabeças e rostos.
-2. Sons (cartas, fichas) e música; depois voz por proximidade.
-3. Arte das cartas (figuras J/Q/K) e melhorias visuais.
-4. Futuro: jukebox; outros jogos de mesa (ver memória "super jogo").
+## Começo do projeto (2026-12-13)
+Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
+- **Menu inicial**: nome do jogador, Jogar contra bots, Hospedar/Entrar (em breve), Opções, Sair.
+- **Opções** (salvas em `user://settings.cfg`): volumes (geral, música, efeitos, voz), modo de tela e tamanho da janela, sensibilidade do mouse e inverter Y, **desenhar rosto** do boneco, skin das cartas (clássica/preta neon) e cor do verso (vermelho/azul).
+- **Mesa 3D**: você vê pelos olhos do seu boneco (cadeira 0); botão direito + mouse vira a cabeça. Bots viram a cabeça para quem está jogando. Rostos desenhados num quadrado transparente na frente da cabeça.
+- **Cartas na mão**: cada jogador segura as cartas em leque; animação do monte até a mão; no showdown as cartas descem abertas para a mesa; quem desiste devolve ao monte.
+- **Fluxo da mão completo** (PDF seções 3–8): button, blinds, heads-up, ordem de ação, check/bet/call/raise/fold/all-in, aumento mínimo, all-in curto não reabre, side pots, split pot com ficha ímpar à esquerda do button.
+- Fichas 3D com as cores da referência, pote no meio, botão do dealer, placas com nome/fichas/ação.
+- **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
+- **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
 
 ## Atualização 2026-12-13 (tarde)
 - **Jogável:** menu → "Jogar contra bots" (7 bots), "Hospedar mesa" (amigos entram pelo IP, porta 7777, + bots) ou "Entrar" com o IP.

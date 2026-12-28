@@ -211,7 +211,7 @@ func _monta_tela() -> void:
 	pausa.add_child(col)
 	for q in [["Continuar", "check", UITema.GREEN, func(): _pausa(false)], ["Configurações", "gear", UITema.BTN, func():
 			pausa.visible = false
-			options.visible = true], ["Voltar ao salão" if Net.world and Net.is_host() else "Voltar ao menu", "sign-out", Color(0.27, 0.25, 0.29), sair]]:
+			options.visible = true], ["Voltar ao salão" if Net.world and Net.is_host() else "Voltar ao menu", "sign-out", Color(0.27, 0.25, 0.29), func(): preload("res://scripts/ui/sair.gd").pede(self, sair, "Quer sair da partida?")]]:
 		var b := UITema.botao(q[0], q[1], q[2], 18)
 		b.custom_minimum_size = Vector2(0, 42)
 		b.pressed.connect(q[3])
@@ -736,7 +736,7 @@ func _tiro(id: int, nome: String, de: Vector3, dir: Vector3, alvos: Array) -> vo
 		var cabeca: bool = q[1] and p.y - (onde as Vector3).y > 0.6 and nome != "frigideira"
 		if E.ativa:
 			cabeca = false
-		_fere(alvo, id, Regras.dano_de(nome, longe, cabeca) * bagos, nome, cabeca, dir * clampf(float(a.dano) * bagos * 0.09, 2.5, 9.0) + Vector3(0, 1.4, 0), p)
+		_fere(alvo, id, Regras.dano_de(nome, longe, cabeca) * bagos * R.vale(nome, cabeca), nome, cabeca, dir * clampf(float(a.dano) * bagos * 0.09, 2.5, 9.0) + Vector3(0, 1.4, 0), p)
 	if E.ativa and restam == int(a.bagos):
 		E.errou(id, nome)
 
@@ -748,7 +748,7 @@ func _estava_em(alvo: int, p: Vector3) -> Variant:
 		var o: Vector3 = l[k][1]
 		if R.agora - float(l[k][0]) > 0.6:
 			break
-		if Vector2(p.x - o.x, p.z - o.z).length() < (0.62 if not E.ativa else 1.1) and p.y - o.y > -0.35 and p.y - o.y < (1.75 if not E.ativa else 2.4):
+		if Vector2(p.x - o.x, p.z - o.z).length() < (0.78 if not E.ativa else 1.1) and p.y - o.y > -0.35 and p.y - o.y < (1.75 if not E.ativa else 2.4):
 			return o
 	return null
 
@@ -807,7 +807,7 @@ func _estoura(b: Node3D) -> void:
 		if quanto <= 0.0 or not (livre(em + Vector3(0, 0.25, 0), peito) or livre(em + Vector3(0, 0.25, 0), pe + Vector3(0, 1.2, 0))):
 			continue
 		var fora := (peito - em).normalized()
-		_fere(id, autor, quanto, "abacaxi", false, fora * 6.5 + Vector3(0, 3.5, 0), peito - fora * 0.2)
+		_fere(id, autor, quanto * R.vale("abacaxi", false), "abacaxi", false, fora * 6.5 + Vector3(0, 3.5, 0), peito - fora * 0.2)
 
 
 ## Longe dos inimigos e, se der, fora da vista deles.
@@ -921,7 +921,7 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 		for k in batidas.size():
 			Arma.tiro_fx(self, tipo, boca, batidas[k][0], batidas[k][1], true, k == 0)
 	elif alvos.is_empty() and not batidas[0][1].is_empty():
-		Arma.toca(self, "frigideira", batidas[0][0], -7.0, 1.2)
+		Arma.toca(self, "panela", batidas[0][0], -8.0, 1.25)
 	var valeu := false
 	var cabeca := false
 	for q in alvos:
@@ -935,7 +935,7 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 			Arma.faiscas(self, Vector3(q[2], q[3], q[4]), -dir, 4, Color(1, 0.95, 0.75))
 	if valeu:   # marca na hora; quem tira a vida é o host
 		_t("acertei", [cabeca, false])
-		Arma.toca(self, "frigideira" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, -5.0 if cabeca or tipo == "frigideira" else -10.0, 1.6 if cabeca else 1.0)
+		Arma.toca(self, "panela" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, 0.0 if tipo == "frigideira" else (-5.0 if cabeca else -10.0), 1.6 if cabeca and tipo != "frigideira" else 1.0)
 	pede("tiro", [Regras.NOMES.find(tipo), de.x, de.y, de.z, dir.x, dir.y, dir.z, alvos])
 
 
@@ -1021,6 +1021,10 @@ func _nasceu(id: int, p: Vector3, giro: float, arma: String, vidas: int) -> void
 		return
 	var f: Dictionary = R.gente[id]
 	f.vivo = true
+	if R.mata():
+		f.vida_max = float(Dados.VIDA_MATA)
+	elif E.ativa and not manda():
+		f.erase("vida_max")
 	f.vida = float(f.get("vida_max", Dados.VIDA))
 	f.protegido = Regras.PROTEGE
 	f.vidas = vidas
@@ -1061,16 +1065,28 @@ func _tiro_dos_outros(c: Outro, tipo: String, de: Vector3, dir: Vector3) -> void
 		Arma.tiro_fx(self, tipo, c.arma.boca(), ate, h if not h.is_empty() and corpos.find_key(h.collider) == null and not h.collider.has_meta("quem") else {}, false, k == 0)
 
 
+## Quem bateu está com a frigideira na mão?
+func _panelada(autor: int) -> bool:
+	return corpos.has(autor) and autor != eu and corpos[autor].get("arma") != null and corpos[autor].arma.tipo == "frigideira"
+
+
 func _doeu(alvo: int, autor: int, dano: float, de: Vector2, onde: Vector3) -> void:
 	if not corpos.has(alvo):
 		return
 	if alvo == eu:
 		var l := Basis(Vector3.UP, -jogador.yaw) * Vector3(de.x - jogador.global_position.x, 0, de.y - jogador.global_position.z)
-		_t("levei", [atan2(l.x, -l.z) if autor != eu and l.length() > 0.05 else 0.0, dano])
+		var ang := atan2(l.x, -l.z) if autor != eu and l.length() > 0.05 else 0.0
+		_t("levei", [ang, dano])
 		jogador.treme(clampf(dano * 0.05, 0.4, 2.5))
-		Arma.toca(self, "pancada", jogador.camera.global_position, -6.0, 0.9)
+		jogador.tranco(ang, dano)
+		# o som vem do lado de quem bateu
+		Arma.toca(self, "levei", jogador.camera.global_position + Vector3(l.x, 0, l.z).normalized().rotated(Vector3.UP, jogador.yaw) * 0.8, -2.0 + clampf(dano * 0.06, 0.0, 4.0), 1.0)
+		if _panelada(autor):
+			Arma.toca(self, "panela", jogador.camera.global_position + Vector3(l.x, 0, l.z).normalized().rotated(Vector3.UP, jogador.yaw) * 0.6, 0.0, 0.9)
 		return
 	corpos[alvo].toon.humor("susto", 0.5)
+	if autor != eu and _panelada(autor):   # todo mundo por perto escuta
+		Arma.toca(self, "panela", onde, 0.0, 1.0)
 	if autor != eu and not Arma.longe(self, onde, 20.0):
 		Arma.faiscas(self, onde, Vector3.UP, 3, Color(1, 0.95, 0.75))
 
@@ -1139,7 +1155,7 @@ func _mando(delta: float) -> void:
 			l.append([R.agora, c.alvo_pos])      # ...e o último lugar que ele contou
 		while l.size() > 90:
 			l.pop_front()
-		_folga[id] = minf(float(_folga.get(id, 3.0)) + delta * 8.5, 4.5)
+		_folga[id] = minf(float(_folga.get(id, 3.0)) + delta * 9.5, 4.8)
 		if _olho_de(id).y < -7.0:   # caiu para fora do mapa
 			R.gente[id].protegido = 0.0
 			_fere(id, 0, 999.0, "", false, Vector3.UP, c.global_position)
@@ -1284,9 +1300,10 @@ func _hud(delta: float) -> void:
 		_hud_placar = _linhas_placar()
 		_radar()
 	var j := jogador
+	j.e_ocupado = O.ativa and not O.perto.is_empty()
 	var n := j.atual if j.atual != "" else j.principal
 	var f: Dictionary = R.gente[eu]
-	tela.jogo({"vida": f.vida if f.vivo else 0.0, "vida_max": float(f.get("vida_max", Dados.VIDA)), "ondas": O.ativa, "esconde": E.ativa, "objeto": j.disfarce != null, "arma": n, "pente": int(j.pente.get(n, 0)), "reserva": int(j.reserva.get(n, 0)), "abacaxis": j.abacaxis,
+	tela.jogo({"giro": j.yaw, "vida": f.vida if f.vivo else 0.0, "vida_max": float(f.get("vida_max", Dados.VIDA)), "ondas": O.ativa, "esconde": E.ativa, "objeto": j.disfarce != null, "arma": n, "pente": int(j.pente.get(n, 0)), "reserva": int(j.reserva.get(n, 0)), "abacaxis": j.abacaxis,
 		"recarregando": j.recarregando(), "mirando": j.mirando > 0.6, "luneta": j.na_luneta(), "abre": j.abre_px() if j.vivo else 10.0, "time": f.time, "tempo": R.tempo, "placar": _hud_placar, "protegido": float(f.protegido) > 0.0 and f.vivo and not E.ativa})
 	var tab := prende_mouse and Input.is_key_pressed(KEY_TAB)
 	tela.placar(tab, R.gente.keys().map(ficha_de) if tab else [])
@@ -1299,7 +1316,7 @@ func _radar() -> void:
 	if O.ativa:
 		var zs := O.radar()
 		zs.append({"p": jogador.global_position, "cor": Color.WHITE, "eu": true, "giro": jogador.yaw})
-		tela.radar(_planta, _tam(), zs)
+		tela.radar(_planta, _tam(), zs, jogador)
 		return
 	var pts: Array = []
 	for c in _caixas:
@@ -1310,7 +1327,7 @@ func _radar() -> void:
 		if id != eu and meu >= 0 and R.gente[id].time == meu and R.gente[id].vivo and corpos.has(id):
 			pts.append({"p": corpos[id].global_position, "cor": Regras.CORES[meu]})
 	pts.append({"p": jogador.global_position, "cor": Color.WHITE, "eu": true, "giro": jogador.yaw})
-	tela.radar(_planta, _tam(), pts)
+	tela.radar(_planta, _tam(), pts, jogador)
 
 
 ## Sala de espera: passeia por cima do mapa. Caído: olha o próprio boneco e depois quem derrubou (A e D trocam).

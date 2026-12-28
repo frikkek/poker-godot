@@ -3,9 +3,11 @@ extends RefCounted
 
 const PRIMEIRO := -1000           # número dos esqueletos na rede: daqui para baixo
 const JUNTOS := 22                # no máximo tantos de pé ao mesmo tempo
+const POR_RODADA := [6, 8, 10, 13, 15, 18, 20, 22, 24, 26]   # quantos vêm para uma pessoa só; depois, mais 2 por rodada até 40
 const PAUSA := 9.0                # segundos entre uma onda e outra
 const SOCORRO := 35.0             # caído: tempo que os amigos têm
 const LEVANTA := 2.4              # segundos segurando E
+const CABECA := 1.5               # a mais no tiro na cabeça, além do que a arma já dá
 const FORJA := 2.2                # vezes o dano depois da forja
 const ESPECIAL := 7               # de tantas em tantas ondas, só Canelas
 const CHEFE := 5
@@ -19,7 +21,7 @@ const TIPOS := {
 	"durao": {"vida": 4.5, "veloc": 0.72, "dano": 50.0, "esc": 1.3, "desde": 8, "peso": 1.2, "cor": Color(0.72, 0.72, 0.8), "olho": Color(1, 0.15, 0.4), "chapeus": ["viking"]},
 	"rei": {"vida": 22.0, "veloc": 0.85, "dano": 60.0, "esc": 1.85, "desde": 5, "peso": 0.0, "cor": Color(1.1, 0.85, 0.42), "olho": Color(0.8, 0.3, 1), "chapeus": ["coroa"]}}
 const NOMES := ["osso", "rasteja", "canela", "cozinheiro", "pavio", "durao", "rei"]   # o número do tipo na rede
-const GANHA := {"acerto": 10, "corpo": 60, "cabeca": 100, "frigideira": 130, "chefe": 1000, "socorro": 100}
+const GANHA := {"acerto": 10, "corpo": 60, "cabeca": 130, "frigideira": 150, "chefe": 1000, "socorro": 100}
 ## O que se compra: [nome, preço, ícone]
 const VENDE := {"costureira": ["Costureira", 1000], "escopeta": ["Escopeta", 800], "fuzil": ["Lenhador", 1500], "olheiro": ["Olheiro", 1300], "municao": ["Munição", 500], "caixao": ["Caixão da sorte", 950], "forja": ["Forja", 3500],
 	"ferro": ["Caldo de Ferro", 2500], "cafe": ["Café Coado", 2000], "pimenta": ["Pimenta", 2200], "fermento": ["Fermento", 3000]}
@@ -30,11 +32,22 @@ const DURA_PREMIO := 20.0
 
 
 static func quantos(onda: int, gente: int) -> int:
-	return mini(int((4.0 + onda * 2.6 + onda * onda * 0.12) * (0.62 + 0.38 * clampi(gente, 1, 12))), 160)
+	var n: int = POR_RODADA[clampi(onda, 1, POR_RODADA.size()) - 1] if onda <= POR_RODADA.size() else mini(26 + (onda - 10) * 2, 40)
+	return mini(roundi(n * (0.7 + 0.3 * clampi(gente, 1, 12))), 100)
+
+
+## De pé ao mesmo tempo: poucos nas primeiras rodadas.
+static func juntos(onda: int, gente: int) -> int:
+	return mini(4 + onda + gente, JUNTOS)
+
+
+## Força do golpe: nas primeiras rodadas dói pouco e vai crescendo.
+static func forca(onda: int) -> float:
+	return lerpf(0.35, 1.0, clampf((onda - 1) / 14.0, 0.0, 1.0)) + 0.5 * clampf((onda - 15) / 15.0, 0.0, 1.0)
 
 
 static func vida(onda: int) -> float:
-	return 55.0 + 32.0 * (mini(onda, 9) - 1) if onda <= 9 else (55.0 + 32.0 * 8.0) * pow(1.09, onda - 9)
+	return 30.0 + 20.0 * (mini(onda, 9) - 1) if onda <= 9 else (30.0 + 20.0 * 8.0) * pow(1.09, onda - 9)
 
 
 static func veloc(onda: int) -> float:

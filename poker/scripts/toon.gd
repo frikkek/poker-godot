@@ -335,6 +335,110 @@ func desenhar(px: PackedByteArray) -> void:
 
 
 ## Leva os ossos aos pivôs (que a animação move): o corpo inteiro dobra macio.
+## Última hora: o corpo já parou de se mexer neste quadro (quadril, coluna, inclinada). Quem segura uma arma acerta o lugar dela
+## pelo ombro de agora, e as mãos firmes fecham nela. Sem isto o corpo andava depois da mão e ela soltava do que segurava.
+var na_ultima_hora: Callable
+
+
+func _prende_bracos() -> void:
+	if mole != null or _volta > 0.0 or _arms.size() < 2 or standing and emote != "":
+		return
+	if esq != null:
+		_poe_ombros()
+	if na_ultima_hora.is_valid():
+		na_ultima_hora.call()
+	for i in 2:
+		if _firme_mesmo(i):
+			_point_arm(i, -1.0 if i == 0 else 1.0, body.global_transform.affine_inverse() * (hold[i] as Vector3), _firme[i])
+
+
+func _firme_mesmo(i: int) -> bool:
+	return hold[i] != null and _agarra[i] != null and float(_firme[i]) > 0.0 and not (gesture == "beber" and i == 1)
+
+
+## Pontos espalhados da malha de uma arma (no espaço dela), para a colisão com o corpo.
+static func pontos_da_arma(modelo: Node3D, quantos := 32) -> PackedVector3Array:
+	var todos := PackedVector3Array()
+	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+		var x := mi.transform
+		var pai := mi.get_parent()
+		while pai != modelo and pai is Node3D:
+			x = (pai as Node3D).transform * x
+			pai = pai.get_parent()
+		var f := mi.mesh.get_faces()
+		for k in range(0, f.size(), maxi(1, f.size() / 240)):
+			todos.append(x * f[k])
+	var sai := PackedVector3Array()
+	if todos.is_empty():
+		return sai
+	sai.append(todos[0])
+	var perto := PackedFloat32Array()
+	perto.resize(todos.size())
+	perto.fill(INF)
+	while sai.size() < mini(quantos, todos.size()):   # sempre o mais longe dos que já entraram: pega as pontas
+		var melhor := 0
+		for k in todos.size():
+			perto[k] = minf(perto[k], todos[k].distance_squared_to(sai[-1]))
+			if perto[k] > perto[melhor]:
+				melhor = k
+		sai.append(todos[melhor])
+	return sai
+
+
+## Quanto a arma tem que sair (no mundo) para nenhum ponto dela ficar dentro do tronco ou da cabeça.
+## Parte do empurrão do quadro anterior (antes), um pouco afrouxado: assim ela acha o lugar em poucos quadros e não treme.
+func tira_do_corpo(x: Transform3D, pontos: PackedVector3Array, antes: Vector3) -> Vector3:
+	if esq == null:
+		return Vector3.ZERO
+	var bx := body.global_transform
+	var inv := bx.affine_inverse()
+	var y := inv * x
+	var soma: Vector3 = inv.basis * antes * 0.96
+	for volta in 2:
+		var pior := Vector3.ZERO
+		for p in pontos:
+			var l: Vector3 = y * p + soma
+			if l.z < -0.4:   # o cano, longe do corpo
+				continue
+			var d := fora_do_corpo(l, 0.01) - l
+			if d.length_squared() > pior.length_squared():
+				pior = d
+		var fundo := pior.length()
+		if fundo < 0.002:
+			break
+		if pior.z > 0.0:   # nunca foge para trás das costas
+			pior.z = -pior.z
+		soma += (pior + Vector3(0, 0, -fundo * 0.6)) * 0.5   # e sempre um pouco para a frente, longe do peito
+	return bx.basis * soma.limit_length(0.22)
+
+
+## Ombro no mundo, já com a coluna dobrada: é nele que a coronha encosta.
+func ombro_mundo(i: int) -> Vector3:
+	if esq == null:
+		return body.global_transform * (_shoulder[i] as Vector3)
+	return body.global_transform * (chest.transform * ((_shoulder[i] as Vector3) - Vector3(0, PEITO_Y * _grosso.y, 0)))
+
+
+## Para onde aponta o alto do peito (inclinado, a arma tomba junto).
+func alto_do_peito() -> Vector3:
+	return ((body.global_basis * chest.basis).y if esq != null else body.global_basis.y).normalized()
+
+
+func _poe_ombros() -> void:
+	var b1 := Basis.from_euler(peito * 0.5)   # a curva se divide entre a cintura e o peito
+	var cb := b1 * b1
+	var p1 := Vector3(0, BARRIGA_Y * _grosso.y, 0)
+	var rest := Vector3(0, PEITO_Y * _grosso.y, 0)
+	var base := p1 + b1 * (rest - p1)
+	chest.transform = Transform3D(cb, base)
+	head.position = base + cb * (_head0 - rest)
+	for i in 2:
+		# clavícula: o ombro sobe com o braço erguido e vai um pouco para onde a mão vai
+		var mt: Vector3 = arm_pivots[i].basis * ((_arms[i].elbow as Vector3).normalized())
+		var om := Vector3(0, maxf(0.0, mt.y + 0.2) * 0.028, mt.z * 0.016) * _grosso.y
+		(arm_pivots[i] as Node3D).position = base + cb * ((_shoulder[i] as Vector3) + om - rest)
+
+
 func _ossos() -> void:
 	if esq == null:
 		return
@@ -347,14 +451,12 @@ func _ossos() -> void:
 	_osso("barriga", Transform3D(b1, p1), _grosso * Vector3(1.0 + _pan * 0.6, 1.0 - _pan, 1.0 + _pan * 0.9))
 	var resp := 1.0 + sin(_t * 2.4 + _phase) * 0.018   # o peito enche de ar
 	_osso("peito", Transform3D(cb, base), _grosso * Vector3(resp, 1, resp))
-	chest.transform = Transform3D(cb, base)
-	head.position = base + cb * (_head0 - rest)
 	var g := Vector3(_grosso.x, 1, _grosso.x)
+	_poe_ombros()
+	var certo: Array = [null, null]   # onde a mão firme tem que terminar, depois de todo ajuste
 	for i in 2:
-		# clavícula: o ombro sobe com o braço erguido e vai um pouco para onde a mão vai
-		var mt: Vector3 = arm_pivots[i].basis * ((_arms[i].elbow as Vector3).normalized())
-		var om := Vector3(0, maxf(0.0, mt.y + 0.2) * 0.028, mt.z * 0.016) * _grosso.y
-		(arm_pivots[i] as Node3D).position = base + cb * ((_shoulder[i] as Vector3) + om - rest)
+		if mole == null and _volta <= 0.0 and not (standing and emote != "") and _firme_mesmo(i) and float(_firme[i]) > 0.99:
+			certo[i] = body.global_transform.affine_inverse() * (hold[i] as Vector3)
 	# a animação segue do ponto dela (_cru); a colisão entra só no que aparece, suavizada: assim o braço não treme
 	_cru = [arm_pivots[0].quaternion, elbow_pivots[0].quaternion, arm_pivots[1].quaternion, elbow_pivots[1].quaternion]
 	if sem_colisao == false:
@@ -369,6 +471,20 @@ func _ossos() -> void:
 				_desvio[j] = (_desvio[j] as Quaternion).slerp(desvio, clampf(_passo_dt * (30.0 if hold[i] != null else (7.0 if _coreo() else 11.0)), 0.0, 1.0)).normalized()
 				no.quaternion = ((_cru[j] as Quaternion) * (_desvio[j] as Quaternion)).normalized()
 		_visto = livre
+	for i in 2:
+		if certo[i] == null:
+			continue
+		_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
+		var ag: Dictionary = _agarra[i]
+		var inv := body.global_basis.orthonormalized().inverse()
+		var dd: Vector3 = inv * (ag.dedos as Vector3)
+		var xx: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
+		var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
+		var q := (nat.orthonormalized().inverse() * Basis(xx, -dd, xx.cross(-dd)).orthonormalized()).get_rotation_quaternion()
+		var ang := q.get_angle()
+		if ang > PI:
+			ang = TAU - ang
+		_giro[i] = q if ang <= 2.1 else Quaternion.IDENTITY.slerp(q, 2.1 / ang)
 	for i in 2:
 		var n: String = ["E", "D"][i]
 		var ap: Node3D = arm_pivots[i]
@@ -1022,6 +1138,7 @@ func _mola(delta: float) -> void:
 	_hip_y = hy
 	_pan_v += (-_pan * 260.0 - _pan_v * 9.0) * dt + ay * 0.55 * gordo + (_peito_v - antes_v).x * 0.05 * gordo
 	_pan = clampf(_pan + _pan_v * dt, -0.1 * gordo, 0.1 * gordo)
+	_prende_bracos()
 	# punhos e dedos moles: seguem a mão com atraso
 	for i in 2:
 		var pt := braco_pontos(i)
@@ -2033,6 +2150,8 @@ func _process(delta: float) -> void:
 	if esq != null:
 		_mola(delta)
 		_ossos()
+	else:
+		_prende_bracos()
 	if carry != null and is_instance_valid(carry):   # garrafa em pé na mão; no gole ela vira para a boca
 		var sip := sin(PI * clampf(_gest_t / _gest_secs, 0.0, 1.0)) if gesture == "beber" else 0.0
 		carry_tilt = lerpf(carry_tilt, sip * 2.0 + carry_vira, clampf(delta * (14.0 if carry_vira > -0.5 else 26.0), 0.0, 1.0))
@@ -3234,6 +3353,53 @@ func emote_na_mesa(nome: String) -> void:
 			duble = null
 			body.visible = true
 			_busy = false)
+
+
+const TOMBO := 2.75       # segundos do tombo inteiro, até sentar de novo
+
+
+## Levou o tiro sentado: o corpo mole voa da cadeira para trás, bate no chão, fica largado, levanta e volta para o lugar.
+## dir = para onde o tiro empurra; limite = o que segura o corpo na cena (mesa, paredes: ver mole.gd). Devolve o dublê que caiu.
+func tomba(dir: Vector3, limite := Callable()) -> Node3D:
+	if standing or duble != null or not body.visible or get_parent() == null or mole != null:
+		return null
+	_busy = true
+	gesture = ""
+	hold = [null, null]
+	var d: Node3D = (get_script() as GDScript).new()
+	d.standing = true
+	d.setup(look, layer)
+	get_parent().add_child(d)
+	duble = d
+	d.scale = scale
+	d.rotation = rotation
+	var casa := position + basis * Vector3(0, 0.2, 0)
+	d.position = casa
+	for i in d.leg_pivots.size():   # sai da cadeira ainda na posição de sentado
+		(d.leg_pivots[i] as Node3D).rotation.x = 1.35
+		(d.knee_pivots[i] as Node3D).rotation.x = -1.35
+	if nos_olhos:
+		d.olhos(true)
+	body.visible = false
+	var piso := global_position.y
+	dir = Vector3(dir.x, 0, dir.z).normalized()
+	d.amolece(dir * 2.3 + Vector3(0, 1.5, 0), piso, limite)
+	var tw := d.create_tween()
+	tw.tween_interval(1.35)
+	tw.tween_callback(func():
+		var em: Vector3 = d.onde_caiu()
+		d.global_position = Vector3(em.x, piso, em.z)
+		d.levanta())
+	tw.tween_interval(LEVANTA + 0.02)
+	tw.tween_callback(func(): d.set_meta("de", d.position))
+	tw.tween_method(func(f: float): d.position = (d.get_meta("de", casa) as Vector3).lerp(casa, f) + Vector3(0, sin(f * PI) * 0.34, 0), 0.0, 1.0, 0.36)
+	tw.tween_callback(d.queue_free)
+	d.tree_exiting.connect(func():
+		if is_instance_valid(self) and body != null:
+			duble = null
+			body.visible = true
+			_busy = false)
+	return d
 
 
 ## Pé do leque: enquanto a pessoa dança, as cartas ficam deitadas (viradas para baixo) na mesa, na frente dela.

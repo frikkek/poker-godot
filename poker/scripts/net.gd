@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 16   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 17   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -98,6 +98,8 @@ func is_client() -> bool:
 
 ## Começa a hospedar. Retorna "" ou a mensagem de erro.
 func host(p := DEFAULT_PORT) -> String:
+	if p == DEFAULT_PORT and OS.get_environment("PORCARIA_PORTA").is_valid_int():   # testes com o jogo de verdade aberto
+		p = int(OS.get_environment("PORCARIA_PORTA"))
 	leave()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(p, MAX_CLIENTS)
@@ -116,6 +118,8 @@ func host(p := DEFAULT_PORT) -> String:
 
 ## Entra na mesa de alguém. O resultado chega pelos sinais joined/join_failed.
 func join(address: String, p := DEFAULT_PORT) -> String:
+	if p == DEFAULT_PORT and OS.get_environment("PORCARIA_PORTA").is_valid_int():   # testes com o jogo de verdade aberto
+		p = int(OS.get_environment("PORCARIA_PORTA"))
 	leave()
 	_welcomed = false
 	return _open_client(address, p)
@@ -765,6 +769,7 @@ func start_group(g: String) -> String:
 var porta: CanvasLayer
 
 
+var sem_bichos := false   # quem criou o mundo tirou os bichos que andam nele (volta ao abrir outro mundo)
 var veio_de := ""   # último jogo aberto: ao voltar, apareço na sala dele
 
 
@@ -773,6 +778,7 @@ func vai(cena: String) -> void:
 		if SCENES[g] == cena and g != "lobby":
 			veio_de = g
 	if cena.ends_with("menu.tscn"):
+		sem_bichos = false
 		veio_de = ""
 	_porta().vai(cena)
 

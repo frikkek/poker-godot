@@ -16,6 +16,8 @@ const GRAV := 13.0
 const DEGRAU := 0.38
 const FOV := 74.0
 const OLHO := 1.05
+const DERRAPA := 8.3           # velocidade no começo da derrapada
+const DERRAPA_T := 0.75
 const MIRA_T := 0.12           # segundos para a mira chegar no olho
 
 signal atirou(tipo: String, de: Vector3, dir: Vector3, resta: int)
@@ -38,6 +40,14 @@ var abacaxis := 0
 var mirando := 0.0
 var agachado := 0.0
 var correndo := false
+var pende := 0.0                # espiando na quina: -1 esquerda, 1 direita
+var e_ocupado := false          # tem algo para usar com o E aqui perto: ele não inclina
+var derrapa := 0.0              # segundos que faltam da derrapada
+var derrapada := 0.0            # 0..1, macio, para a câmera e o corpo
+var _derrapa_dir := Vector3.ZERO
+var _derrapa_cd := 0.0
+var _ctrl := false
+var _tranco := 0.0              # apanhei: a cabeça vira para longe do golpe
 var travado := false            # menu aberto: não obedece
 var disfarce: Node3D = null     # objeto que eu virei (esconde-esconde): câmera de fora e sem arma
 var meio := 0.78
@@ -49,8 +59,10 @@ var rec_k := 1.0                # pimenta: recarrega mais rápido
 var teste := {}                 # testes: {anda: Vector2, corre, agacha, mira, atira, pula}
 var _cd := 0.0
 var _rec := -1.0
-var _coice := Vector2.ZERO      # quanto o coice levantou a câmera (volta sozinho)
-var _coice_v := Vector2.ZERO
+var _coice := Vector2.ZERO      # quanto o recuo já levou a câmera (graus: lado, altura)
+var _coice_q := Vector2.ZERO    # até onde ele quer levar (o caminho de cada arma está em arena_armas.gd)
+var _rajada := 0.0              # tiros seguidos: diz em que ponto do caminho estou
+var _firma := 0.0               # soltei o gatilho: quanto falta para a mira começar a voltar
 var _abre := 0.0
 var _segurando := false
 var _volta_para := ""           # depois da frigideira rápida
@@ -107,13 +119,17 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 	pitch = 0.0
 	principal = qual
 	_coice = Vector2.ZERO
-	_coice_v = Vector2.ZERO
+	_coice_q = Vector2.ZERO
+	_rajada = 0.0
 	_rec = -1.0
 	_cd = 0.25
 	_volta_para = ""
 	_golpe_t = -1.0
 	_solta_t = -1.0
 	agachado = 0.0
+	pende = 0.0
+	derrapa = 0.0
+	derrapada = 0.0
 	mirando = 0.0
 	if toon.mole != null:
 		toon.levanta()
@@ -144,6 +160,8 @@ func morre(golpe: Vector3, onde: Vector3) -> void:
 	arma.some()
 	toon.olhos(false)
 	toon.agacha = 0.0
+	toon.inclina = 0.0
+	toon.derrapa = 0.0
 	toon.walk_speed = 0.0
 	var fora: Array[RID] = [get_rid()]
 	toon.amolece(golpe, Outro.chao_embaixo(self), Callable(), fora, onde)
@@ -235,8 +253,9 @@ func entrada(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := 0.0044 * (0.25 + Settings.mouse_sensitivity) * tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))
-		yaw = wrapf(yaw - e.relative.x * s, -PI, PI)
-		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.45)
+		var g := _segura_recuo(Vector2(-e.relative.x, -e.relative.y) * s)
+		yaw = wrapf(yaw + g.x, -PI, PI)
+		pitch = clampf(pitch + g.y, -1.45, 1.45)
 		arma.tremida = (arma.tremida + e.relative * 0.001 * (1.0 - mirando * 0.7)).limit_length(0.1)
 	elif disfarce != null:
 		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -253,7 +272,7 @@ func entrada(e: InputEvent) -> void:
 			KEY_G: joga()
 			KEY_V, KEY_F: frigideira()
 			KEY_R: recarrega()
-			KEY_Q: pega(antes)
+			KEY_X: pega(antes)
 
 
 func abertura() -> float:
@@ -275,7 +294,11 @@ func na_luneta() -> bool:
 
 
 func olho() -> Vector3:
-	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado), 0)
+	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado) - derrapada * 0.1, 0) + _para_o_lado()
+
+
+func _para_o_lado() -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3(Outro.PENDE * pende, 0, 0)
 
 
 func _atira() -> void:
@@ -294,13 +317,16 @@ func _atira() -> void:
 		recarrega()
 		return
 	_rec = -1.0
-	_cd = float(a.cad)
+	_cd = float(a.cad) + clampf(_cd, -0.017, 0.0)   # o resto do quadro conta: a rajada sai na velocidade certa
 	pente[atual] -= 1
 	arma.dispara(int(pente[atual]))
 	atirou.emit(atual, camera.global_position, -camera.global_basis.z, int(pente[atual]))
 	var c := float(a.coice) * lerpf(1.0, 0.72, mirando) * lerpf(1.0, 0.8, agachado)
-	_coice_v += Vector2(randf_range(-0.35, 0.35), 1.0) * c * 13.0
-	_abre = minf(_abre + c * 0.42, 3.5)
+	var anda := Dados.recuo(atual, int(_rajada)) * lerpf(1.0, 0.85, mirando) * lerpf(1.0, 0.8, agachado)
+	_coice_q += anda + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * anda.length() * 0.06
+	_rajada = floorf(_rajada) + 1.0
+	_firma = float(a.cad) * 0.5 + float(Dados.RECUO[atual].firma)
+	_abre = minf(_abre + c * 0.14, 1.6)
 	_treme = maxf(_treme, c * 0.12)
 	if int(pente[atual]) <= 0 and int(reserva[atual]) > 0:   # acabou: recarrega sozinho, depois do coice
 		Net.after(self, 0.3 if atual != "olheiro" else 0.95, func():
@@ -308,9 +334,26 @@ func _atira() -> void:
 				recarrega())
 
 
+## Puxar o mouse contra o recuo gasta o recuo antes de mexer no olhar: soltando o gatilho, a mira não desce além de onde estava.
+func _segura_recuo(g: Vector2) -> Vector2:
+	for k in 2:
+		var tem := deg_to_rad(_coice[k])
+		if g[k] * tem < 0.0:
+			var come := signf(g[k]) * minf(absf(g[k]), absf(tem))
+			_coice[k] += rad_to_deg(come)
+			_coice_q[k] += rad_to_deg(come)
+			g[k] -= come
+	return g
+
+
 ## Estrondo perto: a câmera sacode.
 func treme(quanto: float) -> void:
 	_treme = maxf(_treme, quanto)
+
+
+## Levei um golpe daquele lado (ângulo na tela, 0 = na frente): a cabeça pende para o outro.
+func tranco(ang: float, dano: float) -> void:
+	_tranco = clampf(_tranco - sin(ang) * dano * 0.0035, -0.16, 0.16)
 
 
 func _process(delta: float) -> void:
@@ -351,12 +394,12 @@ func _process(delta: float) -> void:
 			var d := -camera.global_basis.z
 			var de := camera.global_position + d * 0.35 - camera.global_basis.x * 0.08
 			jogou.emit(de, d * 10.5 + Vector3(0, 2.6, 0) + velocity * 0.5)
-	# coice: sobe rápido e volta quase todo
-	_coice += _coice_v * delta
-	_coice_v = _coice_v.lerp(Vector2.ZERO, clampf(delta * 16.0, 0.0, 1.0))
-	var volta := _coice * clampf(delta * 6.5, 0.0, 1.0)
-	_coice -= volta
-	pitch = clampf(pitch + deg_to_rad(volta.y) * 0.12, -1.45, 1.45)   # um pouquinho fica: segurar o gatilho faz subir
+	# recuo: sobe num pulo a cada tiro; parou de atirar, a mira volta para onde estava
+	_firma -= delta
+	if _firma <= 0.0:
+		_coice_q = _coice_q.lerp(Vector2.ZERO, clampf(delta * 7.0, 0.0, 1.0)).move_toward(Vector2.ZERO, delta * 1.5)
+		_rajada = move_toward(lerpf(_rajada, 0.0, clampf(delta * 5.0, 0.0, 1.0)), 0.0, delta * 4.0)
+	_coice = _coice.lerp(_coice_q, clampf(delta * 28.0, 0.0, 1.0))
 	_abre = move_toward(_abre, 0.0, delta * 7.0)
 	_treme = move_toward(_treme, 0.0, delta * 2.2)
 	_camera(delta)
@@ -366,22 +409,28 @@ func _camera(delta: float) -> void:
 	_desvio_y = lerpf(_desvio_y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 	# os olhos ficam na frente do rosto; olhando para baixo, mais ainda (dá para ver a barriga e os pés)
 	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
-	_pivo.position = Vector3(0, lerpf(OLHO, OLHO - 0.24, agachado) + _desvio_y - _caindo, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -f)
+	_pivo.position = Vector3(0, lerpf(OLHO, OLHO - 0.24, agachado) - derrapada * 0.13 - absf(pende) * 0.05 + _desvio_y - _caindo, 0) + Basis(Vector3.UP, yaw) * Vector3(Outro.PENDE * pende, 0, -f)
 	_caindo = lerpf(_caindo, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var tr := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.006
-	_pivo.rotation = Vector3(clampf(pitch + deg_to_rad(_coice.y), -1.5, 1.5), yaw + deg_to_rad(_coice.x), 0) + tr
+	_pivo.rotation = Vector3(clampf(pitch + deg_to_rad(_coice.y), -1.5, 1.5), yaw + deg_to_rad(_coice.x), -pende * 0.17 + derrapada * 0.05 + _tranco) + tr
+	_tranco = lerpf(_tranco, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 	var k := smoothstep(0.0, 1.0, mirando)
-	camera.fov = lerpf(FOV + (4.0 if correndo else 0.0), float(Dados.ARMAS[atual].zoom), k) if k > 0.0 else lerpf(camera.fov, FOV + (4.0 if correndo else 0.0), clampf(delta * 8.0, 0.0, 1.0))
+	var aberto := FOV + (4.0 if correndo else 0.0) + 8.0 * derrapada
+	camera.fov = lerpf(aberto, float(Dados.ARMAS[atual].zoom), k) if k > 0.0 else lerpf(camera.fov, aberto, clampf(delta * 8.0, 0.0, 1.0))
 	var l := na_luneta()
 	arma.luneta(l)
 	toon.visible = not l
 	toon.rotation.y = yaw
 	toon.agacha = agachado
+	toon.inclina = pende
+	toon.derrapa = derrapada
 	toon.walk_speed = Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
 	toon.voando = not is_on_floor() and absf(velocity.y) > 1.2
 	toon.mira_olhos(camera.global_position, -camera.global_basis.z)
 	arma.mirando = k
 	arma.veloc = toon.walk_speed
+	arma.pende = pende
+	arma.desliza = derrapada
 	arma.voo = clampf(velocity.y, -6.0, 6.0) if not is_on_floor() else 0.0
 	arma.correndo = move_toward(arma.correndo, 1.0 if correndo and _cd <= 0.0 and _rec < 0.0 and arma._joga < 0.0 else 0.0, delta * 7.0)
 	arma.passo(delta)
@@ -399,25 +448,55 @@ func _physics_process(delta: float) -> void:
 		if _tecla(KEY_W): i.y -= 1
 		if _tecla(KEY_S): i.y += 1
 	i = i.limit_length(1.0)
-	var quer_baixo: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL)) and disfarce == null
+	var ctrl: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL)) and disfarce == null
+	_derrapa_cd -= delta
+	if ctrl and not _ctrl and correndo and derrapa <= 0.0 and _derrapa_cd <= 0.0 and is_on_floor() and Vector2(velocity.x, velocity.z).length() > ANDA:
+		derrapa = DERRAPA_T
+		_derrapa_dir = Vector3(velocity.x, 0, velocity.z).normalized()
+		Outro.arrasta(get_parent(), global_position)
+	_ctrl = ctrl
+	var quer_baixo := ctrl or derrapa > 0.0
 	if not quer_baixo and agachado > 0.3 and _teto():
 		quer_baixo = true
 	agachado = move_toward(agachado, 1.0 if quer_baixo else 0.0, delta * 7.0)
 	if disfarce == null:
-		Outro.molda(_corpo, _cabeca, agachado)
-	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
+		var lado := 0.0
+		if derrapa <= 0.0:
+			lado = float(teste.get("inclina", (1.0 if _tecla(KEY_E) and not e_ocupado else 0.0) - (1.0 if _tecla(KEY_Q) else 0.0)))
+		pende = move_toward(pende, Outro.cabe(self, yaw, lado, lerpf(1.08, 0.86, agachado)), delta * 6.0)
+		derrapada = move_toward(derrapada, 1.0 if derrapa > 0.0 else 0.0, delta * 7.0)
+		Outro.molda(_corpo, _cabeca, agachado + derrapada * 0.35, _para_o_lado())
+	else:
+		pende = 0.0
+		derrapa = 0.0
+		derrapada = 0.0
+	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and absf(pende) < 0.1 and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
 	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * (float(Dados.ARMAS[atual].peso) if disfarce == null else 0.95) * turbo
 	if mirando > 0.1:
 		v *= 0.55
+	elif absf(pende) > 0.3:
+		v *= 0.7
 	var quero := Basis(Vector3.UP, yaw) * Vector3(i.x, 0, i.y) * v
 	var no_chao := is_on_floor()
 	var acel := (48.0 if quero.length() > 0.1 else 38.0) if no_chao else 11.0
 	var h := Vector3(velocity.x, 0, velocity.z).move_toward(quero, acel * delta)
+	if derrapa > 0.0:   # deslizando: a força acaba aos poucos e dá para entortar um pouco o caminho
+		derrapa -= delta
+		if quero.length() > 0.5:
+			_derrapa_dir = _derrapa_dir.slerp(quero.normalized(), clampf(delta * 1.6, 0.0, 1.0)) if _derrapa_dir.dot(quero.normalized()) > -0.9 else _derrapa_dir
+		var bateu := derrapa < DERRAPA_T - 0.1 and h.length() < 2.0
+		h = _derrapa_dir * lerpf(AGACHA, DERRAPA, clampf(derrapa / DERRAPA_T * 1.25, 0.0, 1.0)) * minf(turbo, 1.1)
+		if derrapa <= 0.0 or bateu or not no_chao:
+			derrapa = 0.0
+			_derrapa_cd = 0.45
 	velocity.x = h.x
 	velocity.z = h.z
 	if no_chao:
 		if bool(teste.get("pula", _tecla(KEY_SPACE))):
 			velocity.y = PULO
+			if derrapa > 0.0:
+				derrapa = 0.0
+				_derrapa_cd = 0.45
 			agachado = minf(agachado, 0.6)
 	else:
 		velocity.y = maxf(velocity.y - GRAV * delta, -25.0)
@@ -471,7 +550,7 @@ static func move_subindo(c: CharacterBody3D, delta: float) -> void:
 
 
 func estado(nasc: int) -> Array:
-	return [global_position.x, global_position.y, global_position.z, yaw if disfarce == null else wrapf(giro_objeto, -PI, PI), 0.0, nasc & 15, 1 if correndo else 0, "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
+	return [global_position.x, global_position.y, global_position.z, yaw if disfarce == null else wrapf(giro_objeto, -PI, PI), 0.0, nasc & 15, (1 if correndo else 0) | (2 if pende < -0.3 else 0) | (4 if pende > 0.3 else 0) | (8 if derrapa > 0.0 else 0), "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
 
 
 # ---------------------------------------------------------------- disfarce (esconde-esconde)

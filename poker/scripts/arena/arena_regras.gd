@@ -83,6 +83,17 @@ func esconde() -> bool:
 	return str(regras.modo) == "esconde"
 
 
+func mata() -> bool:
+	return not ondas() and not esconde()
+
+
+## Quanto o dano de cada arma vale neste modo. Tiro de Olheiro na cabeça continua derrubando na hora.
+func vale(nome: String, cabeca: bool) -> float:
+	if not mata():
+		return 1.0
+	return 1.35 if nome == "olheiro" and cabeca else float(Dados.FORTES.get(nome, 1.0))
+
+
 func inimigos(a: int, b: int) -> bool:
 	if ondas() or a == b or not gente.has(a) or not gente.has(b):
 		return false
@@ -174,7 +185,11 @@ func comeca() -> void:
 func nasce(id: int) -> void:
 	var f: Dictionary = gente[id]
 	f.vivo = true
-	f.vida = float(Dados.VIDA)
+	if mata():
+		f.vida_max = float(Dados.VIDA_MATA)
+	elif esconde():
+		f.erase("vida_max")
+	f.vida = float(f.get("vida_max", Dados.VIDA)) if mata() else float(Dados.VIDA)
 	f.protegido = PROTEGE
 	f.sem_dano = 0.0
 	f.rec = 0.0
@@ -306,7 +321,7 @@ func fere(alvo: int, autor: int, quanto: float) -> Dictionary:
 	elif autor == alvo:
 		f.pontos -= 1
 	for id in f.danos:
-		if id != autor and gente.has(id) and inimigos(id, alvo) and float(f.danos[id]) >= 25.0:
+		if id != autor and gente.has(id) and inimigos(id, alvo) and float(f.danos[id]) >= 40.0:
 			gente[id].ajudas += 1
 	_confere_fim()
 	return {"dano": d, "morreu": true}
@@ -327,8 +342,8 @@ func passa(delta: float) -> Dictionary:
 			continue
 		f.protegido = maxf(0.0, f.protegido - delta)
 		f.sem_dano += delta
-		if f.sem_dano > Dados.CURA_ESPERA:
-			f.vida = maxf(f.vida, minf(float(f.get("vida_max", Dados.VIDA)), f.vida + Dados.CURA * delta))
+		if f.sem_dano > (Dados.CURA_ESPERA_MATA if mata() else Dados.CURA_ESPERA):
+			f.vida = maxf(f.vida, minf(float(f.get("vida_max", Dados.VIDA)), f.vida + (Dados.CURA_MATA if mata() else Dados.CURA) * delta))
 		if f.rec_arma != "":
 			f.rec -= delta
 			if f.rec <= 0.0:

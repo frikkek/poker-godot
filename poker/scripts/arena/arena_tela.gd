@@ -137,9 +137,9 @@ func morte(quem: Variant, arma: String, vitima: Variant, cabeca: bool, meu: bool
 
 
 ## pontos: [{p: Vector3 ou Vector2 (x, z), cor, eu, giro (rotation.y, só o meu)}]. tam = ArenaMapa.TAM.
-func radar(planta: Texture2D, tam: Rect2, pontos: Array) -> void:
+func radar(planta: Texture2D, tam: Rect2, pontos: Array, quem: Node3D = null) -> void:
 	_hud.radar.visible = true
-	_hud.radar.poe(planta, tam, pontos)
+	_hud.radar.poe(planta, tam, pontos, quem)
 
 
 # ---------------------------------------------------------------- queda

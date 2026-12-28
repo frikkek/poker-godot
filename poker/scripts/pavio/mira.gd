@@ -177,12 +177,9 @@ func _draw() -> void:
 			var em2: Vector2 = bt.get_global_rect().position + Vector2(-w2 - 18, bt.size.y / 2 + 14)   # ao lado do botão da vez
 			draw_string_outline(fo, em2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, Color(0, 0, 0, 0.8))
 			draw_string(fo, em2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, VERMELHO if falta <= 5 else Color.WHITE)
-	if modo == "" or alvo < 0 or not _livre():
-		if _na_arma and modo == "" and _livre():   # um anelzinho: dá para pegar
-			var c: Vector2 = m._cam().unproject_position(m.arma.global_position)
-			draw_arc(c, 40.0 + sin(m._relogio * 5.0) * 3.0, 0, TAU, 40, Color(1, 0.85, 0.4, 0.85), 2.5, true)
+	if modo != "prende" or alvo < 0 or not _livre():   # com a espingarda na mão, quem mostra o alvo é o cano
 		return
-	var cor := VERMELHO if modo == "arma" else AZUL
+	var cor := AZUL
 	var eu: bool = m.order[alvo] == m.my_seat
 	var lado := lerpf(74.0, 44.0 if not eu else 34.0, 1.0 - pow(1.0 - _fecha, 3.0)) + sin(m._relogio * 4.0) * 1.5
 	for s in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:   # quatro cantos que fecham no alvo

@@ -16,9 +16,9 @@ const POSE := {
 	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.042, 0.041), "lado": 0.047, "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
 	"costureira": {"quadril": Vector3(0.14, -0.2, -0.36), "esc": 1.0, "gat": Vector3(0, 0.0292, -0.0447), "lado": 0.0495, "cai": -0.48, "dedos": [0.0, 1.5, 1.19, 1.5, 0.97, 1.27, -0.25, 0.17, 0.12],
 		"dmao": Vector3(0.005, 0.002, 0.029), "telha": [1.28, 0.68, 1.03, 0.68, 1.3, 0.75, 0.35, 0.53, -0.19],
-		"dpente": Vector3(0.0215, -0.0088, 0.0044), "pega": [0.81, 0.46, 0.47, 1.02, 0.6, 1.08, 0.6, 0.84, -0.22], "olho": 0.0, "fora": Vector3(0.04, -0.13, -0.16)},
+		"dpente": Vector3(0.0215, -0.0088, 0.0044), "pega": [0.81, 0.46, 0.47, 1.02, 0.6, 1.08, 0.6, 0.84, -0.22], "olho": 0.0, "fora": Vector3(0.055, -0.13, -0.19)},
 	"fuzil": {"quadril": Vector3(0.13, -0.2, -0.33), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
-		"dmao": Vector3(0.013, 0.029, 0.044), "telha": [0.59, 0.33, 1.1, 0.73, 1.19, 1.1, 0.05, 0.45, 0.24],
+		"dmao": Vector3(0.013, 0.029, 0.044), "telha": [1.05, 0.85, 1.15, 0.85, 1.19, 1.1, 0.05, 0.45, 0.24],
 		"dpente": Vector3(0.018, 0.0162, 0.017), "pega": [0.45, 1.1, 0.7, 1.2, 0.6, 1.0, 0.7, 0.74, -0.26], "olho": 0.0, "fora": Vector3(0.04, -0.14, -0.13)},
 	"olheiro": {"quadril": Vector3(0.13, -0.21, -0.32), "esc": 1.0, "gat": Vector3(0, 0.0133, -0.0399), "lado": 0.0447, "cai": -0.57, "dedos": [0.0, 1.5, 1.08, 0.97, 0.9, 1.3, -0.3, -0.13, 0.44],
 		"dmao": Vector3(0.0135, 0.041, -0.01), "telha": [0.53, 1.0, 1.2, 0.65, 1.4, 0.93, -0.05, 0.54, 0.15],
@@ -48,6 +48,11 @@ var rec := -1.0                   # 0 a 1 na recarga
 var rec_dura := 1.0
 var _coice := 0.0
 var _saque := 0.0
+var pende := 0.0                 # nos olhos: quanto o corpo inclinou e quanto está derrapando
+var desliza := 0.0
+var _sai := Vector3.ZERO          # empurrão para a arma não entrar no corpo
+var _pontos := PackedVector3Array()
+static var _nuvens := {}
 var _anda := 0.0
 var _t := 0.0
 var _golpe := -1.0
@@ -83,11 +88,16 @@ func _ready() -> void:
 	_luz.omni_range = 3.5
 	_luz.visible = false
 	add_child(_luz)
+	if t != null:
+		t.na_ultima_hora = func():
+			if not olhos:
+				_poe()
 
 
 func _exit_tree() -> void:
 	if is_instance_valid(t):
 		t.armado = false
+		t.na_ultima_hora = Callable()
 
 
 func troca(qual: String) -> void:
@@ -110,6 +120,9 @@ func troca(qual: String) -> void:
 			_pecas[n][0].rotation.x = 0.75
 	if qual == "frigideira":   # segura em pé, pronta para o golpe
 		modelo.rotation.x = PAN
+	if not _nuvens.has(qual):
+		_nuvens[qual] = preload("res://scripts/toon.gd").pontos_da_arma(modelo)
+	_pontos = _nuvens[qual]
 	boca_no = _pecas.Boca[0] if _pecas.has("Boca") else modelo
 	_saque = 0.0
 	_coice = 0.0
@@ -304,6 +317,32 @@ func passo(delta: float) -> void:
 		if _joga >= 1.0:
 			_joga = -1.0
 	_anda_ferrolho(delta)
+	_poe(delta)
+
+
+## Correndo ninguém aponta: a arma longa vai atravessada no peito, cano para o lado; a curta, baixa, junto do quadril.
+## Ela balança com os passos (um oito deitado), e as mãos vão junto. Devolve [quanto anda, quanto gira].
+func _corrida(meus_olhos: bool) -> Array:
+	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo), meus_olhos)
+
+
+static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Array:
+	var ba := Vector3(sin(fase), absf(cos(fase)), 0)
+	var p := Vector3()
+	var r := Vector3()
+	if meus_olhos:
+		p = (Vector3(-0.01, -0.03, 0.1) if curta else Vector3(-0.05, -0.05, 0.03)) + Vector3(ba.x * 0.034, -ba.y * 0.04, ba.x * 0.014)
+		r = (Vector3(-0.55, 0.3, 0.1) if curta else Vector3(-0.12, 0.92, 0.3)) + Vector3(ba.y * 0.08, ba.x * 0.09, ba.x * 0.07)
+	else:
+		p = (Vector3(0.05, -0.16, 0.1) if curta else Vector3(-0.02, -0.01, -0.05)) + Vector3(ba.x * 0.014, ba.y * 0.02, 0)
+		r = (Vector3(-0.75, 0.1, 0.0) if curta else Vector3(0.32, 0.78, 0.12)) + Vector3(ba.y * 0.07, ba.x * 0.08, ba.x * 0.05)
+	return [p * k, r * k]
+
+
+## Põe a arma no lugar e fecha as mãos nela. Vista de fora, o boneco chama de novo depois de mexer o corpo (toon.na_ultima_hora).
+func _poe(delta := 0.0) -> void:
+	if modelo == null or not visible and _fora < 0.5 or t.mole != null:
+		return
 	var po := _po()
 	var sobe := 1.0 - pow(1.0 - _saque, 3.0)
 	var forca := clampf(float(Dados.ARMAS[tipo].coice) / 3.0, 0.22, 1.4)
@@ -312,15 +351,20 @@ func passo(delta: float) -> void:
 	if olhos and cam != null and is_inside_tree():
 		var h := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_basis.z * 0.95, 1))
 		encosta = lerpf(encosta, 0.0 if h.is_empty() else 1.0 - clampf((cam.global_position.distance_to(h.position) - 0.3) / 0.6, 0.0, 1.0), clampf(delta * 12.0, 0.0, 1.0))
+	_anda += delta * (4.0 + (veloc if olhos else float(t.walk_speed)) * 1.9)
 	var x := Transform3D()
 	if olhos and cam != null:
-		_anda += delta * (4.0 + veloc * 1.9)
 		var w := clampf(veloc / 5.0, 0.0, 1.0)
 		var p: Vector3 = po.quadril
-		p += Vector3(cos(_anda * 0.5) * 0.013, -absf(sin(_anda * 0.5)) * 0.017, 0) * w * (1.0 + correndo * 0.8)
+		p += Vector3(cos(_anda * 0.5) * 0.013, -absf(sin(_anda * 0.5)) * 0.017, 0) * w * (1.0 - correndo)
 		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.0025 - (1.0 - sobe) * 0.32 - voo * 0.012, _coice * 0.085 * forca)
-		p += Vector3(-0.05, 0.05, -0.02) * inclina + Vector3(-0.05, -0.045, 0.05) * correndo
-		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6 - correndo * 0.22, -tremida.x * 0.8 + 0.08 + correndo * 0.6, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + correndo * 0.15)
+		p += Vector3(-0.05, 0.05, -0.02) * inclina 
+		p += Vector3(-0.035, 0.012, 0.03) * desliza + Vector3(-0.022 * pende, -0.012 * absf(pende), 0)   # o corpo leva a arma junto
+		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6, -tremida.x * 0.8 + 0.08, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + desliza * 0.38 - pende * 0.13)
+		if correndo > 0.0:
+			var j := _corrida(true)
+			p += j[0]
+			r += j[1]
 		if _golpe >= 0.0:
 			var g := sin(PI * minf(1.0, _golpe * 1.35))
 			p += Vector3(-0.26 * g, 0.1 * sin(TAU * _golpe), -0.14 * g)
@@ -336,20 +380,31 @@ func passo(delta: float) -> void:
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := mira.normalized() if mira.length() > 0.05 else -b.z
+		if correndo > 0.0:
+			d = d.lerp(-b.z, smoothstep(0.0, 1.0, correndo)).normalized()
 		d = Vector3(d.x, clampf(d.y, -0.95, 0.95), d.z).normalized()
-		b = Basis.looking_at(d, Vector3.UP)
-		var o: Vector3 = t.body.global_transform * (t._shoulder[1] as Vector3)
+		b = Basis.looking_at(d, Vector3.UP.lerp(t.alto_do_peito(), 0.75).normalized())   # tomba com o peito
+		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
 		var p: Vector3 = po.fora
 		p.z += _coice * 0.06 * forca
-		p.y -= (1.0 - sobe) * 0.2 + correndo * 0.05
+		p.y -= (1.0 - sobe) * 0.2
 		p.y += mirando * 0.03
-		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25 - correndo * 0.3, correndo * 0.5, inclina * 0.3)
+		p += Vector3(0.03, -0.05, -0.07) * maxf(0.0, d.y)   # mirando alto, longe do queixo
+		p += Vector3(0.05, -0.15, -0.07) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
+		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25, 0.0, inclina * 0.3)
+		if correndo > 0.0:
+			var j := _corrida(false)
+			p += j[0]
+			r += j[1]
 		if _golpe >= 0.0:
 			var g := sin(PI * _golpe)
 			p += Vector3(-0.2 * g, 0.12 * g, -0.06 * g)
 			r += Vector3(0.7 * cos(PI * _golpe), 0.9 * g, 0.7 * g)
 		x = Transform3D(b * Basis.from_euler(r).scaled(Vector3.ONE * e * 0.95), o + b * p * e)
+		if delta == 0.0:   # segunda passada: o corpo já está no lugar
+			_sai = _sai.move_toward(t.tira_do_corpo(x * modelo.transform, _pontos, _sai), 0.004)   # aos poucos: a arma não treme
+		x.origin += _sai
 	global_transform = x
 	if tipo == "pistola":
 		modelo.rotation.x = (1.0 - sobe) * TAU if olhos else 0.0
@@ -605,7 +660,7 @@ static func piso_de(corpo: Variant) -> String:
 
 static func pisada(host: Node, em: Vector3, piso: String, forca: float) -> void:
 	var s: Array = PASSOS.get(piso, PASSOS.terra)
-	toca(host, s[0], em, float(s[2]) + linear_to_db(clampf(forca, 0.1, 1.6)), float(s[1]) * randf_range(0.92, 1.08), 4.0)
+	toca(host, s[0], em, float(s[2]) - 11.0 + linear_to_db(clampf(forca, 0.1, 1.6)), float(s[1]) * randf_range(0.92, 1.08), 4.0)
 
 
 ## Tiro visto de fora: som, clarão, risco e o que aconteceu onde bateu. "bate" = resultado do raio no mundo ({} = no ar ou em alguém).

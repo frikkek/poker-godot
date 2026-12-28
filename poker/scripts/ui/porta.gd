@@ -6,7 +6,7 @@ const NOMES := {"lobby": "Salão", "main": "Poker", "domino": "Dominó", "blackj
 	"sinuca": "Sinuca", "pavio": "Pavio Curto", "donos": "Donos da Praça", "arena": "Mata-mata", "menu": "", "russa": "Roleta-russa"}
 const DICAS := ["Segure o botão do meio para apontar para alguém.", "Os bichos entendem quando você chama pelo nome.", "V troca entre primeira e terceira pessoa.",
 	"As fichas são de mentira. A vergonha é de verdade.", "Quem dorme na mesa acorda sem ficha.", "Se a roleta não gira para você, gire você para a roleta.",
-	"O volume de cada amigo fica nas Opções.", "Só dá para segurar um instrumento por vez.",
+	"O volume de cada amigo fica em Configurações, Áudio.", "Só dá para segurar um instrumento por vez.",
 	"M abre a lista de lugares da casa.", "Diga “me segue” para um bicho e ele vai atrás de você.", "F9 tira uma foto em qualquer tela.",
 	"O quintal fica no fim do corredor das salas. Leve uma bola.", "Cansou de jogar? O botão do olho deixa um bicho no seu lugar."]
 var indo := ""

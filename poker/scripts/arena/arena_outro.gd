@@ -9,27 +9,50 @@ const ESCALA := 1.25
 const ATRASO := 0.1
 const CAMADA := 8
 const OBJETO := 64
+const PENDE := 0.34          # quanto a cabeça vai para o lado ao espiar (Q/E)
 
 
 ## O boneco de sempre, que também agacha: o quadril desce, os joelhos dobram e os pés ficam no chão.
 class Boneco extends "res://scripts/toon.gd":
 	var agacha := 0.0
+	var inclina := 0.0      # -1 esquerda, 1 direita: só o tronco, os pés ficam
+	var derrapa := 0.0      # 1 = deslizando sentado, perna esticada
 	var _desceu := 0.0
+	var _foi := 0.0
+	var _girou := Basis.IDENTITY
 
 	func _animate_standing(delta: float) -> void:
 		body.position.y += _desceu
+		body.position.x -= _foi
+		body.basis = _girou.inverse() * body.basis
 		super(delta)
 		_desceu = 0.0
-		if agacha < 0.01 or leg_pivots.size() < 2:
+		_foi = 0.0
+		_girou = Basis.IDENTITY
+		head.rotation.z = lerpf(head.rotation.z, 0.55 * inclina, clampf(delta * 12.0, 0.0, 1.0))   # os olhos tentam ficar nivelados
+		if agacha < 0.01 and absf(inclina) < 0.01 and derrapa < 0.01 or leg_pivots.size() < 2:
 			return
-		_desceu = 0.13 * agacha
+		_desceu = lerpf(0.13 * agacha, 0.2, derrapa)
+		_girou = Basis.from_euler(Vector3(0.62 * derrapa, -0.42 * derrapa, -0.44 * inclina))
 		body.position.y -= _desceu
-		_peito_alvo.x -= 0.32 * agacha
+		_foi = 0.055 * inclina * (1.0 - derrapa)
+		body.position.x += _foi
+		body.basis = _girou * body.basis
+		_peito_alvo.x += -0.32 * agacha * (1.0 - derrapa) - 0.12 * derrapa
+		_peito_alvo.y += 0.4 * derrapa   # quadril de lado, peito e arma de frente
+		_peito_alvo.z -= 0.6 * inclina
 		for i in 2:
 			var lado := -1.0 if i == 0 else 1.0
 			var leg := leg_pivots[i]
 			var larga := lerpf(1.06, 1.35, agacha)
+			if derrapa > 0.02:   # uma perna esticada na frente, a outra dobrada embaixo
+				var la: Vector3 = body.transform.affine_inverse() * (Vector3(leg.position.x * 0.8, body_y - 0.238, -0.43) if i == 0 else Vector3(leg.position.x * 1.0 + 0.03, body_y - 0.235, 0.02))
+				_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), la, Vector3(-0.1, 1, -0.3) if i == 0 else Vector3(1.0, 0.25, -0.75), derrapa)
+				_pe_rola[i] = lerpf(_pe_rola[i], 0.5 if i == 0 else -0.5, derrapa)
+				continue
 			if walk_speed > 0.1:
+				if agacha < 0.01:
+					continue
 				_pisa(i, clampf(walk_speed / 3.0, 0.0, 1.0) * 0.8, 1.0)
 				continue
 			var pe: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * larga, body_y - 0.262, (-0.07 if i == 0 else 0.07) * agacha)
@@ -51,6 +74,10 @@ var agachado := 0.0
 var quer_agachar := false
 var mirando := 0.0
 var correndo := false
+var pende := 0.0            # inclinado: -1 esquerda, 1 direita
+var quer_pender := 0.0
+var derrapando := false
+var derrapada := 0.0
 var protegido := false
 var disfarce: Node3D = null    # objeto que eu virei
 var meio := 0.78               # altura em que miram
@@ -119,10 +146,36 @@ static func formas(dono: CollisionObject3D) -> Array:
 	return [a, b]
 
 
-static func molda(corpo: CollisionShape3D, cabeca: CollisionShape3D, agacha: float) -> void:
+## agacha passa de 1 quando derrapa (fica mais baixo ainda). lado = para onde a cabeça foi ao espiar.
+static func molda(corpo: CollisionShape3D, cabeca: CollisionShape3D, agacha: float, lado := Vector3.ZERO) -> void:
 	(corpo.shape as CapsuleShape3D).height = lerpf(1.0, 0.76, agacha)
 	corpo.position.y = lerpf(0.5, 0.38, agacha)
-	cabeca.position.y = lerpf(1.12, 0.9, agacha)
+	cabeca.position = lado + Vector3(0, lerpf(1.12, 0.9, agacha), 0)
+
+
+## Quanto dá para inclinar sem a cabeça entrar na parede (0 a 1, com o sinal do lado).
+static func cabe(no: Node3D, giro: float, quer: float, alto: float) -> float:
+	if quer == 0.0:
+		return 0.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = 0.2
+	q.shape = s
+	q.collision_mask = 1
+	q.transform.origin = no.global_position + Vector3(0, alto, 0)
+	q.motion = Basis(Vector3.UP, giro) * Vector3(PENDE * quer, 0, 0)
+	return quer * no.get_world_3d().direct_space_state.cast_motion(q)[0]
+
+
+## Som e poeira de quem derrapa.
+static func arrasta(host: Node, em: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or Arma.longe(host, em, 22.0):
+		return
+	Arma.toca(host, "derrapa", em, -9.0, 1.0, 4.0)
+	for k in 5:
+		Net.after(host, 0.09 * k, func():
+			if is_instance_valid(host):
+				Arma.Pistola.fumaca(host, em + Vector3(randf_range(-0.15, 0.15), 0.06, randf_range(-0.15, 0.15)), 0.09, Color(0.75, 0.66, 0.54, 0.3), Vector3(0, 0.25, 0), 0.6))
 
 
 ## Cor do time: contorno do boneco e nome. Time -1 = sem time (contorno escuro de sempre).
@@ -149,6 +202,10 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 	_estava = p
 	agachado = 0.0
 	quer_agachar = false
+	pende = 0.0
+	quer_pender = 0.0
+	derrapando = false
+	derrapada = 0.0
 	if toon.mole != null:
 		toon.levanta()
 		toon._volta = 0.0
@@ -167,6 +224,8 @@ func morre(golpe: Vector3, onde: Vector3) -> void:
 	velocity = Vector3.ZERO
 	arma.some()
 	toon.agacha = 0.0
+	toon.inclina = 0.0
+	toon.derrapa = 0.0
 	var fora: Array[RID] = [get_rid()]
 	toon.amolece(golpe, chao_embaixo(self), Callable(), fora, onde)
 	toon.humor("susto", 3.0)
@@ -192,7 +251,12 @@ func recebe(st: Array) -> void:
 	_fila.append([hora, p, float(st[3]), clampf(v.x, -1.5, 1.5), Vector3(v.y, 0, v.z), 1.0 if bool(st[8]) else 0.0, clampf(float(st[10]), 0.0, 1.0)])
 	if _fila.size() > 20:
 		_fila.pop_front()
-	correndo = int(st[6]) & 1 == 1
+	var sinais := int(st[6])
+	correndo = sinais & 1 == 1
+	quer_pender = (1.0 if sinais & 4 else 0.0) - (1.0 if sinais & 2 else 0.0)
+	if sinais & 8 and not derrapando and vivo:
+		arrasta(get_parent(), global_position)
+	derrapando = sinais & 8 == 8
 	if vivo and disfarce == null:
 		var n := str(st[9])
 		if n.is_valid_int() and int(n) >= 0 and int(n) < Regras.NOMES.size() and arma.tipo != Regras.NOMES[int(n)]:
@@ -227,8 +291,12 @@ func _process(delta: float) -> void:
 		_anda_objeto(delta)
 		return
 	agachado = move_toward(agachado, 1.0 if quer_agachar else 0.0, delta * 7.0)
-	molda(_corpo, _cabeca, agachado)
+	derrapada = move_toward(derrapada, 1.0 if derrapando else 0.0, delta * 7.0)
+	pende = move_toward(pende, cabe(self, olhar.x, quer_pender, lerpf(1.08, 0.86, agachado)), delta * 6.0)
+	molda(_corpo, _cabeca, agachado + derrapada * 0.35, _para_o_lado())
 	toon.agacha = agachado
+	toon.inclina = pende
+	toon.derrapa = derrapada
 	toon.rotation.y = lerp_angle(toon.rotation.y, olhar.x, clampf(delta * 20.0, 0.0, 1.0))
 	var v := Vector2(andar.x, andar.z).length()
 	toon.walk_speed = v
@@ -259,7 +327,7 @@ func _passa_som(v: float) -> void:
 	_estava = global_position
 	if _passo > (1.9 if correndo else 1.35):
 		_passo = 0.0
-		if v > 0.5 and quer_agachar == false and not Arma.longe(self, global_position, 16.0):
+		if v > 0.5 and quer_agachar == false and not derrapando and not Arma.longe(self, global_position, 16.0):
 			var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.2, 0), global_position + Vector3(0, -0.4, 0), 1))
 			if not h.is_empty():
 				Arma.pisada(get_parent(), global_position, Arma.piso_de(h.collider), 1.3 if correndo else 0.7)
@@ -287,9 +355,13 @@ func _pisca_protegido() -> void:
 		_brilha.visible = protegido
 
 
+func _para_o_lado() -> Vector3:
+	return Basis(Vector3.UP, olhar.x) * Vector3(PENDE * pende, 0, 0)
+
+
 ## Olhos de verdade, para ver e atirar.
 func olho() -> Vector3:
-	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado), 0)
+	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado) - derrapada * 0.1, 0) + _para_o_lado()
 
 
 ## O estado que o host manda deste corpo (bichos).

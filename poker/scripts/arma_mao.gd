@@ -22,8 +22,11 @@ var veloc := 0.0                  # velocidade de quem anda (balanço)
 var modelo: Node3D
 var tiros := 2
 var _pp: GDScript = load("res://scripts/pistola.gd")
+var correndo := 0.0               # 0 a 1: arma de lado, no jeito de correr
 var _saque := 0.0
 var _coice := 0.0
+var _sai := Vector3.ZERO          # empurrão para a arma não entrar no corpo
+var _pontos := PackedVector3Array()
 var _anda := 0.0
 var _t := 0.0
 var _rec := -1.0                  # tempo da recarga (-1 = pronta)
@@ -49,6 +52,9 @@ static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3
 func _ready() -> void:
 	top_level = true
 	t.armado = true
+	t.na_ultima_hora = func():
+		if not olhos:
+			_poe()
 	modelo = _pp.make(tipo)
 	add_child(modelo)
 	if tipo == "escopeta":
@@ -64,6 +70,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(t):
 		t.armado = false
+		t.na_ultima_hora = Callable()
 
 
 func boca() -> Vector3:
@@ -125,19 +132,30 @@ func passo(delta: float) -> void:
 	visible = not some
 	if some:
 		return
+	_poe(delta)
+
+
+## Arma no lugar e mãos nela; vista de fora, o boneco chama de novo depois de mexer o corpo (toon.na_ultima_hora).
+func _poe(delta := 0.0) -> void:
+	if not visible or t.mole != null:
+		return
 	var dois := tipo == "escopeta"
+	if delta > 0.0:   # correndo e sem mirar, atirar nem recarregar
+		var corre: bool = float(t.walk_speed) > 4.0 and mirando < 0.1 and _coice <= 0.0 and _rec < 0.0 and (olhos or mira.length() < 0.05 or _mira_t <= 0.25)
+		correndo = move_toward(correndo, 1.0 if corre else 0.0, delta * (6.0 if corre else 10.0))
+	var j: Array = preload("res://scripts/arena/arena_arma.gd").corrida(not dois, _anda * 0.5, smoothstep(0.0, 1.0, correndo), olhos)
 	var sobe := 1.0 - pow(1.0 - _saque, 3.0)
 	var coice := sin(_coice * PI) * 0.4 + _coice * _coice
 	var aberta := _abertura()
+	_anda += delta * (4.0 + (veloc if olhos else float(t.walk_speed)) * 1.9)
 	var x := Transform3D()
 	if olhos and cam != null:
-		_anda += delta * (4.0 + veloc * 2.4)
 		var w := clampf(veloc / 5.0, 0.0, 1.0)
 		var p := Vector3(0.13, -0.22, -0.34) if dois else Vector3(0.17, -0.19, -0.5)
-		p += Vector3(cos(_anda * 0.5) * 0.012, -absf(sin(_anda * 0.5)) * 0.016, 0) * w
+		p += Vector3(cos(_anda * 0.5) * 0.012, -absf(sin(_anda * 0.5)) * 0.016, 0) * w * (1.0 - correndo) + j[0]
 		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.003 - (1.0 - sobe) * 0.3, _coice * (0.12 if dois else 0.09))
 		p += Vector3(-0.03, 0.045, -0.02) * aberta
-		var r := Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35)
+		var r: Vector3 = Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35) + j[1]
 		if mirando > 0.0:   # a linha da mira (alça e massa) fica no centro exato da tela
 			var esc := 1.0 if dois else 1.12
 			var linha: Vector3 = MIRA_LINHA[tipo]
@@ -148,17 +166,25 @@ func passo(delta: float) -> void:
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := (-b.z).lerp(mira, clampf(mira.length(), 0.0, 1.0)).normalized() if mira.length() > 0.05 else -b.z
+		if correndo > 0.0:
+			d = d.lerp(-b.z, smoothstep(0.0, 1.0, correndo)).normalized()
 		if absf(d.y) > 0.98:
 			d = -b.z
-		b = Basis.looking_at(d, Vector3.UP)
-		var o: Vector3 = t.body.global_transform * (t._shoulder[1] as Vector3)
+		b = Basis.looking_at(d, Vector3.UP.lerp(t.alto_do_peito(), 0.75).normalized())
+		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
 		var p := Vector3(0.0, -0.01, -0.38)
 		if dois:   # na altura das costelas, com a coronha debaixo do braço
 			p = Vector3(0.045, -0.15, -0.13)
+		p += j[0]
 		p.z += _coice * 0.07
 		p.y -= (1.0 - sobe) * 0.2
-		x = Transform3D(b * Basis(Vector3.RIGHT, coice * (0.35 if dois else 0.6) - (1.0 - sobe) * 0.8 + aberta * 0.25).scaled(Vector3.ONE * e * (0.95 if dois else 1.1)), o + b * p * e)
+		x = Transform3D(b * Basis.from_euler(j[1]) * Basis(Vector3.RIGHT, coice * (0.35 if dois else 0.6) - (1.0 - sobe) * 0.8 + aberta * 0.25).scaled(Vector3.ONE * e * (0.95 if dois else 1.1)), o + b * p * e)
+		if _pontos.is_empty():
+			_pontos = t.pontos_da_arma(modelo)
+		if delta == 0.0:
+			_sai = _sai.move_toward(t.tira_do_corpo(x * modelo.transform, _pontos, _sai), 0.004)
+		x.origin += _sai
 	global_transform = x
 	if not dois and _coice <= 0.0:   # mirando, o polegar arma o cão: ele sai da frente da mira
 		(modelo.find_child("Cao", true, false) as Node3D).rotation.x = ARMADO * mirando

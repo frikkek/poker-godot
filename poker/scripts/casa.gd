@@ -557,20 +557,105 @@ func _tapete(sala: String, em: Vector3, tam: Vector2, c: Color, borda: Color) ->
 	caixa(salas[sala], Vector3(tam.x - 0.22, 0.014, tam.y - 0.22), em + Vector3(0, 0.008, 0), _cor(c, 0.0, 1.0))
 
 
-func _janela(sala: String, em: Vector3, giro: float) -> void:   # janela com a noite lá fora
+## Janela de verdade: vão fundo na parede com a noite lá fora (shaders/janela.gdshader), caixilho, peitoril e cortina de pano.
+## acesa = vista do quintal para dentro de um cômodo com a luz ligada.
+func _janela(sala: String, em: Vector3, giro: float, acesa := false) -> void:
 	var g := Node3D.new()
 	g.position = em
 	g.rotation.y = giro
 	salas[sala].add_child(g)
-	caixa(g, Vector3(1.24, 1.14, 0.05), Vector3(0, 0, 0.02), Mat.wood(Color(0.85, 0.8, 0.7)))
-	for x in [-0.28, 0.28]:
-		for y in [-0.25, 0.25]:
-			caixa(g, Vector3(0.5, 0.45, 0.02), Vector3(x, y, 0.045), _cor(Color(0.1, 0.16, 0.36), 0.5, 0.2))
-	for k in 9:
-		caixa(g, Vector3.ONE * 0.012, Vector3(randf_range(-0.5, 0.5), randf_range(-0.45, 0.45), 0.055), _cor(Color(1, 1, 0.9), 2.0))
+	var branco := _cor(Color(0.93, 0.9, 0.84), 0.0, 0.55) if not acesa else Mat.wood(Color(0.42, 0.22, 0.12))
+	var vista := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.04, 1.0)
+	vista.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/janela.gdshader")
+	m.set_shader_parameter("alto", em.y)
+	m.set_shader_parameter("casa_acesa", 1.0 if acesa else 0.0)
+	m.set_shader_parameter("semente", snappedf(fposmod(em.x * 0.37 + em.z, 7.0), 0.01))
+	vista.material_override = m
+	vista.position.z = 0.012
+	vista.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(vista)
+	for s in [-1.0, 1.0]:   # moldura
+		caixa(g, Vector3(0.09, 1.18, 0.06), Vector3(0.56 * s, 0, 0.03), branco)
+		caixa(g, Vector3(1.21, 0.09, 0.06), Vector3(0, 0.545 * s, 0.031), branco)
+	for s in [-1.0, 1.0]:   # duas folhas, cada uma com o seu caixilho e uma travessa
+		var x: float = 0.26 * s
+		for l in [-1.0, 1.0]:
+			caixa(g, Vector3(0.038, 1.0, 0.035), Vector3(x + 0.241 * l, 0, 0.03), branco)
+			caixa(g, Vector3(0.45, 0.038, 0.034), Vector3(x, 0.481 * l, 0.03), branco)
+		caixa(g, Vector3(0.45, 0.022, 0.026), Vector3(x, 0.12, 0.028), branco)
+	var metal := _cor(Color(0.72, 0.56, 0.28), 0.0, 0.3)
+	caixa(g, Vector3(0.022, 0.1, 0.02), Vector3(0.02, -0.06, 0.056), metal)
+	caixa(g, Vector3(0.018, 0.018, 0.045), Vector3(0.02, -0.02, 0.07), metal)
+	caixa(g, Vector3(1.34, 0.04, 0.17), Vector3(0, -0.61, 0.085), branco)
+	if acesa:
+		return
+	var pano := StandardMaterial3D.new()
+	pano.albedo_color = {"quarto2": Color(0.93, 0.62, 0.72), "cozinha": Color(0.95, 0.86, 0.66)}.get(sala, Color(0.7, 0.24, 0.2))
+	pano.roughness = 1.0
+	pano.cull_mode = BaseMaterial3D.CULL_DISABLED
+	pano.backlight_enabled = true
+	pano.backlight = Color(0.25, 0.2, 0.16)
 	for s in [-1.0, 1.0]:
-		caixa(g, Vector3(0.24, 1.36, 0.06), Vector3(0.68 * s, -0.04, 0.08), _cor(Color(0.75, 0.22, 0.2) if sala != "quarto2" else Color(0.95, 0.6, 0.75), 0.0, 1.0))
-	caixa(g, Vector3(1.75, 0.05, 0.09), Vector3(0, 0.68, 0.08), Mat.wood(Color(0.4, 0.2, 0.1)))
+		var c := MeshInstance3D.new()
+		c.mesh = _pano()
+		c.material_override = pano
+		c.position = Vector3(0.78 * s, 0.7, 0.1)
+		c.scale.x = -s
+		g.add_child(c)
+	var varao := MeshInstance3D.new()
+	var cil := CylinderMesh.new()
+	cil.top_radius = 0.014
+	cil.bottom_radius = 0.014
+	cil.height = 1.72
+	varao.mesh = cil
+	varao.material_override = metal
+	varao.rotation.z = PI / 2
+	varao.position = Vector3(0, 0.71, 0.1)
+	g.add_child(varao)
+	for s in [-1.0, 1.0]:
+		var bola := MeshInstance3D.new()
+		var esf := SphereMesh.new()
+		esf.radius = 0.028
+		esf.height = 0.056
+		bola.mesh = esf
+		bola.material_override = metal
+		bola.position = Vector3(0.87 * s, 0.71, 0.1)
+		g.add_child(bola)
+		caixa(g, Vector3(0.02, 0.02, 0.1), Vector3(0.82 * s, 0.71, 0.05), metal)
+
+
+static var _pano_malha: ArrayMesh
+
+
+## Meia cortina com pregas, presa no meio por uma faixa. A borda de fora fica em x = 0 e o pano abre para +x.
+static func _pano() -> ArrayMesh:
+	if _pano_malha != null:
+		return _pano_malha
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const NX := 48
+	const NY := 26
+	for j in NY + 1:
+		var v := float(j) / NY
+		var presa := exp(-pow((v - 0.62) / 0.13, 2.0))
+		var larg := lerpf(lerpf(0.36, 0.3, v), 0.13, presa)
+		for i in NX + 1:
+			var u := float(i) / NX
+			var onda := sin(u * TAU * 5.0 + sin(v * 5.0) * 0.35)
+			st.set_uv(Vector2(u, v))
+			st.add_vertex(Vector3(u * larg - 0.04, -v * 1.32, onda * lerpf(0.02, 0.034, v) * lerpf(1.0, 0.7, presa) + 0.012 * sin(u * 9.0 + v * 6.0)))
+	for j in NY:
+		for i in NX:
+			var a := j * (NX + 1) + i
+			for k in [a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	_pano_malha = st.commit()
+	return _pano_malha
 
 
 func _musica() -> void:
@@ -1063,7 +1148,7 @@ func opcao(p: Vector3) -> Dictionary:
 	var f: Vector3 = -lobby.camera.global_basis.z
 	for q in pontos:
 		var d := Vector2(p.x - q.p.x, p.z - q.p.z)
-		if d.length() > q.r or sala_de(p) != q.sala:
+		if d.length() > q.r or sala_de(p) != q.sala or d.length() > 0.45 and not lobby.de_frente(q.p):   # de costas não vale
 			continue
 		var k := d.length() - 0.7 * Vector2(f.x, f.z).normalized().dot(-d.normalized())
 		if k < md:

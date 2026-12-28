@@ -1047,6 +1047,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
+	preload("res://scripts/ui/sair.gd").livra(faixa, right)
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
@@ -1057,7 +1058,7 @@ func _build_hud() -> void:
 	right.add_child(OptionsMenu.vozes(self))
 	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "cartada"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
-	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
+	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave)))
 
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)

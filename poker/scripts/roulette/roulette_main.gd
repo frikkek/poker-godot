@@ -1002,6 +1002,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
+	preload("res://scripts/ui/sair.gd").livra(faixa, right)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	right.add_child(info_btn)
 	Hud.ao_passar(layer, info_btn, [info], 60)
@@ -1012,7 +1013,7 @@ func _build_hud() -> void:
 	right.add_child(OptionsMenu.vozes(self))
 	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "roleta"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
-	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
+	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave)))
 
 	# faixa de baixo: fichas | status ; tabuleiro de apostas
 	var tray := PanelContainer.new()

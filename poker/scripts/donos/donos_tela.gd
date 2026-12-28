@@ -70,7 +70,7 @@ func monta(dono: Control) -> void:
 		bots.add_child(UITheme.botao_icone("eye", "Ver de cima", func():
 			_de_cima = not _de_cima
 			camera.emit("cima" if _de_cima else "mesa"), 34))
-		bots.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): sair.emit(), 34))
+		bots.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, func(): sair.emit()), 34))
 		_prende(bots, 1.0, 0.0, 1.0, 0.0, [-12, 12, -12, 12])
 		bots.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_esq = _lado(false)

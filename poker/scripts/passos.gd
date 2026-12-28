@@ -18,4 +18,4 @@ static func liga(toon: Node3D, piso: Callable, vale := Callable(), db := 0.0) ->
 			return
 		var s := str(piso.call(toon.global_position))
 		if s in SONS:
-			Pistola.toca(toon.get_tree().current_scene, Sfx.get_sound("passo_" + s, 1.09), toon.global_position + Vector3(0, 0.05, 0), 0.0, db - 9.0 + 7.0 * clampf(forca, 0.0, 1.0)))
+			Pistola.toca(toon.get_tree().current_scene, Sfx.get_sound("passo_" + s, 1.09), toon.global_position + Vector3(0, 0.05, 0), 0.0, db - 20.0 + 7.0 * clampf(forca, 0.0, 1.0)))

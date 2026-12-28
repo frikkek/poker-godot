@@ -31,6 +31,7 @@ const SEAT_PREF := [2, 1, 3]
 const NEXT_ROUND := 7.0
 const IDLE_SECS := 45.0          # online: quem some por tanto tempo tem a vez jogada sozinha
 const T_TIRO := 3.4              # quanto dura cada cena na mesa (as dos itens: usos.gd)
+const T_QUEDA := 1.35            # a mais quando o tiro pega: cair para trás, levantar e sentar de novo
 const T_CARGA := 5.4
 const JA_MIROU := 1.05            # quem já estava apontando atira logo: a cena é mais curta
 const CHEIO := Color(0.86, 0.16, 0.13)
@@ -92,6 +93,7 @@ var orbit: Node3D
 var third_person := false
 var btn_cam: Button
 var seat_nodes: Array = []
+var cadeiras: Array = []         # o modelo da cadeira de cada lugar (cai junto com quem leva o tiro)
 var body_nodes: Array = []
 var toons: Array = []
 var tags: Array = []
@@ -298,7 +300,7 @@ func _after_change() -> void:
 	if game != null:   # os bichos e a rodada seguinte esperam a cena acabar
 		var dura := 0.0
 		if int(game.evento.n) != int(state.get("evento", {}).get("n", -1)) or not _chegando.is_empty():
-			dura = (T_TIRO - (JA_MIROU if game.evento.get("mirou", false) else 0.0)) if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
+			dura = (T_TIRO + (T_QUEDA if game.evento.cheio else 0.0) - (JA_MIROU if game.evento.get("mirou", false) else 0.0)) if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
 		if game.carga != _carga_vista:
 			_carga_vista = game.carga
 			dura += T_CARGA
@@ -698,16 +700,23 @@ func _cena_tiro(ev: Dictionary) -> void:
 		var cara: Vector3 = toons[em].olhos_mundo() if em != my_seat or third_person else camera.global_position - camera.global_basis.z * 0.3
 		Pistola.efeito(world, _boca(), cara, de != my_seat, camera, func() -> Variant: return _boca() if is_inside_tree() else null, "escopeta")
 		porao.susto(1.6 if int(ev.dano) > 1 else 1.0)
-		toons[em].scorch(3.6)
+		var foi: Vector3 = seat_nodes[em].global_position - (seat_nodes[de].global_position if de != em else Vector3.ZERO)
+		foi = foi.normalized() * 0.5 + seat_nodes[em].global_position.normalized()   # sempre mais para trás da própria cadeira do que de lado
+		_cena.largou = de == em   # atirou em si mesmo: a espingarda cai na mesa
+		if toons[em].tomba(foi, _limite_do_tombo) == null:
+			toons[em].scorch(3.6)
+		else:
+			_tomba_cadeira(em)
+		_pancada_no_chao(em)
 		_som("grito" if randf() < 0.4 else "bonk", toons[em].olhos_mundo())
 		_grita(em, "-%d" % int(ev.dano), Color(1, 0.4, 0.3))
 		if em == my_seat:
-			_balanca()
+			_tomba_camera()
 	await _espera(0.55)
 	if not is_inside_tree():
 		return
 	bombeia(bool(ev.cheio))
-	await _espera(T_TIRO - 1.5 - 0.55 - 0.35)
+	await _espera(T_TIRO - 1.5 - 0.55 - 0.35 + (T_QUEDA if ev.cheio else 0.0))
 	_cena = {}
 
 
@@ -918,6 +927,71 @@ func _grita(seat: int, texto: String, c: Color) -> void:
 
 
 ## Levei um tiro: a câmera pula para trás e volta.
+## O tombo visto pelos olhos de quem caiu: as costas no chão, o teto lá em cima, e de volta para a cadeira.
+func _tomba_camera() -> void:
+	if _tw_cam != null:
+		_tw_cam.kill()
+	var pos := Vector3(0, 0.42, 0.3)
+	var lado := randf_range(-0.28, 0.28)
+	_tw_cam = camera.create_tween().set_trans(Tween.TRANS_QUAD)
+	var tw := _tw_cam
+	tw.tween_property(camera, "rotation", Vector3(0.45, lado * 0.5, lado * 0.6), 0.1)
+	tw.parallel().tween_property(camera, "position", pos + Vector3(0, 0.1, 0.25), 0.1)
+	tw.tween_property(camera, "rotation", Vector3(1.05, lado * 0.4, lado), 0.36).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(camera, "position", Vector3(lado, -0.74, 1.35), 0.36).set_ease(Tween.EASE_IN)
+	tw.tween_property(camera, "position:y", -0.66, 0.09).set_ease(Tween.EASE_OUT)   # quica
+	tw.tween_property(camera, "position:y", -0.76, 0.1).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.7)
+	tw.tween_property(camera, "rotation", Vector3(0.1, 0, 0), 0.8).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(camera, "position", Vector3(0, 0.45, 1.1), 0.8).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(camera, "position", pos, 0.45).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(camera, "rotation", Vector3.ZERO, 0.45).set_trans(Tween.TRANS_SINE)
+
+
+var _tw_cam: Tween
+
+
+## A cadeira vai para trás junto com a pessoa, quica no encosto e, enquanto ela se levanta, volta para o lugar.
+func _tomba_cadeira(s: int) -> void:
+	var c: Node3D = cadeiras[s]
+	if c == null:
+		return
+	if not c.has_meta("casa"):
+		c.set_meta("casa", c.transform)
+	var casa: Transform3D = c.get_meta("casa")
+	var pe := Vector3(0, 0, 0.21)   # gira nos pés de trás
+	var poe := func(a: float) -> void: c.transform = Transform3D(Basis(Vector3.RIGHT, a), pe) * Transform3D(Basis(), -pe) * casa
+	var tw := c.create_tween()
+	tw.tween_method(poe, 0.0, 1.5, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(poe, 1.5, 1.32, 0.09).set_ease(Tween.EASE_OUT)
+	tw.tween_method(poe, 1.32, 1.5, 0.1).set_ease(Tween.EASE_IN)
+	tw.tween_interval(1.05)
+	tw.tween_method(poe, 1.5, 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func(): c.transform = casa)
+
+
+func _pancada_no_chao(s: int) -> void:
+	var em: Vector3 = seat_nodes[s].global_position * 1.6
+	Net.after(self, 0.42, func(): _som("queda", em))
+	Net.after(self, 1.5, func(): _som("levanta", em, -8.0))
+
+
+## O que segura o corpo que cai: a mesa e as paredes do porão.
+func _limite_do_tombo(p: Vector3, r: float) -> Vector3:
+	var l := Porao.LADO / 2.0 - 0.15 - r
+	p.x = clampf(p.x, -l, l)
+	p.z = clampf(p.z, -l, l)
+	var b := TABLE_R + 0.06 + r
+	if p.y < TABLE_Y + r and absf(p.x) < b and absf(p.z) < b:
+		if p.y > TABLE_Y - 0.1:
+			p.y = TABLE_Y + r
+		elif absf(p.x) > absf(p.z):
+			p.x = b * signf(p.x)
+		else:
+			p.z = b * signf(p.z)
+	return p
+
+
 func _balanca() -> void:
 	var tw := camera.create_tween()
 	tw.tween_property(camera, "rotation", Vector3(0.3, randf_range(-0.12, 0.12), randf_range(-0.15, 0.15)), 0.07)
@@ -1038,10 +1112,9 @@ func _update_hud() -> void:
 				extra = "\n+%s fichas" % Settings.fmt(Settings.premio("pavio"))
 			_show_banner(("VOCÊ GANHOU!" + extra) if w == my_gi else "%s ganhou" % str(ps[w].name), w == my_gi)
 	elif not _cena.is_empty():
-		var e: int = _cena.em
-		status_label.text = "%s mira em %s..." % [_nome(order.find(_cena.de)), "si mesmo" if e == _cena.de else _nome(order.find(e)).to_lower() if e == my_seat else str(names[e])]
+		status_label.text = ""   # a arma já mostra em quem é
 	elif livre:
-		status_label.text = ("Pegar qual item?" if _pendente == "adrenalina" else "Prender quem?") if _pendente != "" else ("Aponte e clique para atirar" if mira.modo == "arma" and mira.usos < 3 else "")
+		status_label.text = ("Pegar qual item?" if _pendente == "adrenalina" else "Prender quem?") if _pendente != "" else ""
 		var chave := "%d:%d" % [int(state.round_number), int(state.evento.n)]
 		if _ultima_vez != chave:
 			_ultima_vez = chave
@@ -1303,6 +1376,8 @@ func _process(delta: float) -> void:
 
 ## Quem está com a espingarda na mão agora: atirando ou só apontando.
 func _na_mao() -> Dictionary:
+	if _cena.get("largou", false):
+		return {}
 	return _cena if not _cena.is_empty() else _mira
 
 
@@ -1326,6 +1401,9 @@ var _giro_mesa := 0.6
 func _anda_arma(delta: float) -> void:
 	_coice = move_toward(_coice, 0.0, delta * 2.2)
 	var alvo := _descanso()
+	if mira._na_arma and mira.modo == "":   # mouse em cima: ela se levanta um pouquinho da mesa
+		alvo.origin.y += 0.035
+		alvo.basis = Basis(Vector3.UP, 0.05) * alvo.basis
 	var t: Node3D = null
 	var ce := _na_mao()
 	if not ce.is_empty() and toons[ce.de] != null and (ce.em < 0 or toons[ce.em] != null):
@@ -1449,7 +1527,7 @@ func _seta_giz() -> ArrayMesh:
 
 
 func _build_chair(seat: Node3D) -> void:
-	Moveis.chair(seat, "pavio_cadeira")
+	cadeiras.append(seat.get_child(-1) if Moveis.chair(seat, "pavio_cadeira") else null)
 
 
 # ---------------------------------------------------------------- interface
@@ -1506,6 +1584,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
+	preload("res://scripts/ui/sair.gd").livra(faixa, right)
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
@@ -1516,7 +1595,7 @@ func _build_hud() -> void:
 	right.add_child(OptionsMenu.vozes(self))
 	right.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "pavio"))
 	right.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
-	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
+	right.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave)))
 
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)

@@ -1132,10 +1132,11 @@ func _build_hud() -> void:
 	right_col.position = Vector2(-14, 72)
 	right_col.add_theme_constant_override("separation", 6)
 	layer.add_child(right_col)
+	preload("res://scripts/ui/sair.gd").livra(player_bar, right_col)
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_cam, info_btn,
-			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "blackjack"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave)]:
+			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "blackjack"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave))]:
 		right_col.add_child(b)
 
 	# --- histórico (L): escondido como no poker

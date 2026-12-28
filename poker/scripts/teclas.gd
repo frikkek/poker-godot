@@ -6,8 +6,8 @@ extends RefCounted
 const ACOES := {
 	"salao": [[KEY_W, "andar para a frente"], [KEY_S, "andar para trás"], [KEY_A, "andar para a esquerda"], [KEY_D, "andar para a direita"],
 		[KEY_SHIFT, "correr"], [KEY_SPACE, "pular"], [KEY_F, "mexer no que está perto"], [KEY_C, "sentar e levantar"], [KEY_V, "1ª ou 3ª pessoa"],
-		[KEY_B, "roda de emotes (segurar)"], [KEY_Q, "levantar a mão esquerda"], [KEY_E, "levantar a mão direita"], [KEY_TAB, "mochila"],
-		[KEY_M, "ir direto para um lugar"], [KEY_R, "recarregar"], [KEY_J, "próxima música"], [KEY_N, "mostrar ou esconder os nomes"]],
+		[KEY_B, "roda de emotes (segurar)"], [KEY_Q, "levantar a mão esquerda  ·  cripta: espiar pela esquerda"], [KEY_E, "levantar a mão direita  ·  cripta: espiar pela direita"], [KEY_TAB, "mochila"],
+		[KEY_M, "ir direto para um lugar"], [KEY_R, "recarregar"], [KEY_X, "cripta: voltar para a arma anterior"], [KEY_J, "próxima música"], [KEY_Z, "microfone: mutar ou falar (todos os modos)"], [KEY_N, "mostrar ou esconder os nomes"]],
 	"mesa": [[KEY_Q, "gestos com a mão (segurar)"], [KEY_B, "emotes (segurar)"], [KEY_V, "trocar a câmera"], [KEY_F, "Poker: desistir"], [KEY_C, "Poker: pagar  ·  Cartada: comprar  ·  Donos da Praça: ver de cima"],
 		[KEY_R, "Poker: aumentar"], [KEY_A, "Poker: all-in"], [KEY_H, "Blackjack: pedir carta"], [KEY_S, "Blackjack: parar"], [KEY_D, "Blackjack: dobrar"],
 		[KEY_P, "Cartada: passar"], [KEY_U, "Cartada: gritar ÚLTIMA!"], [KEY_G, "Cartada: pegar no pulo"], [KEY_X, "Sinuca: tirar o efeito"], [KEY_SPACE, "Sinuca: força  ·  próxima mão"], [KEY_T, "levantar da cadeira"], [KEY_E, "dar um gole"], [KEY_L, "histórico"], [KEY_N, "mostrar ou esconder os nomes"]]}

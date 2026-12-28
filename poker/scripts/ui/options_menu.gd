@@ -6,8 +6,9 @@ signal closed
 
 const Customize := preload("res://scripts/ui/customize.gd")
 const T := preload("res://scripts/ui/ui_theme.gd")
-const ABAS := [["Som", "speaker-high"], ["Jogadores", "users-three"], ["Microfone", "microphone"], ["Tela", "monitor"],
-	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"]]
+const ABAS := [["Áudio", "speaker-high"], ["Jogadores", "users-three"], ["Microfone", "microphone"], ["Tela", "monitor"],
+	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"], ["Mira", "target"]]
+const Mira := preload("res://scripts/mira_desenho.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 const GRUPOS := [["salao", "No salão"], ["mesa", "Nas mesas"]]
 const FIXAS := [["Mouse", "olhar"], ["Botão do meio", "apontar para um bicho, amigo ou lugar"], ["1 a 9", "mãos, armas, celular, instrumentos"], ["Setas ou botão direito", "olhar em volta nas mesas"],
@@ -72,6 +73,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(0, 44)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(abre.bind(i))
+		b.visible = i != 1   # os jogadores ficam dentro de Áudio
 		menu.add_child(b)
 		_botoes.append(b)
 
@@ -158,12 +160,12 @@ func _process(_delta: float) -> void:
 func abre(i: int) -> void:
 	aba = i
 	_espera = []
-	_titulo.text = ABAS[i][0]
+	_titulo.text = ABAS[0 if i == 1 else i][0]
 	mic_meter = null
 	mic_hint = null
 	ouvi_label = null
 	for k in _botoes.size():
-		var sim := k == i
+		var sim := k == (0 if i == 1 else i)
 		for st in ["normal", "hover", "pressed"]:
 			_botoes[k].add_theme_stylebox_override(st, _caixa(Color(0.85, 0.22, 0.2) if sim else Color(1, 1, 1, 0.07 if st == "hover" else 0.0), 10, 12, 6))
 		_botoes[k].add_theme_color_override("font_color", Color.WHITE if sim else Color(0.78, 0.75, 0.72))
@@ -172,7 +174,25 @@ func abre(i: int) -> void:
 		_conteudo.remove_child(c)
 		c.queue_free()
 	_rolagem.scroll_vertical = 0
-	[_som, _jogadores, _microfone, _tela, _mesa, _bichos, _controles, _teclas][i].call()
+	if i < 2:
+		_partes(["Geral", "Jogadores"], i, abre)
+	[_som, _jogadores, _microfone, _tela, _mesa, _bichos, _controles, _teclas, _mira][i].call()
+
+
+## Duas ou mais páginas dentro da mesma aba.
+func _partes(nomes: Array, atual: int, vai: Callable) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	_conteudo.add_child(h)
+	for k in nomes.size():
+		var b := Button.new()
+		b.text = nomes[k]
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(150, 40)
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, _caixa(T.BLUE if k == atual else Color(1, 1, 1, 0.16 if st == "hover" else 0.07), 10, 16, 6))
+		b.pressed.connect(func(): vai.call(k))
+		h.add_child(b)
 
 
 # ---------------------------------------------------------------- abas
@@ -237,6 +257,9 @@ func _microfone() -> void:
 	_liga("Chat de voz", "falar com quem está perto", Settings.voice_chat, func(on):
 		Settings.voice_chat = on
 		Settings._set_mic_on(on or Settings.mic_mouth))
+	_escolha("Jeito de falar", "a tecla é a Z; dá para trocar em Teclas", Settings.MODOS_MIC, Settings.modo_mic, func(i):
+		Settings.modo_mic = i
+		Settings.mudo = false)
 	_aparelho("Microfone", "", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
 	_barra("Ganho", "aumente se os amigos te ouvem baixo", Settings.mic_gain / 3.0, func(v): Settings.mic_gain = v * 3.0, 3.0)
 	var r := _linha("Teste", "")
@@ -262,6 +285,93 @@ func _microfone() -> void:
 			if not on:
 				Settings.ouvido.desliga())
 		ouvi_label = _nota("")
+
+
+## A mira do centro da tela: prévia em cima, tudo muda na hora.
+func _mira() -> void:
+	Settings.mira = Mira.arruma(Settings.mira)
+	var d: Dictionary = Settings.mira
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", _caixa(Color(0, 0, 0, 0.0), 10, 0, 0))
+	pc.custom_minimum_size = Vector2(0, 130)
+	_conteudo.add_child(pc)
+	var tela := Control.new()
+	tela.clip_contents = true
+	pc.add_child(tela)
+	var t0 := Time.get_ticks_msec()
+	tela.draw.connect(func():   # metade clara, metade escura: dá para ver se a cor some
+		var s := tela.size
+		tela.draw_rect(Rect2(0, 0, s.x / 3.0, s.y), Color(0.78, 0.66, 0.46))
+		tela.draw_rect(Rect2(s.x / 3.0, 0, s.x / 3.0, s.y), Color(0.42, 0.5, 0.56))
+		tela.draw_rect(Rect2(s.x * 2.0 / 3.0, 0, s.x / 3.0, s.y), Color(0.12, 0.11, 0.15))
+		var abre := 3.0 + 9.0 * maxf(0.0, sin((Time.get_ticks_msec() - t0) * 0.0025))
+		for k in 3:
+			Mira.desenha(tela, Vector2(s.x * (k * 2 + 1) / 6.0, s.y / 2.0).floor(), Settings.mira, abre))
+	var anda := Timer.new()
+	anda.wait_time = 0.033
+	anda.autostart = true
+	anda.timeout.connect(tela.queue_redraw)
+	tela.add_child(anda)
+	var r := _linha("Miras prontas", "comece por uma e ajuste embaixo")
+	for nome: String in Mira.PRONTAS:
+		var b := T.botao(nome, "", Color(0.36, 0.34, 0.39), 15)
+		b.pressed.connect(func():
+			var novo: Dictionary = Mira.PADRAO.duplicate()
+			novo.merge(Mira.PRONTAS[nome], true)
+			Settings.mira = Mira.arruma(novo)
+			Settings.apply()
+			abre.call_deferred(8))
+		r.add_child(b)
+	_escolha("Formato", "", Mira.FORMAS, d.forma, func(i): Settings.mira.forma = i)
+	var rc := _linha("Cor", "")
+	for nome: String in Mira.CORES:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(34, 34)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = nome
+		for st in ["normal", "hover", "pressed"]:
+			var cx := _caixa(Mira.CORES[nome], 17, 0, 0)
+			cx.set_border_width_all(4 if nome == d.cor else (2 if st == "hover" else 1))
+			cx.border_color = T.GOLD if nome == d.cor else Color(1, 1, 1, 0.5)
+			b.add_theme_stylebox_override(st, cx)
+		b.pressed.connect(func():
+			Settings.mira.cor = nome
+			Settings.apply()
+			var onde := _rolagem.scroll_vertical
+			abre(8)
+			_rolagem.set_deferred("scroll_vertical", onde))
+		rc.add_child(b)
+	_medida("Tamanho", "", "tam", 2.0, 30.0)
+	_medida("Grossura", "", "grossura", 1.0, 8.0)
+	_medida("Espaço no meio", "", "espaco", 0.0, 20.0)
+	_barra("Opacidade", "", d.opaca, func(v): Settings.mira.opaca = maxf(0.2, v))
+	_liga("Ponto no meio", "", d.ponto, func(on): Settings.mira.ponto = on)
+	_liga("Contorno escuro", "ajuda a enxergar em fundo claro", d.contorno, func(on): Settings.mira.contorno = on)
+	_liga("Abre quando o tiro espalha", "desligada, a mira fica sempre do mesmo tamanho", d.mexe, func(on): Settings.mira.mexe = on)
+	_liga("Mostrar com o botão direito", "normalmente, mirando, vale a mira da própria arma", d.mirando, func(on): Settings.mira.mirando = on)
+
+
+func _medida(texto: String, detalhe: String, chave: String, de: float, ate: float) -> void:
+	var r := _linha(texto, detalhe)
+	var s := HSlider.new()
+	s.min_value = de
+	s.max_value = ate
+	s.step = 0.5
+	s.value = Settings.mira[chave]
+	s.custom_minimum_size = Vector2(240, 24)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	var n := Label.new()
+	n.custom_minimum_size = Vector2(54, 0)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	n.text = str(s.value)
+	s.value_changed.connect(func(v):
+		n.text = str(v)
+		Settings.mira[chave] = v
+		Settings.apply())
+	r.add_child(s)
+	r.add_child(n)
 
 
 func _tela() -> void:
@@ -301,6 +411,9 @@ func _mesa() -> void:
 
 
 func _bichos() -> void:
+	var cena := get_tree().current_scene
+	if cena != null and cena.has_method("tira_bichos") and not Net.is_client():
+		_liga("Bichos andando pelo mundo", "só quem criou o mundo muda, e vale para todos; o mundo recarrega. A Maçã e o DJ ficam", not Net.sem_bichos, func(on): cena.tira_bichos(not on))
 	var r := _linha("Seu boneco", "personagem, roupas, chapéu e rosto")
 	var b := T.botao("Personalizar", "t-shirt", T.GREEN, 17)
 	b.pressed.connect(func():

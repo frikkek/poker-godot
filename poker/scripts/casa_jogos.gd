@@ -432,7 +432,7 @@ func _quintal() -> void:
 		casa.caixa(pai, Vector3(0.2, 3.2 - t[2], comp), Vector3(xp, t[2] + (3.2 - t[2]) / 2, (t[0] + t[1]) / 2), tij, t[2] == 0.0)
 	casa.caixa(pai, Vector3(0.9, 0.12, r.size.y), Vector3(xp - 0.3, 3.24, c.y), Mat.wood(Color(0.3, 0.16, 0.09)))
 	for z in [-11.0, -4.0]:
-		casa._janela(s, Vector3(xp - 0.1, 1.6, z), -PI / 2)
+		casa._janela(s, Vector3(xp - 0.1, 1.6, z), -PI / 2, true)
 	_tabua(pai, "POR-CARIA", Vector3(xp - 0.14, 2.6, -18.2), -PI / 2, 0.16)
 	casa._luzinha(pai, Vector3(xp - 0.8, 2.6, -18.2), Color(1, 0.8, 0.5), 1.4, 5.0)
 	# cerca em volta e parede invisível alta

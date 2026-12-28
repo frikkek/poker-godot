@@ -48,6 +48,7 @@ var _erro_t := 0.0
 var _lado := 1.0
 var _lado_t := 0.0
 var _cd := 0.0
+var tiros_seguidos := 0
 var _rajada := 0
 var _esconde := 0.0               # segundos que ainda fica na cobertura
 var _preso := 0.0
@@ -148,7 +149,7 @@ func ve(no: Node3D) -> bool:
 	var frente := Basis(Vector3.UP, corpo.olhar.x) * Vector3.FORWARD
 	if l > 2.6 and frente.dot(d / l) < CONE:
 		return false
-	return linha_livre(de, para) or linha_livre(de, no.global_position + Vector3(0, 1.2, 0))
+	return linha_livre(de, para) or linha_livre(de, no.olho() + Vector3(0, 0.12, 0))
 
 
 func _percebe(passo: float) -> void:
@@ -409,6 +410,9 @@ func _atira(tipo: String, a: Dictionary, longe: float, falta: float) -> void:
 	if bool(a.auto):
 		if _rajada <= 0:
 			_rajada = randi_range(3, 7) if longe < 14.0 else randi_range(2, 4)
+			tiros_seguidos = 0
+		else:
+			tiros_seguidos += 1
 		_rajada -= 1
 		_cd = float(a.cad) if _rajada > 0 else pausa * randf_range(0.8, 1.6)
 	else:
@@ -417,6 +421,7 @@ func _atira(tipo: String, a: Dictionary, longe: float, falta: float) -> void:
 	var dir := _frente()
 	var giro := randf() * TAU
 	var b := Basis.looking_at(dir, Vector3.UP)
+	abre += deg_to_rad(0.35 + float(a.coice) * 0.12 * (tiros_seguidos if bool(a.auto) else 0)) * sqrt(randf())   # a mão do bicho e o recuo da rajada
 	if tipo != "escopeta":   # os bagos dela já se espalham
 		dir = (dir + (b.x * cos(giro) + b.y * sin(giro)) * abre).normalized()
 	quer_atirar.emit(tipo, de, dir)

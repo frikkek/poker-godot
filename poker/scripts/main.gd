@@ -1504,7 +1504,7 @@ func _build_hud() -> void:
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)", _toggle_view)
 	log_btn = UITheme.botao_icone("info", "", func(): pass)
 	for b in [btn_open_room, btn_copy_ip, btn_add_bot, UITheme.botao_icone("cards", "Combinações do poker (H)", _toggle_cheat), log_btn, btn_cam,
-			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "poker"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", _leave_to_menu)]:
+			preload("res://scripts/gestos_mesa.gd").botao(), Viva.botao(), OptionsMenu.vozes(self), preload("res://scripts/ui/leitor.gd").botao_manual(self, "poker"), UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible), UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave_to_menu))]:
 		right_col.add_child(b)
 
 	# --- lado direito, acima das jogadas: o que aconteceu (últimas jogadas)
@@ -1545,6 +1545,7 @@ func _build_hud() -> void:
 	layer.move_child(shade, 0)
 	layer.add_child(player_bar)
 	layer.move_child(player_bar, 1)
+	preload("res://scripts/ui/sair.gd").livra(player_bar, right_col)
 	for side in [0, 1]:   # arabescos nos cantos (desenhados com texto)
 		var orn := Label.new()
 		orn.text = "❧" if side == 0 else "☙"

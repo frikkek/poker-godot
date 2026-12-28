@@ -80,7 +80,7 @@ func comeca() -> void:
 	for f in M.R.gente.values():
 		f.erase("dentes")
 		_ficha(f)
-		f.extra = M.R.gente.size() == 1
+		f.extra = false   # sozinho: morreu, acabou; vale o recorde
 		f.volta = 0.4
 	ativa = true
 	_monta_em = 6
@@ -259,7 +259,7 @@ func mando(delta: float) -> void:
 		_fecha_onda()
 	else:
 		_solta_t -= delta
-		if _solta_t <= 0.0 and _faltam + _chefes > 0 and de_pe < OR.JUNTOS and not viva.is_empty():
+		if _solta_t <= 0.0 and _faltam + _chefes > 0 and de_pe < OR.juntos(onda, M.R.gente.size()) and not viva.is_empty():
 			_solta_t = maxf(0.28, 1.7 - onda * 0.09) * randf_range(0.6, 1.4) / (1.0 + 0.12 * viva.size())
 			_solta(viva)
 	for o in turma:
@@ -357,7 +357,7 @@ func _cuida(o: Osso, delta: float, viva: Array, turma: Array) -> void:
 		if not o.bateu and o.bate < Osso.GOLPE * 0.5:
 			o.bateu = true
 			if o.pegou():
-				_machuca(o.alvo_id, float(o.d.dano) * lerpf(1.0, 1.5, clampf(onda / 25.0, 0.0, 1.0)), o.global_position, o.alvo.global_position + Vector3(0, 0.9, 0))
+				_machuca(o.alvo_id, float(o.d.dano) * OR.forca(onda), o.global_position, o.alvo.global_position + Vector3(0, 0.9, 0))
 		return
 	if o.quer_bater():
 		o.bate = Osso.GOLPE
@@ -386,7 +386,7 @@ func _estouro(em: Vector3, autor: int) -> void:
 	for g in _gente_viva():
 		var l: float = em.distance_to(g[1].global_position + Vector3(0, 0.6, 0))
 		if l < 3.4 and M.livre(em, g[1].global_position + Vector3(0, 0.8, 0)):
-			_machuca(g[0], 62.0 * clampf(1.25 - l / 3.4, 0.2, 1.0), em, g[1].global_position)
+			_machuca(g[0], 62.0 * OR.forca(onda) * clampf(1.25 - l / 3.4, 0.2, 1.0), em, g[1].global_position)
 	fere_em_volta(em, 3.2, OR.vida(onda) * 1.2, autor)
 
 
@@ -398,7 +398,7 @@ func _ossos_no_ar(delta: float, viva: Array) -> void:
 			var c: Vector3 = g[1].global_position
 			if Vector2(j.p.x - c.x, j.p.z - c.z).length() < 0.4 and j.p.y > c.y and j.p.y < c.y + 1.4:
 				j.fim = true
-				_machuca(g[0], 20.0, j.p - j.v, j.p)
+				_machuca(g[0], 20.0 * OR.forca(onda), j.p - j.v, j.p)
 				break
 
 
@@ -408,6 +408,10 @@ func _machuca(id: int, quanto: float, de: Vector3, onde: Vector3) -> void:
 		return
 	if M.R.gente[id].bicho:
 		quanto *= 0.45   # os bichos da turma são mais duros
+	var agora := Time.get_ticks_msec()
+	if agora - int(M.R.gente[id].get("apanhou", -9999)) < 450:   # cercado: um golpe de cada vez
+		return
+	M.R.gente[id]["apanhou"] = agora
 	var r: Dictionary = M.R.fere(id, 0, quanto)
 	if float(r.dano) <= 0.0:
 		return
@@ -531,6 +535,8 @@ func tiro(alvo: int, autor: int, dano: float, nome: String, cabeca: bool, dir: V
 		dano *= 1.4
 	if nome == "frigideira":
 		dano *= 2.0 + onda * 0.35
+	if cabeca and nome != "frigideira":
+		dano *= OR.CABECA
 	_apanha(o, autor, dano, nome, cabeca, dir)
 
 

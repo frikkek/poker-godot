@@ -991,6 +991,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 58)   # deixa a faixa dos nomes livre
 	layer.add_child(right)
+	preload("res://scripts/ui/sair.gd").livra(faixa, right)
 	var menu_row := HBoxContainer.new()
 	menu_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	menu_row.add_theme_constant_override("separation", 6)
@@ -1004,7 +1005,7 @@ func _build_hud() -> void:
 	menu_row.add_child(OptionsMenu.vozes(self))
 	menu_row.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(self, "domino"))
 	menu_row.add_child(UITheme.botao_icone("gear", "Opções (Esc)", func(): options.visible = not options.visible))
-	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", _leave))
+	menu_row.add_child(UITheme.botao_icone("sign-out", "Sair da mesa", func(): preload("res://scripts/ui/sair.gd").pede(self, _leave)))
 	var log_panel := PanelContainer.new()
 	log_panel.add_theme_stylebox_override("panel", _panel_box(0.45))
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

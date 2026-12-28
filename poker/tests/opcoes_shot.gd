@@ -13,6 +13,8 @@ func _ready() -> void:
 	var o: Control = preload("res://scripts/ui/options_menu.gd").new()
 	add_child(o)
 	for i in o.ABAS.size():
+		if i == 8:
+			Settings.mira = {"forma": 4, "cor": "Verde", "tam": 9.0}
 		o.abre(i)
 		await get_tree().create_timer(0.25).timeout
 		get_viewport().get_texture().get_image().save_png("%s%d.png" % [base, i])

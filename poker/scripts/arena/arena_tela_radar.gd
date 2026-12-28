@@ -1,68 +1,86 @@
-## Radar redondo: eu no meio, para cima é para onde olho. Redesenha no máximo 20 vezes por segundo.
+## Mapa do canto: a planta inteira, parada, com o norte para cima. O desenho é feito uma vez só;
+## por cima andam os pontos e a minha seta, que segue o jogador a cada quadro (só muda de lugar, não redesenha).
 extends Control
 
-const RAIO := 62.0
-const ALCANCE := 17.0     # metros do meio até a borda
+const LADO := 230.0       # o lado maior da planta na tela
+const BORDA := 5.0
+const RAIO := LADO / 2.0
 
 var _planta: Texture2D
 var _tam := Rect2()
 var _pontos: Array = []
-var _quando := 0
-var _circ := PackedVector2Array()
+var _quem: Node3D
+var _marcas: Control
+var _seta: Control
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(RAIO, RAIO) * 2.0
+	custom_minimum_size = Vector2(LADO, LADO)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in 40:
-		_circ.append(Vector2.from_angle(TAU * i / 40.0) * (RAIO - 1.0))
+	_marcas = Control.new()
+	_marcas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marcas.draw.connect(_desenha_marcas)
+	add_child(_marcas)
+	_seta = Control.new()
+	_seta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_seta.draw.connect(func():
+		_seta.draw_colored_polygon(PackedVector2Array([Vector2(0, -11), Vector2(8, 8), Vector2(0, 4), Vector2(-8, 8)]), Color(0, 0, 0, 0.85))
+		_seta.draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(5.4, 5.6), Vector2(0, 2.4), Vector2(-5.4, 5.6)]), Color(1, 0.9, 0.3)))
+	add_child(_seta)
 
 
-func poe(planta: Texture2D, tam: Rect2, pontos: Array) -> void:
-	var agora := Time.get_ticks_msec()
-	if agora - _quando < 50:
-		return
-	_quando = agora
-	_planta = planta
-	_tam = tam
+## "quem": o jogador, para a seta andar lisa; sem ele vale o ponto marcado com "eu".
+func poe(planta: Texture2D, tam: Rect2, pontos: Array, quem: Node3D = null) -> void:
+	if planta != _planta or tam != _tam:
+		_planta = planta
+		_tam = tam
+		queue_redraw()
 	_pontos = pontos
-	queue_redraw()
+	_quem = quem
+	_marcas.queue_redraw()
+	for p: Dictionary in pontos:
+		if p.get("eu", false):
+			_poe_seta(_chao(p.p), p.get("giro", 0.0))
+
+
+func _process(_delta: float) -> void:
+	if is_visible_in_tree() and is_instance_valid(_quem):
+		_poe_seta(_chao(_quem.global_position), _quem.yaw)
+
+
+func _poe_seta(p: Vector2, giro: float) -> void:
+	_seta.position = _na_tela(p)
+	_seta.rotation = -giro
 
 
 static func _chao(p: Variant) -> Vector2:
 	return Vector2(p.x, p.z) if p is Vector3 else p
 
 
+func _escala() -> float:
+	return (LADO - BORDA * 2.0) / maxf(1.0, maxf(_tam.size.x, _tam.size.y))
+
+
+func _na_tela(p: Vector2) -> Vector2:
+	var fim := _tam.size * _escala()
+	return Vector2(BORDA, BORDA) + ((p - _tam.position) * _escala()).clamp(Vector2(4, 4), fim - Vector2(4, 4))
+
+
 func _draw() -> void:
-	var m := size / 2.0
-	draw_circle(m, RAIO, Color(0.05, 0.05, 0.07, 0.72), true, -1.0, true)
-	var eu := Vector2.ZERO
-	var giro := 0.0
-	for p: Dictionary in _pontos:
-		if p.get("eu", false):
-			eu = _chao(p.p)
-			giro = p.get("giro", 0.0)
-	var k := RAIO / ALCANCE
-	if _planta != null and _tam.size.x > 0.0:
-		var quad := PackedVector2Array()
-		for c: Vector2 in [_tam.position, Vector2(_tam.end.x, _tam.position.y), _tam.end, Vector2(_tam.position.x, _tam.end.y)]:
-			quad.append((c - eu).rotated(giro) * k)
-		for pol in Geometry2D.intersect_polygons(_circ, quad):   # só o pedaço do mapa que cabe na roda
-			var uv := PackedVector2Array()
-			var pts := PackedVector2Array()
-			for v in pol:
-				uv.append(((v / k).rotated(-giro) + eu - _tam.position) / _tam.size)
-				pts.append(v + m)
-			draw_colored_polygon(pts, Color(1, 1, 1, 0.8), uv, _planta)
-	draw_arc(m, RAIO, 0.0, TAU, 64, Color(0, 0, 0, 0.7), 3.0, true)
+	if _planta == null:
+		return
+	var t := _tam.size * _escala()
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color(0.05, 0.05, 0.07, 0.85)
+	caixa.set_corner_radius_all(8)
+	draw_style_box(caixa, Rect2(Vector2.ZERO, t + Vector2(BORDA, BORDA) * 2.0))
+	draw_texture_rect(_planta, Rect2(Vector2(BORDA, BORDA), t), false, Color(1, 1, 1, 0.9))
+
+
+func _desenha_marcas() -> void:
 	for p: Dictionary in _pontos:
 		if p.get("eu", false):
 			continue
-		var d: Vector2 = (_chao(p.p) - eu).rotated(giro) * k
-		var longe := d.length() > RAIO - 6.0
-		if longe:
-			d = d.normalized() * (RAIO - 6.0)
-		draw_circle(m + d, 3.0 if longe else 4.5, Color(0, 0, 0, 0.7), true, -1.0, true)
-		draw_circle(m + d, 2.0 if longe else 3.4, p.get("cor", Color.WHITE), true, -1.0, true)
-	draw_colored_polygon(PackedVector2Array([m + Vector2(0, -8), m + Vector2(6, 6), m + Vector2(0, 3), m + Vector2(-6, 6)]), Color(0, 0, 0, 0.8))
-	draw_colored_polygon(PackedVector2Array([m + Vector2(0, -6), m + Vector2(4.2, 4.2), m + Vector2(0, 2), m + Vector2(-4.2, 4.2)]), Color.WHITE)
+		var d := _na_tela(_chao(p.p))
+		_marcas.draw_circle(d, 4.8, Color(0, 0, 0, 0.8), true, -1.0, true)
+		_marcas.draw_circle(d, 3.5, p.get("cor", Color.WHITE), true, -1.0, true)

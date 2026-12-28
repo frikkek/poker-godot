@@ -99,6 +99,7 @@ func _ready() -> void:
 		g.protegido = 0.0
 	for id in m.R.gente.keys():
 		if m.R.gente[id].vivo:
+			m.R.gente[id]["apanhou"] = -9999
 			m.O._machuca(id, 9999.0, Vector3.ZERO, Vector3.ZERO)
 	ok(m.R.fase == "fim", "caiu todo mundo: a noite acabou")
 	var rec: Dictionary = Settings.recordes.get("ossos_" + qual, {})
