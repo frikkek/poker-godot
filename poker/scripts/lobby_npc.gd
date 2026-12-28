@@ -11,6 +11,8 @@
 extends CharacterBody3D
 
 const Toon := preload("res://scripts/toon.gd")
+const Casa := preload("res://scripts/casa.gd")
+const Passos := preload("res://scripts/passos.gd")
 const Chars := preload("res://scripts/characters.gd")
 const Fala := preload("res://scripts/fala.gd")
 ## Papo de salão (falado em voz alta só quando você está perto).
@@ -58,6 +60,7 @@ const BEBADO_LINES := ["Eu... hic... eu te amo, cara.", "Quem tá girando esse s
 const BAR_LINES := ["Desce mais um chope!", "Põe na conta do Jubisco.", "À nossa, que a deles já foi!", "Esse coquetel tem mais abacaxi que álcool.", "Cachaça da Vó Cida? Essa é braba.", "Brinde a quem ainda tem ficha!"]
 const CANECA := 10
 const SPEED := 1.5
+var _ritmo := 0.0   # velocidade agora: arranca e freia macio
 const Dialogos := preload("res://scripts/dialogos.gd")
 const CHAT_GAP := 0.9            # distância entre os dois na conversa
 
@@ -124,6 +127,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	toon.scale = Vector3.ONE * 1.25
 	add_child(toon)
 	toon.para_ao_andar = true
+	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -5.0)
 	_tag = Label3D.new()
 	_tag.text = str(Chars.by_id(look_id).get("name", ""))
 	_tag.font_size = 36
@@ -537,8 +541,10 @@ func _usa_programa() -> void:
 				seat = s
 				s.who = self
 				_no_assento(true)
+				var _de := toon.global_transform
 				global_position = s.pos
 				toon.rotation.y = s.yaw
+				toon.desliza(_de)
 				toon.sitting = true
 				_stay = salao.instr.bicho_toca(self)
 	elif t in ["fogo", "livro", "roupa", "olhar", "churrasco"]:
@@ -569,8 +575,10 @@ static func molda(cs: CollisionShape3D, t: Node3D) -> void:
 func _sit_down() -> void:
 	_no_assento(true)
 	toon.walk_speed = 0.0
+	var de := toon.global_transform
 	global_position = seat.pos
 	toon.rotation.y = seat.yaw
+	toon.desliza(de)
 	toon.sitting = not seat.has("deita")
 	if seat.has("deita"):
 		toon.play_emote("dormir")
@@ -587,7 +595,9 @@ func _leave_seat() -> void:
 		if toon.emote == "dormir":
 			toon.stop_emote()
 		toon.sitting = false
+		var de := toon.global_transform
 		global_position = seat.out
+		toon.desliza(de, false)
 		_no_assento(false)
 	seat.who = null
 	seat = {}
@@ -783,6 +793,10 @@ func _physics_process(delta: float) -> void:
 				pace = 3.2
 			elif intent == "panico":
 				pace = 3.5 if is_instance_valid(_presa) else 3.8
+			var vira := clampf((-toon.global_basis.z).normalized().dot(dir) * 0.8 + 0.35, 0.12, 1.0)   # primeiro vira, depois anda: ninguém sai andando de lado
+			var fim := clampf(Vector2(target.x - global_position.x, target.z - global_position.z).length() / 0.6, 0.45, 1.0) if intent != "seguir" else 1.0
+			_ritmo = move_toward(_ritmo, pace * vira * fim, delta * 7.0)
+			pace = maxf(_ritmo, 0.15)
 			velocity = dir * pace
 			toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 6.0)
 			toon.walk_speed = pace
@@ -794,7 +808,14 @@ func _physics_process(delta: float) -> void:
 				_passo_t = 0.0
 				if _stuck > 0.0 and _stuck < 1.3:   # tenta contornar por outro lado
 					_rota_de = Vector3.INF
-				if intent != "seguir" and _stuck > 2.0:
+				if _stuck > 0.3 and pois.has("casa") and pois.casa.apertado(global_position):   # entalado num móvel: sai para o chão livre
+					_stuck = 0.0
+					var de := toon.global_transform
+					global_position = pois.casa.solto(global_position)
+					toon.desliza(de, false)
+					_passo = global_position
+					_rota_de = Vector3.INF
+				if intent != "seguir" and _stuck > 1.6:
 					_stuck = 0.0
 					if intent == "panico":
 						_arrived = true
@@ -808,6 +829,7 @@ func _physics_process(delta: float) -> void:
 						_choose_intent()
 	if _arrived:
 		velocity = Vector3.ZERO
+		_ritmo = 0.0
 		toon.walk_speed = 0.0
 		if face_to != Vector3.INF:
 			var f := face_to - global_position

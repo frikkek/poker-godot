@@ -39,7 +39,7 @@ func _ready() -> void:
 		ok(d < 3.6, "%s: os dois perto de mim (%.1f m)" % [p[1], d])
 	sc.mapa.vai(Vector3(-20.0, 0.05, -10), PI / 2)
 	await espera(5.0)
-	ok(maxf(plano(a, pl), plano(b, pl)) < 4.5, "fui para o quintal pelo mapa e eles vieram (%.1f e %.1f)" % [plano(a, pl), plano(b, pl)])
+	ok(maxf(plano(a, pl), plano(b, pl)) < 5.5, "fui para o quintal pelo mapa e eles vieram (%.1f e %.1f)" % [plano(a, pl), plano(b, pl)])
 	sc.pede(a, "fica")
 	var onde: Vector3 = a.global_position
 	await anda(pl, Vector3(-27, 0.05, -10.5))

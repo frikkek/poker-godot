@@ -88,6 +88,19 @@ func _tabua(pai: Node3D, texto: String, em: Vector3, giro: float, letra := 0.1) 
 	return p
 
 
+## Que chão é este (som dos passos), na praça e no quintal.
+static func piso_em(p: Vector3) -> String:
+	if p.x < -18.0:
+		return "piso" if Rect2(PISTA.x - 2.6, PISTA.z - 2.2, 5.2, 4.4).has_point(Vector2(p.x, p.z)) else "grama"
+	if Vector2(p.x - CENTRO.x, p.z - CENTRO.z).length() < RAIO + 0.7:
+		return "pedra"
+	for j in CASINHAS:
+		var l: Vector3 = lugar(j).affine_inverse() * Vector3(p.x, 0, p.z)
+		if absf(l.x) < LARG / 2.0 and l.z < 0.3 and l.z > -FUNDO:
+			return {"pedras": "pedra", "carpete": "tapete", "xadrez": "piso"}.get(CASINHAS[j][1], "madeira")
+	return "pedra" if absf(p.x) < 3.7 and p.z > -15.5 else "grama"
+
+
 ## A praça: mosaico redondo, chafariz com bancos em volta, palmeiras e postes entre as casinhas, a cidade acesa e o céu.
 func _praca() -> void:
 	var pai: Node3D = casa.salas["jogos"]

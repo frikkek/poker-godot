@@ -44,3 +44,10 @@ Gravações do **BigSoundBank** (https://bigsoundbank.com), de Joseph Sardin, CC
 
 ## Porão do Pavio Curto (serra, latas, isqueiro, algemas, remédio, injeção, controle, ambiente)
 Gravações do [Freesound](https://freesound.org), todas CC0, cortadas por `tools/cortar_sons_porao.py`. Números (abra em `https://freesound.org/s/NUMERO/`): [540143](https://freesound.org/s/540143/), [689705](https://freesound.org/s/689705/), [880847](https://freesound.org/s/880847/), [873440](https://freesound.org/s/873440/), [548249](https://freesound.org/s/548249/), [463993](https://freesound.org/s/463993/), [853043](https://freesound.org/s/853043/), [536419](https://freesound.org/s/536419/), [666604](https://freesound.org/s/666604/), [387190](https://freesound.org/s/387190/), [686167](https://freesound.org/s/686167/), [816116](https://freesound.org/s/816116/), [553529](https://freesound.org/s/553529/), [162116](https://freesound.org/s/162116/), [119468](https://freesound.org/s/119468/), [697748](https://freesound.org/s/697748/), [188202](https://freesound.org/s/188202/).
+
+## Lote 0.25: passos, armas, casa e ossos (todos CC0)
+Cortados por `tools/cortar_sons_mundo.py`.
+
+**BigSoundBank** (Joseph Sardin, https://bigsoundbank.com, CC0): 0165 passos em tábua, 0514 sapato em piso duro, 1253 passos na grama, 1988/1989/1990 armas sendo carregadas, 1357/1359 cápsulas, 0572/0573 objetos cortando o ar, 0399 chuveiro, 0030 lareira, 0144 fritura, 1158 geladeira, 0308 câmera, 2134 televisão, 3061 interruptor, 1113/1114/3081 mordida na maçã, 0487 garrafas, 0666 cadeira.
+
+**OpenGameArt** (https://opengameart.org/content/..., CC0): fantozzis-footsteps-grasssand-stone, 100-cc0-sfx-2, 75-cc0-breaking-falling-hit-sfx, 100-cc0-metal-and-wood-sfx, 12-coin-sound-effects, deep-bone-crackbreak-sfx, bones-rattle, bones-2, skeletonsfxshortpack, zombie-skeleton-monster-voice-effects, 2-gun-reloads, shotgun-reload-sound-effects, gun-reload-sounds, 37-hitspunches, explosion-0, the-free-firearm-sound-library.

@@ -66,7 +66,12 @@ func _ready() -> void:
 		b.global_position = Vector3(1.0, 0.05, 1.5)
 		a.others = [a, b]
 		b.others = [a, b]
-		_ok(a._start_chat(), "a conversa começa")
+		var foi: bool = a._start_chat()
+		for _k in 20:   # ele pode estar no meio de uma frase
+			if not foi:
+				await get_tree().create_timer(0.2).timeout
+				foi = a._start_chat()
+		_ok(foi, "a conversa começa")
 		var i: int = a._dlg[0]
 		var ultimo := 0
 		for q in 6000:

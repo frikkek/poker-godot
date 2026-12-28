@@ -104,6 +104,21 @@ var walk_speed := 0.0               # 0 parado; >0 andando (o lobby informa)
 var arm_kick := 0.0                 # coice da pistola no braço direito (some sozinho)
 var sitting := false                # em pé, mas sentado numa cadeira/sofá do salão (coxa para a frente, canela para baixo)
 var _walk_phase := 0.0
+signal pisou(pe: int, forca: float)  # o pé encostou no chão (som do passo)
+var _veloc := Vector3.ZERO             # velocidade de verdade, medida, no espaço do boneco
+var _estava := Vector3.INF
+var _corre := 0.0                    # 0 andando, 1 correndo
+var _apoio := 0.5                    # parte do passo com o pé no chão
+var _larga := 0.1                    # meio passo, em metros do boneco
+var _rumo := Vector3.FORWARD         # para onde anda, no espaço do boneco
+var voando := false                  # pulando ou caindo (quem anda com o boneco avisa)
+var _ar := 0.0
+var _ar_t := 0.0
+var _pouso := 0.0                    # acabou de cair no chão: os joelhos amortecem
+var _anda_k := 0.0                   # 0 parado, 1 no meio da caminhada: o pé gruda no lugar certo
+var _u_antes := [0.0, 0.0]
+var _desliza: Tween                  # trocando de lugar (sentar, levantar) sem pular
+var _lugar := Vector3.ZERO
 var emote := ""                     # emote em andamento (roda do B)
 var _emote_t := 0.0   # true = em pé (menu/personalização); false = sentado na mesa
 var layer := 1
@@ -1906,6 +1921,7 @@ func panico(secs: float, com_fogo := false) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_mede_passo(delta)
 	if _panico > 0.0:
 		_panico -= delta
 		for i in 2:
@@ -1927,7 +1943,11 @@ func _process(delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		olhos(cam != null and cam.cull_mask & 2 == 0 and cam.global_position.distance_to(head.global_position) < 0.75)
 	if emote == "dormir":   # deitado de costas: os pés ficam no ponto do boneco
-		rotation.x = PI / 2
+		rotation.x = move_toward(rotation.x, PI / 2, delta * 4.5)
+		_deitou = true
+	elif _deitou:
+		rotation.x = move_toward(rotation.x, 0.0, delta * 5.5)
+		_deitou = rotation.x != 0.0
 	_passo_dt = delta
 	if _cru.size() == 4:   # volta ao ponto da animação (sem o desvio da colisão)
 		for i in 2:
@@ -2211,26 +2231,105 @@ func _passo_livre() -> bool:
 	return emote == "" or not emote in ["bravo", "desmaiar", "mortal", "flexao", "estrela", "cambalhota", "moinho", "chute", "aviao", "nadar", "breque", "chao", "dormir", "mergulho"] and body.transform.basis.y.y > 0.8
 
 
+var _deitou := false
+
+
+## Mede a velocidade do próprio corpo e acerta o passo a ela: o pé que está no chão fica parado no lugar enquanto o corpo passa
+## por cima, em qualquer velocidade e direção. Correndo, os dois pés saem do chão.
+func _mede_passo(delta: float) -> void:
+	if not is_inside_tree() or delta <= 0.0:
+		return
+	var p := global_position
+	if _estava != Vector3.INF:
+		var v := (p - _estava) / delta
+		v.y = 0.0
+		if v.length() < 12.0:   # mais que isso é teletransporte
+			_veloc = _veloc.lerp(global_basis.inverse() * v, clampf(delta * 14.0, 0.0, 1.0))
+	_estava = p
+	_ar = move_toward(_ar, 1.0 if voando else 0.0, delta * 9.0)
+	_pouso = maxf(0.0, _pouso - delta * 3.4)
+	if voando:
+		_ar_t += delta
+	elif _ar_t > 0.0:
+		if _ar_t > 0.16:
+			_pouso = 1.0
+			pisou.emit(0, 1.0)
+		_ar_t = 0.0
+	if walk_speed <= 0.1:
+		_anda_k = 0.0
+		_corre = move_toward(_corre, 0.0, delta * 5.0)
+		_u_antes = [0.0, 0.0]
+		return
+	_anda_k = minf(1.0, _anda_k + delta * 7.0)
+	var q := Vector3(_veloc.x, 0, _veloc.z)
+	var pede := walk_speed / maxf(global_basis.x.length(), 0.01)
+	if q.length() < pede * 0.3:   # parado no lugar (fotos, menu) ou começando agora
+		q = Vector3.FORWARD * pede
+	_rumo = _rumo.lerp(q.normalized(), clampf(delta * 12.0, 0.0, 1.0)).normalized() if _rumo.dot(q.normalized()) > -0.7 else q.normalized()
+	var r := q.length()
+	_apoio = clampf(0.55 * sqrt(0.8 / maxf(r, 0.2)), 0.24, 0.62)
+	_corre = smoothstep(0.42, 0.28, _apoio) * _anda_k
+	_larga = lerpf(0.06, 0.17, clampf(r / 2.4, 0.0, 1.0)) * lerpf(1.0, 0.62, absf(_rumo.x))
+	_walk_phase += delta * TAU * r * _apoio / (2.0 * _larga) * (1.0 - _ar)
+
+
+## Mudou de lugar de uma vez (sentou, levantou, deitou): o corpo vai do lugar antigo ao novo num movimento só. "de" = onde estava.
+func desliza(de: Transform3D, gira := true, secs := 0.34) -> void:
+	if _desliza != null and _desliza.is_valid():
+		_desliza.kill()
+		position = _lugar
+	var pai := get_parent_node_3d()
+	if pai == null or not is_inside_tree():
+		return
+	_lugar = Vector3.ZERO   # o lugar do boneco é o do corpo (o balanço e a cama mexem nele)
+	var a := pai.global_transform.affine_inverse() * de.origin
+	if a.distance_to(_lugar) > 2.6 or a.distance_to(_lugar) < 0.01:
+		return
+	var y1 := rotation.y
+	var y0 := (pai.global_basis.orthonormalized().inverse() * de.basis.orthonormalized()).get_euler().y
+	position = a
+	if gira:
+		rotation.y = y0
+	_estava = Vector3.INF
+	_desliza = create_tween()
+	_desliza.tween_method(func(u: float):
+		var s := smoothstep(0.0, 1.0, u)
+		position = a.lerp(_lugar, s) + Vector3(0, sin(PI * u) * 0.05, 0)
+		_estava = Vector3.INF
+		if gira:
+			rotation.y = lerp_angle(y0, y1, s), 0.0, 1.0, secs)
+
+
 ## Um pé no passo: pisa de calcanhar, fica no chão, rola na ponta e volta por cima.
 func _pisa(i: int, amp: float, k: float) -> void:
 	var side := -1.0 if i == 0 else 1.0
 	var leg := leg_pivots[i]
-	var u := fposmod(_walk_phase / TAU + (0.27 if i == 0 else 0.77), 1.0)
-	var larga := lerpf(0.04, 0.165, amp)
+	var u := fposmod(_walk_phase / TAU + _apoio * 0.5 + (0.0 if i == 0 else 0.5), 1.0)   # fase 0 = o pé esquerdo embaixo do corpo
+	if u < 0.3 and float(_u_antes[i]) > 0.7 and not voando:
+		pisou.emit(i, amp)
+	_u_antes[i] = u
+	var larga := _larga
 	var pz: float
 	var py := 0.0
 	var rola := 0.0
-	if u < 0.55:   # no chão, indo para trás
-		var w := u / 0.55
+	if u < _apoio:   # no chão, indo para trás
+		var w := u / _apoio
 		pz = lerpf(-larga, larga, w)
 		rola = lerpf(0.4, 0.0, clampf(w * 5.0, 0.0, 1.0)) - smoothstep(0.62, 1.0, w) * 0.75
 		py = smoothstep(0.62, 1.0, w) * 0.03
 	else:   # no ar, voltando para a frente
-		var w := (u - 0.55) / 0.45
+		var w := (u - _apoio) / (1.0 - _apoio)
 		pz = lerpf(larga, -larga, w * w * (3.0 - 2.0 * w))
 		py = 0.03 * (1.0 - w) + sin(PI * w) * lerpf(0.035, 0.085, amp)
 		rola = lerpf(-0.75, 0.4, smoothstep(0.0, 0.9, w))
-	var pisa: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - 0.262 + py, pz)
+	var lugar := Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - 0.262 + py, 0) - _rumo * pz
+	lugar.x = side * maxf(lugar.x * side, -0.055 * absf(_rumo.x))   # de lado, uma perna passa pela frente da outra, sem atravessar
+	lugar.z += side * 0.055 * absf(_rumo.x)
+	rola *= clampf(-_rumo.z, -0.5, 1.0)
+	if _ar > 0.0:   # no ar: pernas recolhidas, uma um pouco à frente da outra
+		lugar = lugar.lerp(Vector3(leg.position.x * 1.15, body_y - (0.17 if i == 0 else 0.2), -0.09 if i == 0 else 0.07), _ar)
+		rola = lerpf(rola, -0.45, _ar)
+	var pisa: Vector3 = body.transform.affine_inverse() * lugar
 	_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), pisa, Vector3(0.12 * side, 0, -1), k)
 	_pe_rola[i] = rola * lerpf(0.6, 1.0, amp)
 
@@ -2241,10 +2340,9 @@ func _animate_standing(delta: float) -> void:
 	if arm_pivots.size() < 2 or leg_pivots.size() < 2:
 		return
 	arm_kick = move_toward(arm_kick, 0.0, delta * 3.0)
-	var moving := walk_speed > 0.1
-	if moving and para_ao_andar and emote != "":
+	var moving := walk_speed > 0.1 or _ar > 0.0 or _pouso > 0.0
+	if walk_speed > 0.1 and para_ao_andar and emote != "":
 		stop_emote()
-	_walk_phase += delta * (5.0 + walk_speed * 2.6) if moving else 0.0
 	var amp := clampf(walk_speed / 3.0, 0.0, 1.0)
 	if _coreo():
 		if sitting:
@@ -2284,7 +2382,7 @@ func _animate_standing(delta: float) -> void:
 		var leg := leg_pivots[i]
 		_pe_rola[i] = lerpf(_pe_rola[i], 0.0, k)
 		if esq != null and moving and not sitting and _passo_livre():   # passo: o pé pisa de calcanhar, fica no chão, rola na ponta e volta por cima
-			_pisa(i, amp, clampf(delta * 22.0, 0.0, 1.0))
+			_pisa(i, amp, lerpf(clampf(delta * 22.0, 0.0, 1.0), 1.0, _anda_k if walk_speed > 0.1 else maxf(_ar, _pouso) * 0.6))
 		if not pose.is_empty():   # parado: pé plantado, joelho dobra sozinho quando o quadril mexe
 			var alvo: Vector3 = body.transform.affine_inverse() * (Vector3(leg.position.x * 1.06, body_y - 0.262, 0) + (pose.feet[i] as Vector3))
 			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), alvo, Vector3(0.2 * side, 0, -1), k)
@@ -2335,6 +2433,8 @@ func _animate_standing(delta: float) -> void:
 			bend = 1.6
 		elif emote == "flexao":
 			bend = 1.9 if fmod(_emote_t, 0.6) < 0.3 else 1.3
+		if moving and emote == "" and int(arm_pose[i]) == 0:
+			bend += _corre * 0.75
 		if elbow_pivots.size() == 2:
 			elbow_pivots[i].quaternion = elbow_pivots[i].quaternion.slerp(Quaternion(Vector3.RIGHT, bend), k)
 		var arm := arm_pivots[i]
@@ -2342,6 +2442,7 @@ func _animate_standing(delta: float) -> void:
 		var target := Vector3(sw * 0.7 * amp * side * float(passo[2]), 0, side * 0.12 * amp if esq != null else 0.0)   # andando: braço contrário à perna do mesmo lado
 		if not moving:   # parado: braços pendurados com um balanço leve
 			target = Vector3(sin(_t * 1.6 + i) * 0.05, 0, side * (0.06 + sin(_t * 1.1) * 0.03))
+		target.z += side * 0.75 * _ar   # no ar os braços abrem
 		if sitting and int(arm_pose[i]) == 0:   # sentado: mãos no colo
 			target = Vector3(-0.3, 0, side * 0.08)
 		match int(arm_pose[i]):
@@ -2362,13 +2463,14 @@ func _animate_standing(delta: float) -> void:
 			return
 		var qd := Vector3.ZERO
 		if esq != null:   # quadril desce no impacto, sobe no meio do passo e joga para o pé de apoio
-			bob = (-0.02 + 0.03 * cos(_walk_phase * 2.0 - 0.4)) * amp * float(passo[1])
+			var corre := _corre   # correndo é ao contrário: afunda no apoio e voa entre um pé e outro
+			bob = lerpf(-0.02 + 0.03 * cos(_walk_phase * 2.0 - 0.4), -0.008 - 0.032 * cos(_walk_phase * 2.0), corre) * amp * float(passo[1]) - sin(PI * _pouso) * 0.075
 			qd = Vector3(-cos(_walk_phase) * 0.022 * amp * float(passo[0]), 0, 0)
 		body.position = body.position.lerp(Vector3(0, body_y + bob, 0) + qd, k)
 		var tonto := Vector2(sin(_t * 1.7 + _phase) + sin(_t * 2.9) * 0.4, sin(_t * 1.2) * 0.7) * bebado * 0.17
 		body.rotation.y = lerpf(body.rotation.y, 0.0 if esq == null else sw * 0.16 * amp * float(passo[2]), k)
 		body.rotation.z = lerpf(body.rotation.z, (sw if esq == null else -cos(_walk_phase)) * (0.07 * float(passo[0]) + bebado * 0.16) * amp + tonto.x, k)
-		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - lean + tonto.y, k)
+		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - 0.13 * _corre * clampf(-_rumo.z, -0.4, 1.0) - lean + tonto.y, k)
 		if head_fx != null and bebado > 0.05 and emote == "":
 			head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(_t * 1.1 + 1.0) * 0.4 * bebado, delta * 3.0)
 		if head_fx != null and emote == "":
@@ -2547,8 +2649,6 @@ func _coreo() -> bool:
 func stop_emote() -> void:
 	if emote == "":
 		return
-	if emote == "dormir":
-		rotation.x = 0.0
 	var was_dance := _coreo()
 	emote = ""
 	if _prop != null:

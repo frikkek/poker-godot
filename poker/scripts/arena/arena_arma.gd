@@ -27,8 +27,8 @@ const POSE := {
 ## Abacaxi na mão esquerda: onde fica o meio dele a partir da palma e os dedos em volta
 const ABACAXI := {"dab": Vector3(-0.0157, -0.0366, -0.0353), "pab": [1.2, 0.56, 0.45, 0.58, 0.85, 0.9, 0.67, 0.37, 0.38]}
 ## [som, tom, dB, até onde se ouve]
-const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro", 1.5, -7.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro", 0.8, -2.0, 13.0], "olheiro": ["escopeta", 1.3, 4.0, 20.0], "frigideira": ["leque", 0.8, -4.0, 4.0]}
-const PASSOS := {"terra": ["carta_fora", 0.55, -13.0], "madeira": ["madeira", 1.5, -17.0], "pedra": ["pedra", 0.6, -19.0], "metal": ["tinido", 0.6, -20.0]}
+const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
+const PASSOS := {"terra": ["passo_areia", 0.95, -3.0], "madeira": ["passo_madeira", 1.0, -2.0], "pedra": ["passo_pedra", 1.0, -3.0], "metal": ["passo_piso", 1.15, -2.0]}
 
 var t: Node3D
 var tipo := ""
@@ -454,7 +454,7 @@ func _recarga() -> void:
 				_pecas[n][0].rotation.x = 0.75
 		return
 	if tipo == "pistola":
-		if _marca(0, 0.12): som("abre_arma", em, -8.0, 1.4)
+		if _marca(0, 0.12): som("tambor", em, -4.0)
 		if _marca(1, 0.3):
 			for _k in 3:
 				_solta_capsula(true)
@@ -463,7 +463,7 @@ func _recarga() -> void:
 			_pecas.Tambor[0].rotation.z += 0.35
 		if _marca(3, 0.84): som("fecha_arma", em, -6.0, 1.4)
 		return
-	if _marca(0, 0.2): som("clique", em, -6.0, 0.8)
+	if _marca(0, 0.2): som("pente_sai", em, -3.0)
 	if _pecas.has("Pente"):
 		var no: Node3D = _pecas.Pente[0]
 		if rec > 0.2 and rec < 0.3:
@@ -480,10 +480,10 @@ func _recarga() -> void:
 		if _marca(3, 0.68):
 			_larga_da_mao()
 			no.visible = true
-			som("fecha_arma", em, -5.0, 1.3)
+			som("pente_entra", em, -3.0)
 	if _pecas.has("Ferrolho"):
 		(_pecas.Ferrolho[0] as Node3D).position = (_pecas.Ferrolho[1] as Vector3) + Vector3(0, 0, 0.045 * smoothstep(0.02, 0.08, rec) * (1.0 - smoothstep(0.86, 0.88, rec)))   # fica aberto e bate quando o pente novo entra
-	if _marca(4, 0.86): som("abre_arma", em, -6.0, 1.25)
+	if _marca(4, 0.86): som("ferrolho", em, -4.0)
 
 
 ## Passou deste ponto da recarga agora? (cada marco vale uma vez, na ordem)
@@ -504,7 +504,7 @@ func _anda_ferrolho(delta: float) -> void:
 	if tipo == "olheiro":   # de ação: puxa e empurra depois do coice
 		k = smoothstep(0.35, 0.5, _ferrolho_t) * (1.0 - smoothstep(0.65, 0.8, _ferrolho_t))
 		if antes < 0.35 and _ferrolho_t >= 0.35:
-			som("abre_arma", global_position, -6.0, 1.3)
+			som("ferrolho_olheiro", global_position, -3.0)
 		if antes < 0.5 and _ferrolho_t >= 0.5:
 			_solta_capsula()
 		if _ferrolho_t > 0.9:
@@ -644,7 +644,7 @@ static func batida(host: Node, em: Vector3, n: Vector3, piso: String) -> void:
 	if randf() < (0.8 if piso == "metal" else 0.3):
 		toca(host, "ricochete", em, -9.0, randf_range(0.9, 1.2), 5.0)
 	else:
-		toca(host, "madeira" if piso == "madeira" else "pedra", em, -12.0, 1.3, 4.0)
+		toca(host, {"madeira": "bate_madeira", "metal": "bate_metal", "pedra": "bate_pedra"}.get(piso, "passo_areia"), em, -7.0, 1.0, 4.0)
 	if _furo == null:
 		_furo = GradientTexture2D.new()
 		_furo.width = 32
@@ -799,7 +799,7 @@ class Abacaxi extends Node3D:
 static func bum(host: Node, em: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	toca(host, "bomba", em, 5.0, 1.0, 20.0)
+	toca(host, "explosao", em, 5.0, 1.0, 20.0)
 	Pistola.clarao(host, em + Vector3(0, 0.3, 0), 3.4)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1, 0.7, 0.3)

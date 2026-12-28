@@ -851,7 +851,7 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 		for k in batidas.size():
 			Arma.tiro_fx(self, tipo, boca, batidas[k][0], batidas[k][1], true, k == 0)
 	elif alvos.is_empty() and not batidas[0][1].is_empty():
-		Arma.toca(self, "bonk", batidas[0][0], -8.0, 1.4)
+		Arma.toca(self, "frigideira", batidas[0][0], -7.0, 1.2)
 	var valeu := false
 	var cabeca := false
 	for q in alvos:
@@ -861,7 +861,7 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 			Arma.faiscas(self, Vector3(q[2], q[3], q[4]), -dir, 4, Color(1, 0.95, 0.75))
 	if valeu:   # marca na hora; quem tira a vida é o host
 		_t("acertei", [cabeca, false])
-		Arma.toca(self, "bonk" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, -5.0 if cabeca or tipo == "frigideira" else -10.0, 1.6 if cabeca else 1.0)
+		Arma.toca(self, "frigideira" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, -5.0 if cabeca or tipo == "frigideira" else -10.0, 1.6 if cabeca else 1.0)
 	pede("tiro", [Regras.NOMES.find(tipo), de.x, de.y, de.z, dir.x, dir.y, dir.z, alvos])
 
 
@@ -986,7 +986,7 @@ func _doeu(alvo: int, autor: int, dano: float, de: Vector2, onde: Vector3) -> vo
 		var l := Basis(Vector3.UP, -jogador.yaw) * Vector3(de.x - jogador.global_position.x, 0, de.y - jogador.global_position.z)
 		_t("levei", [atan2(l.x, -l.z) if autor != eu and l.length() > 0.05 else 0.0, dano])
 		jogador.treme(clampf(dano * 0.05, 0.4, 2.5))
-		Arma.toca(self, "bonk", jogador.camera.global_position, -9.0, 0.8)
+		Arma.toca(self, "pancada", jogador.camera.global_position, -6.0, 0.9)
 		return
 	corpos[alvo].toon.humor("susto", 0.5)
 	if autor != eu and not Arma.longe(self, onde, 20.0):
@@ -1003,7 +1003,7 @@ func _morreu(alvo: int, autor: int, arma: String, cabeca: bool, golpe: Vector3, 
 	var perto := c.global_position + Vector3(0, 1.0, 0)
 	c.morre(golpe, onde)
 	Arma.estrelas(self, perto + Vector3(0, 0.3, 0))
-	Arma.toca(self, "bonk", perto)
+	Arma.toca(self, "pancada", perto, 0.0)
 	if randf() < 0.35:
 		Arma.toca(self, "grito", perto, -6.0)
 	Net.after(self, 0.4, func(): Arma.toca(self, "queda", perto, -4.0))

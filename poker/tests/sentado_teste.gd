@@ -33,6 +33,7 @@ func _run() -> void:
 		n.molda(n._shape, n.toon)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
+		await get_tree().create_timer(0.42).timeout   # sentar é um movimento
 		var alvo: Vector3 = n.toon.head.global_position
 		var peito: Vector3 = (alvo + n.toon.body.global_position) * 0.5
 		var certos := 0

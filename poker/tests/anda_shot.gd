@@ -15,21 +15,28 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 30, 0)
 	add_child(sun)
-	var linhas := [["jacare", 3.0], ["gata", 1.6], ["jonento", 3.0], ["preguica", 1.6]]
+	# bicho, velocidade (m/s), rumo, giro para a foto; "pulo" = um pulo inteiro, do chão ao pouso
+	var linhas := [["jacare", 2.6, Vector3.FORWARD, -PI / 2], ["coelho", 5.0, Vector3.FORWARD, -PI / 2], ["gata", 2.6, Vector3.RIGHT, PI], ["porco", 2.0, Vector3.UP, -PI / 2]]
 	for r in 4:
 		for c in 10:
 			var t := Toon.new()
 			t.standing = true
 			t.setup(Chars.by_id(linhas[r][0]), 1)
 			add_child(t)
-			t.position = Vector3(c * 0.82 - 3.7, -r * 1.15, 0)
-			t.rotation.y = -PI / 2 if r % 2 == 0 else PI - 0.6
-			t.walk_speed = linhas[r][1]
+			t.rotation.y = linhas[r][3]
 			t.set_process(false)
-			t._phase = 0.0
-			var w: float = 5.0 + t.walk_speed * 2.6
-			for f in int((2.0 + c / 10.0) * TAU / w * 120.0):
+			var pulo: bool = linhas[r][2] == Vector3.UP
+			var v: Vector3 = t.basis * (Vector3.FORWARD if pulo else linhas[r][2]) * float(linhas[r][1]) / 1.25
+			t.walk_speed = linhas[r][1]
+			var ciclo: float = 0.44 if r == 0 else 0.42 if r == 1 else 0.4
+			var alt := 0.0
+			for f in int((1.0 + (c * 0.085 if pulo else ciclo * c / 9.0)) * 120.0):
+				var q := f / 120.0 - 1.0
+				alt = maxf(0.0, 3.3 * q - 4.9 * q * q) if pulo and q > 0.0 else 0.0
+				t.voando = alt > 0.0
+				t.position += v / 120.0
 				t._process(1.0 / 120.0)
+			t.position = Vector3(c * 0.82 - 3.7, -r * 1.15 + alt * 0.4, 0)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 4.75

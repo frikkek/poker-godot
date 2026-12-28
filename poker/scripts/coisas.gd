@@ -294,7 +294,7 @@ func _come(t: Node3D, tipo: String) -> void:
 	t.gesto("beber", 0.95)
 	Net.after(t, 0.5, func():
 		var em: Vector3 = t.head.global_position - t.global_basis.z * 0.2 + Vector3(0, 0.0, 0)
-		lobby._play_at(Sfx.get_sound("mordida", 1.12), em, 0.5, -4.0)
+		lobby._play_at(Sfx.get_sound("mordida_maca" if tipo in ["maca", "maca_verde"] else "mordida", 1.12), em, 0.9, -4.0)
 		_migalhas(em, {"maca": Color(1, 0.95, 0.75), "maca_verde": Color(0.95, 1, 0.75), "laranja": Color(1, 0.6, 0.1), "algodao_doce": Color(1, 0.7, 0.85), "rosquinha": Color(1, 0.5, 0.7)}.get(tipo, Color(0.95, 0.8, 0.5)))
 		t.humor("feliz", 1.5))
 

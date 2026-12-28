@@ -13,6 +13,12 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
 - **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
 
+## 0.25.0 (2026-12-28)
+- Pés firmes: a passada segue a velocidade de verdade (andar, correr, de lado, de costas e pular) e sentar, levantar e deitar deslizam em vez de pular.
+- Bichos do salão não nascem nem ficam presos dentro dos móveis.
+- 168 sons gravados (CC0): passos por piso, armas, frigideira, vidro, moedas, mordida.
+- Testes novos: passo_teste, esbarra_teste. Começado para a 0.26: Noite dos Ossos (ondas de esqueletos na arena).
+
 ## Estrutura
 - `poker/scripts/poker/` — `cards.gd`, `deck.gd`, `hand_evaluator.gd`, `table.gd` (regras da mesa), `bot.gd`, `card_art.gd` (verso gerado por código).
 - `poker/scripts/main.gd` — cena da mesa (montada por código).

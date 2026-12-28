@@ -99,6 +99,7 @@ var livro: Node                    # livro.gd
 var juke_tela: Control             # ui/jukebox_tela.gd
 var roda_i: RodaInstr              # rodinha de instrumentos (segurar 5)
 var wheel: RodaEmotes              # roda de emotes (segurar B)
+const Passos := preload("res://scripts/passos.gd")
 const SalasJogos := preload("res://scripts/casa_jogos.gd")
 const BAR_AT := Vector3(-ROOM.x / 2 + 1.2, 0, -3.0)
 # mundo em rede
@@ -964,6 +965,7 @@ func _player() -> void:
 	toon.setup(Chars.by_id(Settings.look_key()), 2)
 	toon.scale = Vector3.ONE * 1.25
 	player.add_child(toon)
+	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -4.0)
 	if toon.face_quad != null:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = ImageTexture.create_from_image(Settings.load_face())
@@ -1240,8 +1242,10 @@ func _physics_process(delta: float) -> void:
 	if tipsy > 0.05:   # bêbado: mais devagar, demora para começar e parar e puxa para os lados
 		dir = dir.rotated(Vector3.UP, sin(Time.get_ticks_msec() / 620.0) * 0.75 * tipsy)
 		_drunk_v = _drunk_v.lerp(dir * speed * (1.0 - 0.5 * tipsy), clampf(delta * lerpf(14.0, 2.2, tipsy), 0.0, 1.0))
-	else:
-		_drunk_v = dir * speed
+	else:   # arranca e para macio, sem perder a resposta
+		_drunk_v = _drunk_v.lerp(dir * speed, clampf(delta * (16.0 if player.is_on_floor() else 5.0), 0.0, 1.0))
+		if dir == Vector3.ZERO and _drunk_v.length() < 0.15:
+			_drunk_v = Vector3.ZERO
 	player.velocity.x = _drunk_v.x
 	player.velocity.z = _drunk_v.z
 	var fall := player.velocity.y
@@ -1256,6 +1260,7 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.1 and third:   # corpo vira para onde anda (com balancinho)
 		toon.rotation.y = lerp_angle(toon.rotation.y, atan2(-dir.x, -dir.z), delta * 10.0)
 	toon.walk_speed = Vector2(player.velocity.x, player.velocity.z).length()
+	toon.voando = not player.is_on_floor() and absf(player.velocity.y) > 1.0
 	_net_tick(delta)
 	var aqui: String = Casa.sala_de(player.global_position)
 	juke_tela.tocador.vai_para("" if aqui == "quintal" else "porao" if aqui in ["pavio", "deposito"] else ("sala" if aqui in ["musica", "corredor", "cozinha", "banheiro"] or aqui.begins_with("quarto") else "cassino"))
@@ -1868,6 +1873,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	t.setup(Chars.by_id(look), 1)
 	t.scale = Vector3.ONE * 1.25
 	body.add_child(t)
+	Passos.liga(t, Casa.piso_em, func(): return not t.sitting, -2.0)
 	var tag := Label3D.new()
 	tag.text = pname
 	tag.font_size = 40
@@ -1898,6 +1904,7 @@ func _on_states(states: Dictionary) -> void:
 		r.walk = float(st[4])
 		r.toon.arm_pose = [int(st[5]), int(st[6])]
 		r.toon.sitting = st.size() > 8 and bool(st[8])
+		r.toon.voando = not r.toon.sitting and float(st[1]) - Casa.chao(r.target) > 0.18 and float(st[1]) < 1.6
 		var it := str(st[9]) if st.size() > 9 else ""
 		if it != str(r.get("item", "")):
 			r["item"] = it
@@ -2762,6 +2769,9 @@ func _free_seat() -> Dictionary:
 	return best
 
 
+var _cam_tw: Tween
+
+
 func _toggle_sit(s := {}) -> void:
 	if not my_seat.is_empty():
 		_stand_up()
@@ -2776,8 +2786,12 @@ func _toggle_sit(s := {}) -> void:
 	my_seat = s
 	player.get_node("Corpo").disabled = true   # sem colisão enquanto sentado (encaixa na cadeira)
 	player.velocity = Vector3.ZERO
+	var de := toon.global_transform
+	var olho := cam_pivot.global_position
 	player.global_position = s.pos
 	toon.rotation.y = s.yaw
+	toon.desliza(de)
+	_play_at(Sfx.get_sound("cadeira"), s.pos + Vector3(0, 0.4, 0), 0.6, -10.0)
 	if s.has("deita"):
 		toon.play_emote("dormir")
 		cam_pivot.position = Vector3(0, 0.3, 0) + Basis(Vector3.UP, s.yaw) * Vector3(0, 0, 1.2)
@@ -2785,19 +2799,37 @@ func _toggle_sit(s := {}) -> void:
 	else:
 		toon.sitting = true
 	yaw = s.yaw
+	_cam_vem(olho)
 
 
 func _stand_up() -> void:
 	if my_seat.is_empty():
 		return
+	var de := toon.global_transform
+	var olho := cam_pivot.global_position
 	player.global_position = my_seat.out
+	toon.desliza(de, false)
 	my_seat.who = null
 	my_seat = {}
 	toon.sitting = false
 	if toon.emote == "dormir":
 		toon.stop_emote()
 	cam_pivot.position = Vector3(0, EYE, 0)
+	_cam_vem(olho)
 	player.get_node("Corpo").disabled = false
+
+
+## A vista vai do lugar antigo ao novo num movimento só (sentar e levantar).
+func _cam_vem(de: Vector3) -> void:
+	if _cam_tw != null and _cam_tw.is_valid():
+		_cam_tw.kill()
+	var fim := cam_pivot.position
+	var ini := cam_pivot.get_parent_node_3d().to_local(de)
+	if ini.distance_to(fim) > 2.6:
+		return
+	cam_pivot.position = ini
+	_cam_tw = create_tween()
+	_cam_tw.tween_property(cam_pivot, "position", fim, 0.34).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _near_table() -> Dictionary:

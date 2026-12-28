@@ -76,6 +76,20 @@ static func sala_de(p: Vector3) -> String:
 	return ""
 
 
+## Tipo de chão naquele ponto, para o som dos passos (passos.gd).
+static func piso_em(p: Vector3) -> String:
+	if p.y < -1.0:
+		return "pedra"   # porão
+	var s := sala_de(p)
+	if s in ["jogos", "quintal"]:
+		return (load("res://scripts/casa_jogos.gd") as GDScript).piso_em(p)
+	if s == "cassino":
+		return "tapete" if absf(p.x) < 1.1 and p.z < 4.1 else "madeira"
+	if s == "corredor" and absf(p.z + 1.0) < 0.55:
+		return "tapete"
+	return {"xadrez": "piso", "areia": "areia", "carpete": "tapete"}.get(SALAS[s][2] if s != "" and SALAS[s].size() > 2 else "tabuas", "madeira")
+
+
 ## Altura do chão naquele ponto.
 static func chao(p: Vector3) -> float:
 	var q := Vector2(p.x, p.z)
@@ -1065,6 +1079,21 @@ func _mapa() -> void:
 				return
 			esp = get_world_3d().direct_space_state
 	_grade = g
+	var usados := {}   # os bichos nascem em qualquer canto: quem nasceu dentro de um móvel ou em cima de outro vai para o chão livre
+	for n in lobby.npcs:
+		if not is_instance_valid(n) or n.puppet or n.toon.sitting:
+			continue
+		var c := _solta(_celula(n.global_position))
+		while usados.has(c) or usados.has(c + Vector2i.LEFT) or usados.has(c + Vector2i.UP) or _grade.is_point_solid(c):
+			c = _solta((c + Vector2i(randi_range(-3, 3), randi_range(-3, 3))).clamp(Vector2i.ZERO, TAM - Vector2i.ONE))
+		usados[c] = true
+		if c != _celula(n.global_position):
+			n.global_position = _ponto(c) + Vector3(0, 0.05, 0)
+
+
+## O corpo está encostado num móvel (célula ocupada)?
+func apertado(p: Vector3) -> bool:
+	return _grade != null and _grade.is_point_solid(_celula(p))
 
 
 func _ponto(c: Vector2i) -> Vector3:

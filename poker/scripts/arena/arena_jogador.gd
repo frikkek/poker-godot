@@ -258,12 +258,12 @@ func _atira() -> void:
 	if atual == "frigideira":
 		_cd = float(a.cad)
 		arma.dispara()
-		Arma.toca(get_parent(), "leque", global_position + Vector3(0, 1, 0), -5.0, 0.8, 3.0)
+		Arma.toca(get_parent(), "ar", global_position + Vector3(0, 1, 0), 1.0, 0.9, 3.0)
 		_golpe_t = 0.13
 		return
 	if int(pente[atual]) <= 0:
 		if not _segurando:
-			Arma.toca(get_parent(), "clique", arma.boca(), -6.0, 1.2, 3.0)
+			Arma.toca(get_parent(), "sem_bala", arma.boca(), -3.0, 1.0, 3.0)
 		recarrega()
 		return
 	_rec = -1.0
@@ -348,6 +348,7 @@ func _camera(delta: float) -> void:
 	toon.rotation.y = yaw
 	toon.agacha = agachado
 	toon.walk_speed = Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
+	toon.voando = not is_on_floor() and absf(velocity.y) > 1.2
 	toon.mira_olhos(camera.global_position, -camera.global_basis.z)
 	arma.mirando = k
 	arma.veloc = toon.walk_speed

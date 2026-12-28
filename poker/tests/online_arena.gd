@@ -58,8 +58,10 @@ func _host() -> void:
 	Net.lobby_event_send("ar_teste", [certo])
 	await pause(4.0)
 	var antes: int = a.R.gente.size()
-	Net.multiplayer.multiplayer_peer.disconnect_peer(de("Beto"))
-	check(await until(func(): return de("Beto") == 0, 15.0) and a.R.fase == "jogo" and a.R.gente.size() <= antes, "o Beto saiu e a partida seguiu")
+	var id_beto := de("Beto")
+	Net.multiplayer.multiplayer_peer.disconnect_peer(id_beto)
+	check(await until(func(): return not a.R.gente.has(id_beto), 5.0) and a.R.fase == "jogo" and a.R.gente.size() <= antes, "o Beto caiu e a partida seguiu")
+	check(await until(func(): return de("Beto") != 0, 15.0), "e ele voltou sozinho")
 	await pause(1.0)
 
 
