@@ -151,7 +151,9 @@ var _fala_env := PackedByteArray()   # volume da fala gravada, 25 vezes por segu
 var _fala_t0 := 0.0
 var _fala_ritmo := 25.0
 ## Ângulo da mandíbula [fechada, escancarada].
-const INCLINA := {"jacare": 0.32, "jonento": 0.3, "coaxo": 0.24, "ziriguidum": 0.2, "tucano": 0.06, "galinha": 0.08}   # quanto a cabeça joga para trás com a boca aberta
+const INCLINA := {"tucano": 0.32, "galinha": 0.36, "jonento": 0.62, "ziriguidum": 0.56}   # quanto a cabeça levanta com a boca aberta (rad): o mesmo que o queixo desce
+const DOBRA := Vector3(0, 0.1, -0.05)   # onde a boca dobra, a partir do pescoço
+var _cabeca_pos := Vector3.INF
 var face_quad: MeshInstance3D   # só humanos: o rosto desenhado pela pessoa
 var mic_level := 0.0
 var mouth_wide := 1.0          # boca mais larga (sapo, hipopótamo...)
@@ -2134,9 +2136,14 @@ func _process(delta: float) -> void:
 		_grito = lerpf(_grito, berra, clampf(delta * (16.0 if berra > _grito else 7.0), 0.0, 1.0))
 		_abre = lerpf(_abre, level, clampf(delta * (26.0 if level > _abre else 18.0), 0.0, 1.0))
 		if queixo != null:
-			queixo.set_blend_shape_value(_forma_boca, _abre * (1.0 + _grito * (1.1 + sin(_t * 47.0) * 0.12)))
+			queixo.set_blend_shape_value(_forma_boca, _abre * (1.0 + _grito * 0.65))
 			mouth.visible = false
-			_cabeca.rotation.x = _abre * float(INCLINA.get(str(look.get("id", "")), 0.12))   # fantoche: a cabeça joga para trás e o queixo não entra no peito
+			# fantoche de mão: o queixo (o polegar) fica parado e é a parte de cima que levanta, dobrando no canto da boca
+			if not _cabeca_pos.is_finite():
+				_cabeca_pos = _cabeca.position
+			var sobe := _abre * float(INCLINA.get(str(look.get("id", "")), 0.46)) * (1.0 + _grito * (0.75 + sin(_t * 47.0) * 0.09))
+			_cabeca.rotation.x = sobe
+			_cabeca.position = _cabeca_pos + DOBRA - Basis(Vector3.RIGHT, sobe) * DOBRA
 		else:
 			mouth.scale.y = 0.06 + _abre * (0.72 if _hide_mouth else 1.05) * (1.0 + _grito * 1.3)
 			if _hide_mouth:   # cara lisa: abre para baixo a partir da linha do sorriso
