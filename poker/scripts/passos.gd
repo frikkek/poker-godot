@@ -3,12 +3,13 @@ extends RefCounted
 
 const Sfx := preload("res://scripts/sfx.gd")
 const Pistola := preload("res://scripts/pistola.gd")
+const LIGADO := false   # o dono pediu sem som de passos em todos os pisos (28/12)
 const SONS := ["madeira", "tapete", "piso", "grama", "pedra", "areia", "agua"]
 
 
 ## piso = func(posição) -> nome do chão; vale = func() -> bool (no ar ou sentado não faz som). db = volume a mais (os meus passos são mais baixos).
 static func liga(toon: Node3D, piso: Callable, vale := Callable(), db := 0.0) -> void:
-	if DisplayServer.get_name() == "headless":
+	if not LIGADO or DisplayServer.get_name() == "headless":
 		return
 	toon.pisou.connect(func(_pe: int, forca: float):
 		if not toon.is_inside_tree() or not toon.is_visible_in_tree() or vale.is_valid() and not vale.call():

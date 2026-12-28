@@ -90,6 +90,16 @@ func _ready() -> void:
 	await _f(50)
 	_ve(v1 > v0 * 1.2, "ganha velocidade (%.1f para %.1f m/s)" % [v0, v1])
 	_ve(j.derrapa <= 0.0 and j.agachado > 0.9 and z - j.global_position.z > 3.5, "acaba agachado, %.1f m depois" % (z - j.global_position.z))
+	# de lado vale, para trás não
+	for caso in [[Vector2(1, 0), true, "para a direita"], [Vector2(-1, 0), true, "para a esquerda"], [Vector2(0.7, -0.7), true, "na diagonal"], [Vector2(0, 1), false, "para trás"], [Vector2(0.7, 0.7), false, "para trás na diagonal"]]:
+		j.teste = {}
+		j.global_position = Vector3(3, 12.02, 10)
+		await _q(70)
+		j.teste = {"anda": caso[0], "corre": true}
+		await _q(30)
+		j.teste["agacha"] = true
+		await _f(6)
+		_ve((j.derrapa > 0.0) == caso[1], "derrapa " + caso[2] if caso[1] else "não derrapa " + caso[2])
 	j.teste = {}
 	o.derrapando = false
 	o.quer_agachar = false

@@ -659,6 +659,8 @@ static func piso_de(corpo: Variant) -> String:
 
 
 static func pisada(host: Node, em: Vector3, piso: String, forca: float) -> void:
+	if not preload("res://scripts/passos.gd").LIGADO:
+		return
 	var s: Array = PASSOS.get(piso, PASSOS.terra)
 	toca(host, s[0], em, float(s[2]) - 11.0 + linear_to_db(clampf(forca, 0.1, 1.6)), float(s[1]) * randf_range(0.92, 1.08), 4.0)
 

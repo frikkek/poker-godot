@@ -26,6 +26,7 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - Tirar a barra de itens de baixo da tela. **8 lugares marcados** na mesa por pessoa; clicar no item na mesa e a mão pega. Adrenalina: clicar no item do outro, na mesa dele.
 - Itens chegam numa **maleta** na frente de cada um (modelo pronto: `pavio_maleta.glb`, a peça `Tampa` abre): a pessoa tira cada um e põe no lugar que quiser. Com prazo, para não travar o online.
 - **Carregar a espingarda:** ninguém recarrega na mão e nada de balas em roda. A arma aparece no meio, a câmera chega perto, mostra os cartuchos nela (de 2 a 8, sempre pelo menos um cheio e um seco, perto de meio a meio: 4 e 4, 5 e 3), a arma fecha, a câmera volta e começa.
+- **A cadeira se desmonta inteira no tiro:** estoura em pedaços que voam, com barulho de madeira, e depois se junta de novo no lugar.
 - **Até 6 de vida** e um **painelzinho analógico** (de objeto mesmo, na mesa) com a vida de todo mundo, no lugar dos nomes lá em cima.
 - Conferir de novo a tela das outras coisas com arma (ele pediu interfaces melhores).
 
@@ -68,6 +69,10 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 ### Esconde-esconde
 10. **Estilo Prop Hunt do Garry's Mod:** poder **definir quem procura**; quem morre fica em **câmera livre** vendo tudo (hoje quem é achado passa a procurar). O outro jogo que ele lembra, com cópias de si mesmo, fica para depois.
 
+### Sempre
+- A cada versão publicada, trocar também o `build\PorCaria.exe` dele e conferir o atualizador do GitHub.
+- Som de passos desligado em todos os pisos (`LIGADO` em `passos.gd`), a pedido dele.
+
 ### Dentro dos modos da cripta (pedido de 28/12)
 - No mata-mata, Ossos e esconde-esconde: usar **telefone, instrumentos e emotes** no meio da partida, para fazer graça.
 - No esconde-esconde, quem virou objeto também toca: o som sai para todos, mas o caçador **não vê** o instrumento.
@@ -101,7 +106,7 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 ### Som
 20. **Passos altíssimos:** baixar bastante no mundo todo (`passos.gd` no salão; `PASSOS`/`pisada` em `arena_arma.gd`).
 21. **Som dos filmes da TV:** hoje é uma música nossa sem relação com a cena (`CANAIS` em `tv_canais.gd`; o som original foi tirado). Pôr som que combine com cada filme.
-22. **Áudios "muito ruins":** fazer a **lista de todos os sons** (129 diferentes em `poker/assets/sons`, fora vozes e instrumentos): nome, onde toca, duração e quais vale trocar. Ele vai mandando áudios melhores para encaixar.
+22. (Lista feita: `LISTA_DE_SONS.md`, refazer com `tools/lista_sons.py`. Falta ele mandar os áudios. **Mais para a frente:** opção com o volume de cada som.) **Áudios "muito ruins":** fazer a **lista de todos os sons** (129 diferentes em `poker/assets/sons`, fora vozes e instrumentos): nome, onde toca, duração e quais vale trocar. Ele vai mandando áudios melhores para encaixar.
 23. **Áudios que ele diz não ouvir:** falta ele dizer quais. Os que estão dentro do exe da 0.28.0 abriram todos sem erro. Conferir também nomes sem arquivo apontados por uma busca (campainha em `garcons.gd`, dados em `donos_main.gd`, virar em `livro.gd`; pode ser alarme falso).
 24. **Músicas dentro do exe**, sem pastas `musicas` e `sons` ao lado. Quando ele mandar uma música, ela entra no jogo. **Atenção:** o repositório e as versões são públicos; música ou áudio protegido (a do cassino é) não pode ser publicado. Avisar e procurar uma livre parecida.
 

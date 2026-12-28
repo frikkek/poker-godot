@@ -450,7 +450,10 @@ func _physics_process(delta: float) -> void:
 	i = i.limit_length(1.0)
 	var ctrl: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL)) and disfarce == null
 	_derrapa_cd -= delta
-	if ctrl and not _ctrl and correndo and derrapa <= 0.0 and _derrapa_cd <= 0.0 and is_on_floor() and Vector2(velocity.x, velocity.z).length() > ANDA:
+	# para a frente, na diagonal ou de lado (Shift + A/D + Ctrl); para trás não
+	var de_lado: bool = absf(i.x) > 0.5 and i.y < 0.3 and bool(teste.get("corre", _tecla(KEY_SHIFT))) and mirando < 0.1 and not _segurando and _rec < 0.0
+	var minimo := ANDA if correndo else ANDA * 0.7
+	if ctrl and not _ctrl and (correndo or de_lado) and derrapa <= 0.0 and _derrapa_cd <= 0.0 and is_on_floor() and Vector2(velocity.x, velocity.z).length() > minimo:
 		derrapa = DERRAPA_T
 		_derrapa_dir = Vector3(velocity.x, 0, velocity.z).normalized()
 		Outro.arrasta(get_parent(), global_position)
