@@ -45,6 +45,15 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 26. **Vida durar mais** no mata-mata: hoje se morre rápido demais. É um modo "pra ficar fazendo graça", não competitivo. Rever vida, dano e cura com boas referências.
 27. **Mapas do mata-mata mais estratégicos**, estudando boas referências de disposição.
 
+### Mata-mata: tiro e dano (28/12, pedido novo; fazer logo depois da 0.30.1)
+- **Animação de dano** dos personagens bem melhor.
+- **Vida 100** (não 220): baixar o dano das armas na mesma proporção.
+- **Hitbox** dos bonecos, das armas e das balas: "tá muito ruim". A **escopeta de perto** não pega direito.
+- **Tiro no cenário:** a bala atravessa garrafa (que quebra) e acerta quem está atrás; madeira e parede protegem de verdade, conforme o material.
+- **Coisas que estouram:** barril de água fura e jorra água, garrafas, caixas. "Um negócio bem complexo mesmo."
+- Junto das balas espalhadas pelo mapa, pôr também **itens de comer**.
+- Ele perguntou se vale trocar de engine: recomendei **ficar no Godot**.
+
 ### Noite dos Ossos (reformular)
 > **DESENHO QUE VALE (28/12, ele corrigiu; passa por cima do que estiver diferente abaixo).** Ele achou o modo atual "todo errado": é para **defender uma área**.
 > - **Uma casa gigante** por mapa, no tema dos mapas que ele já falou. **Não** começar trancado num cantinho e ir liberando áreas: o andar de baixo já é grande e aberto desde o início.
