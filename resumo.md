@@ -46,6 +46,13 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 27. **Mapas do mata-mata mais estratégicos**, estudando boas referências de disposição.
 
 ### Noite dos Ossos (reformular)
+> **DESENHO QUE VALE (28/12, ele corrigiu; passa por cima do que estiver diferente abaixo).** Ele achou o modo atual "todo errado": é para **defender uma área**.
+> - **Uma casa gigante** por mapa, no tema dos mapas que ele já falou. **Não** começar trancado num cantinho e ir liberando áreas: o andar de baixo já é grande e aberto desde o início.
+> - Dentro da casa, **alguns lugares pagos**: por exemplo, pagar para abrir a passagem ao segundo andar.
+> - **Muitas janelas e portas** com **estacas de madeira**. Os esqueletos arrancam, a gente prega de volta e **cada conserto dá dinheiro, com barulhinho de dinheiro**.
+> - Os esqueletos **sempre vêm de longe, andando** até a casa. **Nunca nascem perto da gente**, nem dentro da casa.
+> - **Ondas maiores** que as de hoje (`POR_RODADA` começa em 6), chegando juntos. Por número de gente, aumenta **só um pouco**: 1 pessoa = quantidade justa; 3 pessoas = já um pouco mais. O dano deles continua baixo no começo.
+> - **Classes** (não esquecer), com **ícone e descrição** do que cada uma faz, também na tela de dicas. O mesmo para os **itens iniciais**: ícone e descrição.
 4. **Lugar mais fechado**, sem tanta área aberta, e mapas mais estratégicos. Um deles bem no espírito dos mapas do COD Zombies (planta nossa).
 5. **Tábuas nas janelas e portas** por onde os esqueletos entram: eles arrancam, a gente prega de volta e **ganha dinheiro consertando**.
 6. **Mais sombrio:** pouca luz, difícil de enxergar, nada de clima animado.
@@ -130,7 +137,7 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - **Filtro de ruído no microfone (0.31.0):** opção Desligado / Fraco (**Speex**) / Forte (**RNNoise**, o mesmo do OBS). Os dois são BSD: pôr o crédito. Caminho: DLL GDExtension guardada dentro do exe e copiada para `user://` ao abrir, para continuar sendo um arquivo só (RNNoise trabalha a 48 kHz em blocos de 10 ms). Aba Microfone mais caprichada, no jeito do Discord (barra ao vivo com o corte marcado).
 - **0.32.0, Pavio Curto:** 8 itens na mesa, maleta, clicar e pegar, cena da espingarda, até 6 de vida com painel analógico, cadeira que se desmonta.
 - **0.33.0, cenário e desempenho:** **noite que pareça noite** (hoje o clarão ilumina como dia; a luz tem que combinar com a lua) e céu melhor; **quintal**: fora da cerca é um infinito vazio, pôr paisagem; cooler com cerveja, refrigerante e **marshmallow para assar na fogueira** e ficar conversando; refazer no Blender os modelos fracos; sapato da Maçã melhor modelado (conferir: ele disse também que "tá direitinho já"); texturas, luz, água com física, fonte, nuvens, prédios ao longe; memória, nada rodando longe do jogador, conferir a placa de vídeo (Vulkan / Direct3D 12).
-- **0.34.0, Noite dos Ossos:** ler as wikis inteiras primeiro; classes, chefe, reviver, pistolas, mapa fechado de vários andares, tábuas.
+- **0.34.0, Noite dos Ossos:** seguir o quadro "DESENHO QUE VALE" (casa gigante para defender); ler as wikis inteiras primeiro; classes, chefe, reviver, pistolas, mapa fechado de vários andares, tábuas.
 - **No fim, modos e coisas pesadas:** telefone/instrumentos/emotes na cripta, esconde-esconde, discoteca e DJ, mapas do mata-mata, assassino secreto, NPCs, arena de itens.
 - **Áudio:** trocar os sons conforme ele mandar (`LISTA_DE_SONS.md`), em qualquer versão.
 
