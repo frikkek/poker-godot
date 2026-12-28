@@ -14,6 +14,10 @@ const PAREDE_EXTRA := [-8.0, 0.5]
 var casa: Node3D
 var lobby: Node3D
 var _vagas: Array = []       # [{bus, filtro, forca, p (quem usa), db, hz, alvo, t}]
+## Quanto cada sala ecoa: [tamanho, molhado]. Fora da lista = sem eco (quintal e praça são a céu aberto).
+const ECO := {"cassino": [0.55, 0.13], "musica": [0.4, 0.08], "corredor": [0.35, 0.14], "quarto1": [0.2, 0.05], "quarto2": [0.2, 0.05], "banheiro": [0.4, 0.26],
+	"cozinha": [0.3, 0.13], "faroeste": [0.5, 0.1], "fundos": [0.35, 0.08], "deposito": [0.45, 0.16], "pavio": [0.6, 0.24], "descida": [0.5, 0.24], "disco": [0.75, 0.2]}
+var _ecos: Array = []        # um AudioEffectReverb em cada canal de voz
 var _dos_canais := {}        # canal fixo (Music, Inst3...) → {filtro, forca, db, hz, alvo, t}
 
 
@@ -29,9 +33,31 @@ func setup(l: Node3D) -> void:
 		v["bus"] = nome
 		v["p"] = null
 		_vagas.append(v)
+	for nome in ["Voice", "Bichos"]:
+		var b := AudioServer.get_bus_index(nome)
+		if b == -1:
+			continue
+		var eco: AudioEffectReverb
+		for i in AudioServer.get_bus_effect_count(b):
+			var e := AudioServer.get_bus_effect(b, i)
+			if e is AudioEffectReverb and e.resource_name == "eco":
+				eco = e
+		if eco == null:
+			eco = AudioEffectReverb.new()
+			eco.resource_name = "eco"
+			eco.damping = 0.6
+			eco.hipass = 0.25   # sem embolar o grave
+			eco.predelay_msec = 20.0
+			eco.predelay_feedback = 0.0
+			eco.spread = 0.8
+			AudioServer.add_bus_effect(b, eco)
+		eco.wet = 0.0
+		_ecos.append(eco)
 
 
 func _exit_tree() -> void:
+	for e in _ecos:
+		e.wet = 0.0
 	for v in _vagas:
 		_solta(v)
 	for n in _dos_canais:   # a jukebox e os instrumentos voltam ao som limpo nos jogos
@@ -89,6 +115,10 @@ func _process(delta: float) -> void:
 	if lobby == null or lobby.player == null:
 		return
 	var orelha := ouvido()
+	var q: Array = ECO.get(Casa.sala_de(orelha), [0.3, 0.0])
+	for e in _ecos:
+		e.room_size = lerpf(e.room_size, q[0], clampf(delta * 2.0, 0.0, 1.0))
+		e.wet = move_toward(e.wet, q[1] if Settings.eco_voz else 0.0, delta * 0.4)
 	canal("Music", preload("res://scripts/musica.gd").pega().origem(), delta)
 	for v in _vagas:
 		if v.p == null:

@@ -36,6 +36,7 @@ var _canos: Node3D
 var _caes: Array = []
 var _cart: Array = []
 var _cart0: Array = []
+var _novos: Array = []            # cartuchos na mão que recarrega
 
 
 static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3D:
@@ -154,7 +155,7 @@ func _poe(delta := 0.0) -> void:
 		var p := Vector3(0.13, -0.22, -0.34) if dois else Vector3(0.17, -0.19, -0.5)
 		p += Vector3(cos(_anda * 0.5) * 0.012, -absf(sin(_anda * 0.5)) * 0.016, 0) * w * (1.0 - correndo) + j[0]
 		p += Vector3(-tremida.x * 0.25, tremida.y * 0.25 + sin(_t * 1.7) * 0.003 - (1.0 - sobe) * 0.3, _coice * (0.12 if dois else 0.09))
-		p += Vector3(-0.03, 0.045, -0.02) * aberta
+		p += Vector3(-0.02, -0.035, -0.09) * aberta
 		var r: Vector3 = Vector3(coice * (0.45 if dois else 0.7) + 0.02 + aberta * 0.3, -tremida.x * 0.8 + (0.13 if dois else 0.05), tremida.x * 0.6 - _coice * 0.15 + aberta * 0.35) + j[1]
 		if mirando > 0.0:   # a linha da mira (alça e massa) fica no centro exato da tela
 			var esc := 1.0 if dois else 1.12
@@ -202,7 +203,38 @@ func _maos(x: Transform3D) -> void:
 	t.agarra_gatilho(1, x * Vector3(0, -0.042, 0.041), b * Vector3(0, -0.65, -1), b * Vector3(-1, 0, 0), 0.047 * e, CABO, _coice * 0.25)
 	var c := x * modelo.transform * _canos.transform   # a mão da telha acompanha os canos abrindo
 	var cb := c.basis.orthonormalized()
-	t.agarra(0, c * Vector3(-0.004, -0.003, -0.075), cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0), "telha")
+	var telha := c * Vector3(-0.004, -0.003, -0.075)
+	if _rec < 0.2 or _rec > 1.06:
+		t.agarra(0, telha, cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0), "telha")
+		_na_mao(false, c)
+		return
+	# recarga: a mão larga a telha, busca dois cartuchos no bolso, empurra para dentro dos canos e volta
+	var bolso := x * Vector3(-0.1, -0.26, 0.1)
+	var meio: Vector3 = (_cart0[0] + _cart0[1]) * 0.5
+	var fora := c * (meio + Vector3(0, 0.035, 0.1))
+	var dentro := c * (meio + Vector3(0, 0.012, 0.035))
+	var onde := telha.lerp(bolso, smoothstep(0.2, 0.4, _rec))
+	onde = onde.lerp(fora, smoothstep(0.42, 0.62, _rec)).lerp(dentro, smoothstep(0.64, 0.86, _rec))
+	onde = onde.lerp(telha, smoothstep(0.92, 1.06, _rec))
+	t.agarra(0, onde, cb * Vector3(0.6, 0.5, -1), cb * Vector3(1, -0.35, 0.3), "fino")   # vem de baixo e de lado: não tapa a tela
+	_na_mao(_rec > 0.4 and _rec < 0.66, Transform3D(cb.scaled(Vector3.ONE * e), onde))
+
+
+## Os dois cartuchos novos entre os dedos, enquanto a mão vem do bolso.
+func _na_mao(sim: bool, em: Transform3D) -> void:
+	if not sim:
+		for n in _novos:
+			n.visible = false
+		return
+	if _novos.is_empty():
+		for k in 2:
+			var n := _cart[k].duplicate() as Node3D
+			n.top_level = true
+			add_child(n)
+			_novos.append(n)
+	for k in 2:
+		_novos[k].visible = visible
+		_novos[k].global_transform = em * Transform3D(_cart[k].basis, Vector3(_cart0[k].x - (_cart0[0].x + _cart0[1].x) * 0.5, -0.004, -0.03))
 
 
 # ---------------------------------------------------------------- escopeta: abre, cospe, recarrega, fecha

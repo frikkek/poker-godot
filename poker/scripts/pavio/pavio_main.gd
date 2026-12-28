@@ -708,7 +708,7 @@ func _cena_tiro(ev: Dictionary) -> void:
 		else:
 			_tomba_cadeira(em)
 		_pancada_no_chao(em)
-		_som("grito" if randf() < 0.4 else "bonk", toons[em].olhos_mundo())
+		_som("bonk", toons[em].olhos_mundo())
 		_grita(em, "-%d" % int(ev.dano), Color(1, 0.4, 0.3))
 		if em == my_seat:
 			_tomba_camera()
@@ -973,7 +973,7 @@ func _tomba_cadeira(s: int) -> void:
 func _pancada_no_chao(s: int) -> void:
 	var em: Vector3 = seat_nodes[s].global_position * 1.6
 	Net.after(self, 0.42, func(): _som("queda", em))
-	Net.after(self, 1.5, func(): _som("levanta", em, -8.0))
+	Net.after(self, 1.5, func(): _som("levanta", em, -20.0))
 
 
 ## O que segura o corpo que cai: a mesa e as paredes do porão.

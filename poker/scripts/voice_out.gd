@@ -15,6 +15,7 @@ var player: Node           # AudioStreamPlayer3D (ou AudioStreamPlayer, se plano
 var level := 0.0           # 0..1, cai sozinho quando a pessoa para de falar
 var last_heard := -10.0    # segundos (Time) do último pedaço recebido
 var folga := FOLGA_MIN     # respiro atual, em segundos
+var pulados := 0           # pedaços jogados fora para não ficar atrasado (diagnóstico)
 var falhas := 0            # vezes que faltou som no meio da fala (diagnóstico)
 var _fim := PackedFloat32Array()      # sobra do pedaço anterior, para emendar
 var _ultimo := PackedFloat32Array()
@@ -68,8 +69,9 @@ func push(data: PackedByteArray, volume: float) -> void:
 			folga = maxf(folga * 0.92, FOLGA_MIN)
 		_silencio(pb, folga)
 		_fim = PackedFloat32Array()
-	elif na_fila > folga + 0.35:   # acumulou demais (a internet engasgou e soltou tudo): joga fora para não ficar atrasado
+	elif na_fila > folga + 0.2 or (na_fila > folga + 0.08 and _baixinho(x)):   # acumulou (a internet engasgou e soltou tudo): pula um pedaço, de preferência numa pausa da fala
 		_num = n
+		pulados += 1
 		return
 	if pulou == 1 and _ultimo.size() == VoiceCodec.TOTAL and not _fim.is_empty():   # perdeu um pedaço: repete o anterior sumindo
 		var r := _ultimo.duplicate()
@@ -84,6 +86,13 @@ func push(data: PackedByteArray, volume: float) -> void:
 		soma += v * v
 	_alvo = VOZ.volume_da_voz(sqrt(soma / x.size()))
 	last_heard = agora
+
+
+static func _baixinho(x: PackedFloat32Array) -> bool:
+	var s := 0.0
+	for i in range(0, x.size(), 4):
+		s += x[i] * x[i]
+	return sqrt(s * 4.0 / x.size()) < 0.02
 
 
 func _silencio(pb: AudioStreamGeneratorPlayback, s: float) -> void:

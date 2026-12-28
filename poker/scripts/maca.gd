@@ -58,6 +58,18 @@ var _maos: Array = []
 var _juntas: Node3D
 
 
+## Caixote de madeira para um dealer baixinho subir (alto = altura do topo).
+static func caixote(pai: Node3D, em: Vector3, alto: float) -> void:
+	var cx := (load("res://assets/models/casa_caixote.glb") as PackedScene).instantiate() as Node3D
+	preload("res://scripts/materiais.gd").apply_to(cx)
+	pai.add_child(cx)
+	var topo := 0.0
+	for mi: MeshInstance3D in cx.find_children("*", "MeshInstance3D", true, false):
+		topo = maxf(topo, mi.get_aabb().end.y)
+	cx.scale = Vector3(1.2, alto / maxf(topo, 0.1), 1.1)
+	cx.position = em
+
+
 func _ready() -> void:
 	cab = (load("res://assets/models/cabeca_maca_dealer.glb") as PackedScene).instantiate()
 	cab.scale = Vector3.ONE * ESC

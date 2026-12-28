@@ -60,7 +60,6 @@ func monta(c: Node3D) -> void:
 	_cripta()
 	_porao()
 	_quintal()
-	_pista()
 	_conversa()
 
 
@@ -135,8 +134,8 @@ func _praca() -> void:
 		var a := PI / 4 + k * PI / 2
 		var u := Vector3(sin(a), 0, cos(a))
 		casa.movel("jogos", "casa_banco_praca", f + u * 3.1, a)
-		for lx in [-0.4, 0.4]:
-			casa.assento(f + u * 3.1 + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, 0.43)
+		for lx in [-0.32, 0.32]:
+			casa.assento(f + u * 3.1 + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H)
 	casa.programa("jogos", f + Vector3(2.9, 0, 0.3), f, "olhar")
 	casa.programa("jogos", f + Vector3(-2.9, 0, -0.3), f, "olhar")
 	for q in [[26.0, 12.2], [-26.0, 12.2], [65.0, 10.4], [-65.0, 10.4], [90.0, 10.8], [-90.0, 10.8], [127.5, 10.1], [-127.5, 10.1], [162.5, 10.1], [-162.5, 10.1]]:   # nos cantos entre as casinhas
@@ -322,8 +321,8 @@ func _assistir(j: String, nome: String, onde: Array) -> void:
 		var e := 1.0 if nome == "casa_banco_praca" else 0.8
 		casa.movel("jogos", nome, p, a, e)
 		if nome == "casa_banco_praca":
-			for lx in [-0.4, 0.4]:
-				casa.assento(p + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, 0.43)
+			for lx in [-0.32, 0.32]:
+				casa.assento(p + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H)
 		else:
 			casa.lobby._seat(p / 0.8, a, Vector3(0, 0.58, 0.06) if nome == "poltrona" else Vector3(0, 0.78, 0))
 
@@ -409,7 +408,7 @@ func _quintal() -> void:
 	var pai: Node3D = casa.salas[s]
 	var r: Rect2 = casa.SALAS[s][0]
 	var c := r.get_center()
-	var gr: AudioStreamPlayer3D = casa._laco(pai, "grilos", Vector3(c.x, 1.0, c.y), -9.0)   # grilos no quintal inteiro
+	var gr: AudioStreamPlayer3D = casa._laco(pai, "grilos", Vector3(c.x, 1.0, c.y), -23.0)   # grilos no quintal inteiro
 	gr.unit_size = 9.0
 	gr.max_distance = 22.0
 	gr.play()
@@ -512,8 +511,8 @@ func _quintal() -> void:
 	# bancos, postes, árvores e arbustos
 	for q in [[Vector3(-22.0, 0, -5.2), PI], [Vector3(-26.5, 0, 0.6), PI], [Vector3(-36.6, 0, -9.6), PI / 2]]:
 		casa.movel(s, "casa_banco_praca", q[0], q[1])
-		for lx in [-0.4, 0.4]:
-			casa.assento(q[0] + Basis(Vector3.UP, q[1]) * Vector3(lx, 0, 0), q[1], 0.43)
+		for lx in [-0.32, 0.32]:
+			casa.assento(q[0] + Basis(Vector3.UP, q[1]) * Vector3(lx, 0, 0), q[1], BANCO_H)
 	var postes: Array = [Vector3(-23.0, 0, -8.6), Vector3(-31.5, 0, -10.5), Vector3(-25.8, 0, -2.4), Vector3(-26.2, 0, -14.2)]
 	for p in postes:
 		casa._peca(pai, "casa_poste", p, 0.0, 1.1)
@@ -589,6 +588,7 @@ func _varal(postes: Array, pai: Node3D) -> void:
 
 # ---------------------------------------------------------------- pista de dança (no quintal) e cantos de conversa (no salão)
 
+const BANCO_H := 0.262   # altura do assento do banco da praça, na medida dos bonecos
 const PISTA := Vector3(-22.5, 0, -1.9)
 
 func _pista() -> void:

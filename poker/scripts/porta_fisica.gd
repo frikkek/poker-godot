@@ -146,4 +146,4 @@ func _toca(nome: String, vol: float) -> void:
 	for s in sons:               # as duas folhas da mesma porta fazem um som só
 		if s[0] == nome:
 			return
-	sons.append([nome, vol])
+	sons.append([nome, vol - 9.0])

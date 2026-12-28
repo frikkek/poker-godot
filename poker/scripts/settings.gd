@@ -160,6 +160,8 @@ static func fmt(v: int) -> String:
 signal voice_chunk(data: PackedByteArray)   # pedaço da sua voz pronto para enviar (~40 ms)
 var voice_chat := true     # mandar a sua voz para a mesa
 const MODOS_MIC := ["Sempre aberto", "Apertar para falar"]
+var corte_mic := 0.2     # 0 a 1: abaixo deste volume o microfone não abre
+var eco_voz := true       # a voz ecoa conforme a sala (acustica.gd)
 var modo_mic := 0          # 0 = aberto (a tecla liga e desliga o mudo), 1 = só enquanto segura a tecla
 var mudo := false          # mutado pela tecla (não fica salvo)
 var _segura_mic := false
@@ -401,6 +403,8 @@ func load_settings() -> void:
 	input_device = cfg.get_value("audio", "input_device", input_device)
 	mic_gain = cfg.get_value("audio", "mic_gain", mic_gain)
 	voice_chat = cfg.get_value("audio", "voice_chat", voice_chat)
+	corte_mic = clampf(float(cfg.get_value("audio", "corte_mic", corte_mic)), 0.0, 1.0)
+	eco_voz = bool(cfg.get_value("audio", "eco_voz", eco_voz))
 	modo_mic = clampi(int(cfg.get_value("audio", "modo_mic", modo_mic)), 0, 1)
 	limite_fps = cfg.get_value("video", "limite_fps", limite_fps)
 	mostra_fps = cfg.get_value("video", "mostra_fps", mostra_fps)
@@ -466,6 +470,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "input_device", input_device)
 	cfg.set_value("audio", "mic_gain", mic_gain)
 	cfg.set_value("audio", "voice_chat", voice_chat)
+	cfg.set_value("audio", "corte_mic", corte_mic)
+	cfg.set_value("audio", "eco_voz", eco_voz)
 	cfg.set_value("audio", "modo_mic", modo_mic)
 	cfg.set_value("video", "limite_fps", limite_fps)
 	cfg.set_value("video", "mostra_fps", mostra_fps)
@@ -675,7 +681,7 @@ func _process(delta: float) -> void:
 	# chiado da sala: desce rápido, sobe devagar. Só é voz o que passa bem dele
 	_chiado = lerpf(_chiado, rms, clampf(delta * (4.0 if rms < _chiado else 0.12), 0.0, 1.0))
 	_chiado = clampf(_chiado, 0.0008, 0.03)
-	_voz_agora = rms > maxf(_chiado * 2.6, 0.006)
+	_voz_agora = rms > maxf(_chiado * 2.6, 0.002 * pow(40.0, corte_mic + 0.1))   # 0,2 = os 0,006 de sempre
 	var target := volume_da_voz(rms) if _voz_agora else 0.0
 	mic_level = lerpf(mic_level, target, 0.6 if target > mic_level else 0.3) if mic_mouth or voice_chat else 0.0
 	_collect_voice(buf, delta)

@@ -547,7 +547,7 @@ const Carta3D := preload("res://scripts/carta3d.gd")
 
 ## Carta 3D (desenho de tools/gerar_cartada.py): deitada na mesa, ou em pé se "flat" for falso.
 func _card3d(code: String, parent: Node3D, sz := Vector2(0.23, 0.345), flat := true) -> MeshInstance3D:
-	var mi := Carta3D.nova(sz, card_tex(code), card_tex(""), Color(0.97, 0.96, 0.93), sz.x * 0.012, 0.015 if flat else 0.05, 0.12)
+	var mi := Carta3D.nova(sz, card_tex(code), card_tex(""), Color(0.97, 0.96, 0.93), sz.x * 0.012, 0.015 if flat else 0.012, 0.12)
 	if flat:
 		mi.rotation.x = -PI / 2
 	parent.add_child(mi)
@@ -635,6 +635,7 @@ func _anda_leques(delta: float) -> void:
 			continue
 		if not _mexe.has(seat) or _mexe[seat].t != toons[seat]:
 			_mexe[seat] = MexeCartas.new(toons[seat])
+			_mexe[seat].grosso = 0.0026   # carta grossa e aberta em leque: com menos que isso uma atravessa a outra
 		var m: MexeCartas = _mexe[seat]
 		var base: Transform3D = seat_nodes[seat].global_transform * Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(-0.08, TABLE_Y + 0.19, -0.36))
 		var pe: Transform3D = m.passo(delta, toons[seat].pe_das_cartas(base, seat_nodes[seat].global_position.y + TABLE_Y), int(l.n))

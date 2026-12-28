@@ -42,7 +42,14 @@ func _run() -> void:
 	await get_tree().create_timer(0.7).timeout
 	foto(base, "3")
 	ok(absf(L.arma._canos.rotation.x) > 0.5, "abriu para recarregar")
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(0.2).timeout
+	foto(base, "3b")
+	await get_tree().create_timer(0.2).timeout
+	foto(base, "3c")
+	for n in L.npcs.slice(0, 2):
+		n._texto_na_cabeca()
+		print("voou %.1f m, nome a %.2f m da cabeça" % [n.toon.onde_caiu().distance_to(n.global_position), n._tag.global_position.distance_to(n.toon.head.global_position)])
+	await get_tree().create_timer(1.0).timeout
 	ok(L.arma.tiros == 2 and L.arma.pronta() and L.arma._canos.rotation.x == 0.0, "recarregou e fechou")
 	L._toggle_view()
 	L.cam_pivot.rotation.y = PI

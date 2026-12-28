@@ -85,16 +85,6 @@ func _box_shape(s: Vector3) -> BoxShape3D:
 
 func setup(l: Node3D) -> void:
 	lobby = l
-	# cesta na parede da direita (com uma tabela que rebate)
-	var hoop := model("cesta")
-	hoop.position = CESTA
-	hoop.rotation.y = PI / 2
-	add_child(hoop)
-	_solid(_box_shape(Vector3(0.06, 0.8, 1.1)), CESTA + Vector3(0.33, 0.3, 0))
-	for k in 10:   # aro de bolinhas: a bola bate e escapa de verdade
-		var s := SphereShape3D.new()
-		s.radius = 0.02
-		_solid(s, CESTA + Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0)) * 0.235)
 	var cama := model("cama_elastica")
 	cama.position = CAMA
 	add_child(cama)
@@ -117,13 +107,11 @@ func setup(l: Node3D) -> void:
 		_machine(p)
 	# objetos soltos
 	_toy("praia", CAMA + Vector3(-2.0, 0.4, 1.6), 0.24, 0.12, 0.75)
-	_toy("basquete", Vector3(9.4, 0.3, -3.2), 0.14, 0.6, 0.78)
-	_toy("basquete", Vector3(9.4, 0.3, -4.1), 0.14, 0.6, 0.78)
 	_toy("dado", Vector3(-30.2, 0.3, -3.2), 0.17, 0.5, 0.35)
 	_toy("dado", Vector3(-29.7, 0.3, -2.7), 0.17, 0.5, 0.35)
 	_toy("pato", Vector3(-28.8, 0.4, -3.4), 0.2, 0.3, 0.6)
 	_toy("praia", Vector3(-28.0, 0.4, -14.6), 0.24, 0.16, 0.7)   # bola do quintal
-	_toy("basquete", Vector3(-29.2, 0.3, -14.2), 0.14, 0.45, 0.75)
+	_toy("praia", Vector3(-29.2, 0.3, -14.2), 0.14, 0.45, 0.75)
 
 
 ## As bolas soltas (o gol do quintal olha para elas).

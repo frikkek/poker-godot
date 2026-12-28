@@ -3687,8 +3687,10 @@ var _scorched := {}   # material → cor original
 
 ## Fica todo preto de pólvora, só o branco dos olhos aparece; solta fumacinha. Volta ao normal depois de secs.
 ## (cada boneco tem os próprios materiais: só escurece a cor deles e depois devolve)
+const SUJA := false   # ninguém mais fica preto de pólvora (pedido dele, 28/12)
+
 func scorch(secs := 3.6) -> void:
-	if not _scorched.is_empty():
+	if not SUJA or not _scorched.is_empty():
 		return
 	var keep := {}
 	for p in pupils:   # pupila e brilhinho continuam

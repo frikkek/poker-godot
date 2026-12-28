@@ -260,6 +260,8 @@ func _microfone() -> void:
 	_escolha("Jeito de falar", "a tecla é a Z; dá para trocar em Teclas", Settings.MODOS_MIC, Settings.modo_mic, func(i):
 		Settings.modo_mic = i
 		Settings.mudo = false)
+	_barra("Corte de barulho", "o microfone só abre com som mais alto que isto", Settings.corte_mic, func(v): Settings.corte_mic = v)
+	_liga("Eco na voz", "a voz ecoa conforme a sala", Settings.eco_voz, func(on): Settings.eco_voz = on)
 	_aparelho("Microfone", "", AudioServer.get_input_device_list(), Settings.input_device, func(d): Settings.input_device = d)
 	_barra("Ganho", "aumente se os amigos te ouvem baixo", Settings.mic_gain / 3.0, func(v): Settings.mic_gain = v * 3.0, 3.0)
 	var r := _linha("Teste", "")

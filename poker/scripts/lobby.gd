@@ -775,7 +775,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.standing = true
 		dealer.setup(Chars.by_id("gata"), 1)
 		dealer.scale = Vector3.ONE * 1.25
-		dealer.position = pos + Vector3(0, 0, -1.1)
+		dealer.position = pos + Vector3(0, 0.3, -1.1)
+		preload("res://scripts/maca.gd").caixote(self, pos + Vector3(0, 0, -1.1), 0.3)   # baixinha: trabalha em cima de um caixote
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
@@ -1900,7 +1901,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
 	body.add_child(vo)
-	return {"node": body, "toon": t, "voice": vo, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
+	return {"node": body, "toon": t, "voice": vo, "tag": tag, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
 
 
 func _on_states(states: Dictionary) -> void:
@@ -1991,6 +1992,8 @@ func _mic_tick(delta: float) -> void:
 	mic_icone.get_child(0).visible = mudo   # a barra cortando o ícone
 	mic_icone.modulate = Color(1, 0.45, 0.38, 0.85) if mudo else (Color(0.5, 1, 0.6) if Settings.talking else Color(1, 1, 1, 0.5))
 	for r in remotes.values():   # boca do amigo mexe com a voz dele
+		if r.get("tag") != null:   # o nome acompanha a cabeça de quem saiu voando
+			r.tag.global_position = r.toon.head.global_position + Vector3(0, 0.55, 0) if r.toon.mole != null else r.node.global_position + Vector3(0, 1.45, 0)
 		r.toon.mic_level = r.voice.level
 	if cel.em_ligacao() and remotes.has(cel._peer(cel.chamada.com)):
 		var am: Dictionary = remotes[cel._peer(cel.chamada.com)]
@@ -2129,7 +2132,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if remotes.has(_from) and data.size() == 6 and not remotes[_from].get("down", false):
 				var r: Dictionary = remotes[_from]
 				r["down"] = true
-				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]).limit_length(12.0), _do_ponto(data, 3, r.node.global_position), func(): r["down"] = false)
+				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]).limit_length(26.0), _do_ponto(data, 3, r.node.global_position), func(): r["down"] = false)
 		"gun":   # alguém atirou (os dados vêm de quem atirou)
 			if data.size() == 9:   # [de, até, quem, qual, extra]: extra = outro bago do mesmo tiro (sem som)
 				var from_pos := Vector3(data[0], data[1], data[2])
@@ -2668,8 +2671,10 @@ func _fire() -> void:
 						idx = id
 		if primeiro:
 			_gun_fx(from, hit, false, item)
-		elif not res.is_empty():
-			_smoke(hit, 0.03, Color(0.2, 0.2, 0.2, 0.8), Vector3(0, 0.15, 0))
+		else:
+			Pistola.bala(self, from, hit, 0.7)
+			if not res.is_empty():
+				_smoke(hit, 0.03, Color(0.2, 0.2, 0.2, 0.8), Vector3(0, 0.15, 0))
 		if kind == 0 and not estande.tiro(o, dir, hit, primeiro and not duas) and primeiro and not res.is_empty():
 			_play_at(Sfx.cartoon(["ricochete", "ricochete2"].pick_random()), hit, 1.0, -4.0)
 		if primeiro or (kind != 0 and not feitos.has([kind, idx])):   # cada um cai uma vez só
@@ -2715,13 +2720,12 @@ func _smoke(at: Vector3, r: float, c: Color, drift: Vector3) -> void:
 
 ## Acertou: fica preto de pólvora e cai estabanado. Bicho: o host derruba e avisa. Amigo: só ele se derruba.
 func _gun_hit(kind: int, idx: int, dir: Vector3, onde := Vector3.INF, forte := false) -> void:
-	var push := Vector3(dir.x, dir.y * 0.5 + 0.12, dir.z).normalized() * (11.9 if forte else 9.0)
+	var push := Vector3(dir.x, dir.y * 0.5 + (0.3 if forte else 0.12), dir.z).normalized() * (25.0 if forte else 9.0)   # a escopeta joga longe
 	var target: Node3D = null
 	if kind == 1 and idx >= 0 and idx < npcs.size() and instr.enlouquece(idx):   # tiro no pianista: ele pira no piano
 		var p: Node3D = npcs[idx]
 		p.toon.scorch(11.0)
 		p.toon.humor("susto", 11.0)
-		_play_at(Sfx.cartoon("grito"), p.global_position + Vector3(0, 1, 0), 1.6, -2.0)
 		Net.after(p, 0.5, func(): p.say(Chars.line(p.look, "tiro"), 2.2))
 		return
 	if kind == 1 and idx >= 0 and idx < npcs.size() and not npcs[idx].down:
@@ -2734,12 +2738,9 @@ func _gun_hit(kind: int, idx: int, dir: Vector3, onde := Vector3.INF, forte := f
 	if target != null:   # BONK, grito, escorregão e, depois, levanta
 		var at := target.global_position + Vector3(0, 1.0, 0)
 		_play_at(Sfx.cartoon("bonk"), at, 0.6)
-		if randf() < 0.5:
-			_play_at(Sfx.cartoon("grito"), at, 1.6, -3.0)
-		Net.after(self, 0.3, func(): _play_at(Sfx.cartoon(["queda", "queda2"].pick_random()), at, 1.4, -2.0))
 		Net.after(self, 3.3, func():
 			if is_instance_valid(target):
-				_play_at(Sfx.cartoon("levanta"), target.global_position + Vector3(0, 0.5, 0), 0.9, -6.0))
+				_play_at(Sfx.cartoon("levanta"), target.global_position + Vector3(0, 0.5, 0), 0.9, -20.0))
 	if kind == 1 and idx >= 0 and idx < npcs.size():
 		var n: Node3D = npcs[idx]
 		if n.down:

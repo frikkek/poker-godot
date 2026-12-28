@@ -5,8 +5,9 @@ _Última atualização: 2026-12-28_
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
-- Versão publicada: **0.29.0** (https://github.com/frikkek/poker-godot/releases/tag/v0.29.0). A cópia do usuário fica em `build/PorCaria.exe`.
-- **Trabalho liberado por ele.** Lote 1 pronto (0.29.0). **Próximo: Pavio Curto (0.30.0). Logo depois, a reforma das interfaces (lote 4 subiu na fila a pedido dele):** tudo mais simples e organizado, ícones bonitos no lugar de textos, nada de botão ou texto gigante ocupando a tela, em todos os jogos e menus, começando pelos principais. **Vida e munição** da cripta com estilo de poker (fichas, cartas, naipes), combinando com o jogo. Pesquisar referências na internet, nos sites de interface e nos repositórios dos links abaixo. Depois os outros lotes na ordem abaixo. Testar, publicar, mandar o que mudou com imagens e seguir para o próximo. Ele vai ditando pedidos: anotar aqui sempre.
+- Versão publicada: **0.30.0** (https://github.com/frikkek/poker-godot/releases/tag/v0.30.0), que junta a 0.29.0 (a 0.29.0 não chegou a ir para o GitHub: a internet dele leva ~1 h por envio). A cópia do usuário fica em `build/PorCaria.exe`.
+- **Envio lento:** `tools/publicar/sobe.sh <V>` sobe em segundo plano e publica sozinho; olhar `build/sobe.txt`.
+- **Trabalho liberado por ele.** Seguir a **ORDEM NOVA** abaixo: ajustes leves primeiro, coisa grande no fim. Testar, publicar, mandar o que mudou com imagens e seguir. Ele vai ditando pedidos: anotar aqui sempre.
 - `prints/x.png` aparece modificado no git de propósito: não incluir em commit.
 
 ## O que é o jogo hoje
@@ -69,7 +70,54 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 ### Esconde-esconde
 10. **Estilo Prop Hunt do Garry's Mod:** poder **definir quem procura**; quem morre fica em **câmera livre** vendo tudo (hoje quem é achado passa a procurar). O outro jogo que ele lembra, com cópias de si mesmo, fica para depois.
 
+### ORDEM NOVA (28/12, depois da 0.29.0; vale mais que a ordem dos lotes)
+**Primeiro os ajustes nos jogos que já existem; modos novos por último.**
+- **0.30.0 FEITA (28/12):** banco da praça, gata no caixote, cartas da Cartada, garçons/pista do quintal/basquete fora, portas, grilos, passos, cumprimento, dança na discoteca, eco, corte de barulho, fila da voz, tiros (som, sem preto, escopeta, bala, recarga com a mão, nome na cabeça), botões redondos. **Ficou para a próxima:** medidas dos outros assentos (`medidas_teste` mede; cadeiras das mesas a 0,42 e bancos altos), interfaces de cada jogo, vida e munição no estilo de poker, medir o atraso do microfone com ele, grito junto com o tiro.
+- Lista original da 0.30.0, para conferir o que sobrou:
+  - **PRIMEIRO, sentar direito (ele já pediu várias vezes):** o Caramelo senta torto no banco da praça, na beirada, com os pés pendurados, e as ripas do banco se atravessam (foto: `referencias/privado/caramelo_banco_torto.webp`). Refazer o banco na medida dos bonecos. Criar uma **tabela única de medidas do boneco** (altura do quadril, joelho, coxa, mão, olhos) e conferir por teste todos os assentos, mesas, balcões e maçanetas contra ela, em todos os bichos.
+  - Rápidos: tirar os **garçons** por enquanto (guardar o código, só desligar); **portas** mais baixas e menos agudas (filtrar e mixar); o **cumprimento estranho** quando a gente passa pelos bichos (mudar o jeito de olhar e cumprimentar); bichos que descem para a **discoteca têm que dançar**; **atraso do microfone** (ele sente 1 a 2 s: medir e diminuir; quem leva tiro falando, o grito sai junto com a queda).
+  - Mais rápidos (28/12, depois da 0.29.0): **gata da roleta em cima de uma caixa**, como a Maçã do blackjack (foto `referencias/privado/gata_roleta_baixa.webp`); **cartas da mão na Cartada** uma por cima da outra, atravessando: organizar o leque; **grilos** da fogueira muito altos; **tirar a pista de dança do quintal** (já existe a discoteca); **eco na voz** conforme a sala, com opção de desligar.
+  - **Tiro nos bichos (28/12):** tirar o som de queda de desenho ("Goofy") quando levam tiro; baixar a flautinha de quando levantam; nome e balão seguem a cabeça quando o corpo voa; não ficar mais preto de pólvora; **escopeta joga longe de verdade**, a partir da parte acertada (tiro na mão puxa pela mão); **ver a bala saindo** da arma; **recarga com a mão pondo as balas**, bem rapidinha (hoje a escopeta recarrega sozinha depois dos 2 tiros).
+  - Grande: **interfaces de todos os jogos** (simples, ícones, sem texto nem botão gigante), vida e munição no estilo de poker, e **botões da tela inicial** redesenhados (ele gosta da tela, mas os botões estão "quadradões").
+- **0.31.0, bonecos e conversas**
+  - **PRIMEIRO, chat no canto (estilo Roblox):** nada de balão em cima da cabeça. Em cima à esquerda, como já é nas mesas (`ui/papo.gd`): nome do bicho bem pequeno e a fala. Dá para digitar. Duas abas para escolher: **Mundo** (bichos e todos) e **Players** (só gente).
+  - **Andar único de cada bicho** (a gata Madame Mia, vidente: mão na cintura, desfilando, charmosa), corrida melhor, mais poses paradas próprias.
+  - Rig melhor sem perder o jeito duro e engraçado; **roupa atravessando** consertada em todos; física simples e leve nas roupas soltas.
+  - **Conversas refeitas:** responder "como tá o dia?" e afins com assunto de verdade. Estudar como as pessoas conversam em páginas públicas, mas escrever falas nossas, sem copiar conversa de ninguém.
+- **MUNDO NOVO: praça no centro e cada coisa no seu prédio (28/12, grande; "não precisa fazer por enquanto").** Fazer junto com os pedidos de salão, faroeste, TV e quartos abaixo, para não mexer duas vezes:
+  - **Começa na praça**, maior, com árvores e vento, e tudo separadinho em volta.
+  - **Cassino** sozinho no seu prédio, com a **discoteca** embaixo. Hoje a casa está grudada nele: separar.
+  - **Casa** à parte e organizada, com o que já tem (sala da TV e livros, cozinha, banheiro, quartos com dono) e o **quintal atrás dela** (hoje fica no meio do nada).
+  - **Roleta russa** ganha casa própria na praça. O **depósito** solto some ou vira parte de algum prédio.
+  - **Mata-mata** com entrada própria, separada do resto. **Faroeste** em área própria.
+  - Prédios de cidade ao fundo.
+- **Salão de rico e fliperama (pedido de 28/12; número a definir, depois da 0.31.0):**
+  - Cassino: tirar o basquete; **área de comida** de verdade e **área de cassino** com mais máquinas, melhor modeladas; conferir se todas funcionam (a de garra: clicar desce, dá para pegar o prêmio?) e melhorar a física delas. A de arremessar bolinhas está boa, só melhorar.
+  - Prédio maior por fora, teto mais alto e bonito, **lustre grande no meio**, cara de lugar rico; nada de prédios passando por cima do telhado.
+  - **Fliperama:** máquinas de Tetris e cobrinha (já existem no celular), Pong para 2, luta simples com os nossos bichos e um mini beat'em up. Procurar versões prontas de licença livre.
+  - **Área nova de faroeste** (mudou de ideia: não é mais na praça): chão de areia, cavalos passando, **bar de cowboy antigo** com a porta de saloon que já existe (um pouco mais baixa) e o **tiro ao alvo** dentro.
+  - **Bicho novo: cavalo**, com cabeça de borracha molenga, no espírito do meme da máscara de cavalo (desenho nosso).
+  - **Sala da TV só com TV e livros.** O piano de cauda sai de lá e vai para um palquinho no bar; no bar de faroeste vai um **piano antigo de armário**. (Na 0.30.0: bicho não toca piano com a TV ligada.)
+  - **TV:** som dos próprios vídeos no lugar da música (só material livre, com crédito) e trocar de canal clicando na própria TV, com o seletor girando.
+- **Partitura para tocar (28/12):** folha no piano e no teclado, gerada das músicas/MIDIs que já estão no jogo, mostrando as **teclas do computador** na ordem e no tempo certos. Música nova: aceitar MIDI (PDF de partitura é leitura por imagem, falha muito; só tentar se ele insistir).
+- **Tudo do mapa tem que ser interagível (28/12):**
+  - Nada de item pequeno só de cenário: panela no fogão, louça, enfeites, tudo dá para pegar, pôr e mexer. O que não der, sai.
+  - **Estante menor só com os livros que abrem**; pôr mais livros se achar (domínio público).
+  - **Dardos** em outro canto: hoje estão "no nada".
+  - **Quartos com dono:** cada pessoa escolhe o seu. **Áreas de fora** acessíveis (o que se vê, dá para ir).
+  - **Casinhas da praça com textura piscando** (faces no mesmo plano): achar e consertar todas.
+  - **Praça com mais árvores e vento**, folhas mexendo por shader (leve).
+  - Pode aumentar o jogo, desde que não pese ao rodar. (Limite: 2 GB por arquivo no GitHub, e a internet dele leva ~1 h para enviar 1 GB: **diminuir o exe** ajuda muito.)
+- **Dinheiro que faz sentido (28/12):** minijogos (tiro ao alvo, fliperama) **pagam fichas**, para quem quebrou poder voltar; o **dono da sala** pode dar fichas; **enviar e emprestar fichas pelo celular**; **loja** para gastar, principalmente personalização. Ideias de loja: chapéus, óculos e roupas raras; camisa e verso de baralho próprios; formato das fichas; mesa com o seu feltro; danças e emotes; placa com título embaixo do nome; toque de celular; pintura das armas e do taco; efeito de vitória (confete, chuva de fichas); móveis para um quarto seu; pagar uma rodada para a mesa. Sempre ficha fictícia, sem dinheiro real.
+- **Filtro de ruído no microfone (0.31.0):** opção Desligado / Fraco (**Speex**) / Forte (**RNNoise**, o mesmo do OBS). Os dois são BSD: pôr o crédito. Caminho: DLL GDExtension guardada dentro do exe e copiada para `user://` ao abrir, para continuar sendo um arquivo só (RNNoise trabalha a 48 kHz em blocos de 10 ms). Aba Microfone mais caprichada, no jeito do Discord (barra ao vivo com o corte marcado).
+- **0.32.0, Pavio Curto:** 8 itens na mesa, maleta, clicar e pegar, cena da espingarda, até 6 de vida com painel analógico, cadeira que se desmonta.
+- **0.33.0, cenário e desempenho:** **noite que pareça noite** (hoje o clarão ilumina como dia; a luz tem que combinar com a lua) e céu melhor; **quintal**: fora da cerca é um infinito vazio, pôr paisagem; cooler com cerveja, refrigerante e **marshmallow para assar na fogueira** e ficar conversando; refazer no Blender os modelos fracos; sapato da Maçã melhor modelado (conferir: ele disse também que "tá direitinho já"); texturas, luz, água com física, fonte, nuvens, prédios ao longe; memória, nada rodando longe do jogador, conferir a placa de vídeo (Vulkan / Direct3D 12).
+- **0.34.0, Noite dos Ossos:** ler as wikis inteiras primeiro; classes, chefe, reviver, pistolas, mapa fechado de vários andares, tábuas.
+- **No fim, modos e coisas pesadas:** telefone/instrumentos/emotes na cripta, esconde-esconde, discoteca e DJ, mapas do mata-mata, assassino secreto, NPCs, arena de itens.
+- **Áudio:** trocar os sons conforme ele mandar (`LISTA_DE_SONS.md`), em qualquer versão.
+
 ### Sempre
+- **Wiki que ele mandar: ler a wiki inteira**, todas as páginas, e guardar um resumo em `referencias/` antes de desenhar o modo. Ainda não foi feito com nenhuma das que ele mandou em 28/12.
 - A cada versão publicada, trocar também o `build\PorCaria.exe` dele e conferir o atualizador do GitHub (da 0.20 à 0.28 ele recusava arquivo acima de 400 MB; consertado na 0.29.0, mas quem tem versão velha precisa baixar a 0.29 à mão uma vez). O limite do GitHub é 2 GB por arquivo: não deixar o jogo passar disso.
 - Som de passos desligado em todos os pisos (`LIGADO` em `passos.gd`), a pedido dele.
 
@@ -79,6 +127,11 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 
 ### Modo novo: arena de itens aleatórios (inspirado no Item Asylum, do Roblox)
 - Todos lutam entre si e cada um recebe itens sorteados. Wiki que ele mandou (ler antes de desenhar o modo): https://item-asylum-wiki.fandom.com/wiki/Item_Asylum_Wiki . Nomes, itens, visual e sons têm que ser nossos.
+
+### Roleta russa com modos de blefe (28/12, inspirado no Liar's Bar)
+- **Fica dentro da roleta russa que já existe:** ao sentar, escolher o modo. Quem é pego mentindo (ou acusa errado) puxa o gatilho. Aproveitar as cartas e as regras de poker que já temos.
+- Modos: blefe com cartas (variações Devil e Chaos), dados do mentiroso (e "na mosca"), pôquer do mentiroso.
+- A wiki https://liarsbar.fandom.com/wiki/Liar%27s_Bar_Wiki só tem 12 páginas curtas, quase todas de personagens, sem regras. **Regras completas:** https://www.debigare.com/how-to-play-liars-deck-from-liars-bar-full-rules-and-variants/ ; também https://en.wikipedia.org/wiki/Liar%27s_Bar e https://shapes.inc/fandom/liar-s-bar/game-modes . Nomes, visual e bichos nossos.
 
 ### Modo novo: misturado com os NPCs (mais para a frente)
 - Mapa grande cheio de NPCs fazendo tarefas; os jogadores parecem NPCs e têm tarefas para cumprir. Os caçadores precisam descobrir quem é gente. Se matarem NPCs demais, perdem. Tarefas prontas antes do tempo: os escondidos ganham; acabou o tempo: os caçadores ganham.
@@ -162,6 +215,11 @@ Servem para estudar ideias e regras. Nada de copiar nomes, arte, código ou sons
 - Dois testes falham às vezes sem ser erro: `mole_teste` ("para de mexer") e `olhos_jogos` (precisa de argumentos).
 
 # Histórico
+
+## 0.30.0 (2026-12-28)
+- Ajustes rápidos pedidos por ele (lista em ORDEM NOVA). Rede: PROTOCOL 18.
+- `BANCO_H` em `casa_jogos.gd` e `banco_praca()` baixinho; `Maca.caixote()`; `QUANTOS := 0` em `garcons.gd` (voltar para 2 religa); `SUJA := false` em `toon.gd`; `LIGADO := false` em `passos.gd`; `Pistola.bala()`; `_na_mao` em `arma_mao.gd`; `ECO` em `acustica.gd`; `corte_mic` e `eco_voz` em `settings.gd`; `_box` em `ui_theme.gd` é a forma de todos os botões.
+- Atualizador consertado: aceitava só até 400 MB.
 
 ## 0.29.0 (2026-12-28)
 - **Mata-mata e Ossos:** inclinar (Q/E), derrapar (correndo + Ctrl), correr com a arma de lado, coice com caminho próprio por arma e bala onde a mira está, recarga mais lenta nas fortes, vida durando mais, aviso de dano com o lado, mapa do canto parado e inteiro.

@@ -135,6 +135,7 @@ static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera
 	var grande := tipo == "escopeta"
 	toca(host, Sfx.get_sound("escopeta") if grande else Sfx.bang(), from, 0.0, 3.0 if grande else 0.0)
 	clarao(host, from, (0.75 if grande else 0.42) * (1.5 if remote else 1.0))
+	bala(host, from, hit)
 	for k in 6:   # fiozinho de fumaça saindo do cano depois do tiro
 		Net.after(host, 0.12 + k * 0.12, func():
 			var q: Variant = boca.call()
@@ -169,6 +170,31 @@ static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera
 	tw2.tween_interval(0.35)
 	tw2.tween_property(word, "modulate:a", 0.0, 0.3)
 	tw2.tween_callback(word.queue_free)
+
+
+## A bala que se vê: um risco curto e brilhante que corre do cano até onde bateu.
+static func bala(host: Node, de: Vector3, ate: Vector3, tam := 1.0) -> void:
+	var d := de.distance_to(ate)
+	if d < 0.5 or DisplayServer.get_name() == "headless":
+		return
+	var n := MeshInstance3D.new()
+	var c := CapsuleMesh.new()
+	c.radius = 0.014 * tam
+	c.height = minf(0.34, d * 0.5) * tam
+	c.radial_segments = 6
+	c.rings = 2
+	n.mesh = c
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.86, 0.45)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(n)
+	var dir := (ate - de) / d
+	n.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, dir)), de + dir * c.height * 0.5)
+	var tw := n.create_tween()
+	tw.tween_property(n, "global_position", ate - dir * c.height * 0.5, clampf(d / 75.0, 0.04, 0.5))
+	tw.tween_callback(n.queue_free)
 
 
 static var _nuvem: GradientTexture2D

@@ -133,12 +133,12 @@ static func build() -> Theme:
 
 
 ## Caixa com borda grossa e "sombra dura" embaixo (o botão parece uma peça física).
-static func _box(bg: Color, border: Color, radius := 10, margin := 10, depth := 5) -> StyleBoxFlat:
+static func _box(bg: Color, border: Color, radius := 18, margin := 10, depth := 2) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(2)
-	s.border_width_bottom = 2 + depth
+	s.border_color = bg.lerp(border, 0.55)   # cantos bem redondos e só uma sombrinha embaixo: nada de tijolo
+	s.set_border_width_all(0)
+	s.border_width_bottom = depth
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = margin + 6
 	s.content_margin_right = margin + 6
@@ -147,7 +147,7 @@ static func _box(bg: Color, border: Color, radius := 10, margin := 10, depth := 
 	s.shadow_color = SHADOW
 	s.shadow_size = 0
 	s.shadow_offset = Vector2(0, 4)
-	s.anti_aliasing = false
+	s.anti_aliasing = true
 	return s
 
 

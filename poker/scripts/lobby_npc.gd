@@ -513,6 +513,8 @@ func _larga_tudo(novo: String, secs: float) -> void:
 func _programa() -> bool:
 	var livres: Array = []
 	for g in pois.casa.programas:
+		if g.tipo == "piano" and int(pois.casa.estado.get("tv", 0)) > 0:   # TV ligada ao lado: os dois sons brigam
+			continue
 		if not is_instance_valid(g.get("quem")) or g.quem == self:
 			livres.append(g)
 	if livres.is_empty():
@@ -737,7 +739,16 @@ func _process(delta: float) -> void:
 	toon.head.rotation.x = lerp_angle(toon.head.rotation.x, pitch, delta * 5.0)
 
 
+## Nome e balão ficam em cima da cabeça, também quando o corpo sai voando ou está caído.
+func _texto_na_cabeca() -> void:
+	var solto: bool = toon.mole != null
+	var c: Vector3 = toon.head.global_position if solto else global_position
+	_tag.global_position = c + Vector3(0, 0.55 if solto else 1.45, 0)
+	_say.global_position = c + Vector3(0, 0.8 if solto else 2.0, 0)
+
+
 func _physics_process(delta: float) -> void:
+	_texto_na_cabeca()
 	if down:
 		toon.walk_speed = 0.0
 		return
@@ -918,13 +929,20 @@ func _do_intent(delta: float) -> void:
 			if intent == "seguir" and randf() < 0.0008:
 				say(_papo(Falas.CADEIRA), 2.0)
 		_:
-			if randf() < 0.002 and not toon.sitting:
+			if _na_pista():   # na discoteca ninguém fica parado
+				if toon.emote == "":
+					toon.play_emote(Toon.DANCES.pick_random())
+			elif randf() < 0.002 and not toon.sitting:
 				toon.play_emote(["acenar", Toon.DANCES.pick_random(), "rir", "pensar", "palmas"].pick_random())
 	if _stay <= 0.0:
 		_end_intent()
 
 
-## Jogador chegou perto: para, vira e acena (de vez em quando, não toda hora).
+func _na_pista() -> bool:
+	return not toon.sitting and _arrived and pois.has("casa") and pois.casa.sala_de(global_position) == "disco"
+
+
+## Jogador chegou perto: um aceno de cabeça, de vez em quando.
 func _check_greet() -> void:
 	if not prog.is_empty() and prog.tipo == "piano":
 		return
@@ -937,18 +955,10 @@ func _check_greet() -> void:
 	d.y = 0
 	if toon.emote == "dormir":
 		return
-	if d.length() < 2.6 and toon.sitting:   # sentado: acena de onde está
-		_greet_cd = randf_range(25.0, 45.0)
-		toon.play_emote("acenar")
-		return
-	if d.length() < 2.6:
-		_greet_cd = randf_range(25.0, 45.0)
-		intent = "acenar"
-		target = global_position
-		_arrived = true
-		face_to = cam.global_position
-		_stay = 2.2
-		toon.play_emote("acenar")
+	if d.length() < 2.2:   # só acompanha com o olhar e balança a cabeça, sem parar o que faz (pedido dele, 28/12)
+		_greet_cd = randf_range(30.0, 60.0)
+		if toon.emote == "":
+			toon.react("call")
 
 
 ## Levou uma pancada: corpo mole na direção do golpe, a partir do ponto que ele pegou.

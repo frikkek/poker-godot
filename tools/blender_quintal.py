@@ -160,16 +160,16 @@ def banco_praca():
     d, f, g = mat("madeira", MAD2), metal("ferro", (.12, .13, .15), .45), metal("prego", (.6, .58, .52), .4)
     for i in range(5):   # assento acompanhando a curva
         y = -.215 + i * .086
-        tabua(d, (1.5, .074, .03), (0, y, .432 - .012 * math.sin(math.pi * i / 4)), (0, 0, 0), bevel=.011)
+        tabua(d, (1.5, .074, .03), (0, y, .446 - .012 * math.sin(math.pi * i / 4)), (0, 0, 0), bevel=.011)
         for s in (-1, 1):
-            parafuso(g, (.6 * s, y, .447 - .012 * math.sin(math.pi * i / 4)), "z", .01)
+            parafuso(g, (.68 * s, y, .461 - .012 * math.sin(math.pi * i / 4)), "z", .01)
     for i in range(4):
         z = .54 + i * .092
-        tabua(d, (1.5, .026, .078), (0, .185 + i * .026, z), (-15, 0, 0), bevel=.01)
+        tabua(d, (1.5, .026, .078), (0, .169 + i * .026, z), (-15, 0, 0), bevel=.01)
         for s in (-1, 1):
-            parafuso(g, (.6 * s, .17 + i * .026, z), "-y", .01)
+            parafuso(g, (.68 * s, .154 + i * .026, z), "-y", .01)
     for s in (-1, 1):   # lateral de ferro fundido, com volutas
-        x = .6 * s
+        x = .68 * s
         g1 = lambda pts, r0, r1: grosso(f, suave([(x, y, z) for y, z in pts], 6), [(r0 + (r1 - r0) * i / ((len(pts) - 1) * 6)) for i in range((len(pts) - 1) * 6 + 1)], 12)
         g1([(-.2, .41), (-.235, .3), (-.2, .17), (-.24, .06), (-.29, .015)], .02, .024)
         g1([(.17, .41), (.2, .28), (.17, .16), (.23, .06), (.3, .015)], .02, .024)
@@ -181,6 +181,9 @@ def banco_praca():
         g1([(-.2, .17), (-.06, .16), (.04, .16), (.17, .16)], .011, .011)
         for y in (-.29, .3):
             ball(f, (x, y, .012), (.028, .036, .014), seg=12)
+    for o in bpy.data.objects:   # baixinho, na medida dos bonecos: assento a 27 cm
+        if o.type == "MESH":
+            o.data.transform(Matrix.Diagonal((1, 1, .61, 1)))
 
 
 def poste():

@@ -9,7 +9,7 @@ const Falas := preload("res://scripts/falas.gd")
 const Idioma := preload("res://scripts/idioma.gd")
 const UITema := preload("res://scripts/ui/ui_theme.gd")
 const MENU := ["chope", "taca_vinho", "coquetel", "copo_uisque", "copo_limonada", "xicara", "hamburguer", "batata_frita", "pizza", "coxinha", "pudim", "rosquinha"]
-const QUANTOS := 2
+const QUANTOS := 0              # 0 = sem garçons por enquanto (pedido dele, 28/12); eram 2
 const FARDA := "%s###borboleta##terno##branco#preto"
 const PASSA := 170.0              # o que ninguém tocou é recolhido
 
@@ -63,6 +63,8 @@ func mesa_de(p: Vector3) -> Dictionary:
 # ---------------------------------------------------------------- o jogador
 
 func opcao() -> Dictionary:
+	if QUANTOS == 0:
+		return {}
 	if lobby.my_seat.is_empty() or mesa_de(lobby.my_seat.pos).is_empty():
 		return {}
 	return {"hint": "[F] Cardápio", "act": abre}
