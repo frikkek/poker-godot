@@ -77,7 +77,13 @@ func _ready() -> void:
 			c.queue_free()
 			l.camera.make_current()
 			Engine.time_scale = 4.0
-		await espera(func(): return achou.call() != "", 90.0)
+		var perto := [INF]   # a bandeja não pode passar na minha cara
+		await espera(func():
+			for g in l.garcons.garcons:
+				if g.fase == "leva" and g.ped.get("npc") == null and g.n._arrived and g.t > 0.0 and g.t < 0.4 and g.n.toon.carry != null:
+					perto[0] = minf(perto[0], g.n.toon.carry.global_position.distance_to(l.camera.global_position))
+			return achou.call() != "", 90.0)
+		ok(perto[0] > 0.5, "a bandeja ficou a %.2f m dos meus olhos" % perto[0])
 		var id: String = achou.call()
 		ok(id != "", "%s chegou à mesa" % tipo)
 		if id == "":
@@ -108,6 +114,7 @@ func _ready() -> void:
 	await espera(func(): return n.toon.sitting, 60.0)
 	l.garcons._bichos = 0.0
 	await espera(func(): return n.levando == 1, 90.0)
+	print("bicho: levando %d sentado %s intent %s fila %s fases %s" % [n.levando, n.toon.sitting, n.intent, l.garcons.fila, l.garcons.garcons.map(func(g): return [g.fase, g.n.intent, g.n.down, g.n.global_position, g.alvo])])
 	ok(n.levando == 1 or not n.toon.sitting, "o bicho sentado ganhou o chope")
 	# discoteca
 	var alvo: Vector3 = l.casa.solto(Vector3(21.2, -3.2, 15))

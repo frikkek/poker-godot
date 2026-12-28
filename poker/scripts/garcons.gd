@@ -181,7 +181,7 @@ func _trabalha(g: Dictionary, i: int) -> void:
 		"leva":
 			if g.t < -50.0:
 				g.t = 0.7
-				n.face_to = g.ped.pos
+				n.face_to = mesa_de(g.ped.pos).get("c", g.ped.pos)   # de frente para a mesa: a bandeja não passa na cara de ninguém
 			elif g.t <= 0.0:
 				_serve(g)
 				n.say(n._papo(Falas.GARCOM_SERVE), 1.6)
@@ -213,10 +213,11 @@ func _lado(p: Vector3) -> Vector3:
 	var melhor := p
 	var nota := INF
 	for s in [-1.0, 1.0]:
-		for a in [0.62, 0.8]:
-			var q: Vector3 = m.c + d.rotated(Vector3.UP, s * a) * 1.2
+		for a in [0.7, 0.8]:
+			var q: Vector3 = m.c + d.rotated(Vector3.UP, s * a) * 1.36
 			var livre: Vector3 = lobby.casa.solto(q)
-			var v := livre.distance_to(q) * 3.0 + livre.distance_to(garcons[0].n.global_position) * 0.05
+			var direita := Vector3(q.x - m.c.x, 0, q.z - m.c.z).cross(Vector3.UP) * -1.0   # a mão da bandeja, virado para a mesa
+			var v := (0.6 if direita.dot(d) > 0.0 else 0.0) + livre.distance_to(q) * 3.0 + livre.distance_to(garcons[0].n.global_position) * 0.05
 			if v < nota:
 				nota = v
 				melhor = livre
