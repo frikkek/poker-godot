@@ -76,6 +76,7 @@ static func jogador(bar: HBoxContainer, lugar: int, nome: String, etiqueta: Stri
 	box.add_theme_constant_override("separation", 1)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(box)
+	nome = TranslationServer.translate(nome)
 	var nm := texto(nome if nome.length() <= 15 else nome.left(14) + "…", 16, UITheme.GOLD if vez else cor_nome)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.set_meta("lugar", lugar)

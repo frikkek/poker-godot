@@ -46,6 +46,7 @@ var window_mode := 1   # abre em tela cheia sem borda; F11 alterna
 var resolution := 0
 var card_skin := 0
 var back_color := 0
+var pavio_regras := {}            # as últimas regras do Pavio Curto que esta pessoa escolheu
 var retro_scale := 0      # índice em RETRO_SCALES (padrão: desligado, imagem nítida)
 var retro_dither := false
 var player_name := "Jogador"
@@ -336,6 +337,8 @@ func load_settings() -> void:
 	resolution = cfg.get_value("video", "resolution", resolution)
 	card_skin = clampi(int(cfg.get_value("game", "card_skin2", card_skin)), 0, CARD_SKINS.size() - 1)
 	back_color = cfg.get_value("game", "back_color", back_color)
+	var pr: Variant = cfg.get_value("game", "pavio_regras", {})
+	pavio_regras = pr if pr is Dictionary else {}
 	retro_scale = cfg.get_value("video", "retro_px3", retro_scale)
 	retro_dither = cfg.get_value("video", "retro_dith2", retro_dither)
 	player_name = cfg.get_value("game", "player_name", player_name)
@@ -402,6 +405,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "resolution", resolution)
 	cfg.set_value("game", "card_skin2", card_skin)
 	cfg.set_value("game", "back_color", back_color)
+	cfg.set_value("game", "pavio_regras", pavio_regras)
 	cfg.set_value("video", "retro_px3", retro_scale)
 	cfg.set_value("video", "retro_dith2", retro_dither)
 	cfg.set_value("game", "player_name", player_name)

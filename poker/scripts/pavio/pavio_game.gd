@@ -7,6 +7,8 @@ extends RefCounted
 const VIDAS := 4
 const MAX_TRUQUES := 8
 const ALVO := 2                 # rodadas para ganhar a partida
+## O que o dono da mesa pode mudar. vidas 0 = sorteia a cada rodada; itens -1 = 2 por carga (3 quando sobram dois).
+const PADRAO := {"vidas": VIDAS, "rodadas": ALVO, "max": 8, "itens": -1, "tempo": 0, "conta": true, "fora": []}
 const COM_ALVO := ["algemas", "adrenalina"]
 const TRUQUES := {
 	"lupa": ["Lupa", "Mostra só para você o cartucho que está na agulha."],
@@ -42,7 +44,31 @@ var rng := RandomNumberGenerator.new()
 var _next_starter := -1
 
 
-func _init(ns: Array = [], semente := -1) -> void:
+var regras: Dictionary = PADRAO
+var vidas_max := VIDAS           # desta rodada
+var cargas := 0                  # quantas vezes carregou nesta rodada
+const SUBITA := 6                # a partir desta carga ninguém mais se cura: a rodada tem que acabar
+
+
+## Regras que vieram de fora (disco, tela): só valores que existem.
+static func limpa(q: Dictionary) -> Dictionary:
+	var o := PADRAO.duplicate(true)
+	for k in ["vidas", "rodadas", "max", "itens", "tempo"]:
+		if q.get(k) is int or q.get(k) is float:
+			o[k] = int(q[k])
+	o.vidas = clampi(o.vidas, 0, 6)
+	o.rodadas = clampi(o.rodadas, 1, 5)
+	o.max = clampi(o.max, 2, 8)
+	o.itens = clampi(o.itens, -1, 4)
+	o.tempo = 0 if o.tempo <= 0 else clampi(o.tempo, 10, 120)
+	o.conta = bool(q.get("conta", true))
+	if q.get("fora") is Array:
+		o.fora = TRUQUES.keys().filter(func(t): return t in q.fora)
+	return o
+
+
+func _init(ns: Array = [], semente := -1, rs: Dictionary = {}) -> void:
+	regras = limpa(rs)
 	if semente >= 0:
 		rng.seed = semente
 	else:
@@ -61,10 +87,12 @@ func next_round() -> void:
 	phase = "play"
 	winner = -1
 	sentido = 1
+	vidas_max = int(regras.vidas) if int(regras.vidas) > 0 else rng.randi_range(2, 5)
 	for p in players:
-		p.vidas = VIDAS
+		p.vidas = vidas_max
 		p.truques = []
 		p.preso = false
+	cargas = 0
 	turn = _next_starter if _next_starter >= 0 and _next_starter < players.size() else rng.randi() % players.size()
 	log = []
 	_carrega()
@@ -74,9 +102,14 @@ func vivos() -> Array:
 	return range(players.size()).filter(func(i): return players[i].vidas > 0)
 
 
+func subita() -> bool:
+	return cargas >= SUBITA
+
+
 func _carrega() -> void:
 	carga += 1
-	var n := rng.randi_range(2, 8)
+	cargas += 1
+	var n := rng.randi_range(2, int(regras.max))
 	cheios = clampi(roundi(n * rng.randf_range(0.35, 0.6)), 1, n - 1)
 	secos = n - cheios
 	fila = []
@@ -87,27 +120,37 @@ func _carrega() -> void:
 	eram = []
 	invertido = false
 	serrada = false
+	var da: int = int(regras.itens) if int(regras.itens) >= 0 else (3 if vivos().size() == 2 else 2)
 	for p in players:
 		p.sabe = {}
+		p["novos"] = 0
 		if p.vidas > 0:
-			for k in (3 if vivos().size() == 2 else 2):
-				if p.truques.size() < MAX_TRUQUES:
-					p.truques.append(_sorteia())
+			for k in da:
+				var it := _sorteia()
+				if it != "" and p.truques.size() < MAX_TRUQUES:
+					p.truques.append(it)
+					p.novos += 1
 	_conta("carga", turn, turn)
 	_diz("Carregou de novo")
 
 
 func _sorteia() -> String:
+	var pode := PESOS.keys().filter(func(k): return not k in regras.fora and not (k == "controle" and vivos().size() == 2))   # com dois, o controle não serve para nada
+	if subita():
+		pode = pode.filter(func(k): return not k in ["cigarro", "remedio"])
+	if pode == ["adrenalina"]:   # sozinha ela não tem o que pegar
+		return ""
 	var soma := 0
-	var dois := vivos().size() == 2   # com dois, o controle não serve para nada
-	for k in PESOS:
-		soma += 0 if dois and k == "controle" else int(PESOS[k])
+	for k in pode:
+		soma += int(PESOS[k])
+	if soma == 0:
+		return ""
 	var r := rng.randi() % soma
-	for k in PESOS:
-		r -= 0 if dois and k == "controle" else int(PESOS[k])
+	for k in pode:
+		r -= int(PESOS[k])
 		if r < 0:
 			return k
-	return "lupa"
+	return ""
 
 
 func _mistura(a: Array) -> void:   # com o sorteio do jogo (o shuffle() comum não aceita semente)
@@ -135,6 +178,7 @@ func impede(gi: int, truque: String, alvo := -1) -> String:
 		"lupa": return "você já sabe qual é" if players[gi].sabe.has(gastos.size()) else ""
 		"serra": return "o cano já está serrado" if serrada else ""
 		"controle": return "só com três ou mais na rodada" if vivos().size() < 3 else ""
+		"cigarro", "remedio": return "morte súbita: ninguém mais se cura" if subita() else ""
 		"algemas":
 			if alvo < 0 or alvo >= players.size() or alvo == gi or players[alvo].vidas <= 0:
 				return "escolha alguém"
@@ -159,7 +203,7 @@ func usa(gi: int, truque: String, alvo := -1) -> String:
 		var leva := partes[1] if partes.size() > 1 else ""
 		if leva == "adrenalina" or not players[alvo].truques.has(leva):
 			return "escolha um item dessa pessoa"
-		em = int(partes[2]) if partes.size() > 2 and partes[2].is_valid_int() else gi
+		em = int(partes[2]) if leva == "algemas" and partes.size() > 2 and partes[2].is_valid_int() else gi
 		var nao := impede(gi, leva, em)
 		if nao != "":
 			return nao
@@ -183,12 +227,12 @@ func usa(gi: int, truque: String, alvo := -1) -> String:
 			mais["cheio"] = _tira()
 			acabou = fila.is_empty()
 		"cigarro":
-			mais["ganhou"] = 1 if p.vidas < VIDAS else 0
-			p.vidas = mini(VIDAS, p.vidas + 1)
+			mais["ganhou"] = 1 if p.vidas < vidas_max else 0
+			p.vidas = mini(vidas_max, p.vidas + 1)
 		"remedio":
 			var bom := rng.randf() < 0.5
 			var antes: int = p.vidas
-			p.vidas = clampi(p.vidas + (2 if bom else -1), 0, VIDAS)
+			p.vidas = clampi(p.vidas + (2 if bom else -1), 0, vidas_max)
 			mais["bom"] = bom
 			mais["ganhou"] = p.vidas - antes
 			mais["caiu"] = p.vidas <= 0
@@ -201,13 +245,14 @@ func usa(gi: int, truque: String, alvo := -1) -> String:
 				if q.sabe.has(gastos.size()):
 					q.sabe[gastos.size()] = fila[0]
 		"telefone":
-			if fila.size() > 2 or fila.size() == 2 and players.size() == 2:
+			if fila.size() > 2 or fila.size() == 2 and vivos().size() == 2:
 				var k := gastos.size() + rng.randi_range(1, fila.size() - 1)
 				p.sabe[k] = fila[k - gastos.size()]
 				p["ouviu"] = k
 			else:
 				p["ouviu"] = -1
 		"controle": sentido = -sentido
+	p.preso = p.preso and p.vidas > 0
 	_conta("truque", gi, em, mais)
 	if p.vidas <= 0 and not _venceu():
 		_passa()
@@ -235,7 +280,7 @@ func _venceu() -> bool:
 	winner = v[0]
 	players[winner].score += 1
 	_next_starter = winner
-	phase = "match_over" if players[winner].score >= ALVO else "round_over"
+	phase = "match_over" if players[winner].score >= int(regras.rodadas) else "round_over"
 	_diz("%s ganhou a rodada" % players[winner].name)
 	return true
 
@@ -248,6 +293,7 @@ func atira(gi: int, alvo: int) -> String:
 	var cheio := _tira()
 	var dano := (2 if serrada else 1) if cheio else 0
 	players[alvo].vidas = maxi(0, players[alvo].vidas - dano)
+	players[alvo].preso = players[alvo].preso and players[alvo].vidas > 0
 	_conta("tiro", gi, alvo, {"cheio": cheio, "dano": dano, "caiu": players[alvo].vidas <= 0})
 	serrada = false
 	_diz("%s atirou em %s" % [players[gi].name, "si mesmo" if alvo == gi else str(players[alvo].name)])   # se foi cheio ou seco, cada um que lembre
@@ -291,6 +337,8 @@ func chance(gi: int) -> float:
 	var sabe: Dictionary = players[gi].sabe
 	if sabe.has(gastos.size()):
 		return 1.0 if sabe[gastos.size()] else 0.0
+	if not regras.conta:   # ninguém viu a carga: o bicho também não
+		return 0.5
 	var c := faltam()
 	var n := fila.size()
 	for k in sabe:
@@ -304,9 +352,9 @@ func chance(gi: int) -> float:
 ## O item que ajuda agora ("" = nenhum). Serve para os seus e, com adrenalina, para os dos outros.
 func _escolhe(gi: int, t: Array, c: float, outros: Array) -> String:
 	var p: Dictionary = players[gi]
-	if t.has("cigarro") and p.vidas < VIDAS:
+	if t.has("cigarro") and p.vidas < vidas_max and not subita():
 		return "cigarro"
-	if t.has("remedio") and not t.has("cigarro") and p.vidas == 2:
+	if t.has("remedio") and not t.has("cigarro") and p.vidas == 2 and vidas_max > 2 and not subita():
 		return "remedio"
 	if t.has("lupa") and c > 0.0 and c < 1.0:
 		return "lupa"
@@ -319,7 +367,7 @@ func _escolhe(gi: int, t: Array, c: float, outros: Array) -> String:
 	if c >= 0.5:
 		if t.has("algemas") and outros.any(func(i): return not players[i].preso):
 			return "algemas"
-		if t.has("serra") and not serrada and c >= 0.65:
+		if t.has("serra") and not serrada and c >= 0.65 and players[outros[0]].vidas > 1:
 			return "serra"
 	if t.has("controle") and outros.size() > 1 and players[_proximo(gi)].truques.size() > 4 and rng.randf() < 0.5:
 		return "controle"
@@ -335,7 +383,6 @@ func bot_move(gi: int) -> Array:
 	for i in outros:
 		sorte[i] = rng.randf()
 	outros.sort_custom(func(a, b): return players[a].vidas < players[b].vidas if players[a].vidas != players[b].vidas else sorte[a] < sorte[b])
-	var alvo: int = outros[0]
 	var prende: Array = outros.filter(func(i): return not players[i].preso)
 	var seguinte := _proximo(gi)
 	var preso: int = -1 if prende.is_empty() else (seguinte if seguinte in prende else int(prende[0]))
@@ -347,16 +394,24 @@ func bot_move(gi: int) -> Array:
 			var q := _escolhe(gi, players[i].truques, c, outros)
 			if q != "" and impede(gi, q, preso) == "":
 				return ["usa", "adrenalina>%s%s" % [q, ">%d" % preso if q == "algemas" else ""], i]
-	if c < 0.34:
+	return tiro(gi)
+
+
+## Só o tiro, sem itens (também para quem deixou o tempo acabar).
+func tiro(gi: int) -> Array:
+	if chance(gi) < 0.34:
 		return ["atira", "", gi]
-	return ["atira", "", alvo]
+	var outros := vivos().filter(func(i): return i != gi)
+	outros.shuffle()
+	outros.sort_custom(func(a, b): return players[a].vidas < players[b].vidas)
+	return ["atira", "", outros[0]]
 
 
 func snapshot(gi: int) -> Dictionary:
 	var ps: Array = []
 	for p in players:
-		ps.append({"name": p.name, "vidas": p.vidas, "truques": p.truques.duplicate(), "preso": p.preso, "score": p.score})
+		ps.append({"name": p.name, "vidas": p.vidas, "truques": p.truques.duplicate(), "preso": p.preso, "score": p.score, "novos": p.get("novos", 0)})
 	var eu: Dictionary = players[gi] if gi >= 0 and gi < players.size() else {}
 	return {"players": ps, "phase": phase, "turn": turn, "sentido": sentido, "round_number": round_number, "winner": winner, "restam": fila.size(), "gastos": gastos.duplicate(),
-		"cheios": cheios, "secos": secos, "faltam": faltam(), "invertido": invertido, "carga": carga, "serrada": serrada, "evento": evento.duplicate(), "log": log.duplicate(), "target": ALVO,
+		"cheios": cheios if regras.conta else 0, "secos": secos if regras.conta else 0, "faltam": faltam() if regras.conta else 0, "invertido": invertido, "carga": carga, "subita": subita(), "serrada": serrada, "evento": evento.duplicate(), "log": log.duplicate(), "target": int(regras.rodadas), "vidas_max": vidas_max,
 		"sabe": eu.sabe.duplicate() if not eu.is_empty() else {}, "ouviu": eu.get("ouviu", -1)}

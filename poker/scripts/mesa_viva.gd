@@ -178,7 +178,7 @@ static func _poe(m: Node, s: int) -> void:   # na ordem das cadeiras
 # ---------------------------------------------------------------- "um bicho joga por mim"
 
 static func botao() -> Button:
-	return UITheme.botao_icone("eye", "Assistir: um bicho joga por você\n(clique de novo para voltar)", func():
+	return UITheme.botao_icone("monitor", "Assistir: um bicho joga por você\n(clique de novo para voltar)", func():
 		if is_instance_valid(_atual):
 			_clicou(_atual))
 

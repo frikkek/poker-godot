@@ -20,6 +20,8 @@ const Olhar := preload("res://scripts/olhar.gd")
 
 const Usos := preload("res://scripts/pavio/usos.gd")
 const Porao := preload("res://scripts/pavio/porao.gd")
+const Mira := preload("res://scripts/pavio/mira.gd")
+const Regras := preload("res://scripts/pavio/regras.gd")
 const SEATS := 4
 const TABLE_Y := 0.7625
 const TABLE_R := 0.9            # meio lado do pano (a mesa é quadrada; a moldura vai até 1,0)
@@ -30,6 +32,7 @@ const NEXT_ROUND := 7.0
 const IDLE_SECS := 45.0          # online: quem some por tanto tempo tem a vez jogada sozinha
 const T_TIRO := 3.4              # quanto dura cada cena na mesa (as dos itens: usos.gd)
 const T_CARGA := 5.4
+const JA_MIROU := 1.05            # quem já estava apontando atira logo: a cena é mais curta
 const CHEIO := Color(0.86, 0.16, 0.13)
 const SECO := Color(0.78, 0.76, 0.69)
 
@@ -61,6 +64,14 @@ var _pos_arma := Transform3D()
 var _segura: Node3D               # quem está com as mãos na espingarda
 var arma_treme := 0.0
 var usos: Node
+var regras: Dictionary = PG.limpa({})
+var regras_painel: PanelContainer
+var regras_btn: Button
+var mira: Control
+var _apontando: Array = []        # (host) [jogador, alvo]: quem está com a espingarda na mão; alvo -1 = ainda não escolheu
+var _mira := {}                  # {de, em, t}: o mesmo, em cadeiras, para desenhar
+var _prazo := -1.0               # até quando vale esta vez (relógio desta tela)
+var _bipe := -1
 var _setas: Node3D               # para que lado a vez anda
 var _escondido := {}             # "jogador:vaga" → item que já saiu da mesa para a mão
 var _ja_tinha: Array = []        # quantos itens cada um tinha antes desta carga (os novos caem na mesa)
@@ -183,6 +194,7 @@ func _ready() -> void:
 			_set_state.call_deferred(Net.last_state)
 		status_label.text = "Conectado! Esperando o host começar..."
 	else:
+		regras = PG.limpa(Settings.pavio_regras)
 		names[my_seat] = Settings.player_name
 		looks[my_seat] = Settings.look_key()
 		faces[my_seat] = Settings.load_face().save_png_to_buffer()
@@ -269,7 +281,7 @@ func _start_match() -> void:
 	if order.size() < 2:
 		status_label.text = "Precisa de pelo menos 2 na mesa"
 		return
-	game = PG.new(ns)
+	game = PG.new(ns, -1, regras)
 	_after_change()
 
 
@@ -286,7 +298,7 @@ func _after_change() -> void:
 	if game != null:   # os bichos e a rodada seguinte esperam a cena acabar
 		var dura := 0.0
 		if int(game.evento.n) != int(state.get("evento", {}).get("n", -1)) or not _chegando.is_empty():
-			dura = T_TIRO if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
+			dura = (T_TIRO - (JA_MIROU if game.evento.get("mirou", false) else 0.0)) if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
 		if game.carga != _carga_vista:
 			_carga_vista = game.carga
 			dura += T_CARGA
@@ -313,20 +325,21 @@ func _after_change() -> void:
 ## Online: ninguém trava a mesa. Quem fica parado na vez tem a jogada feita sozinha.
 func _watch_idle() -> void:
 	_idle += 1
-	if peer_seat.is_empty() or game == null or game.phase != "play" or kinds[order[game.turn]] == "bot":
+	if game == null or game.phase != "play" or kinds[order[game.turn]] == "bot" or peer_seat.is_empty() and int(regras.tempo) == 0:
 		return
+	var secs := float(regras.tempo) if int(regras.tempo) > 0 else IDLE_SECS
 	var mine := _idle
-	await get_tree().create_timer(IDLE_SECS + maxf(0.0, _pronto_em - _agora())).timeout
+	await get_tree().create_timer(secs + maxf(0.0, _pronto_em - _agora())).timeout
 	if mine != _idle or game == null or game.phase != "play":
 		return
 	var gi: int = game.turn
-	var mv: Array = game.bot_move(gi)
+	var mv: Array = game.tiro(gi)   # sem gastar os itens dela
 	_do(gi, mv[0], mv[1], mv[2])
 	_after_change()
 
 
 func _snap_for(seat: int) -> Dictionary:
-	var s := {"kinds": kinds.duplicate(), "names": names.duplicate(), "looks": looks.duplicate(), "order": order.duplicate(), "lobby": game == null}
+	var s := {"kinds": kinds.duplicate(), "names": names.duplicate(), "looks": looks.duplicate(), "order": order.duplicate(), "lobby": game == null, "regras": regras, "mira": _apontando}
 	if game != null:
 		s.merge(game.snapshot(_gi(seat)))
 	return s
@@ -342,12 +355,100 @@ func _run_bots() -> void:
 			break
 		var gi: int = game.turn
 		var mv: Array = game.bot_move(gi)
-		if mv[0] == "atira" and randf() < 0.3:
-			_toon(order[gi], "think")
+		if mv[0] == "atira" and not await _bicho_mira(gi, int(mv[2])):
+			if not is_inside_tree():
+				return
+			continue   # a mesa mudou no meio: vê de novo de quem é a vez
 		if _do(gi, mv[0], mv[1], mv[2]) != "":   # nunca deveria: mas a mesa não pode travar
 			_do(gi, "atira", "", mv[2] if mv[0] == "atira" else gi)
 		_after_change()
 	_bots_running = false
+
+
+## O bicho pega a espingarda, às vezes passeia com ela por outra pessoa e só então escolhe. false = a mesa mudou no meio.
+func _bicho_mira(gi: int, alvo: int) -> bool:
+	var passos: Array = [-1]
+	if randf() < 0.45:
+		var outros: Array = game.vivos().filter(func(i): return i != alvo)
+		passos.append(outros.pick_random())
+	if randf() < 0.3:
+		_toon(order[gi], "think")
+	passos.append(alvo)
+	for k in passos:
+		aponta(gi, k)
+		await get_tree().create_timer(0.7 if k == -1 else randf_range(0.8, 1.4)).timeout
+		if not is_inside_tree() or game == null or gi >= order.size() or game.phase != "play" or game.turn != gi or kinds[order[gi]] != "bot":
+			if is_inside_tree() and game != null and gi < order.size():
+				aponta(gi, -2)   # alguém sentou no lugar dele: a arma volta para a mesa
+			return false
+	return true
+
+
+## (host) Alguém pegou a espingarda (-1), apontou para um jogador ou devolveu (-2). Só aparência: quem decide é o tiro.
+func aponta(gi: int, alvo: int) -> void:
+	if game == null or game.phase != "play" or gi != game.turn or alvo >= game.players.size() or alvo >= 0 and game.players[alvo].vidas <= 0:
+		return
+	var novo: Array = [] if alvo < -1 else [gi, alvo]
+	if novo == _apontando:
+		return
+	_apontando = novo
+	for id in peer_seat:
+		Net.send_state(id, _snap_for(peer_seat[id]))
+	Viva.mostra(self)
+	if order[gi] != my_seat or kinds[my_seat] == "bot":
+		if state.is_empty() or not _chegando.is_empty() or _mostrando:   # na ordem certa, depois da cena que está passando
+			_set_state(_snap_for(my_seat))
+		else:
+			state["mira"] = _apontando
+			_recebe_mira(_apontando)
+
+
+## Eu, com a mira: já mostro aqui e conto para os outros.
+func manda_mira(alvo: int) -> void:
+	var gi := _gi(my_seat)
+	_recebe_mira([] if alvo < -1 else [gi, alvo])
+	if Net.is_client():
+		Net.request_action("mira::%d" % alvo, 0)
+	else:
+		aponta(gi, alvo)
+
+
+func _recebe_mira(q: Array) -> void:
+	if q.size() != 2 or int(q[0]) < 0 or int(q[0]) >= order.size() or int(q[1]) >= order.size():
+		_mira = {}
+		return
+	var de: int = order[int(q[0])]
+	var em: int = order[int(q[1])] if int(q[1]) >= 0 else -1
+	if _mira.get("de", -1) == de:
+		if _mira.em != em:
+			_mira.erase("cara")
+		_mira.em = em
+	else:
+		_mira = {"de": de, "em": em, "t": 0.0, "bum": false}
+
+
+func minha_vez() -> bool:
+	if state.is_empty() or state.get("lobby", true) or _mostrando or state.phase != "play":
+		return false
+	var gi := order.find(my_seat)
+	return gi >= 0 and gi == int(state.turn) and int(state.players[gi].vidas) > 0 and kinds[my_seat] != "bot"
+
+
+## A mira escolheu quem vai de algema.
+func prende(gi: int) -> void:
+	var q := _pendente
+	mira.desliga(false)
+	if q.contains(">"):
+		_mine("usa", "%s>%d" % [q, gi], _pend_dono)
+	else:
+		_mine("usa", q, gi)
+
+
+func muda_regras(q: Dictionary) -> void:
+	regras = q
+	Settings.pavio_regras = q
+	Settings.save_settings()
+	_after_change()
 
 
 ## A cara e a fala de cada um saem junto com o estouro, não antes: por isso esperam a cena.
@@ -361,6 +462,9 @@ func _do(gi: int, action: String, truque := "", alvo := -1) -> String:
 		_: err = "ação desconhecida"
 	if err != "":
 		return err
+	if action == "atira" and not _apontando.is_empty() and _apontando[0] == gi and int(_apontando[1]) == alvo:
+		game.evento["mirou"] = true
+	_apontando = []
 	var espera := maxf(0.0, _pronto_em - _agora())
 	var ev: Dictionary = game.evento
 	if action == "usa":
@@ -379,7 +483,7 @@ func _do(gi: int, action: String, truque := "", alvo := -1) -> String:
 		return ""
 	var leva: int = order[ev.em]
 	var de: int = order[ev.de]
-	espera += 1.55
+	espera += 1.55 - (JA_MIROU if ev.get("mirou", false) else 0.0)
 	if ev.cheio:
 		_depois(espera, leva, "bust" if ev.caiu else "shock")
 		if leva != de:
@@ -452,6 +556,9 @@ func _on_action_requested(id: int, action: String, _amount: int) -> void:
 	if game == null or not peer_seat.has(id):
 		return
 	var parts := action.split(":")
+	if parts.size() == 3 and parts[0] == "mira":
+		aponta(_gi(peer_seat[id]), int(parts[2]) if parts[2].is_valid_int() else -2)
+		return
 	if parts.size() != 3 or not parts[0] in ["usa", "atira"]:
 		return
 	if _do(_gi(peer_seat[id]), parts[0], parts[1], int(parts[2]) if parts[2].is_valid_int() else -1) == "":
@@ -487,7 +594,10 @@ func _leave() -> void:
 func _set_state(snap: Dictionary) -> void:
 	if not is_inside_tree():   # já estou saindo da mesa
 		return
-	_chegando.append(snap)
+	if not _chegando.is_empty() and not snap.get("lobby", true) and not _chegando[-1].get("lobby", true) and snap.evento.n == _chegando[-1].evento.n and snap.carga == _chegando[-1].carga:
+		_chegando[-1] = snap   # só a mira passeou: vale a última
+	else:
+		_chegando.append(snap)
 	if not _mostrando:
 		_consome()
 
@@ -506,6 +616,7 @@ func _consome() -> void:
 		if novo and ev.tipo == "tiro":
 			await _cena_tiro(ev)
 		elif novo and ev.tipo == "truque" and int(ev.de) < order.size() and int(ev.em) < order.size():
+			_mira = {}
 			usos.comeca(order[ev.de])
 			refresh()
 			await usos.usa(ev, s)
@@ -516,7 +627,7 @@ func _consome() -> void:
 		_ja_tinha = []
 		if cena:
 			for p in s.players:   # os itens novos ficam guardados até caírem na mesa
-				_ja_tinha.append(maxi(0, p.truques.size() - (3 if s.players.filter(func(q): return int(q.vidas) > 0).size() == 2 else 2)) if int(p.vidas) > 0 else 9)
+				_ja_tinha.append(maxi(0, p.truques.size() - int(p.get("novos", 2))) if int(p.vidas) > 0 else 9)
 		_na_carga = cena
 		_aplica(s)
 		if cena:
@@ -539,8 +650,23 @@ func _aplica(snap: Dictionary) -> void:
 	names = snap.names.duplicate()
 	looks = snap.looks.duplicate()
 	order = snap.order.duplicate()
+	if snap.has("regras"):
+		regras = snap.regras
+	if _pendente != "" and not minha_vez_em(snap):
+		_pendente = ""
+	var q: Array = snap.get("mira", [])
+	if q.is_empty() and mira.modo == "arma":
+		if not minha_vez_em(snap):
+			mira.modo = ""
+			_mira = {}
+	elif q.is_empty() or order[int(q[0])] != my_seat or kinds[my_seat] == "bot":   # a minha mira quem manda sou eu
+		_recebe_mira(q)
 	Viva.aviso(self)
 	refresh()
+
+
+func minha_vez_em(s: Dictionary) -> bool:
+	return not s.get("lobby", true) and s.phase == "play" and order.find(my_seat) == int(s.turn)
 
 
 ## Pega a espingarda, mira tremendo, clique ou KABUM; depois bombeia e o cartucho usado pula.
@@ -549,10 +675,17 @@ func _cena_tiro(ev: Dictionary) -> void:
 		return
 	var de: int = order[ev.de]
 	var em: int = order[ev.em]
+	var ja: bool = ev.get("mirou", false) and _mira.get("de", -1) == de
 	_cena = {"de": de, "em": em, "t": 0.0, "bum": false}
+	if _mira.get("de", -1) == de:   # já estava com ela na mão
+		_cena.t = _mira.t
+		if _mira.em == em and _mira.has("cara"):
+			_cena.cara = _mira.cara
+	else:
+		_som("sacar", arma.global_position)
+	_mira = {}
 	refresh()
-	_som("sacar", arma.global_position)
-	await _espera(1.5)
+	await _espera(1.5 - (JA_MIROU if ja else 0.0))
 	if not is_inside_tree() or toons[de] == null:
 		_cena = {}
 		return
@@ -652,8 +785,16 @@ func vira_setas(sentido: int) -> void:
 func _cena_carga(s: Dictionary) -> void:
 	var l: Array = []
 	var n: int = int(s.cheios) + int(s.secos)
-	Net.toast("%d %s e %d %s" % [int(s.cheios), "CHEIO" if int(s.cheios) == 1 else "CHEIOS", int(s.secos), "SECO" if int(s.secos) == 1 else "SECOS"], 2.6)
-	for k in n:
+	if n == 0:   # mesa sem contagem: ninguém recebe os números
+		n = 5
+	var conta: bool = bool(regras.conta)
+	if not conta:
+		Net.toast("Carregada. Ninguém sabe com o quê.", 2.6)
+	else:
+		Net.toast("%d %s e %d %s" % [int(s.cheios), "CHEIO" if int(s.cheios) == 1 else "CHEIOS", int(s.secos), "SECO" if int(s.secos) == 1 else "SECOS"], 2.6)
+	if s.get("subita", false):
+		Net.toast("MORTE SÚBITA: ninguém mais se cura", 3.4)
+	for k in (n if conta else 0):
 		var c := _modelo("cheio" if k < int(s.cheios) else "seco", world, 1.9)
 		var a := -PI / 2 + (k + 0.5) * TAU / n
 		c.global_position = Vector3(cos(a) * 0.27, TABLE_Y, sin(a) * 0.27)
@@ -821,7 +962,7 @@ func _draw_center() -> void:
 		center.add_child(base)
 		base.transform = seat_nodes[order[gi]].transform
 		for k in int(p.vidas):
-			_modelo("ferradura", base, 1.15).position = Vector3((k - 1.5) * 0.095, TABLE_Y, -0.83)
+			_modelo("ferradura", base, 1.15).position = Vector3((k - (int(state.get("vidas_max", 4)) - 1) / 2.0) * minf(0.095, 0.44 / int(state.get("vidas_max", 4))), TABLE_Y, -0.83)
 		var n: int = p.truques.size()
 		for k in n:
 			if _escondido.has("%d:%d" % [gi, k]) or _na_carga and gi < _ja_tinha.size() and k >= int(_ja_tinha[gi]):
@@ -842,9 +983,13 @@ func _nome(gi: int) -> String:
 
 func _update_hud() -> void:
 	var lobby: bool = state.get("lobby", true)
-	lobby_panel.visible = lobby
+	lobby_panel.visible = lobby and not regras_painel.visible
 	var hosting := not Net.is_client()
 	lobby_buttons.visible = hosting
+	regras_btn.text = "%s: %s" % [tr("Regras"), tr(Regras.resumo(regras))]
+	if not lobby:
+		regras_painel.visible = false
+	regras_painel.desenha()
 	Hud.enche_vagas(lobby_list, kinds, names, my_seat, looks, faces)
 	for s in SEATS:
 		tags[s].text = names[s] if lobby and kinds[s] != "empty" and s != my_seat else ""
@@ -874,10 +1019,10 @@ func _update_hud() -> void:
 		elif p.preso:
 			et = "PRESO"
 			cor = Color(0.25, 0.4, 0.75)
-		Hud.jogador(faixa, order[gi], str(p.name), et, cor, "%d / %d" % [int(p.vidas), PG.VIDAS], gi == turn and play, fora)
+		Hud.jogador(faixa, order[gi], str(p.name), et, cor, "%d / %d" % [int(p.vidas), int(state.get("vidas_max", PG.VIDAS))], gi == turn and play, fora)
 	_desenha_fila()
 	var livre: bool = play and turn == my_gi and not _mostrando and my_gi >= 0 and int(ps[my_gi].vidas) > 0
-	truques_box.visible = _cena.is_empty() and not usos.usando()   # na hora da ação a tela é da mesa
+	truques_box.visible = _cena.is_empty() and not usos.usando() and mira.modo == "" and _pendente == ""   # na hora da ação a tela é da mesa
 	if my_gi >= 0:
 		_desenha_truques(ps[my_gi], livre)
 	if livre:
@@ -896,10 +1041,12 @@ func _update_hud() -> void:
 		var e: int = _cena.em
 		status_label.text = "%s mira em %s..." % [_nome(order.find(_cena.de)), "si mesmo" if e == _cena.de else _nome(order.find(e)).to_lower() if e == my_seat else str(names[e])]
 	elif livre:
-		status_label.text = ("Pegar qual item?" if _pendente == "adrenalina" else "Prender quem?") if _pendente != "" else "SUA VEZ: use os itens e depois atire"
+		status_label.text = ("Pegar qual item?" if _pendente == "adrenalina" else "Prender quem?") if _pendente != "" else ("Aponte e clique para atirar" if mira.modo == "arma" and mira.usos < 3 else "")
 		var chave := "%d:%d" % [int(state.round_number), int(state.evento.n)]
 		if _ultima_vez != chave:
 			_ultima_vez = chave
+			_prazo = _relogio + float(regras.tempo) if int(regras.tempo) > 0 else -1.0
+			_bipe = -1
 			sfx.stream = Sfx.turn()
 			sfx.play()
 	elif my_gi >= 0 and int(ps[my_gi].vidas) <= 0:
@@ -918,28 +1065,13 @@ func _desenha_fila() -> void:
 func _desenha_truques(eu: Dictionary, livre: bool) -> void:
 	for k in eu.truques:
 		var t: String = k
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(104, 92)
-		b.text = PG.TRUQUES[t][0]
-		b.icon = load("res://assets/icons/item_pavio_%s.png" % t)
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_font_size_override("font_size", 14)
+		var b := _botao_item(t, PG.TRUQUES[t][0], Vector2(90, 78), Color(0.2, 0.13, 0.09, 0.92), UITheme.GOLD if _pendente.begins_with(t) else Color(0.6, 0.42, 0.22, 0.8))
 		b.tooltip_text = PG.TRUQUES[t][1]
-		b.focus_mode = Control.FOCUS_NONE
 		b.disabled = not livre or not _serve(t)
-		for st in ["normal", "hover", "pressed", "disabled"]:
-			var sb := Hud.caixa(Color(0.2, 0.13, 0.09, 0.92) if st != "hover" else Color(0.36, 0.23, 0.13, 0.96), 12, 6, 6)
-			sb.set_border_width_all(2)
-			sb.border_color = UITheme.GOLD if _pendente.begins_with(t) else Color(0.6, 0.42, 0.22, 0.8)
-			b.add_theme_stylebox_override(st, sb)
-		if livre:
-			UITheme.add_juice(b)
 		b.pressed.connect(func():
 			if t in PG.COM_ALVO:
 				_pendente = "" if _pendente.begins_with(t) else t
-				refresh()
+				_liga_mira_do_item()
 			else:
 				_mine("usa", t))
 		truques_box.add_child(b)
@@ -959,69 +1091,100 @@ func _serve(t: String) -> bool:
 
 
 ## Adrenalina: os itens dos outros, com o nome do dono.
+## Adrenalina: uma linha por dono, só com os ícones do que dá para pegar.
 func _desenha_roubo(my_gi: int) -> void:
 	var ps: Array = state.players
+	var linhas := VBoxContainer.new()
+	linhas.add_theme_constant_override("separation", 5)
+	alvos_box.add_child(linhas)
 	for k in range(1, ps.size()):
 		var gi := (my_gi + k) % ps.size()
 		if int(ps[gi].vidas) <= 0:
 			continue
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 5)
+		var nome := _label(str(ps[gi].name), 16)
+		nome.custom_minimum_size.x = 170
+		nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		nome.clip_text = true
+		h.add_child(nome)
 		var ja := {}
 		for q in ps[gi].truques:
 			var it := str(q)
 			if it == "adrenalina" or ja.has(it) or not _serve(it):
 				continue
 			ja[it] = true
-			var b := Button.new()
-			b.custom_minimum_size = Vector2(92, 84)
-			b.text = str(ps[gi].name).left(10)
-			b.icon = load("res://assets/icons/item_pavio_%s.png" % it)
-			b.expand_icon = true
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			b.add_theme_font_size_override("font_size", 13)
+			var b := _botao_item(it, "", Vector2(56, 52), Color(0.36, 0.2, 0.08, 0.94), Color(1, 0.7, 0.2, 0.9))
 			b.tooltip_text = "%s: %s" % [tr(PG.TRUQUES[it][0]), tr(PG.TRUQUES[it][1])]
-			b.focus_mode = Control.FOCUS_NONE
-			for st in ["normal", "hover", "pressed"]:
-				var sb := Hud.caixa(Color(0.36, 0.2, 0.08, 0.94) if st != "hover" else Color(0.55, 0.32, 0.12, 0.98), 12, 5, 5)
-				sb.set_border_width_all(2)
-				sb.border_color = Color(1, 0.7, 0.2, 0.9)
-				b.add_theme_stylebox_override(st, sb)
-			UITheme.add_juice(b)
 			b.pressed.connect(func():
 				if it == "algemas":
 					_pendente = "adrenalina>algemas"
 					_pend_dono = gi
-					refresh()
+					_liga_mira_do_item()
 				else:
 					_mine("usa", "adrenalina>" + it, gi))
-			alvos_box.add_child(b)
+			h.add_child(b)
+		if ja.is_empty():
+			h.free()
+		else:
+			linhas.add_child(h)
+	_botao_voltar()
+
+
+func _botao_item(t: String, texto: String, tam: Vector2, cor: Color, borda: Color) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = tam
+	b.text = texto
+	b.icon = load("res://assets/icons/item_pavio_%s.png" % t)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if texto != "" else VERTICAL_ALIGNMENT_CENTER
+	b.add_theme_font_size_override("font_size", 13)
+	b.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := Hud.caixa(cor if st != "hover" else cor.lightened(0.16), 12, 5, 5)
+		sb.set_border_width_all(2)
+		sb.border_color = borda
+		b.add_theme_stylebox_override(st, sb)
+	UITheme.add_juice(b)
+	return b
+
+
+func _botao_voltar() -> void:
+	var b := UITheme.botao("Voltar", "x", Color(0.36, 0.34, 0.39), 18)
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_END
+	b.pressed.connect(_desiste)
+	alvos_box.add_child(b)
 
 
 func _desenha_alvos(my_gi: int) -> void:
 	if _pendente == "adrenalina":
 		_desenha_roubo(my_gi)
 		return
-	var ps: Array = state.players
-	for k in range(1, ps.size() + 1):   # os outros primeiro, você por último
-		var gi := (my_gi + k) % ps.size()
-		if int(ps[gi].vidas) <= 0 or (_pendente != "" and (gi == my_gi or ps[gi].preso)):
-			continue
-		var g := gi
-		var b := UITheme.botao("Em mim mesmo" if gi == my_gi else str(ps[gi].name), "target" if _pendente == "" else "hand",
-			Color(0.42, 0.34, 0.3) if gi == my_gi else (UITheme.RED if _pendente == "" else UITheme.BLUE), 18)
-		b.custom_minimum_size = Vector2(150, 46)
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "Se for seco, você joga de novo" if gi == my_gi else ("Atirar em %s" % ps[gi].name if _pendente == "" else "")
-		var tr := _pendente
-		var dono := _pend_dono
-		b.pressed.connect(func():
-			if tr.contains(">"):
-				_mine("usa", "%s>%d" % [tr, g], dono)
-			elif tr != "":
-				_mine("usa", tr, g)
-			else:
-				_mine("atira", "", g))
-		alvos_box.add_child(b)
+	if mira.modo != "" or _pendente != "":
+		_botao_voltar()
+		return
+	var b := UITheme.botao("Pegar a espingarda", "target", UITheme.RED, 18)
+	b.focus_mode = Control.FOCUS_NONE
+	b.tooltip_text = "Ou clique nela na mesa. Apontar para alguém gruda a mira; embaixo da tela é você"
+	b.pressed.connect(func(): mira.liga("arma"))
+	alvos_box.add_child(b)
+
+
+## Algema (minha ou roubada): a mesma mira, sem a espingarda.
+func _liga_mira_do_item() -> void:
+	if _pendente.ends_with("algemas"):
+		mira.liga("prende")
+	else:
+		mira.modo = ""
+		refresh()
+
+
+func _desiste() -> void:
+	_pendente = ""
+	mira.desliga()
+	refresh()
 
 
 func _set_look(s: int, id: String) -> void:
@@ -1085,6 +1248,10 @@ func _play_voice(seat: int, data: PackedByteArray) -> void:
 	voices[seat].push(data, Settings.player_volume(str(names[seat])))
 
 
+func _cam() -> Camera3D:
+	return orbit.camera if third_person else camera
+
+
 func _toggle_view() -> void:
 	if third_person and orbit.passa():   # em volta da mesa → livre → olhos do boneco
 		return
@@ -1106,9 +1273,10 @@ func _process(delta: float) -> void:
 	_anda_arma(delta)
 	var alvo := -1   # todo mundo olha para quem está jogando; quem joga olha para o alvo
 	var actor := -1
-	if not _cena.is_empty():
-		actor = _cena.de
-		alvo = _cena.em
+	var ce := _na_mao()
+	if not ce.is_empty():
+		actor = ce.de
+		alvo = ce.em
 	elif not state.is_empty() and not state.get("lobby", true) and state.phase == "play":
 		actor = order[int(state.turn)]
 	var rostos := [camera.global_position]
@@ -1133,33 +1301,57 @@ func _process(delta: float) -> void:
 		Hud.falando(faixa, s, s != my_seat and voices[s].talking())
 
 
+## Quem está com a espingarda na mão agora: atirando ou só apontando.
+func _na_mao() -> Dictionary:
+	return _cena if not _cena.is_empty() else _mira
+
+
+## Deitada na mesa, de lado, com o cano para quem é a vez.
+func _descanso() -> Transform3D:
+	var giro := 0.6
+	if not state.is_empty() and not state.get("lobby", true) and int(state.turn) < order.size():
+		var p: Vector3 = seat_nodes[order[int(state.turn)]].position
+		giro = atan2(-p.x, -p.z)
+	if giro != _giro_mesa:
+		if not state.is_empty() and state.get("phase", "") == "play":
+			_som("fecha_arma", arma.global_position, -14.0)
+		_giro_mesa = giro
+	return Transform3D(Basis(Vector3.UP, giro) * Basis(Vector3.BACK, PI / 2), Basis(Vector3.UP, giro) * Vector3(-0.03, TABLE_Y + 0.045, 0.06))
+
+
+var _giro_mesa := 0.6
+
+
 ## Descansa deitado no meio; na cena, vai para as mãos de quem atira e aponta (para o próprio focinho, virado ao contrário).
 func _anda_arma(delta: float) -> void:
 	_coice = move_toward(_coice, 0.0, delta * 2.2)
-	var alvo := Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.BACK, PI / 2), Vector3(-0.03, TABLE_Y + 0.045, 0.0))
+	var alvo := _descanso()
 	var t: Node3D = null
-	if not _cena.is_empty() and toons[_cena.de] != null and toons[_cena.em] != null:
-		_cena.t = float(_cena.t) + delta
-		t = toons[_cena.de]
-		var eu: bool = _cena.de == my_seat and not third_person
+	var ce := _na_mao()
+	if not ce.is_empty() and toons[ce.de] != null and (ce.em < 0 or toons[ce.em] != null):
+		ce.t = float(ce.t) + delta
+		t = toons[ce.de]
+		var eu: bool = ce.de == my_seat and not third_person
 		var b := camera.global_basis.orthonormalized() if eu else t.global_basis.orthonormalized()
 		var p := Vector3()
 		var olha := Vector3()
-		if _cena.de == _cena.em:   # no próprio focinho
-			if not _cena.has("cara"):   # o rosto como estava antes: senão ele se curva para a arma e a arma foge dele
-				_cena.cara = t.olhos_mundo() - Vector3(0, 0.05, 0)
-			var cara: Vector3 = camera.global_position if eu else _cena.cara
-			p = cara - b.z * (0.95 if eu else 0.5) - b.y * (0.17 if eu else 0.1) + b.x * 0.03
+		if ce.de == ce.em:   # no próprio focinho
+			if not ce.has("cara"):   # o rosto como estava antes: senão ele se curva para a arma e a arma foge dele
+				ce.cara = t.olhos_mundo() - Vector3(0, 0.05, 0)
+			var cara: Vector3 = camera.global_position if eu else ce.cara
+			var fuca: Array = Toon.FOCINHO.get(str(t.look.get("id", "")), [])
+			var longe := 0.5 + (0.08 if fuca.is_empty() else maxf(0.0, fuca[1].z - fuca[0].z - 0.16) * 1.25)   # focinho comprido: o cano para antes dele
+			p = cara - b.z * (0.95 if eu else longe) - b.y * (0.24 if eu else 0.1) + b.x * (0.13 if eu else 0.03)
 			olha = cara - b.y * 0.02
 		else:
-			olha = toons[_cena.em].olhos_mundo() - Vector3(0, 0.08, 0)
 			if eu:
-				p = camera.global_transform * Vector3(0.16, -0.24, -0.5)
+				p = camera.global_transform * Vector3(0.16, -0.2, -0.52)
 			else:
 				var o: Vector3 = t.body.global_transform * (t._shoulder[1] as Vector3)
 				p = o + b * Vector3(0.02, -0.06, -0.24) * float(t.body.global_basis.get_scale().x)
-		var medo := 0.006 if _cena.de == _cena.em and not _cena.bum else 0.002
-		p += Vector3(sin(_cena.t * 57.0), cos(_cena.t * 49.0), sin(_cena.t * 41.0)) * medo
+			olha = p - b.z + b.y * 0.5 - b.x * 0.45 if ce.em < 0 else toons[ce.em].olhos_mundo() - Vector3(0, 0.08, 0)   # sem alvo: cano para cima
+		var medo := 0.006 if ce.de == ce.em and not ce.bum else 0.002
+		p += Vector3(sin(ce.t * 57.0), cos(ce.t * 49.0), sin(ce.t * 41.0)) * medo
 		var z := (p - olha).normalized()   # o cano aponta para -Z
 		p += z * 0.12 * _coice
 		var x := Vector3.UP.cross(z).normalized()
@@ -1172,7 +1364,7 @@ func _anda_arma(delta: float) -> void:
 		alvo.origin += Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 0.02 * arma_treme
 	_pos_arma = _pos_arma.interpolate_with(alvo, clampf(delta * (9.0 if t != null else 5.0), 0.0, 1.0)).orthonormalized()
 	arma.global_transform = _pos_arma
-	if t != null and float(_cena.t) > 0.12:   # as duas mãos: cabo e guarda-mão
+	if t != null and float(ce.t) > 0.12:   # as duas mãos: cabo e guarda-mão
 		var g := _pos_arma.basis
 		_segura = t
 		t._pousada = [false, false]   # as mãos largam a mesa
@@ -1190,16 +1382,15 @@ func segura_arma(t: Node3D, direita: bool, esquerda: bool) -> void:
 		t.agarra_gatilho(1, _pos_arma * Vector3(0, -0.012, 0.036), -g.z, -g.x, 0.019, Toon.MAO.arma, 0.35 if not _cena.is_empty() and _cena.bum else 0.0)
 	if esquerda:
 		var z: float = (arma.find_child("Bomba", true, false) as Node3D).position.z
-		t.agarra(0, _pos_arma * Vector3(-0.004, 0.004, z), g.x * 0.75 - g.z * 0.7, g.y, "tubo")
+		t.agarra(0, _pos_arma * Vector3(-0.004, 0.004, z), g.x * 0.75 - g.z * 0.7, g.y, "segura")
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match Teclas.de(event, "mesa"):
 			KEY_ESCAPE:
-				if _pendente != "":
-					_pendente = ""
-					refresh()
+				if _pendente != "" or mira.modo != "":
+					_desiste()
 				else:
 					options.visible = not options.visible
 			KEY_V: _toggle_view()
@@ -1293,6 +1484,9 @@ func _build_hud() -> void:
 	sfx.bus = "SFX"
 	sfx.volume_db = -7.0
 	add_child(sfx)
+	mira = Mira.new()
+	mira.m = self
+	layer.add_child(mira)
 	faixa = Hud.faixa(layer)
 	var info := PanelContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1349,7 +1543,7 @@ func _build_hud() -> void:
 	alvos_box = linhas[1]
 	truques_box = linhas[2]
 
-	var sg := Hud.saguao(layer, "Pavio Curto", "target", "A espingarda é carregada com cartuchos cheios e secos, embaralhados. Atire em alguém ou em você mesmo: seco em você, joga de novo; cheio, perde uma ferradura. Antes de atirar, use seus itens. O último com ferradura ganha. (É só fuligem: ninguém se machuca.)",
+	var sg := Hud.saguao(layer, "Pavio Curto", "target", "Tiro cheio tira uma ferradura. Seco em você mesmo, joga de novo. O último com ferradura ganha.",
 		[func():
 			_add_bot()
 			_after_change(),
@@ -1358,6 +1552,14 @@ func _build_hud() -> void:
 			_after_change(),
 		_start_match], func(): return looks)
 	lobby_panel = sg.painel
+	regras_btn = UITheme.botao("Regras", "sliders", Color(0.3, 0.27, 0.32), 17)
+	regras_btn.focus_mode = Control.FOCUS_NONE
+	regras_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	regras_btn.pressed.connect(func(): regras_painel.abre())
+	sg.corpo.add_child(regras_btn)
+	sg.corpo.move_child(regras_btn, 2)
+	regras_painel = Regras.new(self)
+	layer.add_child(regras_painel)
 	lobby_list = sg.vagas
 	lobby_buttons = sg.botoes
 
@@ -1382,6 +1584,9 @@ func _build_hud() -> void:
 
 ## "-- --shot arquivo.png [--deal] [--third] [--mira outro|eu|bicho] [--fim]": começa com 4 na mesa.
 func _screenshot_mode(path: String, args: PackedStringArray) -> void:
+	regras = PG.limpa({})
+	if args.has("--regras"):
+		regras_painel.abre()
 	if args.has("--deal") and not Net.is_client():
 		seed(5)
 		_add_bot()
@@ -1428,6 +1633,24 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % (q - u - 3)))
 		get_tree().quit()
 		return
+	if args.has("--roubo"):   # escolhendo o item da adrenalina, com o tempo acabando
+		regras.tempo = 10
+		game.regras.tempo = 10
+		game.turn = _gi(my_seat)
+		_after_change()
+		while _mostrando:
+			await get_tree().process_frame
+		_pendente = "adrenalina"
+		refresh()
+	if args.has("--aponta"):   # "--aponta 0.5 0.3": eu com a espingarda, mouse neste ponto da tela
+		game.turn = _gi(my_seat)
+		_after_change()
+		while _mostrando:
+			await get_tree().process_frame
+		mira.liga("arma")
+		var z := args.find("--aponta")
+		mira.teste = get_viewport().get_visible_rect().size * Vector2(float(args[z + 1]), float(args[z + 2]))
+		await _espera(1.3)
 	var m := args.find("--mira")
 	if m != -1:
 		var q: Array = {"outro": [0, 1], "eu": [0, 0], "bicho": [1, 1], "em_mim": [2, 0]}[args[m + 1]]

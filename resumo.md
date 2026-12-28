@@ -373,3 +373,6 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 - **Bichos nas mesas**: sorteados (`Chars.sorteia`) ou escolhidos num quadro com retratos (`ui/escolhe_bicho.gd`); com a mesa cheia, o escolhido troca de lugar com outro. A sala de espera mostra o retrato de cada um com a roupa e o chapéu que está usando (`ui/retrato.gd`). Mesa do dominó nova no jogo.
 - **Pesquisa no GitHub** para os próximos modos: `referencias/github_proximos_modos.md` (nada instalado).
 - **Próximo, nesta ordem:** 1. salão de jogos ABERTO e temático no lugar do corredor de salinhas; 2. mapa na tecla M visto de cima, por andar, com os jogadores; 3. as coisas pequenas pedidas (levantar da mesa sem sair da partida, bebida no suporte...); jogos novos e coisas gigantes por último; depois o jogo de propriedades original ("Donos da Noite"), itens interagíveis e o resto da memória `o-que-falta`. Cada jogo novo: equipe de 5 ou 6 agentes, um foco cada.
+
+## v0.23.0 (2026-12-27): Pavio Curto com a espingarda na mão
+Mira que gruda (`pavio/mira.gd`), algema por pulso (`algema.gd`), regras da partida (`regras.gd`, guardadas em `Settings.pavio_regras`), arma na mesa apontada para quem é a vez, morte súbita. Protocolo 12. A seguir: salão de jogos aberto, mapa no M, levantar no meio da partida.

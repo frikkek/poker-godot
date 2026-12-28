@@ -4,7 +4,7 @@ extends Node
 
 const Pistola := preload("res://scripts/pistola.gd")
 ## Quanto dura cada um (o host espera isto antes da próxima jogada).
-const SECS := {"lupa": 4.0, "cerveja": 5.1, "cigarro": 5.4, "algemas": 2.9, "serra": 4.9, "remedio": 4.3, "inversor": 3.4, "telefone": 4.7, "controle": 3.2}
+const SECS := {"lupa": 4.0, "cerveja": 5.1, "cigarro": 6.4, "algemas": 2.9, "serra": 4.9, "remedio": 4.3, "inversor": 3.4, "telefone": 4.7, "controle": 3.2}
 const ADRENALINA := 2.6
 
 var m: Control                    # pavio_main.gd
@@ -28,7 +28,6 @@ func usando() -> bool:
 
 
 func _process(delta: float) -> void:
-	_anda_presos(delta)
 	if t == null:
 		return
 	if not is_instance_valid(t):
@@ -124,11 +123,15 @@ func _joga(no: Node3D, lado: float, som: String) -> void:
 	_solta.erase(no)
 	var x := no.global_transform
 	var para: Vector3 = m.seat_nodes[de].global_transform * Vector3(0.75 * lado, 0.03, -0.15 + randf() * 0.2)
+	var alto := 0.55
+	if eu and not m.third_person:   # não passa na frente da minha cara
+		para = m.seat_nodes[de].global_transform * Vector3(0.95 * lado, 0.03, -0.6 + randf() * 0.15)
+		alto = 0.14
 	no.reparent(m.world)
 	no.global_transform = x
 	var tw := no.create_tween()
 	tw.tween_method(func(k: float):
-		no.global_position = x.origin.lerp(para, k) + Vector3.UP * (0.55 * k * (1.0 - k) * 2.0 - 0.0)
+		no.global_position = x.origin.lerp(para, k) + Vector3.UP * (alto * k * (1.0 - k) * 2.0 - 0.0)
 		no.rotate_object_local(Vector3(0.7, 0.2, 0.6).normalized(), 0.22), 0.0, 1.0, 0.5).set_trans(Tween.TRANS_LINEAR)
 	tw.tween_callback(func(): m._som(som, para))
 	tw.tween_interval(6.0)
@@ -346,9 +349,11 @@ func _cigarro(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 		return
 	# na boca: filtro para mim, ponta para a frente
 	var bo := _boca()
-	if eu:
-		bo = Vector3(0, -0.15, -0.2)
-	_vai(c, bo + Vector3(0.0, 0.0, -0.03), Vector3(0.12, PI, 0), 0.4)
+	var giro := Vector3(0.12, PI, 0)
+	if eu and not m.third_person:   # no canto da boca, de lado: eu vejo o cigarro inteiro e não só a ponta dele
+		bo = Vector3(0.03, -0.235, -0.15)
+		giro = Vector3(0.22, PI + 0.22, 0)
+	_vai(c, bo + Vector3(0.0, 0.0, -0.03), giro, 0.45)
 	if not await _esp(0.12):
 		return
 	_larga(0)
@@ -356,14 +361,16 @@ func _cigarro(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 	if not await _esp(0.32):
 		return
 	_larga(1)
+	if not (eu and not m.third_person):   # preso na boca: se ele vira a cabeça, o cigarro vai junto
+		c.reparent(t.head_fx)
 	var iq := _novo("isqueiro", 0.0, 1.5)
 	iq.position = Vector3(-0.2, -0.55, -0.35)
 	var tampa := _peca(iq, "Tampa")
 	var chama := _peca(iq, "Chama")
 	chama.visible = false
 	_envolve(0, iq, Vector3(0, 0.018, 0.0), 0.022, Vector3(0.55, 0.15, -0.8), Vector3(0.85, 0.1, 0.4), "segura")
-	var ponta: Vector3 = bo + Vector3(0, 0.014, -0.155)
-	_vai(iq, ponta + Vector3(0.004, -0.1, -0.005), Vector3.ZERO, 0.45)
+	var ponta: Vector3 = ancora.global_transform.affine_inverse() * (c.global_transform.orthonormalized() * Vector3(0, 0, 0.152))
+	_vai(iq, ponta + Vector3(-0.002, -0.093, 0.0), Vector3.ZERO, 0.45)
 	if not await _esp(0.42):
 		return
 	if tampa != null:
@@ -374,8 +381,8 @@ func _cigarro(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 	chama.visible = true
 	var luz := OmniLight3D.new()
 	luz.light_color = Color(1, 0.62, 0.25)
-	luz.light_energy = 0.7
-	luz.omni_range = 0.9
+	luz.light_energy = 0.2
+	luz.omni_range = 0.6
 	chama.add_child(luz)
 	var pisca := chama.create_tween().set_loops(14)
 	pisca.tween_property(chama, "scale", Vector3(1.1, 1.25, 1.1), 0.05)
@@ -384,6 +391,16 @@ func _cigarro(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 	if not await _esp(0.4):
 		return
 	brasa.visible = true
+	var acesa := OmniLight3D.new()   # a brasa clareia quando ele puxa
+	acesa.light_color = Color(1, 0.4, 0.14)
+	acesa.omni_range = 0.5
+	acesa.light_energy = 0.0
+	brasa.add_child(acesa)
+	var tb := acesa.create_tween()
+	tb.tween_property(acesa, "light_energy", 0.15, 0.45)
+	tb.tween_interval(0.35)
+	tb.tween_property(acesa, "light_energy", 0.04, 0.5)
+	_fumaca(ancora.global_transform * ponta, 0.008, Color(0.8, 0.8, 0.78, 0.35), Vector3(0, 0.12, 0))
 	if not await _esp(0.35):
 		return
 	chama.visible = false
@@ -391,14 +408,17 @@ func _cigarro(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 		tampa.create_tween().tween_property(tampa, "rotation:z", 0.0, 0.08)
 	m._som("clique", iq.global_position, -4.0)
 	_vai(iq, Vector3(-0.22, -0.6, -0.3), Vector3.ZERO, 0.35)
-	_envolve(1, c, Vector3(0, 0, -0.03), 0.012, Vector3(-0.8, 0.45, -0.35), Vector3(-0.3, 0, -0.9), "fino")
-	if not await _esp(0.3):
+	if not await _esp(0.45):   # segura a tragada
 		return
 	_larga(0)
+	c.reparent(ancora)
+	_envolve(1, c, Vector3(0, 0, 0.02), 0.012, Vector3(-0.8, 0.45, -0.35), Vector3(-0.3, 0, -0.9), "fino")
 	t.humor("feliz", 2.0)
-	_vai(c, Vector3(0.16, -0.2, -0.38), Vector3(0.1, PI + 0.4, 0), 0.35)
-	for k in 7:   # solta a fumaça devagar
-		_fumaca(ancora.global_transform * (bo + Vector3(randf_range(-0.02, 0.02), 0, -0.1)), 0.02 + k * 0.006, Color(0.8, 0.8, 0.78, 0.42), ancora.global_basis.orthonormalized() * Vector3(randf_range(-0.1, 0.1), 0.1, -0.34))
+	_vai(c, Vector3(0.2, -0.24, -0.46), Vector3(0.15, PI + 0.9, 0), 0.4)
+	if not await _esp(0.45):
+		return
+	for k in 9:   # solta a fumaça devagar, num sopro fino
+		_fumaca(ancora.global_transform * (bo + Vector3(randf_range(-0.02, 0.02), -0.03, -0.1)), 0.012 + k * 0.0025, Color(0.8, 0.8, 0.78, 0.2), ancora.global_basis.orthonormalized() * Vector3(randf_range(-0.1, 0.1), 0.04, -0.34))
 		if not await _esp(0.09):
 			return
 	if int(ev.ganhou) > 0:
@@ -747,7 +767,7 @@ func _adrenalina(gi: int, vaga: int, _dono: int) -> void:
 func _algemas(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 	if not await _busca(g, longe, 1, Vector3(0.047, 0.012, 0.03), Vector3(-0.1, 0.1, -1), Vector3(-0.2, -1, 0), "fino"):
 		return
-	_vai(g, Vector3(0.12, -0.17, -0.42), Vector3(1.2, 0, -PI / 2 + 0.3), 0.35)
+	_vai(g, Vector3(0.1, -0.13, -0.44), Vector3(1.2, PI / 2, -PI / 2 + 0.3), 0.35)
 	if not await _esp(0.4):
 		return
 	m._som("algema", g.global_position, -6.0)
@@ -769,67 +789,54 @@ func _algemas(g: Node3D, longe: bool, ev: Dictionary, _s: Dictionary) -> void:
 		g.global_transform = Transform3D(y.basis * Basis(Vector3.UP, (1.0 - k) * TAU * 2.0), y.origin + Vector3.UP * 0.25 * sin(k * PI)), 0.0, 1.0, 0.45)
 	if not await _esp(0.45):
 		return
-	if presos.has(em):
-		_solta_preso(em)
-	presos[em] = g
-	m._som("algema", g.global_position, 5.0)
+	g.queue_free()   # a de voar some e a de verdade fecha em volta dos pulsos
+	_prende(em, false)
 	m._grita(em, "PRESO!", Color(0.75, 0.85, 1))
 	if em == m.my_seat:
 		m._balanca()
 	await _esp(0.7)
 
 
-## Onde ficam as algemas fechadas: na frente do peito de quem está preso.
+const Algema := preload("res://scripts/pavio/algema.gd")
+
+
+func _prende(seat: int, ja: bool) -> void:
+	if presos.has(seat):
+		_solta_preso(seat)
+	var a := Algema.new()
+	m.world.add_child(a)
+	a.setup(m, seat, ja)
+	presos[seat] = a
+	if not ja:
+		a.fecha()
+
+
+## Onde a algema cai ao ser jogada: entre as mãos de quem vai ser preso.
 func _pulsos(seat: int) -> Transform3D:
 	var x: Transform3D = m.seat_nodes[seat].global_transform
-	var y: float = m.TABLE_Y + 0.1
-	return Transform3D(x.basis.orthonormalized(), x * Vector3(0, y, -0.42))
+	return Transform3D(x.basis.orthonormalized(), x * Vector3(0, m.TABLE_Y + 0.1, -0.44))
 
 
-func _anda_presos(delta: float) -> void:
-	for seat in presos:
-		var g: Node3D = presos[seat]
-		var b: Node3D = m.toons[seat]
-		if not is_instance_valid(g) or b == null:
-			continue
-		var x := _pulsos(seat)
-		x.origin.y += sin(m._relogio * 2.2) * 0.004
-		x.origin += x.basis.x * (0.006 * sin(m._relogio * 23.0) if fmod(m._relogio, 4.0) < 0.5 else 0.0)   # tenta puxar
-		g.global_transform = g.global_transform.interpolate_with(x, minf(1.0, delta * 14.0)).orthonormalized()
-		var q := g.global_transform
-		for i in 2:   # o aro no pulso, a mão mole para a frente
-			var s := -1.0 if i == 0 else 1.0
-			b._pousada[i] = false
-			b.agarra(i, q * Vector3(0.056 * s, 0.024, -0.052), q.basis * Vector3(-0.1 * s, -0.1, -1), q.basis * Vector3(-0.25 * s, -1, 0), "solta")
-
-
-## Já perdeu a vez: as algemas abrem e caem.
+## A mesa mudou: solta quem já perdeu a vez e prende quem devia estar preso (cheguei no meio, ou a cena foi pulada).
 func confere_presos(ps: Array) -> void:
+	if de >= 0:   # alguém está usando um item: o estado na tela ainda é o de antes
+		return
 	for seat in presos.keys():
 		var gi: int = m.order.find(seat)
 		if gi < 0 or gi >= ps.size() or not ps[gi].preso:
+			if gi >= 0 and gi < ps.size() and int(ps[gi].vidas) > 0 and m.state.get("phase", "") == "play":
+				m._grita(seat, "PERDEU A VEZ", Color(0.75, 0.85, 1))
 			_solta_preso(seat)
+	for gi in ps.size():
+		if ps[gi].preso and int(ps[gi].vidas) > 0 and gi < m.order.size() and not presos.has(m.order[gi]) and m.toons[m.order[gi]] != null:
+			_prende(m.order[gi], true)
 
 
 func _solta_preso(seat: int) -> void:
 	var g: Node3D = presos[seat]
 	presos.erase(seat)
-	var b: Node3D = m.toons[seat]
-	if b != null:
-		b.hold = [null, null]
-	if not is_instance_valid(g):
-		return
-	m._som("algema", g.global_position, -3.0)
-	for k in 2:
-		var a := _peca(g, "Aro%d" % k)
-		if a != null:
-			a.create_tween().tween_property(a, "rotation:y", 0.9 if k else -0.9, 0.12)
-	var tw := g.create_tween()
-	tw.tween_property(g, "global_position:y", m.TABLE_Y + 0.005, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): m._som("tinido", g.global_position, -4.0))
-	tw.tween_interval(0.9)
-	tw.tween_property(g, "scale", Vector3.ONE * 0.01, 0.25)
-	tw.tween_callback(g.queue_free)
+	if is_instance_valid(g):
+		g.solta()
 
 
 ## Boca de quem usa, na âncora.

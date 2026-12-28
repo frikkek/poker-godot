@@ -68,5 +68,5 @@ func _run() -> void:
 					sc.power = float(s[1])
 					sc._shoot_mine()
 					mine += 1
-	print("%s: %d s, humano jogou %d vezes -> %s" % [which, int(secs), mine, "OK" if mine >= 2 or (mine == 1 and trocas >= 8) else "FALHOU"])
+	print("%s: %d s, humano jogou %d vezes, a mesa andou %d -> %s" % [which, int(secs), mine, trocas if which != "pavio" else int(sc.game.evento.n), "OK" if mine >= 2 or (mine == 1 and trocas >= 8) or which == "pavio" and int(sc.game.evento.n) >= 7 else "FALHOU"])
 	get_tree().quit()

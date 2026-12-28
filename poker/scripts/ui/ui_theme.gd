@@ -46,7 +46,7 @@ static func icone(nome: String) -> Texture2D:
 static func botao(texto: String, nome: String, cor := BTN, tam := 20) -> Button:
 	var b := Button.new()
 	b.text = texto
-	b.icon = icone(nome)
+	b.icon = icone(nome) if nome != "" else null
 	b.add_theme_constant_override("icon_max_width", int(tam * 1.35))
 	b.add_theme_constant_override("h_separation", int(tam * 0.55))
 	b.add_theme_font_size_override("font_size", tam)

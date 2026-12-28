@@ -132,6 +132,22 @@ func _init() -> void:
 			venceu[g.winner] += 1
 	check(presas == 0, "toda partida termina")
 	check(venceu.min() > 0, "qualquer lugar pode ganhar")
+	# regras da partida
+	check(PG.limpa({}) == PG.PADRAO and PG.limpa({"vidas": 99, "itens": "x", "fora": ["lupa", "nada"], "max": 1}) == {"vidas": 6, "rodadas": 2, "max": 2, "itens": -1, "tempo": 0, "conta": true, "fora": ["lupa"]}, "regras estranhas viram regras válidas")
+	for rs in [{"vidas": 1, "rodadas": 1, "itens": 0}, {"vidas": 0, "max": 4, "itens": 4}, {"vidas": 6, "itens": 4, "fora": ["cigarro", "lupa", "controle", "remedio"]}, {"fora": PG.TRUQUES.keys(), "rodadas": 5}, {"vidas": 6, "itens": 4, "max": 2, "fora": PG.TRUQUES.keys().filter(func(t): return t != "cigarro")}]:
+		for s in 12:
+			g = PG.new(["a", "b", "c", "d"].slice(0, 2 + s % 3), s, rs)
+			var n := 0
+			var bom := true
+			while g.phase != "match_over" and n < 4000:
+				n += 1
+				if g.phase == "round_over":
+					g.next_round()
+				bom = bom and g.fila.size() <= int(g.regras.max) and g.players.all(func(p): return p.vidas <= g.vidas_max and not p.truques.any(func(t): return t in g.regras.fora) and (int(g.regras.itens) != 0 or p.truques.is_empty()))
+				var gi: int = g.turn
+				var mv: Array = g.bot_move(gi)
+				bom = bom and (g.usa(gi, mv[1], mv[2]) if mv[0] == "usa" else g.atira(gi, mv[2])) == ""
+			check(bom and n < 4000 and g.players[g.winner].score == int(g.regras.rodadas), "partida com regras %s" % rs)
 	print("jogadas por partida: ", jogadas / 120, "  vitórias por lugar: ", venceu)
 	print("%d passaram, %d falharam" % [ok, ruim])
 	quit(1 if ruim > 0 else 0)
