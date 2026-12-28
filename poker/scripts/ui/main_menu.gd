@@ -277,7 +277,7 @@ func _show_rooms(rooms: Array) -> void:
 			c.queue_free()
 	rooms_empty.visible = rooms.is_empty()
 	for r in rooms:
-		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada", "sinuca": "Sinuca", "pavio": "Pavio Curto"}.get(str(r.get("game", "poker")), "Mundo")
+		var kind: String = {"lobby": "Mundo", "domino": "Dominó", "poker": "Poker", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada", "sinuca": "Sinuca", "pavio": "Pavio Curto", "donos": "Donos da Praça", "arena": "Mata-mata"}.get(str(r.get("game", "poker")), "Mundo")
 		var b := UITheme.botao("%s de %s   %d/%d" % [kind, r.name, r.players, r.get("max", 12)], "globe-hemisphere-west", UITheme.BLUE, 16)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = str(r.ip)

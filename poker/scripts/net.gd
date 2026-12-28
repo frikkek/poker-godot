@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 12   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 13   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -52,7 +52,7 @@ var _welcomed := false      # cliente: o host já me aceitou alguma vez nesta co
 var _attempt := 0           # cliente: número da tentativa (uma nova cancela a anterior)
 var _try_failed := false
 var _toast: Label
-const SCENES := {"lobby": "res://scenes/lobby.tscn", "poker": "res://scenes/main.tscn", "domino": "res://scenes/domino.tscn", "blackjack": "res://scenes/blackjack.tscn", "roulette": "res://scenes/roulette.tscn", "cartada": "res://scenes/cartada.tscn", "sinuca": "res://scenes/sinuca.tscn", "pavio": "res://scenes/pavio.tscn"}               # menu: salas achadas na rede [{ip, name, players, port}]
+const SCENES := {"lobby": "res://scenes/lobby.tscn", "poker": "res://scenes/main.tscn", "domino": "res://scenes/domino.tscn", "blackjack": "res://scenes/blackjack.tscn", "roulette": "res://scenes/roulette.tscn", "cartada": "res://scenes/cartada.tscn", "sinuca": "res://scenes/sinuca.tscn", "pavio": "res://scenes/pavio.tscn", "donos": "res://scenes/donos.tscn", "arena": "res://scenes/arena.tscn"}               # menu: salas achadas na rede [{ip, name, players, port}]
 
 const DEFAULT_PORT := 7777
 const MAX_CLIENTS := 11
@@ -722,7 +722,7 @@ func start_group(g: String) -> String:
 		if err != "":
 			return err
 	game = g
-	room_max = {"lobby": 12, "domino": 4, "blackjack": 5, "roulette": 5, "cartada": 8, "sinuca": 4, "pavio": 4}.get(g, 8)
+	room_max = {"lobby": 12, "domino": 4, "blackjack": 5, "roulette": 5, "cartada": 8, "sinuca": 4, "pavio": 4, "donos": 6, "arena": 12}.get(g, 8)
 	_switching = true
 	members.clear()
 	_away.clear()

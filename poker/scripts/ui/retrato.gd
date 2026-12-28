@@ -51,7 +51,7 @@ static func _tira(chave: String, visual: String, rosto: Variant) -> void:
 
 
 ## Fotografa a cabeça e os ombros num mundinho à parte, com fundo transparente (128 x 128).
-static func foto(boneco: Dictionary, rosto: Variant = PackedByteArray()) -> Image:
+static func foto(boneco: Dictionary, rosto: Variant = PackedByteArray(), so_cabeca := false) -> Image:
 	var arv := Engine.get_main_loop() as SceneTree
 	var vp := SubViewport.new()
 	vp.size = Vector2i(LADO, LADO)
@@ -76,12 +76,17 @@ static func foto(boneco: Dictionary, rosto: Variant = PackedByteArray()) -> Imag
 	t.standing = true
 	t.setup(boneco, 1)
 	vp.add_child(t)
-	t.rotation.y = PI - 0.3
+	t.rotation.y = PI - (0.0 if so_cabeca else 0.3)
 	await arv.process_frame   # a tela ainda pode estar se montando
 	arv.root.add_child(vp)
 	if t.face_quad != null:
 		t.face_quad.material_override = Settings.rosto_mat(rosto)
 	for _f in 25:   # deixa o corpo assentar na pose
+		await arv.process_frame
+	if so_cabeca:   # só o que está pendurado na cabeça (com chapéu e tudo)
+		for g in t.find_children("*", "GeometryInstance3D", true, false):
+			if not t.head.is_ancestor_of(g):
+				g.layers = 0
 		await arv.process_frame
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
@@ -89,6 +94,13 @@ static func foto(boneco: Dictionary, rosto: Variant = PackedByteArray()) -> Imag
 	if img == null or img.is_empty():
 		return null
 	img.convert(Image.FORMAT_RGBA8)
+	if so_cabeca:
+		var r := img.get_used_rect()
+		var lado := maxi(maxi(r.size.x, r.size.y), 8)
+		var so := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+		so.blit_rect(img, r, (Vector2i(lado, lado) - r.size) / 2)
+		so.resize(96, 96, Image.INTERPOLATE_LANCZOS)
+		return so
 	var u := img.get_used_rect()   # corta a partir do alto da cabeça (ou do chapéu)
 	var topo := maxi(u.position.y - 5, 0)
 	var l := mini(int(LADO * 0.56), LADO - topo)

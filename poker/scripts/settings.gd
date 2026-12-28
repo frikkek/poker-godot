@@ -91,10 +91,28 @@ const FICHAS_PATH := "user://fichas.cfg"
 const FICHAS_INICIO := 2000
 const FICHAS_MIN := 100          # abaixo disso o clube empresta
 const FICHAS_EMPRESTIMO := 500
-const PREMIO := {"domino": 200, "cartada": 200, "sinuca": 200, "pavio": 200}
+const PREMIO := {"domino": 200, "cartada": 200, "sinuca": 200, "pavio": 200, "donos": 300}
 var fichas := FICHAS_INICIO
 var fichas_recorde := FICHAS_INICIO
 var salvar_fichas := true        # os testes desligam, para não mexer na carteira de verdade
+
+
+## Tíquetes das maquininhas do salão (viram prêmio no balcão).
+var tiquetes := 0
+
+
+func set_tiquetes(v: int) -> void:
+	tiquetes = clampi(v, 0, 999999)
+	_grava_fichas()
+
+
+func _grava_fichas() -> void:
+	if salvar_fichas and not teste():
+		var cfg := ConfigFile.new()
+		cfg.set_value("fichas", "total", fichas)
+		cfg.set_value("fichas", "recorde", fichas_recorde)
+		cfg.set_value("fichas", "tiquetes", tiquetes)
+		cfg.save(FICHAS_PATH)
 
 
 func set_fichas(v: int) -> void:
@@ -103,11 +121,7 @@ func set_fichas(v: int) -> void:
 		return
 	fichas = v
 	fichas_recorde = maxi(fichas_recorde, v)
-	if salvar_fichas and not teste():
-		var cfg := ConfigFile.new()
-		cfg.set_value("fichas", "total", fichas)
-		cfg.set_value("fichas", "recorde", fichas_recorde)
-		cfg.save(FICHAS_PATH)
+	_grava_fichas()
 	fichas_changed.emit()
 
 
@@ -324,6 +338,7 @@ func load_settings() -> void:
 	if fc.load(FICHAS_PATH) == OK:
 		fichas = maxi(0, int(fc.get_value("fichas", "total", fichas)))
 		fichas_recorde = maxi(fichas, int(fc.get_value("fichas", "recorde", fichas_recorde)))
+		tiquetes = maxi(0, int(fc.get_value("fichas", "tiquetes", 0)))
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
 		return
@@ -525,12 +540,16 @@ func _apply_quality_all() -> void:
 
 func _on_node_added(n: Node) -> void:
 	if n is WorldEnvironment or n is Light3D:
-		_quality_node.call_deferred(n)   # depois de a cena terminar de configurar o nó
+		_quality_id.call_deferred(n.get_instance_id())   # depois de a cena terminar de configurar o nó
+
+
+func _quality_id(id: int) -> void:   # o nó pode já ter ido embora até aqui
+	var n := instance_from_id(id) as Node
+	if n != null:
+		_quality_node(n)
 
 
 func _quality_node(n: Node) -> void:
-	if not is_instance_valid(n):
-		return
 	if n is WorldEnvironment and n.environment != null:
 		var e: Environment = n.environment
 		if not e.has_meta("q_fog"):   # lembra como a cena queria

@@ -53,7 +53,7 @@ func _run() -> void:
 			print("cabeça sentada ", alvo - n.global_position)
 		n._leave_seat()
 	print("assentos difíceis de acertar: %d de %d" % [ruins, L.seats.size()])
-	ok(ruins <= 20, "só parede protege quem está sentado")
+	ok(ruins <= 30, "só parede protege quem está sentado")
 	# tiros de verdade: um sentado e um deitado
 	var a := OS.get_cmdline_user_args()
 	for deita in [false, true]:

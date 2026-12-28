@@ -543,6 +543,9 @@ func _usa_programa() -> void:
 				_stay = salao.instr.bicho_toca(self)
 	elif t in ["fogo", "livro", "roupa", "olhar", "churrasco"]:
 		toon.play_emote("pensar")
+	elif t.begins_with("parque:"):
+		_stay = maxf(_stay, 9.0)
+		salao.parque.bicho_joga(self, t.substr(7))
 	elif t in ["danca", "goleiro"]:
 		toon.play_emote(Toon.DANCES.pick_random() if t == "danca" else "acenar")
 

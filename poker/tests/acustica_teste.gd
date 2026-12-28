@@ -17,7 +17,7 @@ func _ready() -> void:
 	var a: Node = l.som
 	for p in l.casa._portas:
 		p.a = 0.0
-	ok(l.casa._portas.size() == l.casa.PORTAS.size(), "toda passagem tem porta")
+	ok(l.casa._portas.size() == l.casa.PORTAS.filter(func(d): return d[5] != "arco").size(), "toda passagem com porta tem porta (o arco da praça é aberto)")
 	ok(l.casa.find_children("*", "Label3D", true, false).filter(func(n): return n.text in ["Quarto", "Cozinha", "Banheiro", "Sala de Música"]).is_empty(), "sem placas de nome")
 	var no := Vector3(14.5, 1.4, -1.0)                       # corredor, em frente ao quarto 1
 	var perto: Array = a.som(Vector3(15.5, 1.4, -1.0), no)

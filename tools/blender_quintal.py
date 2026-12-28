@@ -502,13 +502,7 @@ def mesa_piquenique():
         fio(ce, [(-.12 + math.cos(t) * r * (1 + .02 * (-1) ** (i + z)), .0 + math.sin(t) * r * .78 * (1 + .02 * (-1) ** (i + z)), .708 + z * .013) for i, t in enumerate([TAU * i / 40 for i in range(41)])], .0075, 6)
     lathe(ce, [(0, .705), (.115, .705)], (-.12, 0, 0), steps=24, warp=lambda q: Vector((q.x, q.y * .78, q.z)))
     tube(ce, suave([(-.12, -.09, .78), (-.12, -.07, .9), (-.12, 0, .94), (-.12, .07, .9), (-.12, .09, .78)], 5), .008)
-    for x, y, an in ((-.16, .0, 20), (-.08, .02, -15), (-.12, -.03, 60)):
-        blob("p", mat("pao", (.86, .57, .27)), [((x + math.cos(math.radians(an)) * e, y + math.sin(math.radians(an)) * e, .785), (.035, .03, .026)) for e in (-.03, 0, .03)], voxel=.008, it=2)
-    vd = mat("limonada", (.98, .9, .5))
-    lathe(vd, [(0, .705), (.05, .705), (.055, .72), (.05, .83), (.042, .86), (.05, .89), (.046, .89), (.038, .86), (0, .85)], (.14, .03, 0), steps=28)
-    tube(vd, suave([(.19, .03, .85), (.225, .03, .83), (.22, .03, .77), (.192, .03, .745)], 5), .008)
-    for x, y in ((.1, -.09), (.2, -.08)):
-        lathe(vd, [(0, .705), (.024, .705), (.029, .775), (.026, .775), (0, .765)], (x, y, 0), steps=18)
+    # pães, jarra e copos são itens de pegar (blender_coisas.py)
 
 
 def balanco():

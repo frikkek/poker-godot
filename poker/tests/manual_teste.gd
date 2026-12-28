@@ -10,7 +10,7 @@ func ok(c: bool, s: String) -> void:
 
 func _ready() -> void:
 	var foto := OS.get_cmdline_user_args()[0].get_basename() if OS.get_cmdline_user_args().size() > 0 else ""
-	for j in [["domino", "domino"], ["blackjack", "blackjack"], ["cartada", "cartada"], ["roulette", "roleta"], ["sinuca", "sinuca"], ["pavio", "pavio"], ["main", "poker"]]:
+	for j in [["domino", "domino"], ["blackjack", "blackjack"], ["cartada", "cartada"], ["roulette", "roleta"], ["sinuca", "sinuca"], ["pavio", "pavio"], ["donos", "donos"], ["main", "poker"]]:
 		var sc: Node = (load("res://scenes/%s.tscn" % j[0]) as PackedScene).instantiate()
 		add_child(sc)
 		await get_tree().create_timer(0.8).timeout
@@ -22,7 +22,7 @@ func _ready() -> void:
 		if cam != null:
 			var L: Control = cam.get_child(0)
 			var c: Array = L._caps.filter(func(x): return x[2] == j[1])
-			ok(c.size() == 1 and L.par == int(c[0][1]) / 2 and L._caps.size() == 8, j[0] + ": no capítulo certo (página %d de %d)" % [int(c[0][1]) if c.size() else -1, L._paginas.size()])
+			ok(c.size() == 1 and L.par == int(c[0][1]) / 2 and L._caps.size() == 11, j[0] + ": no capítulo certo (página %d de %d)" % [int(c[0][1]) if c.size() else -1, L._paginas.size()])
 			await get_tree().create_timer(0.9).timeout
 			if foto != "":
 				await RenderingServer.frame_post_draw

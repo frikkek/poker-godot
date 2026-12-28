@@ -6,7 +6,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Roupas := preload("res://scripts/roupas.gd")
 
 const CESTA := Vector3(11.05, 1.95, -3.6)
-const CAMA := Vector3(0.0, 0.0, -1.4)
+const CAMA := Vector3(-33.9, 0.0, -9.9)      # no quintal
 const ALVO := Vector3(-11.55, 1.2, -6.4)
 const BOTAO := Vector3(-2.3, 0.0, 0.75)
 const CACA := [Vector3(-11.2, 0, 2.1), Vector3(-11.2, 0, 3.1), Vector3(-11.2, 0, 4.1)]
@@ -119,9 +119,9 @@ func setup(l: Node3D) -> void:
 	_toy("praia", CAMA + Vector3(-2.0, 0.4, 1.6), 0.24, 0.12, 0.75)
 	_toy("basquete", Vector3(9.4, 0.3, -3.2), 0.14, 0.6, 0.78)
 	_toy("basquete", Vector3(9.4, 0.3, -4.1), 0.14, 0.6, 0.78)
-	_toy("dado", Vector3(1.9, 0.3, 0.2), 0.17, 0.5, 0.35)
-	_toy("dado", Vector3(2.3, 0.3, 0.6), 0.17, 0.5, 0.35)
-	_toy("pato", Vector3(1.6, 0.4, -3.0), 0.2, 0.3, 0.6)
+	_toy("dado", Vector3(-30.2, 0.3, -3.2), 0.17, 0.5, 0.35)
+	_toy("dado", Vector3(-29.7, 0.3, -2.7), 0.17, 0.5, 0.35)
+	_toy("pato", Vector3(-28.8, 0.4, -3.4), 0.2, 0.3, 0.6)
 	_toy("praia", Vector3(-28.0, 0.4, -14.6), 0.24, 0.16, 0.7)   # bola do quintal
 	_toy("basquete", Vector3(-29.2, 0.3, -14.2), 0.14, 0.45, 0.75)
 

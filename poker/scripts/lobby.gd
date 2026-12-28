@@ -78,6 +78,8 @@ var cel: Node                      # celular.gd
 var filma: Node                    # filmadora.gd
 var russa: Node3D                # roleta_russa.gd
 var estande: Node3D              # tiro_alvo.gd
+var parque: Node3D               # parque.gd: maquininhas e balcão de prêmios
+var coisas: Node3D               # coisas.gd: frutas, copos e pelúcias
 var som: Node                    # acustica.gd: voz e barulho abafados por distância, porta e parede
 var instr: Node3D                  # instrumentos.gd: piano e instrumentos
 var _drink_cd := 0.0
@@ -117,8 +119,9 @@ func _ready() -> void:
 	_environment()
 	_room()
 	_bar(BAR_AT)
-	for t in [["poker", "Poker Texas Hold'em"], ["domino", "Dominó"], ["blackjack", "Blackjack (21)"], ["roulette", "Roleta"], ["cartada", "Cartada Maluca (até 8)"], ["sinuca", "Sinuca (1x1 ou 2x2)"], ["pavio", "Pavio Curto (até 4)"]]:
+	for t in [["poker", "Poker Texas Hold'em"], ["domino", "Dominó"], ["blackjack", "Blackjack (21)"], ["roulette", "Roleta"], ["cartada", "Cartada Maluca (até 8)"], ["sinuca", "Sinuca (1x1 ou 2x2)"], ["donos", "Donos da Praça (até 6)"], ["pavio", "Pavio Curto (até 4)"]]:
 		_table_spot(SalasJogos.mesa(t[0]) / SET, t[0], t[1])   # cada jogo na sua sala (casa_jogos.gd)
+	tables.append({"pos": SalasJogos.mesa("arena") / SET, "game": "arena", "name": "Mata-mata"})   # a entrada é a cripta da praça
 	_decor()
 	_shrink_scenery()
 	for d in bottles:
@@ -148,6 +151,12 @@ func _ready() -> void:
 	estande = preload("res://scripts/tiro_alvo.gd").new()
 	add_child(estande)
 	estande.setup(self)
+	coisas = preload("res://scripts/coisas.gd").new()
+	add_child(coisas)
+	coisas.setup(self)
+	parque = preload("res://scripts/parque.gd").new()
+	add_child(parque)
+	parque.setup(self)
 	cel = Celular.new()
 	cel.process_priority = -9
 	add_child(cel)
@@ -517,7 +526,8 @@ func _room() -> void:
 	var wall := _mat(Color(0.12, 0.06, 0.06))
 	var h := 4.2
 	var vao := Casa.PORTA_H / SET   # vãos das portas para as outras salas
-	for lado in [[ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]], [-ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.5], [99.0, 0.0]]]]:   # frente: faroeste e porão; fundo: salas de jogos
+	for lado in [[ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]], [-ROOM.y / 2, [[0.0, 3.4], [99.0, 0.0]]]]:   # frente: faroeste e porão; fundo: a praça dos jogos
+		vao = (Casa.PORTA_H if lado[0] > 0.0 else Casa.ARCO_H) / SET
 		var de := -ROOM.x / 2
 		for v in lado[1]:
 			var ate := minf((v[0] - v[1] / 2.0) / SET, ROOM.x / 2)
@@ -525,6 +535,7 @@ func _room() -> void:
 			if v[1] > 0.0:
 				_box(Vector3(v[1] / SET, h - vao, 0.2), Vector3(v[0] / SET, (h + vao) / 2, lado[0]), wall)
 			de = (v[0] + v[1] / 2.0) / SET
+	vao = Casa.PORTA_H / SET
 	_box(Vector3(0.2, h, ROOM.y), Vector3(-ROOM.x / 2, h / 2, 0), wall, true)
 	var z0 := (3.52 - 0.75) / SET   # parede da direita: sala de música
 	var z1 := (3.52 + 0.75) / SET
@@ -536,9 +547,10 @@ func _room() -> void:
 	var nx := int(ROOM.x / 3.7)
 	for k in nx:   # parede do fundo e da frente
 		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
+		if absf(x) > 3.0:   # no meio fica a passagem para a praça
+			_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 		if k in [1, nx - 2]:   # aqui ficam as portas
 			continue
-		_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
 	var nz := int(ROOM.y / 4.0)
 	for k in nz:   # parede da direita
@@ -566,7 +578,8 @@ func _room() -> void:
 	for k in range(1, int(ROOM.y / 5.0) + 1):
 		_box(Vector3(ROOM.x, 0.2, 0.25), Vector3(0, h - 0.11, -ROOM.y / 2 + k * ROOM.y / (int(ROOM.y / 5.0) + 1)), beam)	# rodapé dourado
 	var gold := _mat(Color(0.75, 0.55, 0.2), 0.35, 0.8)
-	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, -ROOM.y / 2 + 0.45), gold)
+	for lado in [-1.0, 1.0]:
+		_box(Vector3(5.6, 0.12, 0.05), Vector3(lado * 5.2, 0.06, -ROOM.y / 2 + 0.45), gold)
 	_box(Vector3(16.0, 0.12, 0.05), Vector3(0, 0.06, ROOM.y / 2 - 0.45), gold)
 
 
@@ -718,6 +731,10 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 	elif game == "cartada":
 		_model("mesa_cartada", pos)
 		_collider(Vector3(2.4, 0.9, 2.4), pos + Vector3(0, 0.45, 0))
+	elif game == "donos":
+		_model("donos_mesa", pos)
+		_model("donos_tabuleiro", pos + Vector3(0, 0.76, 0))
+		_collider(Vector3(1.9, 0.9, 1.9), pos + Vector3(0, 0.45, 0))
 	elif game == "pavio":
 		_model("pavio_mesa", pos, 0.0, 1.12)
 		_model("pavio_escopeta", pos + Vector3(-0.05, 0.89, 0), 0.7, 1.25)
@@ -753,11 +770,11 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
-		var a := TAU * k / seats + (PI / 4 if game == "domino" else 0.0)   # a do Pavio Curto é quadrada: uma cadeira por lado
+		var a := TAU * k / seats + (PI / 4 if game == "domino" else PI / 6 if game == "donos" else 0.0)   # a do Pavio Curto é quadrada: uma cadeira por lado
 		if game in ["blackjack", "roulette"]:   # cadeiras em arco, do lado dos jogadores
 			a = PI / 2 + (2 - k) * 0.55
-		var rx := 1.25 if game == "domino" else (1.5 if game == "pavio" else 1.85)
-		var rz := 1.25 if game == "domino" else (1.5 if game == "pavio" else 1.45)
+		var rx := 1.25 if game == "domino" else (1.5 if game in ["pavio", "donos"] else 1.85)
+		var rz := 1.25 if game == "domino" else (1.5 if game in ["pavio", "donos"] else 1.45)
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
@@ -861,10 +878,10 @@ func _rug(pos: Vector3, r: float) -> void:
 func _decor() -> void:
 	# jukebox no fundo, num nicho com luz própria
 	var jb := Jukebox.new()
-	jb.position = Vector3(0, 0, -ROOM.y / 2 + 0.8)
+	jb.position = Vector3(6.6, 0, -ROOM.y / 2 + 0.8)
 	jb.scale = Vector3.ONE * 1.4
 	add_child(jb)
-	_collider(Vector3(1.6, 2.6, 0.9), Vector3(0, 1.3, -ROOM.y / 2 + 0.8))
+	_collider(Vector3(1.6, 2.6, 0.9), Vector3(6.6, 1.3, -ROOM.y / 2 + 0.8))
 	# lustres de cristal: um no meio e dois nas laterais
 	for lp in [Vector3(0, 3.1, 1.5), Vector3(-9.0, 3.1, 1.0), Vector3(9.0, 3.1, 1.0)]:
 		_model("lustre", lp)
@@ -907,8 +924,8 @@ func _decor() -> void:
 		Luz.macia(ol)
 		add_child(ol)
 	# plantas nos cantos
-	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 2.2), Vector3(-2.0, 0, -ROOM.y / 2 + 0.8), Vector3(2.0, 0, -ROOM.y / 2 + 0.8),
-			Vector3(-ROOM.x / 2 + 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(ROOM.x / 2 - 0.8, 0, 6.6), Vector3(ROOM.x / 2 - 0.8, 0, -2.2), Vector3(-6.0, 0, ROOM.y / 2 - 0.8), Vector3(6.0, 0, ROOM.y / 2 - 0.8)]:
+	for p in [Vector3(-ROOM.x / 2 + 0.8, 0, ROOM.y / 2 - 0.8), Vector3(ROOM.x / 2 - 0.8, 0, -ROOM.y / 2 + 2.2), Vector3(-3.0, 0, -ROOM.y / 2 + 0.8), Vector3(3.0, 0, -ROOM.y / 2 + 0.8),
+			Vector3(-ROOM.x / 2 + 0.8, 0, -ROOM.y / 2 + 0.8), Vector3(ROOM.x / 2 - 0.8, 0, 6.6), Vector3(ROOM.x / 2 - 0.8, 0, -2.2)]:
 		_model("vaso_planta", p, randf() * TAU, 1.3)
 	# estátua de leão de mármore com luz de baixo
 	var sp := Vector3(ROOM.x / 2 - 1.6, 0, ROOM.y / 2 - 1.6)
@@ -929,6 +946,7 @@ func _player() -> void:
 	player.position = Vector3(0, 0.05, 2.8)
 	if Net.veio_de in SalasJogos.JOGOS:   # saiu de um jogo: volta para a sala dele
 		player.position = SalasJogos.chegada(Net.veio_de) + Vector3(randf_range(-0.7, 0.7), 0, 0)
+		yaw = SalasJogos.giro(Net.veio_de)
 	Net.veio_de = ""
 	add_child(player)
 	var cs := CollisionShape3D.new()
@@ -1109,6 +1127,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if arma != null:
 			arma.tremida = (arma.tremida + event.relative * 0.0012).limit_length(0.12)
 		pitch = clampf(pitch - event.relative.y * sens, -1.35, 1.0)
+	elif event is InputEventMouseButton and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and parque.clica(event):
+		return
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1135,6 +1155,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT and item in ARMAS and held == null:
 			_fire()
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if parque.jogando() and Teclas.de(event) not in [KEY_F, KEY_ESCAPE]:
+			return
 		match Teclas.de(event):
 			KEY_V: _toggle_view()
 			KEY_SPACE: _jump()
@@ -1194,6 +1216,8 @@ func _physics_process(delta: float) -> void:
 			input = Vector2.ZERO
 		if my_seat.has("balanco"):   # no balanço, W e S dão embalo (balancos.gd)
 			input.y = 0.0
+		if parque.jogando():
+			input = Vector2.ZERO
 		input = input.limit_length(1.0)
 	if not my_seat.is_empty():   # sentado: andar levanta; senão fica parado no assento
 		if input.length() > 0.5:
@@ -1262,6 +1286,10 @@ func _held_hint() -> String:
 		return "Clique: ler"
 	if held == null:
 		return ""
+	if held.has_meta("parque"):
+		return ""
+	if held.has_meta("coisa"):
+		return coisas.dica()
 	if int(held.get_meta("tipo")) < 0:
 		return "Clique: atirar o dardo"
 	return "Direito: beber (%d)   Clique: arremessar" % int(held.get_meta("goles")) if int(held.get_meta("goles")) > 0 else "Vazio.   Clique: arremessar"
@@ -1274,6 +1302,9 @@ func _option() -> Dictionary:
 		return tel
 	if my_seat.has("russa"):
 		return russa.opcao()
+	var pq: Dictionary = parque.opcao()
+	if not pq.is_empty():
+		return pq
 	var quem := _na_mira(2.3)   # olhando bem para um bicho: conversa com ele
 	if quem in npcs and not quem.down:
 		return {"hint": "[F] Falar com %s" % str(Chars.by_id(quem.look).get("name", "")), "act": func(): ordens.abre(quem)}
@@ -1286,6 +1317,9 @@ func _option() -> Dictionary:
 	var b := _aimed_bottle()
 	if not b.is_empty():
 		return {"hint": "[F] %s" % Bebida.TIPOS[b.tipo][0], "act": _grab_bottle}
+	var co: Dictionary = coisas.opcao()
+	if not co.is_empty():
+		return co
 	if held != null and int(held.get_meta("tipo")) < 0:
 		return {}
 	var ta: Dictionary = estande.opcao()
@@ -1350,8 +1384,10 @@ func _hands(delta: float) -> void:
 			continue
 		var dedo: bool = i == 1 and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and held == null and toys.holding < 0 and my_seat.is_empty()
 		var up: bool = (Teclas.segura(keys[i]) or dedo) and not busy
-		var goal := Vector3.INF
-		if i == 1 and toys.holding >= 0:
+		var goal: Vector3 = parque.mao(i)
+		if goal != Vector3.INF:
+			up = false
+		elif i == 1 and toys.holding >= 0:
 			goal = hand_point(1, maxf(0.5, _reach[1]) if up else 0.5) - Vector3(0, 0.1, 0)
 		elif up:
 			goal = hand_point(i)
@@ -1504,6 +1540,9 @@ func take_dart() -> void:
 
 
 func _drink() -> void:
+	if held.has_meta("coisa"):
+		coisas.usa()
+		return
 	var k := int(held.get_meta("tipo"))
 	var left := int(held.get_meta("goles"))
 	if k < 0 or left <= 0 or _drink_cd > 0.0 or stunned:
@@ -1531,6 +1570,9 @@ func _sip(t: Node3D, k: int) -> void:
 
 
 func _throw_bottle() -> void:
+	if held.has_meta("coisa"):
+		coisas.joga()
+		return
 	var mesh := held
 	held = null
 	toon.carry = null
@@ -1700,6 +1742,8 @@ func _net_setup() -> void:
 			lobby_faces.erase(id)
 			up_states.erase(id)
 			toys.forget(id)
+			coisas.esquece(id)
+			parque.esquece(id)
 			_send_roster())
 		Net.hook(self, Net.lobby_up, func(id: int, st: Array): up_states[id] = st)
 		Net.lobby_event.connect(_on_event)
@@ -1718,7 +1762,7 @@ func _net_setup() -> void:
 
 func _send_roster() -> void:
 	Net.room_players = roster.size()
-	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.estado, "musica": instr.pacote()}
+	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.estado, "coisas": coisas.pacote(), "musica": instr.pacote()}
 	Net.lobby_send_roster(payload)
 	_on_roster(payload)
 
@@ -1726,7 +1770,7 @@ func _send_roster() -> void:
 func _my_state() -> Array:
 	var it := item
 	if held != null:
-		it = "dardo" if int(held.get_meta("tipo")) < 0 else "g%d" % int(held.get_meta("tipo"))
+		it = parque.estado() if held.has_meta("parque") else coisas.estado() if held.has_meta("coisa") else "dardo" if int(held.get_meta("tipo")) < 0 else "g%d" % int(held.get_meta("tipo"))
 	elif item == "celular":
 		it = cel.estado()
 	elif item == "filmadora":
@@ -1762,12 +1806,15 @@ func _on_roster(payload: Dictionary) -> void:
 	var players: Dictionary = payload.get("players", {})
 	if Net.is_client():
 		casa.recebe(payload.get("casa", {}))
+		coisas.recebe(payload.get("coisas", {}))
 	var me := multiplayer.get_unique_id()
 	for id in remotes.keys():
 		if not players.has(id):
 			remotes[id].node.queue_free()
 			remotes.erase(id)
 			toys.forget(id)
+			coisas.esquece(id)
+			parque.esquece(id)
 	for id in players:
 		if id == me:
 			continue
@@ -1866,12 +1913,13 @@ func _on_states(states: Dictionary) -> void:
 			if r.toon.carry != null and is_instance_valid(r.toon.carry):
 				r.toon.carry.queue_free()
 			r.toon.carry = null
-			if it == "dardo" or it.begins_with("g"):   # garrafa ou dardo na mão do amigo
-				var c: Node3D = Brinquedos.model("dardo") if it == "dardo" else Bebida.garrafa(clampi(int(it.substr(1)), 0, Bebida.TIPOS.size() - 1))
-				r.node.add_child(c)
-				c.top_level = true
-				r.toon.carry = c
-				r.toon.carry_grip = 0.0 if it == "dardo" else 0.09
+			if it == "dardo" or it.begins_with("g") or it.begins_with("k:") or it.begins_with("m:"):   # garrafa, dardo ou coisa na mão do amigo
+				var c: Node3D = parque.do_estado(it) if it[0] == "m" else coisas.do_estado(it) if it[0] == "k" else Brinquedos.model("dardo") if it == "dardo" else Bebida.garrafa(clampi(int(it.substr(1)), 0, Bebida.TIPOS.size() - 1))
+				if c != null:
+					r.node.add_child(c)
+					c.top_level = true
+					r.toon.carry = c
+					r.toon.carry_grip = 0.09 if it.begins_with("g") else 0.0
 		r.toon.bebado = float(st[10]) if st.size() > 10 else 0.0
 		r.voice.drunk(r.toon.bebado > 0.3)
 		r["hands"] = [st[11], st[12]] if st.size() > 12 else [null, null]
@@ -1941,6 +1989,7 @@ func _knock_me(impulse: Vector3, onde := Vector3.INF) -> void:
 	var antes := vista
 	if not third:
 		_poe_vista(1)
+		pitch = maxf(pitch, -0.4)   # olhando para o chão, a câmera de fora subia até o teto
 	if Net.is_host() or Net.is_client():
 		Net.lobby_event_send("pknock", [impulse.x, impulse.y, impulse.z] + _ponto(onde, player.global_position))
 	_ragdoll(toon, player, impulse, onde, func():
@@ -2046,6 +2095,10 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 		"olhar":
 			if data.size() == 1 and remotes.has(_from):
 				remotes[_from]["olhar"] = clampf(float(data[0]), -1.3, 1.1)
+		"coisa":
+			coisas.evento(data, _from)
+		"parque":
+			parque.evento(data, _from)
 		"throw":
 			if data.size() == 7:
 				_spawn_bottle(Vector3(data[0], data[1], data[2]), Vector3(data[3], data[4], data[5]), int(data[6]), false)
@@ -2139,7 +2192,7 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			if Net.is_host():
 				_send_roster()
 		"table":
-			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "pavio"]:
+			if Net.is_host() and data.size() == 1 and str(data[0]) in ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "donos", "pavio", "arena"]:
 				_start_table(str(data[0]))
 
 
@@ -2821,6 +2874,7 @@ func _hud() -> void:
 	fic.text = Settings.fmt(Settings.fichas)
 	Net.hook(self, Settings.fichas_changed, func(): fic.text = Settings.fmt(Settings.fichas))
 	cart.add_child(fic)
+	parque.monta_tela(layer)
 	_build_wheel(layer)
 	_build_inventory(layer)
 	mapa = preload("res://scripts/mapa_salao.gd").new()

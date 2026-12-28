@@ -22,14 +22,8 @@ const SALAS := {
 	"cozinha": [Rect2(21, 0, 6, 8.8), ALTURA, "xadrez", 2.0, "azulejo_branco", 1.3, Color(1, 0.94, 0.82), 1.5],
 	"faroeste": [Rect2(-12, 8.8, 12, 13.2), 5.0, "areia", 3.0, "tabuas", 2.4, Color(1, 0.88, 0.66), 2.6],
 	"fundos": [Rect2(1, 8.8, 10, 8.2), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.62, 0.36), 0.9],
-	"jogos": [Rect2(-18, -11.2, 42, 2.4), ALTURA, "carpete", 2.4, "papel_creme", 1.6, Color(1, 0.84, 0.62), 0.5],
-	"poker": [Rect2(-18, -17.7, 6, 6.5), ALTURA, "carpete", 2.4, "papel_vinho", 1.6, Color(1, 0.78, 0.55), 0.9],
-	"domino": [Rect2(-12, -17.7, 6, 6.5), ALTURA, "tabuas_claras", 2.4, "papel_mostarda", 1.6, Color(1, 0.84, 0.6), 0.9],
-	"blackjack": [Rect2(-6, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_noite", 1.6, Color(0.95, 0.85, 0.8), 1.0],
-	"roulette": [Rect2(0, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_petroleo", 1.6, Color(1, 0.86, 0.66), 1.0],
-	"cartada": [Rect2(6, -17.7, 6, 6.5), ALTURA, "xadrez", 1.8, "papel_roxo", 1.6, Color(1, 0.84, 0.8), 1.0],
-	"sinuca": [Rect2(12, -17.7, 6, 6.5), ALTURA, "tabuas", 2.4, "papel_oliva", 1.6, Color(1, 0.84, 0.6), 1.0],
-	"deposito": [Rect2(18, -17.7, 6, 6.5), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 0.75],
+	"jogos": [Rect2(-18, -41.2, 35, 32.4), 8.4, "grama", 3.0, "tijolo", 1.8, Color(0.72, 0.66, 1.0), 0.75],   # a Praça da Sorte, a céu aberto: quem monta é o casa_jogos.gd
+	"deposito": [Rect2(17, -17.7, 7, 8.9), ALTURA, "tabuas", 2.0, "tijolo", 1.8, Color(1, 0.7, 0.42), 0.75],
 	"pavio": [Rect2(17, -25.7, 8, 8), 3.2],   # o porão, 3,2 m abaixo: quem monta é o pavio/porao.gd
 	"quintal": [Rect2(-38, -20, 20, 22), 6.0, "grama", 3.0, "tijolo", 1.8, Color(0.55, 0.62, 1.0), 0.5]}
 ## Portas: [sala, sala, centro (x, z), a parede é um plano de x fixo?, largura, tipo]
@@ -39,13 +33,11 @@ const PORTAS := [
 	["corredor", "quarto1", Vector2(14.5, -2), false, 0.94, "porta"], ["corredor", "quarto2", Vector2(19.5, -2), false, 0.94, "porta"],
 	["corredor", "banheiro", Vector2(24.5, -2), false, 0.94, "porta"], ["corredor", "cozinha", Vector2(24, 0), false, 1.2, "dupla"],
 	["musica", "cozinha", Vector2(21, 6), true, 1.2, "dupla"],
-	["cassino", "jogos", Vector2(-7.5, -8.8), false, 1.5, "dupla"], ["cassino", "jogos", Vector2(7.5, -8.8), false, 1.5, "dupla"],
-	["jogos", "poker", Vector2(-15, -11.2), false, 1.3, "dupla"], ["jogos", "domino", Vector2(-9, -11.2), false, 1.3, "dupla"],
-	["jogos", "blackjack", Vector2(-3, -11.2), false, 1.3, "dupla"], ["jogos", "roulette", Vector2(3, -11.2), false, 1.3, "dupla"],
-	["jogos", "cartada", Vector2(9, -11.2), false, 1.3, "dupla"], ["jogos", "sinuca", Vector2(15, -11.2), false, 1.3, "dupla"],
-	["jogos", "deposito", Vector2(21, -11.2), false, 1.3, "dupla"], ["deposito", "pavio", Vector2(21, -17.7), false, 1.5, "alcapao"],
-	["jogos", "quintal", Vector2(-18, -10), true, 1.5, "dupla"]]
+	["cassino", "jogos", Vector2(0, -8.8), false, 3.4, "arco"],
+	["jogos", "deposito", Vector2(17, -16.9), true, 1.3, "dupla"], ["deposito", "pavio", Vector2(21, -17.7), false, 1.5, "alcapao"],
+	["jogos", "quintal", Vector2(-18, -18.2), true, 1.5, "dupla"]]
 
+const ARCO_H := 2.8              # altura da passagem para a praça dos jogos
 var lobby: Node3D
 var salas := {}                 # nome → Node3D com tudo da sala (some quando está longe)
 var pontos: Array = []          # {p, r, txt (Callable), faz (Callable), sala}
@@ -216,13 +208,13 @@ func _casca(s: String) -> void:
 		teto = StandardMaterial3D.new()
 		teto.albedo_color = Color(0.21, 0.15, 0.42)
 		teto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if s != "quintal":
+	if not s in ["quintal", "jogos"]:
 		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto).layers = 1 << (Luz.TETO - 1)
-	if not s in ["quintal", "faroeste", "deposito"] and (s == "jogos" or r.position.y > -11.0):   # plafons de vidro (nas salas de jogo é a luminária da mesa)
+	if not s in ["quintal", "faroeste", "deposito", "jogos"]:   # plafons de vidro
 		var n := maxi(1, int(maxf(r.size.x, r.size.y) / 6.5))
 		for i in n:
 			var k := (i + 0.5) / n
-			_peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "jogos" and s != "corredor" else 0.75)
+			_peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "corredor" else 0.75)
 	var luz := OmniLight3D.new()
 	luz.position = Vector3(c.x, h - 0.75, c.y)
 	luz.light_color = (d[6] as Color).lerp(Color.WHITE, 0.08)
@@ -234,7 +226,7 @@ func _casca(s: String) -> void:
 	luz.shadow_enabled = s in ["musica", "fundos"]
 	pai.add_child(luz)
 	_luzes[s] = luz
-	if s == "quintal":   # ao ar livre: o casa_jogos.gd faz a cerca e o céu
+	if s in ["quintal", "jogos"]:   # ao ar livre: o casa_jogos.gd faz a cerca e o céu
 		return
 	var pm := _papel(d[4], d[5]) if s != "deposito" else _escuro(_papel(d[4], d[5]))
 	var rodape := Mat.wood(Color(0.32, 0.16, 0.08)) if s != "banheiro" and s != "cozinha" else _cor(Color(0.95, 0.95, 0.93))
@@ -242,7 +234,7 @@ func _casca(s: String) -> void:
 		var em_x := lado < 2
 		var plano: float = [r.position.x, r.end.x, r.position.y, r.end.y][lado]
 		var dentro := 1.0 if lado % 2 == 0 else -1.0
-		var folga := 0.08 if (em_x and is_equal_approx(plano, 12.0)) or (not em_x and is_equal_approx(plano, 8.8) and s in ["faroeste", "fundos"]) or (not em_x and is_equal_approx(plano, -8.8) and s == "jogos") else 0.0
+		var folga := 0.08 if (em_x and is_equal_approx(plano, 12.0)) or (not em_x and is_equal_approx(plano, 8.8) and s in ["faroeste", "fundos"]) else 0.0
 		var t0: float = r.position.y if em_x else r.position.x
 		var t1: float = r.end.y if em_x else r.end.x
 		var vaos: Array = []
@@ -284,9 +276,12 @@ func _porta(i: int) -> void:
 	var w: float = d[4]
 	var fundo := 0.34 if d[0] == "cassino" else 0.28
 	var m := Mat.wood(Color(0.36, 0.17, 0.08))
+	var alto := PORTA_H if d[5] != "arco" else ARCO_H   # arco: passagem larga, sem folha nenhuma (sempre à vista dos dois lados)
+	if d[5] == "arco":
+		m = Mat.brass(Color(0.8, 0.58, 0.22))
 	for s in [-1.0, 1.0]:
-		caixa(g, Vector3(0.09, PORTA_H + 0.09, fundo), Vector3(s * (w / 2 + 0.02), (PORTA_H + 0.09) / 2, 0), m)
-	caixa(g, Vector3(w + 0.22, 0.11, fundo + 0.03), Vector3(0, PORTA_H + 0.045, 0), m)
+		caixa(g, Vector3(0.09, alto + 0.09, fundo), Vector3(s * (w / 2 + 0.02), (alto + 0.09) / 2, 0), m)
+	caixa(g, Vector3(w + 0.22, 0.11, fundo + 0.03), Vector3(0, alto + 0.045, 0), m)
 	var folhas: Array = []
 	if d[5] == "porta":
 		var f := _peca(g, "casa_porta", Vector3(-0.45, 0, 0))
@@ -418,6 +413,12 @@ func _mostra() -> void:
 		var a: String = fila.pop_front()
 		if perto[a] >= 2:
 			continue
+		for d in PORTAS:
+			if d[5] == "arco" and a in [d[0], d[1]]:
+				var o: String = d[1] if d[0] == a else d[0]
+				if not perto.has(o):
+					perto[o] = perto[a] + 1
+					fila.append(o)
 		for p in _portas:
 			var d: Array = PORTAS[p.i]
 			if (d[0] != a and d[1] != a) or (p.tipo != "saloon" and absf(p.a) < 0.02):
@@ -1025,8 +1026,8 @@ func opcao(p: Vector3) -> Dictionary:
 # ---------------------------------------------------------------- caminho dos bichos
 
 const CEL := 0.3
-const ORIGEM := Vector2(-38, -26)
-const TAM := Vector2i(217, 160)
+const ORIGEM := Vector2(-38, -39)
+const TAM := Vector2i(217, 204)
 var _grade: AStarGrid2D
 var _vao: Node3D                 # escada e alçapão: aparecem do depósito e do porão
 

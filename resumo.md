@@ -1,6 +1,6 @@
 # Resumo do projeto — Poker (Godot)
 
-_Última atualização: 2026-12-27_
+_Última atualização: 2026-12-28_
 
 ## Estado atual
 Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte F5.
@@ -376,3 +376,11 @@ Lobby para andar (o host abre e as mesas ficam dentro), 1ª/3ª pessoa, braços 
 
 ## v0.23.0 (2026-12-27): Pavio Curto com a espingarda na mão
 Mira que gruda (`pavio/mira.gd`), algema por pulso (`algema.gd`), regras da partida (`regras.gd`, guardadas em `Settings.pavio_regras`), arma na mesa apontada para quem é a vez, morte súbita. Protocolo 12. A seguir: salão de jogos aberto, mapa no M, levantar no meio da partida.
+
+## v0.24.0 — Mata-mata, Donos da Praça, maquininhas e praça (2026-12-28)
+- **Mata-mata** (`scripts/arena/`, `scenes/arena.tscn`, projeto em `referencias/mata_mata.md`): até 12, times opcionais, três mapas (`arena_mapa_{oeste,vegas,sombrio}.gd`), quem atira acerta na própria tela e o host confere. Armas em `arena_armas.gd`. Entrada: cripta na praça.
+- **Donos da Praça** (`scripts/donos/`, `referencias/donos_da_praca.md`, regras conferidas em `referencias/regras_propriedades.md`): até 6.
+- **Maquininhas** (`parque.gd`): tíquetes e balcão de prêmios. **Coisas pequenas** (`coisas.gd`): pegar, jogar, comer, escorregar.
+- **Pegada** (`pegada.gd`): a mão fecha no formato de cada item; item novo que se segura entra na tabela `ITENS` e passa no `pegada_teste`.
+- **Praça da Sorte** (`casa_jogos.gd`): casinhas em volta do chafariz. **Mapa no M** (`mapa_salao.gd`): mudou a casa, rodar `mapa_foto.tscn` e `--import`.
+- Próximo: animações e colisões, sons gravados, ondas de esqueletos, prop hunt.

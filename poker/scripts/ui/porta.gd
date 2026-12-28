@@ -3,7 +3,7 @@
 extends CanvasLayer
 
 const NOMES := {"lobby": "Salão", "main": "Poker", "domino": "Dominó", "blackjack": "Blackjack", "roulette": "Roleta", "cartada": "Cartada Maluca",
-	"sinuca": "Sinuca", "pavio": "Pavio Curto", "menu": "", "russa": "Roleta-russa"}
+	"sinuca": "Sinuca", "pavio": "Pavio Curto", "donos": "Donos da Praça", "arena": "Mata-mata", "menu": "", "russa": "Roleta-russa"}
 const DICAS := ["Segure o botão do meio para apontar para alguém.", "Os bichos entendem quando você chama pelo nome.", "V troca entre primeira e terceira pessoa.",
 	"As fichas são de mentira. A vergonha é de verdade.", "Quem dorme na mesa acorda sem ficha.", "Se a roleta não gira para você, gire você para a roleta.",
 	"O volume de cada amigo fica nas Opções.", "Só dá para segurar um instrumento por vez.",

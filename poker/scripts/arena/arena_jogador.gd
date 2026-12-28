@@ -1,0 +1,440 @@
+## Eu na arena: corpo, câmera nos olhos, andar, correr, agachar, pular, subir degrau, mirar e atirar.
+## O tiro acerta na minha tela (sai do centro exato da câmera) e o arena_main manda para o host conferir.
+extends CharacterBody3D
+
+const Arma := preload("res://scripts/arena/arena_arma.gd")
+const Outro := preload("res://scripts/arena/arena_outro.gd")
+const Regras := preload("res://scripts/arena/arena_regras.gd")
+const Dados := preload("res://scripts/arena/arena_armas.gd")
+const Chars := preload("res://scripts/characters.gd")
+const Teclas := preload("res://scripts/teclas.gd")
+const ANDA := 3.7
+const CORRE := 5.9
+const AGACHA := 1.9
+const PULO := 5.0
+const GRAV := 13.0
+const DEGRAU := 0.38
+const FOV := 74.0
+const OLHO := 1.05
+const MIRA_T := 0.12           # segundos para a mira chegar no olho
+
+signal atirou(tipo: String, de: Vector3, dir: Vector3, resta: int)
+signal recarregou(tipo: String)
+signal jogou(de: Vector3, vel: Vector3)
+
+var toon: Node3D
+var arma: Node3D
+var camera: Camera3D
+var _pivo: Node3D
+var yaw := 0.0
+var pitch := 0.0
+var vivo := false
+var principal := "fuzil"
+var atual := ""
+var antes := "pistola"
+var pente := {}
+var reserva := {}
+var abacaxis := 0
+var mirando := 0.0
+var agachado := 0.0
+var correndo := false
+var travado := false            # menu aberto: não obedece
+var teste := {}                 # testes: {anda: Vector2, corre, agacha, mira, atira, pula}
+var _cd := 0.0
+var _rec := -1.0
+var _coice := Vector2.ZERO      # quanto o coice levantou a câmera (volta sozinho)
+var _coice_v := Vector2.ZERO
+var _abre := 0.0
+var _segurando := false
+var _volta_para := ""           # depois da frigideira rápida
+var _volta_t := 0.0
+var _golpe_t := -1.0
+var _solta_t := -1.0
+var _treme := 0.0
+var _passo := 0.0
+var _caindo := 0.0
+var _desvio_y := 0.0            # degrau: a câmera sobe macio
+var _corpo: CollisionShape3D
+var _cabeca: CollisionShape3D
+
+
+func prepara(look: String) -> void:
+	collision_layer = 0
+	collision_mask = 1
+	floor_snap_length = 0.3
+	floor_max_angle = deg_to_rad(50)
+	safe_margin = 0.02
+	var f: Array = Outro.formas(self)
+	_corpo = f[0]
+	_cabeca = f[1]
+	toon = Outro.Boneco.new()
+	toon.standing = true
+	toon.setup(Chars.by_id(look), 1)
+	toon.scale = Vector3.ONE * Outro.ESCALA
+	toon.pose_idle = false
+	add_child(toon)
+	if toon.face_quad != null:
+		toon.face_quad.material_override = Settings.rosto_mat(Settings.load_face().save_png_to_buffer())
+	_pivo = Node3D.new()
+	_pivo.position.y = OLHO
+	add_child(_pivo)
+	camera = Camera3D.new()
+	camera.fov = FOV
+	camera.near = 0.03
+	camera.cull_mask = 0xFFFFF & ~2
+	_pivo.add_child(camera)
+	arma = Arma.nova(toon, "pistola", camera)
+	arma.olhos = true
+	process_priority = -10
+	visible = false
+
+
+func nasce(p: Vector3, giro: float, qual: String) -> void:
+	vivo = true
+	visible = true
+	collision_layer = Outro.CAMADA
+	global_position = p
+	velocity = Vector3.ZERO
+	yaw = giro
+	pitch = 0.0
+	principal = qual
+	_coice = Vector2.ZERO
+	_coice_v = Vector2.ZERO
+	_rec = -1.0
+	_cd = 0.25
+	_volta_para = ""
+	_golpe_t = -1.0
+	_solta_t = -1.0
+	agachado = 0.0
+	mirando = 0.0
+	if toon.mole != null:
+		toon.levanta()
+		toon._volta = 0.0
+		toon._poe_pose(toon._limpa)
+	toon.rotation = Vector3(0, giro, 0)
+	toon.olhos(true)
+	for n in [principal, "pistola"]:
+		pente[n] = int(Dados.ARMAS[n].pente)
+		reserva[n] = int(Dados.ARMAS[n].reserva)
+	abacaxis = 1
+	antes = "pistola"
+	atual = ""
+	pega(principal)
+	camera.make_current()
+
+
+func morre(golpe: Vector3, onde: Vector3) -> void:
+	vivo = false
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	correndo = false
+	mirando = 0.0
+	camera.fov = FOV
+	arma.luneta(false)
+	toon.visible = true
+	arma.some()
+	toon.olhos(false)
+	toon.agacha = 0.0
+	toon.walk_speed = 0.0
+	var fora: Array[RID] = [get_rid()]
+	toon.amolece(golpe, Outro.chao_embaixo(self), Callable(), fora, onde)
+
+
+func pega(qual: String) -> void:
+	if qual == atual or not vivo or not (qual == principal or qual in ["pistola", "frigideira"]):
+		return
+	if atual != "" and atual != "frigideira":
+		antes = atual
+	atual = qual
+	_rec = -1.0
+	_volta_para = ""
+	_golpe_t = -1.0
+	_cd = maxf(_cd, 0.0) if atual == "frigideira" else 0.28
+	arma.troca(qual)
+	Arma.toca(get_parent(), "sacar", global_position + Vector3(0, 1, 0), -12.0, 1.1, 3.0)
+
+
+func roda(passo: int) -> void:
+	var l := [principal, "pistola", "frigideira"]
+	pega(l[posmod(l.find(atual) + passo, 3)])
+
+
+func recarrega() -> void:
+	if not vivo or _rec >= 0.0 or atual == "frigideira" or arma.ocupada() or int(pente[atual]) >= int(Dados.ARMAS[atual].pente) or int(reserva[atual]) <= 0:
+		return
+	_rec = 0.0
+	arma.recarrega(float(Dados.ARMAS[atual].recarga))
+	recarregou.emit(atual)
+
+
+func recarregando() -> float:
+	return clampf(_rec / float(Dados.ARMAS[atual].recarga), 0.0, 1.0) if _rec >= 0.0 else 0.0
+
+
+## O host corrigiu a minha conta (caixa de munição, tiro recusado).
+func municao(qual: String, p: int, r: int, ab: int) -> void:
+	if pente.has(qual):
+		pente[qual] = p
+		reserva[qual] = r
+	abacaxis = ab
+
+
+func frigideira() -> void:
+	if not vivo or arma.ocupada() and _rec < 0.0 or _cd > 0.0 and atual == "frigideira":
+		return
+	if atual != "frigideira":
+		var de := atual
+		pega("frigideira")
+		arma._saque = 1.0
+		_volta_para = de
+		_volta_t = 0.6
+	_cd = 0.0
+	_atira()
+
+
+func joga() -> void:
+	if not vivo or abacaxis <= 0 or arma.ocupada() and _rec < 0.0 or _golpe_t >= 0.0:
+		return
+	_rec = -1.0
+	abacaxis -= 1
+	arma.joga()
+	_solta_t = 0.25
+	_cd = maxf(_cd, 0.45)
+
+
+func _tecla(k: int) -> bool:
+	return not travado and Teclas.segura(k)
+
+
+func entrada(e: InputEvent) -> void:
+	if travado or not vivo:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var s := 0.0044 * (0.25 + Settings.mouse_sensitivity) * tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))
+		yaw = wrapf(yaw - e.relative.x * s, -PI, PI)
+		pitch = clampf(pitch - e.relative.y * s, -1.45, 1.45)
+		arma.tremida = (arma.tremida + e.relative * 0.001 * (1.0 - mirando * 0.7)).limit_length(0.1)
+	elif e is InputEventMouseButton and e.pressed:
+		match e.button_index:
+			MOUSE_BUTTON_WHEEL_UP: roda(-1)
+			MOUSE_BUTTON_WHEEL_DOWN: roda(1)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match Teclas.de(e):
+			KEY_1: pega(principal)
+			KEY_2: pega("pistola")
+			KEY_3: pega("frigideira")
+			KEY_G: joga()
+			KEY_V, KEY_F: frigideira()
+			KEY_R: recarrega()
+			KEY_Q: pega(antes)
+
+
+func abertura() -> float:
+	var a: Array = Dados.ARMAS[atual].abre
+	var g := lerpf(float(a[0]), float(a[1]), smoothstep(0.5, 1.0, mirando))
+	var v := Vector2(velocity.x, velocity.z).length()
+	var mexe := (v / ANDA * 0.45 + (1.6 if not is_on_floor() else 0.0)) * lerpf(1.0, 0.35, mirando)
+	return (g * (1.0 + mexe) + _abre * lerpf(1.0, 0.4, mirando)) * lerpf(1.0, 0.75, agachado)
+
+
+## Desvio em graus → pixels na tela, para a mira desenhada mostrar a verdade.
+func abre_px() -> float:
+	var alto := get_viewport().get_visible_rect().size.y
+	return tan(deg_to_rad(abertura())) / tan(deg_to_rad(camera.fov * 0.5)) * alto * 0.5
+
+
+func na_luneta() -> bool:
+	return vivo and atual == "olheiro" and mirando > 0.92 and _rec < 0.0
+
+
+func olho() -> Vector3:
+	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado), 0)
+
+
+func _atira() -> void:
+	if _cd > 0.0 or not vivo or arma._joga >= 0.0:
+		return
+	var a: Dictionary = Dados.ARMAS[atual]
+	if atual == "frigideira":
+		_cd = float(a.cad)
+		arma.dispara()
+		Arma.toca(get_parent(), "leque", global_position + Vector3(0, 1, 0), -5.0, 0.8, 3.0)
+		_golpe_t = 0.13
+		return
+	if int(pente[atual]) <= 0:
+		if not _segurando:
+			Arma.toca(get_parent(), "clique", arma.boca(), -6.0, 1.2, 3.0)
+		recarrega()
+		return
+	_rec = -1.0
+	_cd = float(a.cad)
+	pente[atual] -= 1
+	arma.dispara(int(pente[atual]))
+	atirou.emit(atual, camera.global_position, -camera.global_basis.z, int(pente[atual]))
+	var c := float(a.coice) * lerpf(1.0, 0.72, mirando) * lerpf(1.0, 0.8, agachado)
+	_coice_v += Vector2(randf_range(-0.35, 0.35), 1.0) * c * 13.0
+	_abre = minf(_abre + c * 0.42, 3.5)
+	_treme = maxf(_treme, c * 0.12)
+	if int(pente[atual]) <= 0 and int(reserva[atual]) > 0:   # acabou: recarrega sozinho, depois do coice
+		Net.after(self, 0.3 if atual != "olheiro" else 0.95, func():
+			if vivo and int(pente.get(atual, 1)) <= 0:
+				recarrega())
+
+
+## Estrondo perto: a câmera sacode.
+func treme(quanto: float) -> void:
+	_treme = maxf(_treme, quanto)
+
+
+func _process(delta: float) -> void:
+	if not vivo or toon == null:
+		return
+	delta = minf(delta, 0.1)
+	_cd -= delta
+	var solto := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not travado
+	var quer_mira: bool = bool(teste.get("mira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and atual != "frigideira" and _rec < 0.0 and arma._joga < 0.0 and _solta_t < 0.0 and not (atual == "olheiro" and arma._ferrolho_t >= 0.3)
+	mirando = move_toward(mirando, 1.0 if quer_mira else 0.0, delta / MIRA_T)
+	var quer: bool = bool(teste.get("atira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)))
+	if quer and (bool(Dados.ARMAS[atual].auto) or not _segurando):
+		_atira()
+	_segurando = quer
+	if _rec >= 0.0:
+		_rec += delta
+		if _rec >= float(Dados.ARMAS[atual].recarga):
+			_rec = -1.0
+			var poe := mini(int(Dados.ARMAS[atual].pente) - int(pente[atual]), int(reserva[atual]))
+			pente[atual] += poe
+			reserva[atual] -= poe
+	if _golpe_t >= 0.0:
+		_golpe_t -= delta
+		if _golpe_t < 0.0:
+			atirou.emit("frigideira", camera.global_position, -camera.global_basis.z, 1)
+	if _volta_para != "":
+		_volta_t -= delta
+		if _volta_t <= 0.0:
+			var v := _volta_para
+			_volta_para = ""
+			pega(v)
+	if _solta_t >= 0.0:
+		_solta_t -= delta
+		if _solta_t < 0.0:
+			var d := -camera.global_basis.z
+			var de := camera.global_position + d * 0.35 - camera.global_basis.x * 0.08
+			jogou.emit(de, d * 10.5 + Vector3(0, 2.6, 0) + velocity * 0.5)
+	# coice: sobe rápido e volta quase todo
+	_coice += _coice_v * delta
+	_coice_v = _coice_v.lerp(Vector2.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+	var volta := _coice * clampf(delta * 6.5, 0.0, 1.0)
+	_coice -= volta
+	pitch = clampf(pitch + deg_to_rad(volta.y) * 0.12, -1.45, 1.45)   # um pouquinho fica: segurar o gatilho faz subir
+	_abre = move_toward(_abre, 0.0, delta * 7.0)
+	_treme = move_toward(_treme, 0.0, delta * 2.2)
+	_camera(delta)
+
+
+func _camera(delta: float) -> void:
+	_desvio_y = lerpf(_desvio_y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+	# os olhos ficam na frente do rosto; olhando para baixo, mais ainda (dá para ver a barriga e os pés)
+	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
+	_pivo.position = Vector3(0, lerpf(OLHO, OLHO - 0.24, agachado) + _desvio_y - _caindo, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -f)
+	_caindo = lerpf(_caindo, 0.0, clampf(delta * 9.0, 0.0, 1.0))
+	var tr := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.006
+	_pivo.rotation = Vector3(clampf(pitch + deg_to_rad(_coice.y), -1.5, 1.5), yaw + deg_to_rad(_coice.x), 0) + tr
+	var k := smoothstep(0.0, 1.0, mirando)
+	camera.fov = lerpf(FOV + (4.0 if correndo else 0.0), float(Dados.ARMAS[atual].zoom), k) if k > 0.0 else lerpf(camera.fov, FOV + (4.0 if correndo else 0.0), clampf(delta * 8.0, 0.0, 1.0))
+	var l := na_luneta()
+	arma.luneta(l)
+	toon.visible = not l
+	toon.rotation.y = yaw
+	toon.agacha = agachado
+	toon.walk_speed = Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
+	toon.mira_olhos(camera.global_position, -camera.global_basis.z)
+	arma.mirando = k
+	arma.veloc = toon.walk_speed
+	arma.voo = clampf(velocity.y, -6.0, 6.0) if not is_on_floor() else 0.0
+	arma.correndo = move_toward(arma.correndo, 1.0 if correndo and _cd <= 0.0 and _rec < 0.0 and arma._joga < 0.0 else 0.0, delta * 7.0)
+	arma.passo(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if not vivo:
+		return
+	var i := Vector2.ZERO
+	if teste.has("anda"):
+		i = teste.anda
+	else:
+		if _tecla(KEY_A): i.x -= 1
+		if _tecla(KEY_D): i.x += 1
+		if _tecla(KEY_W): i.y -= 1
+		if _tecla(KEY_S): i.y += 1
+	i = i.limit_length(1.0)
+	var quer_baixo: bool = teste.get("agacha", not travado and Input.is_key_pressed(KEY_CTRL))
+	if not quer_baixo and agachado > 0.3 and _teto():
+		quer_baixo = true
+	agachado = move_toward(agachado, 1.0 if quer_baixo else 0.0, delta * 7.0)
+	Outro.molda(_corpo, _cabeca, agachado)
+	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
+	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * float(Dados.ARMAS[atual].peso)
+	if mirando > 0.1:
+		v *= 0.55
+	var quero := Basis(Vector3.UP, yaw) * Vector3(i.x, 0, i.y) * v
+	var no_chao := is_on_floor()
+	var acel := (48.0 if quero.length() > 0.1 else 38.0) if no_chao else 11.0
+	var h := Vector3(velocity.x, 0, velocity.z).move_toward(quero, acel * delta)
+	velocity.x = h.x
+	velocity.z = h.z
+	if no_chao:
+		if bool(teste.get("pula", _tecla(KEY_SPACE))):
+			velocity.y = PULO
+			agachado = minf(agachado, 0.6)
+	else:
+		velocity.y = maxf(velocity.y - GRAV * delta, -25.0)
+	var queda := velocity.y
+	var y := global_position.y
+	move_subindo(self, delta)
+	if no_chao and is_on_floor() and absf(global_position.y - y) > 0.04:
+		_desvio_y = clampf(_desvio_y + y - global_position.y, -0.4, 0.4)
+	if not no_chao and is_on_floor() and queda < -3.0:
+		_caindo = clampf(-queda * 0.018, 0.0, 0.2)
+		_pisa(1.4)
+	if is_on_floor():
+		_passo += h.length() * delta
+		if _passo > (1.9 if correndo else 1.35):
+			_passo = 0.0
+			if not quer_baixo:
+				_pisa(1.0 if correndo else 0.55)
+
+
+func _teto() -> bool:
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.7, 0), global_position + Vector3(0, 1.42, 0), 1)).is_empty()
+
+
+func _pisa(forca: float) -> void:
+	for k in get_slide_collision_count():
+		var c := get_slide_collision(k)
+		if c.get_normal().y > 0.6:
+			Arma.pisada(get_parent(), global_position, Arma.piso_de(c.get_collider()), forca)
+			return
+	Arma.pisada(get_parent(), global_position, "terra", forca)
+
+
+## Anda e, se bater num degrau baixo, sobe nele sem parar. Vale para gente e bicho.
+static func move_subindo(c: CharacterBody3D, delta: float) -> void:
+	var passo := Vector3(c.velocity.x, 0, c.velocity.z) * delta
+	if c.is_on_floor() and passo.length() > 0.001:
+		var de := c.global_transform
+		var bate := KinematicCollision3D.new()
+		if c.test_move(de, passo, bate) and bate.get_normal().y < 0.6 and not c.test_move(de, Vector3(0, DEGRAU, 0)):
+			var alto := de.translated(Vector3(0, DEGRAU, 0))
+			var frente := passo.normalized() * maxf(passo.length(), 0.09)
+			if not c.test_move(alto, frente):
+				var desce := KinematicCollision3D.new()
+				if c.test_move(alto.translated(frente), Vector3(0, -DEGRAU - 0.05, 0), desce) and desce.get_normal().y > 0.65:
+					var sobe := DEGRAU + desce.get_travel().y
+					if sobe > 0.015:
+						c.global_position += Vector3(0, sobe + 0.01, 0) + frente * 0.5
+	c.move_and_slide()
+
+
+func estado(nasc: int) -> Array:
+	return [global_position.x, global_position.y, global_position.z, yaw, 0.0, nasc & 15, 1 if correndo else 0, "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]

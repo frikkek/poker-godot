@@ -80,20 +80,20 @@ def divisoria():
     terra = liso("terra", (.1, .06, .04), .95)
     verdes = [liso("folha%d" % k, c, .55) for k, c in enumerate(((.1, .33, .12), (.16, .45, .16), (.3, .52, .2)))]
     L, P, H = 1.8, .36, .72
-    caixa(me, (L - .06, P - .06, .08), (0, 0, .04), .01)
+    caixa(me, (L - .06, P - .06, .08), (0, 0, .04), .01, 1)
     for s in (-1, 1):
-        caixa(md, (L, .035, H - .06), (0, s * (P / 2 - .018), .06 + (H - .06) / 2), .008)
-        caixa(md, (.035, P, H - .06), (s * (L / 2 - .018), 0, .06 + (H - .06) / 2), .008)
+        caixa(md, (L, .035, H - .06), (0, s * (P / 2 - .018), .06 + (H - .06) / 2), .008, 1)
+        caixa(md, (.035, P, H - .06), (s * (L / 2 - .018), 0, .06 + (H - .06) / 2), .008, 1)
         for k in range(4):   # almofadas com filete dourado
             x = (k - 1.5) * .43
-            caixa(me, (.36, .02, .44), (x, s * (P / 2 + .002), .4), .008)
+            caixa(me, (.36, .02, .44), (x, s * (P / 2 + .002), .4), .008, 1)
             for q in ((.36, .012, 0, .22), (.36, .012, 0, -.22)):
-                caixa(ou, (q[0], .012, q[1]), (x, s * (P / 2 + .012), .4 + q[3]), .003)
+                caixa(ou, (q[0], .012, q[1]), (x, s * (P / 2 + .012), .4 + q[3]), .003, 1)
             for q in (-.18, .18):
-                caixa(ou, (.012, .012, .45), (x + q, s * (P / 2 + .012), .4), .003)
+                caixa(ou, (.012, .012, .45), (x + q, s * (P / 2 + .012), .4), .003, 1)
             ball(ou, (x, s * (P / 2 + .012), .4), .018, seg=14)
-    caixa(ou, (L + .05, P + .05, .03), (0, 0, H - .005), .012)
-    caixa(terra, (L - .08, P - .08, .02), (0, 0, H + .012), .004)
+    caixa(ou, (L + .05, P + .05, .03), (0, 0, H - .005), .012, 1)
+    caixa(terra, (L - .08, P - .08, .02), (0, 0, H + .012), .004, 1)
     for k in range(46):
         x = -L / 2 + .09 + (L - .18) * ((k * .618) % 1)
         y = random.uniform(-.09, .09)
@@ -327,7 +327,87 @@ def letreiro_sinuca():
     tudo("letreiro_sinuca")
 
 
+def letreiro_donos():
+    """Uma casinha de neon com uma chave dentro."""
+    clear()
+    v, o, a = aceso("neon_a", (.3, 1, .5), 1.15), aceso("neon_b", (1, .75, .25), 1.15), aceso("neon_c", (1, .25, .2), 1.15)
+    casa = [(-.56, -.55), (.56, -.55), (.56, .1), (.72, .1), (0, .68), (-.72, .1), (-.56, .1)]
+    borda = []
+    for p, q in zip(casa, casa[1:] + casa[:1]):
+        borda += [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for t in (0, .03, .35, .65, .97)]
+    fundo(desloca([(x * 1.1, z * 1.1) for x, z in borda]))
+    neon(v, desloca([(-.5, .1), (-.5, -.2), (-.5, -.5), (0, -.5), (.5, -.5), (.5, -.2), (.5, .1)]), .022)
+    neon(a, desloca([(-.7, .08), (-.35, .36), (0, .64), (.35, .36), (.7, .08)]), .024)
+    neon(o, desloca(arco(-.2, -.13, .13, 0, 360, 28)), .022)
+    neon(o, desloca([(-.07, -.13), (.1, -.13), (.33, -.13)]), .022)
+    for x, h in ((.2, .1), (.31, .14)):
+        neon(o, desloca([(x, -.13), (x, -.13 - h / 2), (x, -.13 - h)]), .02)
+    cabos((-.3, .3), CZ + .3)
+    tudo("letreiro_donos")
+
+
+def cripta():
+    """A entrada do mata-mata: cripta de pedra com porta de ferro entreaberta e uma luz verde lá dentro. Frente em -Y."""
+    clear()
+    import random
+    rnd = random.Random(11)
+    pd = [liso("pedra_%d" % i, c, .95) for i, c in enumerate(((.33, .34, .38), (.27, .28, .33), (.38, .38, .4)))]
+    fe, mu, os_ = liso("ferro", (.05, .05, .06), .5), liso("musgo", (.16, .3, .1), .95), liso("osso", (.88, .84, .7), .6)
+    vd, lu = aceso("luz_verde", (.12, .75, .3), .5), aceso("chama", (.45, 1, .5), 2.6)
+    esc = liso("breu", (.01, .02, .015), 1)
+    for s in (-1, 1):   # paredes de blocos
+        for f in range(9):
+            z = .17 + f * .31
+            for q in range(2):
+                w = .42 if (f + q) % 2 else .5
+                x = .98 + q * .47
+                caixa(rnd.choice(pd), (w - .02, .7 + rnd.uniform(-.03, .05), .295), (s * (x + (0 if f % 2 else .02)), rnd.uniform(-.015, .015), z), .03)
+        caixa(pd[1], (1.15, .95, .22), (s * 1.2, 0, .11), .04)
+        caixa(pd[2], (1.12, .9, .14), (s * 1.2, 0, 2.9), .04)
+        for k in range(7):   # musgo escorrendo
+            ball(mu, (s * rnd.uniform(.8, 1.6), -.36, rnd.uniform(2.3, 2.88)), (rnd.uniform(.06, .14), .03, rnd.uniform(.05, .16)), seg=10)
+    n = 9
+    for k in range(n):   # arco
+        a = math.pi * (k + .5) / n
+        caixa(pd[k % 3], (.42, .72, .3), (math.cos(a) * .92, 0, 2.05 + math.sin(a) * .92), .03, 2, rot=(0, 90 - math.degrees(a) + 90, 0))
+    malha(pd[1], [[(-1.75, y, 2.97), (1.75, y, 2.97)] if q == 0 else [(-.02, y, 3.95), (.02, y, 3.95)] for q, y in ((0, -.42), (1, -.42), (1, .42), (0, .42))], False)
+    malha(pd[2], [[(-1.75, -.42, 2.97), (1.75, -.42, 2.97)], [(-1.75, .42, 2.97), (1.75, .42, 2.97)]])
+    for s in (-1, 1):   # beiral do frontão
+        caixa(pd[0], (2.1, 1.0, .13), (s * .88, 0, 3.47), .03, 2, rot=(0, s * 29.5, 0))
+    # caveira de desenho com dois revólveres cruzados
+    ball(os_, (0, -.44, 3.42), (.2, .12, .19), seg=28)
+    caixa(os_, (.2, .14, .12), (0, -.45, 3.26), .04, 3)
+    for s in (-1, 1):
+        ball(esc, (s * .075, -.55, 3.43), (.055, .03, .06), seg=16)
+        ball(lu, (s * .075, -.575, 3.425), (.018, .01, .018), seg=8)
+        caixa(esc, (.012, .02, .08), (s * .035, -.525, 3.25), .003, 1)
+        caixa(fe, (.62, .05, .07), (s * .42, -.43, 3.2), .012, 2, rot=(0, s * 24, 0))
+        caixa(fe, (.1, .06, .24), (s * .68, -.43, 2.99), .02, 2, rot=(0, s * -18, 0))
+    ball(esc, (0, -.56, 3.355), (.022, .015, .03), seg=10)
+    # lá dentro: degraus que descem na luz verde
+    malha(vd, [[(-.72, .34, 0), (.72, .34, 0)], [(-.72, .34, 2.05), (.72, .34, 2.05)], [(-.4, .34, 2.6), (.4, .34, 2.6)]])
+    malha(esc, [[(-.3, .33, .0), (.3, .33, .0)], [(-.24, .33, 1.5), (.24, .33, 1.5)], [(-.1, .33, 1.85), (.1, .33, 1.85)]])
+    for k in range(4):
+        caixa(pd[k % 3], (1.5, .16, .05 + k * .001), (0, -.32 + k * .16, .03), .01)
+    # portões de ferro abertos
+    for s in (-1, 1):
+        for k in range(6):
+            d = k * .115
+            x, y = s * (.7 - d * .45), -.36 - d * .9
+            h = 1.95 + .12 * math.sin(k / 5 * math.pi)
+            tube(fe, [(x, y, .08), (x, y, h)], .016)
+            lathe(fe, [(0, h + .13), (.03, h + .03), (0, h)], (x, y, 0), steps=8)
+        for z in (.25, 1.1, 1.8):
+            tube(fe, [(s * .7, -.36, z), (s * (.7 - .575 * .45), -.36 - .575 * .9, z)], .02)
+    for s in (-1, 1):   # lampiões de chama verde
+        tube(fe, [(s * 1.2, -.36, 2.3), (s * 1.2, -.62, 2.38), (s * 1.2, -.66, 2.25)], .018)
+        lathe(fe, [(0, 2.27), (.05, 2.25), (.1, 2.18), (.1, 2.165), (0, 2.165)], (s * 1.2, -.66, 0), steps=6)
+        lathe(lu, [(0, 2.16), (.06, 2.15), (.075, 2.0), (.05, 1.92), (0, 1.92)], (s * 1.2, -.66, 0), steps=12)
+        lathe(fe, [(.0, 1.93), (.085, 1.92), (.06, 1.88), (0, 1.86)], (s * 1.2, -.66, 0), steps=6)
+    tudo("ala_cripta")
+
+
 if __name__ == "__main__":
-    tds = ["coluna", "divisoria", "corda", "sofa"] + ["letreiro_" + j for j in ("poker", "domino", "blackjack", "roulette", "cartada", "sinuca")]
+    tds = ["coluna", "divisoria", "corda", "sofa", "cripta"] + ["letreiro_" + j for j in ("poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "donos")]
     for nome in (sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else tds):
         globals()[nome]()

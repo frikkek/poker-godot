@@ -1,0 +1,397 @@
+## Fotos da arena, várias numa folha só. Precisa de janela:
+## --position -4000,-4000 --audio-driver Dummy --resolution 1280x800 res://tests/arena_shot.tscn -- --shot <png> maos [arma,arma] [olhos|fora|rec|tudo]
+##   ... -- --shot <png> jogo [mapa]   (a partida andando: tela, bichos, efeitos)
+##   ... -- --shot <png> espera [mapa]
+##   ... -- --shot x acha <arma> <direita|esquerda|pente>   (--headless serve: procura a pegada em que nenhum dedo entra na malha)
+## "maos" também mede: diz quantos milímetros cada osso de dedo entra na malha da arma.
+extends Node
+
+const Main := preload("res://scripts/arena/arena_main.gd")
+const Partida := preload("res://tests/arena_partida.gd")
+var m: Node3D
+var fotos: Array[Image] = []
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var png: String = a[a.find("--shot") + 1]
+	var modo: String = a[a.find("--shot") + 2]
+	var resto := a.slice(a.find("--shot") + 3)
+	if modo in ["maos", "acha"] or not ResourceLoader.exists(Main.MAPA) or "caixas" in resto:
+		Main.mapa_de_teste = Partida.provisorio
+	m = load("res://scenes/arena.tscn").instantiate()
+	add_child(m)
+	await _q(5)
+	if modo == "espera":
+		if not resto.is_empty():
+			m._regra("mapa", resto[0])
+		await _q(40)
+		_guarda().save_png(png)
+	elif modo == "acha":
+		await _acha(resto)
+	elif modo == "jogo":
+		await _jogo(resto)
+		_folha(2).save_png(png)
+	else:
+		await _maos(resto)
+		_folha(4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
+	get_tree().quit()
+
+
+func _q(n: int) -> void:
+	for _i in n:
+		await get_tree().process_frame
+
+
+func _guarda() -> Image:
+	return get_viewport().get_texture().get_image()
+
+
+func _folha(cols: int) -> Image:
+	var w := fotos[0].get_width()
+	var h := fotos[0].get_height()
+	var lin := ceili(float(fotos.size()) / cols)
+	var im := Image.create(w * cols, h * lin, false, Image.FORMAT_RGB8)
+	for k in fotos.size():
+		var f := fotos[k]
+		f.convert(Image.FORMAT_RGB8)
+		im.blit_rect(f, Rect2i(0, 0, w, h), Vector2i(k % cols * w, k / cols * h))
+	return im
+
+
+func _foto(corte: Rect2, lado: Vector2i) -> void:
+	await RenderingServer.frame_post_draw
+	var im := _guarda()
+	var s := Vector2(im.get_size())
+	im = im.get_region(Rect2i(corte.position * s, corte.size * s))
+	im.resize(lado.x, lado.y, Image.INTERPOLATE_LANCZOS)
+	fotos.append(im)
+
+
+func _maos(a: Array) -> void:
+	m.tela.visible = false
+	m._regra("bichos", 1)
+	var bid: int = m.bichos.keys()[0]
+	var o: Node3D = m.corpos[bid]
+	m.bichos[bid].set_physics_process(false)
+	var quais: Array = Array(a[0].split(",")) if not a.is_empty() else ["pistola", "costureira", "escopeta", "fuzil", "olheiro", "frigideira"]
+	var ver: String = a[1] if a.size() > 1 else "tudo"
+	m.R.fase = "jogo"
+	var j: Node3D = m.jogador
+	for q in quais:
+		var arma: String = "fuzil" if q == "abacaxi" else q
+		var princ: String = arma if arma in Main.Dados.PRINCIPAIS else "fuzil"
+		m.R.fase = "jogo"
+		m.R.tempo = 900.0
+		m.R.gente[1].protegido = 999.0
+		print(q, " ", Time.get_ticks_msec(), " ms, ", Engine.get_frames_per_second(), " fps")
+		m._nasceu(1, Vector3(0, 0.02, 0), 0.0, princ, 1)
+		m._nasceu(bid, Vector3(0, 0.02, -6), 0.0, princ, 1)
+		j.pega(arma)
+		o.arma.troca(arma)
+		m.R.gente[bid].vivo = true
+		await _q(90)
+		if ver in ["olhos", "tudo"]:
+			if q == "abacaxi":
+				j.arma.joga()
+				for _k in 30:
+					if j.arma._na_mao == null:
+						j.arma.joga()
+					j.arma._joga = 0.24
+					await _q(1)
+			await _foto(Rect2(0.3, 0.35, 0.65, 0.65), Vector2i(640, 400))
+			_mede(j, q + " olhos")
+			if q == "abacaxi":
+				j.arma._larga_da_mao()
+				j.arma._joga = -1.0
+			else:
+				j.teste = {"mira": true}
+				await _q(30)
+				await _foto(Rect2(0.2, 0.2, 0.6, 0.6), Vector2i(640, 400))
+				j.teste = {}
+				await _q(30)
+		if ver in ["rec", "tudo"] and arma != "frigideira" and q != "abacaxi":
+			for u in [0.27, 0.6, 0.72]:
+				j.arma.cancela()
+				j.arma.rec = 0.0
+				j.arma.rec_dura = 1.0
+				while j.arma.rec < u:
+					await _q(1)
+				j.arma.rec_dura = 100000.0
+				await _q(12)
+				await _foto(Rect2(0.3, 0.35, 0.65, 0.65), Vector2i(640, 400))
+				_mede(j, "%s recarga %.2f" % [q, u])
+				j.arma.cancela()
+		if ver in ["fora", "tudo"]:
+			var cam := Camera3D.new()
+			cam.fov = 30
+			add_child(cam)
+			cam.make_current()
+			if q == "abacaxi":
+				o.arma.joga()
+			for p in [Vector3(-1.1, 1.0, -1.3), Vector3(1.4, 1.0, -0.8)]:
+				if q == "abacaxi":
+					o.arma._joga = 0.24
+				cam.global_position = o.global_position + p
+				cam.look_at(o.global_position + Vector3(0, 0.72, -0.15))
+				for _k in 25:
+					if q == "abacaxi":
+						if o.arma._na_mao == null:
+							o.arma.joga()
+						o.arma._joga = 0.24
+					await _q(1)
+				await _foto(Rect2(0.2, 0.2, 0.6, 0.6), Vector2i(640, 400))
+			_mede(o, q + " fora")
+			j.camera.make_current()
+			cam.queue_free()
+			await _q(2)
+
+
+## Ossos dos dedos contra os triângulos da arma: distância com sinal ao plano mais perto (negativo = dentro).
+func _mede(c: Node3D, rotulo: String) -> void:
+	var t: Node3D = c.toon
+	var esq: Skeleton3D = t.esq
+	if esq == null:
+		return
+	var malhas: Array = []
+	for no in c.arma.find_children("*", "MeshInstance3D", true, false):
+		if no.is_visible_in_tree():
+			var x: Transform3D = no.global_transform
+			var f: PackedVector3Array = no.mesh.get_faces()
+			for i in f.size():
+				f[i] = x * f[i]
+			malhas.append([no.name, f])
+	var linha := ""
+	for i in 2:
+		if t.hold[i] == null:
+			continue
+		var n: String = ["E", "D"][i]
+		linha += "  mão %s:" % n
+		for osso in ["mao_", "d0a_", "d0b_", "d1a_", "d1b_", "d2a_", "d2b_", "pola_", "polb_"]:
+			var b := esq.find_bone(osso + n)
+			if b < 0:
+				continue
+			var g: Transform3D = esq.global_transform * esq.get_bone_global_pose(b)
+			var p := g.origin
+			var perto := INF
+			var dentro := false
+			for mm in malhas:
+				var f: PackedVector3Array = mm[1]
+				var bate := 0
+				for k in range(0, f.size(), 3):
+					var r: Variant = Geometry3D.ray_intersects_triangle(p, Vector3(0.123, 0.98, 0.157), f[k], f[k + 1], f[k + 2])
+					if r != null:
+						bate += 1
+					perto = minf(perto, _dist(p, f[k], f[k + 1], f[k + 2]))
+				dentro = dentro or bate % 2 == 1
+			linha += " %s%d%s" % [osso.trim_suffix("_"), roundi(perto * 1000.0), "!!" if dentro else ""]
+	print(rotulo, ":", linha)
+
+
+static func _dist(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() > 1e-14:
+		n = n.normalized()
+		var q := p - n * (p - a).dot(n)
+		if (b - a).cross(q - a).dot(n) >= 0.0 and (c - b).cross(q - b).dot(n) >= 0.0 and (a - c).cross(q - c).dot(n) >= 0.0:
+			return absf((p - a).dot(n))
+	var d := INF
+	for e in [[a, b], [b, c], [c, a]]:
+		d = minf(d, Geometry3D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p))
+	return d
+
+
+func _jogo(a: Array) -> void:
+	for q in a:
+		if q in Main.Regras.MAPAS:
+			m._regra("mapa", q)
+	m._regra("bichos", 9)
+	m.pede("time", [0])
+	m.comeca()
+	await _q(60)
+	var j: Node3D = m.jogador
+	m.R.gente[1].protegido = 60.0
+	var perto: Node3D = null
+	for id in m.bichos:
+		if m.R.inimigos(1, id) and m.corpos[id].vivo:
+			perto = m.corpos[id]
+	perto.global_position = j.global_position + Basis(Vector3.UP, j.yaw) * Vector3(0.6, 0, -3.5)
+	j.teste = {"atira": true}
+	await _q(4)
+	await _foto(Rect2(0, 0, 1, 1), Vector2i(960, 600))
+	j.teste = {}
+	await _q(120)
+	await _foto(Rect2(0, 0, 1, 1), Vector2i(960, 600))
+	j.principal = "olheiro"
+	m.R.gente[1].arma = "olheiro"
+	j.pente["olheiro"] = 5
+	j.reserva["olheiro"] = 20
+	j.pega("olheiro")
+	j.teste = {"mira": true}
+	await _q(80)
+	await _foto(Rect2(0, 0, 1, 1), Vector2i(960, 600))
+	j.teste = {}
+	m.R.gente[1].protegido = 0.0
+	m._fere(1, m.bichos.keys()[0], 500.0, "fuzil", true, Vector3(3, 2, 0), j.global_position + Vector3(0, 1, 0))
+	await _q(100)
+	await _foto(Rect2(0, 0, 1, 1), Vector2i(960, 600))
+
+
+# ---------------------------------------------------------------- procurar a pegada
+
+const FOLGA := {"mao_": 24.0, "d0": 12.5, "d1": 12.5, "d2": 11.5, "po": 12.5}
+
+
+## Pontos da mão: ossos, meio de cada falange e ponta. [mm até a malha (negativo = dentro), quanto deveria ter]
+func _pontos(c: Node3D, i: int) -> Array:
+	var esq: Skeleton3D = c.toon.esq
+	var n: String = ["E", "D"][i]
+	var g := func(o: String) -> Transform3D: return esq.global_transform * esq.get_bone_global_pose(esq.find_bone(o + n))
+	var out: Array = [["mao_", (g.call("mao_") as Transform3D).origin]]
+	for d in ["d0", "d1", "d2", "pol"]:
+		if esq.find_bone(d + "a_" + n) < 0:
+			continue
+		var a: Transform3D = g.call(d + "a_")
+		var b: Transform3D = g.call(d + "b_")
+		var l := a.origin.distance_to(b.origin)
+		var ponta := b.origin + b.basis * (a.basis.inverse() * (b.origin - a.origin)) * 0.75
+		out += [[d + "a", a.origin], [d + "m", (a.origin + b.origin) / 2.0], [d + "b", b.origin], [d + "p", ponta]]
+		if l < 0.0001:
+			out.pop_back()
+	return out
+
+
+func _perto(c: Node3D, i: int, extra := Transform3D()) -> Dictionary:
+	var pts := _pontos(c, i)
+	var meio: Vector3 = c.toon.centro_mao(i)
+	var malhas: Array = []
+	var nos: Array = c.arma.find_children("*", "MeshInstance3D", true, false)
+	if is_instance_valid(c.arma._na_mao):
+		nos = c.arma._na_mao.find_children("*", "MeshInstance3D", true, false)
+		if c.arma._na_mao is MeshInstance3D:
+			nos.append(c.arma._na_mao)
+	for no in nos:
+		if not no.is_visible_in_tree() or no.name == "Gatilho":
+			continue
+		var x: Transform3D = no.global_transform
+		var f: PackedVector3Array = no.mesh.get_faces()
+		var q := PackedVector3Array()
+		var todos := PackedVector3Array()
+		for k in range(0, f.size(), 3):
+			var a := x * f[k]
+			if a.distance_to(meio) < 0.17:
+				q.append_array([a, x * f[k + 1], x * f[k + 2]])
+		malhas.append(q)
+	var out := {}
+	for p in pts:
+		var perto := 1.0
+		var dentro := false
+		var fora := Vector3.ZERO
+		for f in malhas:
+			for k in range(0, f.size(), 3):
+				var d := _dist(p[1], f[k], f[k + 1], f[k + 2])
+				if d < perto:
+					perto = d
+					var nn: Vector3 = (f[k + 1] - f[k]).cross(f[k + 2] - f[k])
+					dentro = ((p[1] as Vector3) - (f[k] + f[k + 1] + f[k + 2]) / 3.0).dot(nn) > 0.0   # frente no Godot = horário
+		out[p[0]] = perto * 1000.0 * (-1.0 if dentro and perto < 0.03 else 1.0)
+	return out
+
+
+func _nota(d: Dictionary) -> float:
+	var n := 0.0
+	for k in d:
+		var quer: float = FOLGA.get(k, FOLGA.get((k as String).substr(0, 2), 12.5))
+		var falta: float = quer - float(d[k])
+		if (k as String).begins_with("d0") and d.has("_gatilho"):
+			falta *= 0.4
+		n += falta * falta * 3.0 if falta > 0.0 else minf(falta * falta * 0.5, 500.0)
+	return n
+
+
+func _acha(a: Array) -> void:
+	var tipo: String = a[0]
+	var lado: String = a[1]
+	m._regra("bichos", 0)
+	m.R.fase = "jogo"
+	m.R.tempo = 9999.0
+	var j: Node3D = m.jogador
+	m._nasceu(1, Vector3(0, 0.02, 0), 0.0, tipo if tipo in Main.Dados.PRINCIPAIS else "fuzil", 1)
+	m.R.gente[1].protegido = 9999.0
+	j.pega(tipo)
+	var ar: Node3D = j.arma
+	if lado == "pente":
+		ar.rec = 0.27
+		ar.rec_dura = 1e9
+		ar._marcos = 1
+	for _k in 90:
+		if lado == "abacaxi":
+			if ar._na_mao == null:
+				ar.joga()
+			ar._joga = 0.24
+		await _q(1)
+	var po: Dictionary = ar.POSE[tipo]
+	var i := 1 if lado == "direita" else 0
+	var campo := ""
+	var base := {}
+	match lado:
+		"direita":
+			base = {"cabo": po.cabo, "dedos": po.dedos} if tipo == "frigideira" else {"gat": po.gat, "lado": po.lado, "cai": po.get("cai", -0.65), "dedos": po.get("dedos", ar.CABO)}
+		"esquerda":
+			base = {"dmao": po.get("dmao", Vector3.ZERO), "telha": j.toon.MAO.telha if po.get("telha", "telha") is String else po.telha}
+		"abacaxi":
+			base = ar.ABACAXI.duplicate(true)
+		"pente":
+			base = {"dpente": po.get("dpente", Vector3.ZERO), "pega": j.toon.MAO.segura if po.get("pega", "segura") is String else po.pega}
+	var melhor: Dictionary = base.duplicate(true)
+	ar.ajuste = base
+	await _q(4)
+	var d := _perto(j, i)
+	var nota := _nota(d)
+	print("antes %.0f " % nota, d)
+	if lado == "abacaxi":   # a conta é lenta: sem isto o quadro seguinte já teria jogado
+		Engine.time_scale = 0.01
+	var t0 := Time.get_ticks_msec()
+	var passo := 1.0
+	while Time.get_ticks_msec() - t0 < float(OS.get_environment("ACHA_MS") if OS.has_environment("ACHA_MS") else "75000"):
+		var c: Dictionary = melhor.duplicate(true)
+		for k in c:
+			if randf() < 0.45:
+				continue
+			if c[k] is Vector3:
+				var v := Vector3(randfn(0, 0.006), randfn(0, 0.006), randfn(0, 0.006)) * passo
+				if k == "gat":
+					v = Vector3(0, v.y * 0.3, v.z)
+				c[k] += v
+				if k == "gat":
+					c[k].z = clampf(c[k].z, base[k].z - 0.012, base[k].z + 0.006)
+					c[k].y = clampf(c[k].y, base[k].y - 0.008, base[k].y + 0.008)
+			elif c[k] is Array:
+				for z in 9:
+					if randf() < 0.4 and not (k == "dedos" and tipo != "frigideira" and z < 2):
+						c[k][z] = clampf(float(c[k][z]) + randfn(0, 0.13) * passo, -0.3 if z >= 6 else 0.05, 0.9 if z == 8 else 1.55)
+			elif k == "cai":
+				c[k] = clampf(float(c[k]) + randfn(0, 0.1) * passo, -1.1, -0.2)
+			else:
+				c[k] = clampf(float(c[k]) + randfn(0, 0.004) * passo, 0.02, 0.05)
+		ar.ajuste = c
+		for _k in 2:
+			if lado == "abacaxi":
+				ar._joga = 0.24
+			await _q(1)
+		d = _perto(j, i)
+		var n := _nota(d)
+		if n < nota:
+			nota = n
+			melhor = c
+		passo = maxf(0.25, passo * 0.997)
+	ar.ajuste = melhor
+	await _q(4)
+	d = _perto(j, i)
+	for k in d:
+		d[k] = roundi(d[k])
+	print("depois %.0f " % nota, d)
+	for k in melhor:
+		if melhor[k] is Array:
+			melhor[k] = melhor[k].map(func(v): return snappedf(v, 0.01))
+	print(tipo, " ", lado, " ", melhor)

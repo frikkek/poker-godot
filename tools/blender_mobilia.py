@@ -673,21 +673,10 @@ def mesinha():
         ball(la, (c * .305, s * .305, .021), .021, seg=14)
         fio(la, suave([(c * .03, s * .03, .33), (c * .16, s * .16, .37), (c * .3, s * .3, .42), (c * .42, s * .42, .48)], 5), .0085, 8)
         grosso(la, suave([(c * r, s * r, z) for r, z in ((.2, .383), (.23, .345), (.2, .325), (.18, .345), (.2, .357))], 4), [.006] * 17, 8)
-    # copos de uísque com gelo, cinzeiro, baralho aberto e potinho de amendoim
-    vd, wk, ge = liso("vidro", (.82, .9, .98), .05), liso("uisque", (.75, .38, .08), .08), liso("gelo", (.92, .96, 1), .08)
-    for x, y in ((.2, .1), (-.15, .2)):
-        lathe(mat("tecido_bolacha", (.75, .3, .25)), [(0, 0), (.05, 0), (.05, .003), (0, .003)], (x, y, .53), steps=28)
-        lathe(vd, [(0, .003), (.032, .003), (.034, .006), (.0385, .082), (.0365, .083), (.0355, .05)], (x, y, .53), steps=28, warp=lambda v: v if v.z > .045 else gomos(9, .025)(v))
-        lathe(wk, [(0, .01), (.032, .01), (.0352, .048), (0, .048)], (x, y, .53), steps=24)
-        for k in range(2):
-            caixa(ge, (.02, .02, .02), (x - .008 + k * .017, y + .006 * (1 - 2 * k), .53 + .05), .004, 2, (20, 30 * k, 35 + k * 40))
+    # baralho aberto (copos e amendoim são itens de pegar: blender_coisas.py)
     cartas(-.1, -.15, .53, 28, .3)
     for i in range(5):
         cartas(.08 + i * .028, -.22 + i * .006, .53 + i * .0013, 2, .35 - i * .16, (.96, .95, .9))
-    lathe(liso("ceramica", (.2, .42, .5), .15), [(0, 0), (.045, 0), (.06, .02), (.064, .032), (.058, .032), (.045, .015), (0, .01)], (-.27, .02, .53), steps=30)
-    for k in range(24):
-        a, r = random.uniform(0, TAU), random.uniform(0, .042)
-        ball(liso("amendoim", (.82, .58, .3), .6), (-.27 + math.cos(a) * r, .02 + math.sin(a) * r, .553 + random.uniform(0, .01)), (.009, .006, .006), (0, 0, random.uniform(0, 180)), seg=8)
     exporta("mesinha")
 
 

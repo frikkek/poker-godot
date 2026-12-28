@@ -268,6 +268,25 @@ poster("domino", "DOMINÓ", "Quem bate, bate com gosto", (70, 40, 92), (92, 56, 
 poster("roleta", "ROLETA", "Faites vos jeux, sô!", (22, 38, 88), (36, 56, 114), p_roleta)
 poster("cartada", "CARTADA", "Ficou com uma? Avisa!", (40, 30, 48), (60, 46, 70), p_cartada)
 poster("sinuca", "SINUCA", "Bola oito na caçapa do canto", (20, 84, 46), (32, 108, 60), p_sinuca)
+def p_donos(d, cx, cy, S, im):
+    for x, h, c in ((-150, 210, (232, 184, 60)), (0, 330, (196, 52, 40)), (150, 250, (60, 120, 190))):   # três casas e a do meio com a chave
+        x0, x1, y1 = cx + x - 78, cx + x + 78, cy + 190
+        d.rectangle([x0, y1 - h, x1, y1], fill=c)
+        d.polygon([(x0 - 22, y1 - h), (x1 + 22, y1 - h), (cx + x, y1 - h - 96)], fill=(40, 26, 30))
+        for a in (-38, 38):
+            for b in range(int(h // 86)):
+                d.rectangle([cx + x + a - 18, y1 - h + 26 + b * 80, cx + x + a + 18, y1 - h + 72 + b * 80], fill=(252, 226, 150))
+    d.rectangle([cx - 250, cy + 190, cx + 250, cy + 206], fill=(236, 194, 96))
+    k = (250, 206, 96)
+    d.ellipse([cx - 215, cy + 90, cx - 95, cy + 210], outline=(40, 26, 30), width=44)
+    d.line([cx - 100, cy + 150, cx + 215, cy + 150], fill=(40, 26, 30), width=42)
+    d.ellipse([cx - 209, cy + 96, cx - 101, cy + 204], outline=k, width=30)
+    d.line([cx - 104, cy + 150, cx + 208, cy + 150], fill=k, width=28)
+    for x, h in ((140, 52), (194, 66)):
+        d.rectangle([cx + x - 12, cy + 150, cx + x + 12, cy + 150 + h], fill=k)
+
+
+poster("donos", "DONOS DA PRAÇA", "Parou na minha? Paga o aluguel", (24, 74, 70), (32, 94, 88), p_donos)
 poster("pavio", "PAVIO CURTO", "Cheio ou seco? Só tem um jeito de saber", (92, 40, 16), (120, 56, 22), p_pavio)
 sh = Image.new("RGB", (6 * 300, 410 + 400), (20, 20, 20))
 for i, p in enumerate(["poker", "blackjack", "domino", "roleta", "cartada", "sinuca"]):

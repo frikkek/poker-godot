@@ -87,6 +87,9 @@ var hold: Array = [null, null]
 var carry: Node3D                    # objeto na mão direita (garrafa, copo, dardo)
 var carry_grip := 0.09               # onde a mão pega, a partir da base do objeto
 var carry_tilt := 0.0
+var carry_vira := 0.0                # inclina o que está na mão (martelada: negativo = para a frente)
+const Pegada := preload("res://scripts/pegada.gd")
+var _carga := {}                    # pegada em uso: pose dos dedos e onde o objeto fica na mão
 var fingers: Array = [[], []]        # [indicador, polegar] de cada mão (apontar, joinha)
 var lean := 0.0                      # curva o corpo para a frente (tacada de sinuca, bêbado...)
 var bebado := 0.0                    # 0 sóbrio .. 1 trançando as pernas
@@ -772,15 +775,31 @@ func centro_mao(i: int) -> Vector3:
 	return body.global_transform * (x * Vector3(_palma_g if i == 0 else -_palma_g, -0.052, 0))
 
 
+## A mão certa para o que estou carregando; no gole (ou na mordida) mão e objeto viram juntos para a boca.
+func _pegada() -> Dictionary:
+	var p: Dictionary = carry.get_meta("pega", {})
+	if p.is_empty():
+		p = Pegada.item(str(carry.get_meta("coisa", "")))
+		if p.is_empty():
+			p = Pegada.auto(carry, carry_grip)
+		carry.set_meta("pega", p)
+	var b := global_basis.orthonormalized()
+	var m := Pegada.mao(p, -b.z, b.x)
+	var d: Vector3 = m[0]
+	var x: Vector3 = -(m[1] as Vector3 - d * d.dot(m[1])).normalized()
+	_carga = Pegada.pega(p, _juntas[1], _palma_g, float(_mao_e[1]) * body.global_basis.get_scale().x, b.inverse() * Basis(x, -d, x.cross(-d)), Vector3.FORWARD, -1.0)
+	var vira := Basis(b.x, carry_tilt * (0.8 if p.jeito == "lado" else 0.45))
+	return {"dedos": vira * d, "palma": vira * -x, "pose": _carga.pose, "t": 3}
+
+
 func _punhos(dt: float) -> void:
 	for i in 2:
 		var alvo := Quaternion.IDENTITY
 		var pose: Array = MAO.solta
 		var preso: bool = hold[i] != null
 		var ag: Variant = _agarra[i]
-		if ag == null and i == 1 and carry != null and gesture != "beber" and esq != null:   # garrafa, copo: mão de lado, dedos em volta
-			var fr := -global_basis.orthonormalized().z
-			ag = {"dedos": fr, "palma": -global_basis.orthonormalized().x, "pose": MAO.segura, "t": 3}
+		if ag == null and i == 1 and carry != null and is_instance_valid(carry) and esq != null:   # coisa na mão: a pegada de cada formato (pegada.gd)
+			ag = _pegada()
 		if ag != null:
 			pose = ag.pose
 			var inv := body.global_basis.orthonormalized().inverse()
@@ -1946,11 +1965,6 @@ func _process(delta: float) -> void:
 		if fingers[i].size() == 2:
 			fingers[i][0].visible = esq == null and int(arm_pose[i]) == 5 or (esq == null and gesture == "apontar" and i == 1)
 			fingers[i][1].visible = esq == null and int(arm_pose[i]) == 6 or (esq == null and emote == "joinha" and i == 1)
-	if carry != null and is_instance_valid(carry):   # garrafa em pé na mão; no gole ela vira para a boca
-		var sip := sin(PI * clampf(_gest_t / _gest_secs, 0.0, 1.0)) if gesture == "beber" else 0.0
-		carry_tilt = lerpf(carry_tilt, sip * 2.0, clampf(delta * 14.0, 0.0, 1.0))
-		var b3 := global_basis.orthonormalized() * Basis(Vector3.RIGHT, carry_tilt)
-		carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), (centro_mao(1) if esq != null else palm(1)) - b3.y * carry_grip * 1.15)
 	if tail != null:   # rabo abana devagar
 		tail.rotation.y = sin(_t * 1.9 + _phase) * 0.18
 	if not _busy:
@@ -1998,6 +2012,14 @@ func _process(delta: float) -> void:
 	if esq != null:
 		_mola(delta)
 		_ossos()
+	if carry != null and is_instance_valid(carry):   # garrafa em pé na mão; no gole ela vira para a boca
+		var sip := sin(PI * clampf(_gest_t / _gest_secs, 0.0, 1.0)) if gesture == "beber" else 0.0
+		carry_tilt = lerpf(carry_tilt, sip * 2.0 + carry_vira, clampf(delta * (14.0 if carry_vira > -0.5 else 26.0), 0.0, 1.0))
+		if esq != null and _carga.has("x"):
+			var mx: Transform3D = body.global_transform * (_mao_x[1] as Transform3D)
+			carry.global_transform = Transform3D(mx.basis.orthonormalized(), mx.origin) * (_carga.x as Transform3D)
+		var b3 := global_basis.orthonormalized() * Basis(Vector3.RIGHT, carry_tilt)
+		if esq == null: carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), palm(1) - b3.y * carry_grip * 1.15)
 	if smoke_from != Vector3.ZERO and body.visible:
 		_smoke_t -= delta
 		if _smoke_t <= 0.0:
