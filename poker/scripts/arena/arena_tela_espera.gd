@@ -47,17 +47,30 @@ func poe(d: Dictionary) -> void:
 	var dono: bool = d.get("anfitriao", false)
 	_corpo.add_child(_topo(d.get("regras", {}), dono))
 	_corpo.add_child(_mapas(str(d.get("regras", {}).get("mapa", "oeste")), dono))
-	_corpo.add_child(_times(d.get("jogadores", []), int(eu.get("time", -1))))
-	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono))
+	var ondas := str(d.get("regras", {}).get("modo", "mata")) == "ondas"
+	_corpo.add_child(_turma(d.get("jogadores", [])) if ondas else _times(d.get("jogadores", []), int(eu.get("time", -1))))
+	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, ondas))
 
 
 func _topo(r: Dictionary, dono: bool) -> Control:
 	var h := P.linha(18)
-	var t := P.texto("Mata-mata", 28, UITheme.GOLD, true)
-	t.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(t)
+	var ondas := str(r.get("modo", "mata")) == "ondas"
+	for m in [["mata", "Mata-mata", "target"], ["ondas", "Noite dos Ossos", "skull"]]:   # os dois modos da arena
+		var b := UITheme.botao(m[1], m[2], UITheme.GREEN if (m[0] == "ondas") == ondas else UITheme.BTN, 19)
+		b.custom_minimum_size = Vector2(0, 40)
+		b.focus_mode = FOCUS_NONE
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		b.mouse_filter = MOUSE_FILTER_STOP if dono else MOUSE_FILTER_IGNORE
+		if dono:
+			b.pressed.connect(func(): tela.regra.emit("modo", m[0]))
+		h.add_child(b)
+	var vao := Control.new()
+	vao.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(vao)
 	for g in REGRAS:
 		var campo: String = g[0]
+		if ondas and not campo in ["bichos", "nivel"]:
+			continue
 		var ops: Array = g[2]
 		var k := 0
 		for i in ops.size():
@@ -79,7 +92,7 @@ func _topo(r: Dictionary, dono: bool) -> Control:
 		if dono:
 			l.add_child(_seta("caret-right", campo, ops[posmod(k + 1, ops.size())][0]))
 		h.add_child(v)
-	h.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(tela, "arena"))
+	h.add_child(preload("res://scripts/ui/leitor.gd").botao_manual(tela, "arena_ondas" if ondas else "arena"))
 	var x := UITheme.botao_icone("sign-out", "Sair", func(): tela.sair.emit(), 34)
 	x.size_flags_vertical = SIZE_SHRINK_CENTER
 	h.add_child(x)
@@ -147,6 +160,27 @@ func _times(js: Array, meu: int) -> Control:
 	return h
 
 
+## Ondas: todo mundo do mesmo lado, numa turma só.
+func _turma(js: Array) -> Control:
+	var meio := CenterContainer.new()
+	meio.size_flags_vertical = SIZE_EXPAND_FILL
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", P.caixa(Color(0.05, 0.045, 0.06, 0.8), 14, 18, 14, Color(0.93, 0.87, 0.72, 0.35)))
+	meio.add_child(p)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 8)
+	p.add_child(g)
+	for j: Dictionary in js:
+		if not bool(j.get("bicho", false)):
+			j = j.merged({"arma": "pistola"}, true)
+		var c := _cartao(j, P.cor(-1))
+		c.custom_minimum_size.x = 230
+		g.add_child(c)
+	return meio
+
+
 func _cartao(j: Dictionary, c: Color) -> Control:
 	var eu: bool = j.get("eu", false)
 	var bicho: bool = j.get("bicho", false)
@@ -163,9 +197,10 @@ func _cartao(j: Dictionary, c: Color) -> Control:
 	return p
 
 
-func _baixo(arma: String, dono: bool) -> Control:
+func _baixo(arma: String, dono: bool, ondas := false) -> Control:
 	var h := P.linha(12)
-	h.add_child(P.armas(arma, func(a: String): tela._arma(a)))
+	if not ondas:   # nas ondas todo mundo começa com o revólver e compra o resto
+		h.add_child(P.armas(arma, func(a: String): tela._arma(a)))
 	var vao := Control.new()
 	vao.size_flags_horizontal = SIZE_EXPAND_FILL
 	vao.mouse_filter = MOUSE_FILTER_IGNORE
@@ -175,6 +210,7 @@ func _baixo(arma: String, dono: bool) -> Control:
 		e.pressed.connect(func(): tela.equilibra.emit())
 		var b := UITheme.botao("Começar", "play", UITheme.GREEN, 20)
 		b.pressed.connect(func(): tela.comeca.emit())
+		e.visible = not ondas
 		for x: Button in [e, b]:
 			x.focus_mode = FOCUS_NONE
 			x.size_flags_vertical = SIZE_SHRINK_CENTER

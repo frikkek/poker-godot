@@ -12,7 +12,7 @@ const PROTEGE := 2.0
 const ALVOS := [10, 20, 30, 50]
 const MINUTOS := [3, 5, 10]
 const MAPAS := ["oeste", "vegas", "sombrio", "sorteio"]
-const PADRAO := {"alvo": 20, "minutos": 5, "bichos": 5, "nivel": 1, "fogo_amigo": false, "mapa": "oeste"}
+const PADRAO := {"modo": "mata", "alvo": 20, "minutos": 5, "bichos": 5, "nivel": 1, "fogo_amigo": false, "mapa": "oeste"}
 
 var regras := PADRAO.duplicate()
 var fase := "espera"          # espera, jogo, fim
@@ -34,6 +34,10 @@ static func limpa(d: Variant) -> Dictionary:
 		if k == "fogo_amigo":
 			if v is bool or v is int:
 				r[k] = bool(v)
+			continue
+		if k == "modo":
+			if v is String and v in ["mata", "ondas"]:
+				r[k] = v
 			continue
 		if k == "mapa":
 			if v is String and v in MAPAS:
@@ -63,15 +67,20 @@ func sai(id: int) -> void:
 		f.danos.erase(id)
 
 
+## Ondas de esqueletos: todo mundo do mesmo lado, sem relógio e sem alvo de pontos (ondas_regras.gd).
+func ondas() -> bool:
+	return str(regras.modo) == "ondas"
+
+
 func inimigos(a: int, b: int) -> bool:
-	if a == b or not gente.has(a) or not gente.has(b):
+	if ondas() or a == b or not gente.has(a) or not gente.has(b):
 		return false
 	return int(gente[a].time) < 0 or gente[a].time != gente[b].time
 
 
 ## Pode tirar vida? (o próprio abacaxi machuca quem jogou)
 func machuca(autor: int, alvo: int) -> bool:
-	return autor == alvo or inimigos(autor, alvo) or (bool(regras.fogo_amigo) and gente.has(alvo))
+	return autor == alvo or inimigos(autor, alvo) or (bool(regras.fogo_amigo) and gente.has(alvo) and not ondas())
 
 
 func escolhe_time(id: int, t: int) -> void:
@@ -133,6 +142,8 @@ func completa_times() -> void:
 
 ## Só começa se existir alguém para enfrentar.
 func pode_comecar() -> bool:
+	if ondas():
+		return not gente.is_empty()
 	for a in gente:
 		for b in gente:
 			if inimigos(a, b):
@@ -157,6 +168,8 @@ func nasce(id: int) -> void:
 	f.rec_arma = ""
 	f.danos = {}
 	f.vidas += 1
+	if ondas() and int(f.vidas) > 1 and f.pente.has(f.arma):   # nas ondas a munição é a que sobrou
+		return
 	f.abacaxis = 1
 	for n in [f.arma, "pistola", "frigideira"]:
 		f.pente[n] = int(Dados.ARMAS[n].pente)
@@ -218,7 +231,7 @@ func recarrega(id: int, nome: String) -> bool:
 	if int(f.pente.get(nome, 0)) >= int(Dados.ARMAS[nome].pente) or int(f.reserva.get(nome, 0)) <= 0:
 		return false
 	f.rec_arma = nome
-	f.rec = float(Dados.ARMAS[nome].recarga)
+	f.rec = float(Dados.ARMAS[nome].recarga) * float(f.get("rec_k", 1.0))
 	return true
 
 
@@ -302,20 +315,23 @@ func passa(delta: float) -> Dictionary:
 		f.protegido = maxf(0.0, f.protegido - delta)
 		f.sem_dano += delta
 		if f.sem_dano > Dados.CURA_ESPERA:
-			f.vida = minf(Dados.VIDA, f.vida + Dados.CURA * delta)
+			f.vida = maxf(f.vida, minf(float(f.get("vida_max", Dados.VIDA)), f.vida + Dados.CURA * delta))
 		if f.rec_arma != "":
 			f.rec -= delta
 			if f.rec <= 0.0:
 				_enche(f)
 				ev.encheu.append(id)
-	tempo = maxf(0.0, tempo - delta)
-	if tempo <= 0.0:
+	if not ondas():
+		tempo = maxf(0.0, tempo - delta)
+	if tempo <= 0.0 and not ondas():
 		fase = "fim"
 	ev.fim = fase == "fim"
 	return ev
 
 
 func _confere_fim() -> void:
+	if ondas():
+		return
 	for l in placar():
 		if int(l.pontos) >= int(regras.alvo):
 			fase = "fim"

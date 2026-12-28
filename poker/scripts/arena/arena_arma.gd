@@ -207,6 +207,32 @@ func recarrega(secs: float) -> void:
 	_marcos = 0
 
 
+var _forjadas: Array = []
+
+
+## Armas que passaram na forja: ficam douradas.
+func forja(quais: Array) -> void:
+	_forjadas = quais.duplicate()
+	doura()
+
+
+func doura() -> void:
+	if modelo == null:
+		return
+	var m: StandardMaterial3D = null
+	if tipo in _forjadas:
+		m = StandardMaterial3D.new()
+		m.albedo_color = Color(1, 0.72, 0.2, 0.38)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.metallic = 0.9
+		m.roughness = 0.25
+		m.emission_enabled = true
+		m.emission = Color(1, 0.55, 0.1)
+		m.emission_energy_multiplier = 0.35
+	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = m
+
+
 func cancela() -> void:
 	rec = -1.0
 	_marcos = 0

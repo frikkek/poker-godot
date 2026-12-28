@@ -9,6 +9,7 @@ const Arma := preload("res://scripts/arena/arena_arma.gd")
 const Jogador := preload("res://scripts/arena/arena_jogador.gd")
 const Outro := preload("res://scripts/arena/arena_outro.gd")
 const Bicho := preload("res://scripts/arena/arena_bicho.gd")
+const Ondas := preload("res://scripts/arena/arena_ondas.gd")
 const Chars := preload("res://scripts/characters.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
@@ -22,6 +23,7 @@ const CAMPOS := ["time", "arma", "vivo", "abates", "quedas", "ajudas", "pontos",
 
 static var mapa_de_teste := Callable()   # testes sem o mapa pronto: func(nome) -> Node3D com o mesmo contrato
 
+var O: Ondas                      # as ondas de esqueletos
 var R := Regras.new()             # no cliente é só uma cópia do que o host contou
 var mapa: Node3D
 var mapa_nome := ""
@@ -81,6 +83,9 @@ func _ready() -> void:
 	jogador.jogou.connect(func(de: Vector3, v: Vector3): pede("joga", [de.x, de.y, de.z, v.x, v.y, v.z]))
 	corpos[eu] = jogador
 	_monta_tela()
+	O = Ondas.new()
+	add_child(O)
+	O.monta(self)
 	Net.hook(self, Settings.voice_chunk, _minha_voz)
 	Net.hook(self, Net.voice_received, _ouve)
 	Net.hook(self, Net.lobby_event, _on_evento)
@@ -364,7 +369,10 @@ func comeca() -> void:
 	if not manda() or R.fase == "jogo":
 		return
 	_acerta_bichos()
-	R.completa_times()
+	if R.ondas():
+		R.sem_times()
+	else:
+		R.completa_times()
 	if not R.pode_comecar():
 		aviso("Falta alguém para enfrentar")
 		return
@@ -380,8 +388,16 @@ func comeca() -> void:
 	for c in _caixas:
 		c.volta = 0.0
 		c.no.visible = true
+	if R.ondas():   # todo mundo só com o revólver: o resto se compra. Os bichos já trazem a deles
+		for id in R.gente:
+			R.gente[id].vidas = 0
+			R.gente[id].pente = {}
+			if not R.gente[id].bicho:
+				R.gente[id].arma = "pistola"
 	_mudou(true)
 	_conta("ar_comeca", [])
+	if R.ondas():
+		O.comeca()
 
 
 func _acaba() -> void:
@@ -392,10 +408,13 @@ func _acaba() -> void:
 
 func _para_a_espera() -> void:
 	R.fase = "espera"
+	O.limpa()
 	for f in R.gente.values():
 		f.vivo = false
 		if f.bicho:
 			f.time = -1
+		elif not f.arma in Dados.PRINCIPAIS:
+			f.arma = "fuzil"
 	_acerta_bichos()
 	_mudou(true)
 
@@ -441,7 +460,7 @@ func _manda_lista() -> void:
 	for id in R.gente:
 		var f: Dictionary = R.gente[id]
 		g[id] = [f.nome, f.visual, f.bicho] + _linha(f)
-	Net.lobby_send_roster({"arena": 1, "fase": R.fase, "tempo": R.tempo, "regras": R.regras, "mapa": mapa_nome, "g": g, "cx": _caixas.map(func(c): return c.volta <= 0.0)})
+	Net.lobby_send_roster({"arena": 1, "ondas": O.pacote() if O.ativa else {}, "fase": R.fase, "tempo": R.tempo, "regras": R.regras, "mapa": mapa_nome, "g": g, "cx": _caixas.map(func(c): return c.volta <= 0.0)})
 	Net.room_players = _gente_de_verdade()
 
 
@@ -483,6 +502,10 @@ func _on_lista(p: Dictionary) -> void:
 	var cx: Array = p.get("cx", [])
 	for k in mini(cx.size(), _caixas.size()):
 		_caixas[k].no.visible = bool(cx[k])
+	if R.ondas() and R.fase == "jogo" and not (p.get("ondas", {}) as Dictionary).is_empty():
+		O.le(p.ondas)
+	elif R.fase == "espera" and O.ativa:
+		O.limpa()
 	_sincroniza()
 	_mostra_fase()
 
@@ -495,13 +518,15 @@ func _le_linha(id: int, l: Array) -> void:
 
 
 func _on_estados(s: Dictionary) -> void:
+	if s.get("z") is PackedFloat32Array:
+		O.recebe(s.z)
 	var p: Dictionary = s.get("p", {})
 	for id in p:
 		if not R.gente.has(id):
 			continue
 		var st: Array = p[id]
 		if st[12] is Vector3:
-			R.gente[id].vida = st[12].x * 2.0
+			R.gente[id].vida = st[12].x * 4.0
 			R.gente[id].protegido = st[12].y
 		if id != eu and corpos.has(id) and corpos[id].vivo and int(st[5]) == int(R.gente[id].vidas) & 15:
 			corpos[id].recebe(st)
@@ -532,7 +557,7 @@ func _sincroniza() -> void:
 				_liga_bicho(id, c)
 			elif not manda() and f.vivo and R.fase == "jogo":   # já estava jogando quando eu cheguei: aparece com o próximo estado
 				c.nasce(Vector3(0, -50, 0), 0.0, f.arma)
-		corpos[id].pinta(int(f.time), meu_time >= 0 and int(f.time) == meu_time)
+		corpos[id].pinta(int(f.time), R.ondas() or (meu_time >= 0 and int(f.time) == meu_time))
 
 
 func _poe_rostos() -> void:
@@ -576,6 +601,8 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 		return
 	var f: Dictionary = R.gente[id]
 	match nome:
+		"z_ajuda", "z_compra":
+			O.pedido(id, nome, a)
 		"ready":
 			if _prontos.has(id):
 				return
@@ -665,6 +692,15 @@ func _tiro(id: int, nome: String, de: Vector3, dir: Vector3, alvos: Array) -> vo
 		if not q is Array or q.size() != 6 or not (q[0] is int) or not (q[1] is bool) or not _numeros(q, 2, 4):
 			continue
 		var alvo: int = q[0]
+		if O.ativa and O.ossos.has(alvo):
+			var pz := _v3(q, 2)
+			var dz := pz - de
+			var bz := clampi(int(q[5]), 1, restam)
+			if dz.length() > (float(a.alcance) + 1.4 if nome == "frigideira" else 220.0) or (dz.length() > 1.5 and dz.normalized().dot(dir) < cos(deg_to_rad(float(a.abre[0]) * 2.6 + (55.0 if nome == "frigideira" else 5.0)))) or not (livre(de, pz) or livre(olho, pz + Vector3(0, 0.25, 0))):
+				continue
+			restam -= bz
+			O.tiro(alvo, id, Regras.dano_de(nome, dz.length(), q[1] and nome != "frigideira") * bz, nome, q[1] and nome != "frigideira", dir, pz)
+			continue
 		if not R.gente.has(alvo) or not corpos.has(alvo) or alvo == id or not R.gente[alvo].vivo or not R.machuca(id, alvo):
 			continue
 		var p := _v3(q, 2)
@@ -711,7 +747,9 @@ func _fere(alvo: int, autor: int, quanto: float, arma: String, cabeca: bool, gol
 	_conta("ar_dano", [alvo, autor, float(r.dano), cabeca, de.x, de.z, onde.x, onde.y, onde.z])
 	if bichos.has(alvo) and autor != alvo:
 		bichos[alvo].levou(de)
-	if bool(r.morreu):
+	if bool(r.morreu) and O.ativa:
+		O.caiu(alvo, golpe, onde)
+	elif bool(r.morreu):
 		_placar_sujo = true
 		_conta("ar_morte", [alvo, autor, arma, cabeca, golpe.x, golpe.y, golpe.z, onde.x, onde.y, onde.z, Regras.VOLTA])
 
@@ -736,6 +774,8 @@ func _estoura(b: Node3D) -> void:
 	var autor: int = b.autor
 	_conta("ar_bum", [b.id, em.x, em.y, em.z])
 	_barulho(autor, em, 40.0)
+	if O.ativa:
+		O.fere_em_volta(em, float(Dados.ABACAXI.raio), 260.0 + O.onda * 25.0, autor)
 	for id in R.gente.keys():
 		if not R.gente[id].vivo or not corpos.has(id) or not (R.machuca(autor, id) or not R.gente.has(autor)):
 			continue
@@ -750,6 +790,8 @@ func _estoura(b: Node3D) -> void:
 
 ## Longe dos inimigos e, se der, fora da vista deles.
 func _lugar(id: int) -> Dictionary:
+	if O.ativa:
+		return O.lugar(id)
 	var melhor := {"p": Vector3(0, 0.1, 0), "giro": 0.0}
 	var nota := -INF
 	for l in mapa.nascer:
@@ -795,6 +837,8 @@ func _liga_bicho(id: int, c: Outro) -> void:
 
 
 func _inimigos_de(id: int) -> Array:
+	if O.ativa:
+		return O.lista()
 	var out: Array = []
 	for o in R.gente:
 		if R.gente[o].vivo and corpos.has(o) and float(R.gente[o].protegido) <= 0.0 and R.inimigos(id, o):
@@ -827,7 +871,7 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 		if h.is_empty():
 			batidas.append([ate, {}])
 			continue
-		var quem: Variant = corpos.find_key(h.collider)
+		var quem: Variant = int(h.collider.get_meta("osso")) if h.collider.has_meta("osso") else corpos.find_key(h.collider)
 		batidas.append([h.position, h if quem == null else {}])
 		if quem == null:
 			continue
@@ -855,6 +899,10 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 	var valeu := false
 	var cabeca := false
 	for q in alvos:
+		if O.ossos.has(q[0]):
+			valeu = true
+			cabeca = cabeca or q[1]
+			Arma.faiscas(self, Vector3(q[2], q[3], q[4]), -dir, 5, Color(0.96, 0.9, 0.74))
 		if R.gente.has(q[0]) and R.machuca(eu, q[0]) and float(R.gente[q[0]].protegido) <= 0.0 and R.gente[q[0]].vivo:
 			valeu = true
 			cabeca = cabeca or q[1]
@@ -868,6 +916,9 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 # ---------------------------------------------------------------- o que aconteceu (todos)
 
 func _acontece(kind: String, d: Array) -> void:
+	if kind.begins_with("ar_z_"):
+		O.acontece(kind, d)
+		return
 	match kind:
 		"ar_comeca":
 			_limpa_abacaxis()
@@ -922,7 +973,7 @@ func _acontece(kind: String, d: Array) -> void:
 				jogador.treme(clampf(9.0 - em.distance_to(jogador.global_position), 0.0, 6.0) * 0.6)
 		"ar_caixa":
 			var k := int(d[0])
-			if k >= 0 and k < _caixas.size():
+			if k >= 0 and k < _caixas.size() and not O.ativa:
 				_caixas[k].no.visible = bool(d[1])
 				if not bool(d[1]):
 					Arma.toca(self, "guardar", _caixas[k].p, -4.0)
@@ -941,7 +992,7 @@ func _nasceu(id: int, p: Vector3, giro: float, arma: String, vidas: int) -> void
 		return
 	var f: Dictionary = R.gente[id]
 	f.vivo = true
-	f.vida = float(Dados.VIDA)
+	f.vida = float(f.get("vida_max", Dados.VIDA))
 	f.protegido = Regras.PROTEGE
 	f.vidas = vidas
 	f.arma = arma
@@ -1007,7 +1058,8 @@ func _morreu(alvo: int, autor: int, arma: String, cabeca: bool, golpe: Vector3, 
 	if randf() < 0.35:
 		Arma.toca(self, "grito", perto, -6.0)
 	Net.after(self, 0.4, func(): Arma.toca(self, "queda", perto, -4.0))
-	_t("morte", [ficha_de(autor), arma, ficha_de(alvo), cabeca, eu in [autor, alvo]])
+	if not O.ativa:
+		_t("morte", [ficha_de(autor), arma, ficha_de(alvo), cabeca, eu in [autor, alvo]])
 	if autor == eu and alvo != eu:
 		_t("acertei", [cabeca, true])
 	if alvo == eu:
@@ -1015,7 +1067,8 @@ func _morreu(alvo: int, autor: int, arma: String, cabeca: bool, golpe: Vector3, 
 		_morto_t = 0.0
 		_assisto = 0
 		_giro = jogador.yaw
-		_t("morri", [ficha_de(autor), arma, volta])
+		if not O.ativa:
+			_t("morri", [ficha_de(autor), arma, volta])
 
 
 func ficha_de(id: int) -> Dictionary:
@@ -1064,6 +1117,8 @@ func _mando(delta: float) -> void:
 		var l := _lugar(id)
 		R.nasce(id)
 		_conta("ar_nasce", [id, l.p.x, l.p.y, l.p.z, float(l.giro), R.gente[id].arma, int(R.gente[id].vidas)])
+		if O.ativa:
+			O.nasceu(id)
 	if R.fase == "fim":
 		if _fim_t <= 0.0:   # acabou agora, no tiro ou no relógio
 			_terminou()
@@ -1071,7 +1126,8 @@ func _mando(delta: float) -> void:
 			_fim_t -= delta
 			if _fim_t <= 0.0:
 				_para_a_espera()
-	for k in _caixas.size():
+	O.mando(delta)
+	for k in (_caixas.size() if not O.ativa else 0):
 		_caixa(k, delta)
 	_suja_t -= delta
 	if _suja and _suja_t <= 0.0:
@@ -1131,9 +1187,9 @@ func _troca_estados() -> void:
 			continue
 		# quem ainda não mandou nada nesta vida fica onde nasceu
 		var st: Array = _estados[id].duplicate() if _estados.has(id) else corpos[id].estado(int(f.vidas))
-		st[12] = Vector3(float(f.vida) * 0.5, float(f.protegido), 0)
+		st[12] = Vector3(float(f.vida) * 0.25, float(f.protegido), 0)
 		p[id] = st
-	Net.lobby_broadcast({"p": p})
+	Net.lobby_broadcast({"p": p, "z": O.estados()} if O.ativa else {"p": p})
 
 
 # ---------------------------------------------------------------- tela, câmera e teclas
@@ -1149,7 +1205,7 @@ func _mostra_fase() -> void:
 			tela.remove_meta("fim")
 	elif not tela.has_meta("fim"):
 		tela.set_meta("fim", true)
-		_t("fim", [{"placar": _linhas_placar(), "linhas": R.gente.keys().map(ficha_de), "anfitriao": manda()}])
+		_t("fim", [{"placar": _linhas_placar(), "linhas": R.gente.keys().map(ficha_de), "anfitriao": manda(), "onda": O.onda if O.ativa else 0}])
 
 
 func _some_todos() -> void:
@@ -1196,7 +1252,7 @@ func _hud(delta: float) -> void:
 	var j := jogador
 	var n := j.atual if j.atual != "" else j.principal
 	var f: Dictionary = R.gente[eu]
-	tela.jogo({"vida": f.vida if f.vivo else 0.0, "vida_max": float(Dados.VIDA), "arma": n, "pente": int(j.pente.get(n, 0)), "reserva": int(j.reserva.get(n, 0)), "abacaxis": j.abacaxis,
+	tela.jogo({"vida": f.vida if f.vivo else 0.0, "vida_max": float(f.get("vida_max", Dados.VIDA)), "ondas": O.ativa, "arma": n, "pente": int(j.pente.get(n, 0)), "reserva": int(j.reserva.get(n, 0)), "abacaxis": j.abacaxis,
 		"recarregando": j.recarregando(), "mirando": j.mirando > 0.6, "luneta": j.na_luneta(), "abre": j.abre_px() if j.vivo else 10.0, "time": f.time, "tempo": R.tempo, "placar": _hud_placar, "protegido": float(f.protegido) > 0.0 and f.vivo})
 	var tab := prende_mouse and Input.is_key_pressed(KEY_TAB)
 	tela.placar(tab, R.gente.keys().map(ficha_de) if tab else [])
@@ -1205,6 +1261,11 @@ func _hud(delta: float) -> void:
 ## No radar: eu, o meu time e as caixas. Inimigo não aparece, de propósito.
 func _radar() -> void:
 	if _planta == null:
+		return
+	if O.ativa:
+		var zs := O.radar()
+		zs.append({"p": jogador.global_position, "cor": Color.WHITE, "eu": true, "giro": jogador.yaw})
+		tela.radar(_planta, _tam(), zs)
 		return
 	var pts: Array = []
 	for c in _caixas:
@@ -1258,6 +1319,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if jogador.vivo:
+		if O.ativa and e is InputEventKey and e.pressed and not e.echo and not jogador.travado and O.tecla(Teclas.de(e)):
+			return
 		jogador.entrada(e)
 	elif e is InputEventKey and e.pressed and not e.echo and Teclas.de(e) in [KEY_A, KEY_D]:
 		var l := R.gente.keys().filter(func(i): return i != eu and R.gente[i].vivo and corpos.has(i))

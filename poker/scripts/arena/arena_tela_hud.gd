@@ -176,6 +176,9 @@ func poe(d: Dictionary) -> void:
 	if _mudou("abacaxis", int(d.get("abacaxis", 0))):
 		_aba_n.text = str(_v.abacaxis)
 		_aba.visible = _v.abacaxis > 0
+	if _mudou("ondas", bool(d.get("ondas", false))):
+		_tempo.visible = not _v.ondas
+		_placar.visible = not _v.ondas
 	if _mudou("tempo", maxi(0, ceili(d.get("tempo", 0.0)))):
 		var s: int = _v.tempo
 		_tempo.text = "%d:%02d" % [s / 60, s % 60]

@@ -4,6 +4,7 @@
 ## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD]  (mãos: Vector3 a partir dos pés, ou null)
 ## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, bebendo]
 ## Brinquedo: [x, y, z, quatérnio]
+## Esqueletos (ondas): [número, x, y, z, giro] em fila
 extends RefCounted
 
 const POS := 400.0   # 2,5 mm de precisão, até ±80 m
@@ -110,6 +111,14 @@ static func pack_world(states: Dictionary) -> PackedByteArray:
 			_put_pos(b, float(t[k]))
 		for k in range(3, 7):
 			b.put_8(clampi(roundi(float(t[k]) * 127.0), -127, 127))
+	if states.has("z"):
+		var z: PackedFloat32Array = states.z
+		b.put_u8(z.size() / 5)
+		for k in range(0, z.size() - 4, 5):
+			b.put_32(int(z[k]))
+			for i in range(1, 4):
+				_put_pos(b, z[k + i])
+			b.put_16(roundi(wrapf(z[k + 4], -PI, PI) * 10000.0))
 	return b.data_array
 
 
@@ -152,4 +161,11 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 			for k in 4:
 				t.append(b.get_8() / 127.0)
 			o.append(t)
+	if b.get_available_bytes() >= 1:
+		var z := PackedFloat32Array()
+		for _k in b.get_u8():
+			if b.get_available_bytes() < 12:
+				break
+			z.append_array([float(b.get_32()), b.get_16() / POS, b.get_16() / POS, b.get_16() / POS, b.get_16() / 10000.0])
+		return {"p": p, "n": n, "o": o, "z": z}
 	return {"p": p, "n": n, "o": o}

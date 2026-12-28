@@ -13,6 +13,12 @@ Jogável sozinho contra 7 bots. Abra `poker/project.godot` no Godot 4.8 e aperte
 - **Tema visual**: fundo quase preto, dourado de destaque, fonte Bahnschrift na interface e Georgia itálico nos títulos (fontes do Windows).
 - **Testes**: 23 do avaliador + 37 da mesa (incluindo 2000 mãos aleatórias sem perder ficha) — todos passando.
 
+## 0.26.0 (2026-12-28): Noite dos Ossos
+- Segundo modo da cripta: até 12 juntos contra ondas de esqueletos nos três mapas do mata-mata. 7 tipos (Osso, Meio-osso, Canela, Cozinheiro, Pavio, Durão e Rei dos Ossos), ossos desenhados todos juntos (MultiMesh) e corpo sem animação gravada.
+- Dentes de ouro compram armas, munição, 4 bebidas, Caixão da sorte e Forja; prêmios no chão; socorro segurando E; bichos ajudam.
+- Rede: PROTOCOL 14 (esqueletos no pacote de posições).
+- Ideia para depois: esconde-esconde de objetos nos mapas do mata-mata e no salão.
+
 ## 0.25.0 (2026-12-28)
 - Pés firmes: a passada segue a velocidade de verdade (andar, correr, de lado, de costas e pular) e sentar, levantar e deitar deslizam em vez de pular.
 - Bichos do salão não nascem nem ficam presos dentro dos móveis.

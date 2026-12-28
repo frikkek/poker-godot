@@ -39,6 +39,8 @@ var _passo := 0
 var _rota_t := 0.0
 var _preso := 0.0
 var _antes := Vector3.ZERO
+var entalado := 0.0              # host: há quanto tempo não sai do lugar querendo andar
+var _marco := Vector3.INF
 var _fase := 0.0
 var _anda := 0.0                  # velocidade que as pernas mostram
 var _estava := Vector3.INF
@@ -144,6 +146,25 @@ func pensa(delta: float, gente: Array, turma: Array) -> void:
 		_rota_t = 0.0
 		velocity.y = 4.2
 	Jogador.move_subindo(self, delta)
+	if global_position.distance_to(_marco) > 0.7 or perto < 3.0 or (tipo == "cozinheiro" and perto < 13.0):
+		_marco = global_position
+		entalado = 0.0
+	else:
+		entalado += delta
+
+
+## Afundou e saiu da terra em outro canto.
+func muda(p: Vector3) -> void:
+	global_position = p
+	net_p = p
+	velocity = Vector3.ZERO
+	_estava = p
+	_rota = PackedVector3Array()
+	_rota_t = 0.0
+	_marco = p
+	entalado = 0.0
+	bate = 0.0
+	sai = SAI
 
 
 func _alcance() -> float:

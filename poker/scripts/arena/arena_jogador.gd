@@ -39,6 +39,8 @@ var mirando := 0.0
 var agachado := 0.0
 var correndo := false
 var travado := false            # menu aberto: não obedece
+var turbo := 1.0                # café coado: corre mais
+var rec_k := 1.0                # pimenta: recarrega mais rápido
 var teste := {}                 # testes: {anda: Vector2, corre, agacha, mira, atira, pula}
 var _cd := 0.0
 var _rec := -1.0
@@ -60,7 +62,7 @@ var _cabeca: CollisionShape3D
 
 func prepara(look: String) -> void:
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = 1 | 32     # 32 = as barracas das ondas
 	floor_snap_length = 0.3
 	floor_max_angle = deg_to_rad(50)
 	safe_margin = 0.02
@@ -151,6 +153,7 @@ func pega(qual: String) -> void:
 	_golpe_t = -1.0
 	_cd = maxf(_cd, 0.0) if atual == "frigideira" else 0.28
 	arma.troca(qual)
+	arma.doura()
 	Arma.toca(get_parent(), "sacar", global_position + Vector3(0, 1, 0), -12.0, 1.1, 3.0)
 
 
@@ -163,12 +166,26 @@ func recarrega() -> void:
 	if not vivo or _rec >= 0.0 or atual == "frigideira" or arma.ocupada() or int(pente[atual]) >= int(Dados.ARMAS[atual].pente) or int(reserva[atual]) <= 0:
 		return
 	_rec = 0.0
-	arma.recarrega(float(Dados.ARMAS[atual].recarga))
+	arma.recarrega(_dura_rec())
 	recarregou.emit(atual)
 
 
 func recarregando() -> float:
-	return clampf(_rec / float(Dados.ARMAS[atual].recarga), 0.0, 1.0) if _rec >= 0.0 else 0.0
+	return clampf(_rec / _dura_rec(), 0.0, 1.0) if _rec >= 0.0 else 0.0
+
+
+func _dura_rec() -> float:
+	return float(Dados.ARMAS[atual].recarga) * rec_k
+
+
+## Nas ondas: comprou ou ganhou outra arma principal no meio do jogo (a munição certa vem do host).
+func arma_nova(qual: String) -> void:
+	principal = qual
+	pente[qual] = int(Dados.ARMAS[qual].pente)
+	reserva[qual] = int(Dados.ARMAS[qual].reserva)
+	atual = "frigideira"
+	antes = "pistola"
+	pega(qual)
 
 
 ## O host corrigiu a minha conta (caixa de munição, tiro recusado).
@@ -300,7 +317,7 @@ func _process(delta: float) -> void:
 	_segurando = quer
 	if _rec >= 0.0:
 		_rec += delta
-		if _rec >= float(Dados.ARMAS[atual].recarga):
+		if _rec >= _dura_rec():
 			_rec = -1.0
 			var poe := mini(int(Dados.ARMAS[atual].pente) - int(pente[atual]), int(reserva[atual]))
 			pente[atual] += poe
@@ -375,7 +392,7 @@ func _physics_process(delta: float) -> void:
 	agachado = move_toward(agachado, 1.0 if quer_baixo else 0.0, delta * 7.0)
 	Outro.molda(_corpo, _cabeca, agachado)
 	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
-	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * float(Dados.ARMAS[atual].peso)
+	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * float(Dados.ARMAS[atual].peso) * turbo
 	if mirando > 0.1:
 		v *= 0.55
 	var quero := Basis(Vector3.UP, yaw) * Vector3(i.x, 0, i.y) * v
