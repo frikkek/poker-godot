@@ -118,6 +118,20 @@ static func eco(texto: String, ditas: Array) -> bool:
 	return false
 
 
+const DIARIO := "user://conversas.jsonl"
+
+## Diário para melhorar as respostas: só com a opção ligada, só a minha fala, só texto, só neste PC (nada vai pela rede).
+static func anota(d: Dictionary) -> void:
+	if not Settings.anota_papo:
+		return
+	var f := FileAccess.open(DIARIO, FileAccess.READ_WRITE if FileAccess.file_exists(DIARIO) else FileAccess.WRITE)
+	if f == null or f.get_length() > 4000000:
+		return
+	f.seek_end()
+	d["quando"] = Time.get_datetime_string_from_system()
+	f.store_line(JSON.stringify(d))
+
+
 ## Liga a conversa numa cena. bichos = func(de_quem) -> Array de [referência, id do bicho] (o primeiro é o preferido);
 ## falar = func(referência, reação, texto), chamada no host ou no jogo solo.
 static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
@@ -170,11 +184,16 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 			_papo[de] = [str(alvo[1]), agora + PAPO]
 		if cena.has_method("atende"):   # para, vira e escuta
 			cena.atende(alvo[0], de)
-		Net.after(cena, randf_range(0.25, 0.6), func(): falar.call(alvo[0], reacao(assunto), resposta(str(alvo[1]), assunto)))
+		Net.after(cena, randf_range(0.25, 0.6), func():
+			var r := resposta(str(alvo[1]), assunto)
+			if de == 0:
+				anota({"bicho": str(alvo[1]), "assunto": assunto, "respondeu": r})
+			falar.call(alvo[0], reacao(assunto), r))
 	Net.hook(cena, Settings.ouvido.ouvi, func(texto: String):
 		if pausa or not Settings.bichos_ouvem or eco(texto, preload("res://scripts/fala.gd").ditas):
 			return
 		var e := entende(texto)
+		anota({"eu": texto, "assunto": e[0], "chamou": e[1]})
 		var agora := Time.get_ticks_msec() / 1000.0
 		var solo := Net.mode == Net.Mode.SOLO
 		if e[0] == "" and e[1] == "":

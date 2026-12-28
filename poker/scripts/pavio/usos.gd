@@ -4,7 +4,7 @@ extends Node
 
 const Pistola := preload("res://scripts/pistola.gd")
 ## Quanto dura cada um (o host espera isto antes da próxima jogada).
-const SECS := {"lupa": 4.0, "cerveja": 5.1, "cigarro": 6.4, "algemas": 2.9, "serra": 4.9, "remedio": 4.3, "inversor": 3.4, "telefone": 4.7, "controle": 3.2}
+const SECS := {"lupa": 5.0, "cerveja": 5.1, "cigarro": 6.4, "algemas": 2.9, "serra": 4.9, "remedio": 4.3, "inversor": 3.4, "telefone": 4.7, "controle": 3.2}
 const ADRENALINA := 2.6
 
 var m: Control                    # pavio_main.gd
@@ -263,12 +263,62 @@ func _lupa(g: Node3D, longe: bool, _ev: Dictionary, s: Dictionary) -> void:
 		c.create_tween().tween_property(c, "scale", Vector3.ONE * 0.8, 0.1)
 	m.arma.find_child("Bomba", true, false).create_tween().tween_property(m.arma.find_child("Bomba", true, false), "position:z", -0.17, 0.12)
 	m._som("bomba", m.arma.global_position, -5.0)
-	_vai(g, Vector3(0.24, -0.42, -0.42), Vector3(PI / 2 - 0.9, 0, 0), 0.35)
-	if not await _esp(0.3):
-		return
 	arma = null
 	_larga(0)
-	await _esp(0.2)
+	# já viu: levanta e bate com a lente na mesa. O vidro quebra, o aro e o cabo ficam inteiros
+	_vai(g, Vector3(0.2, -0.06, -0.42), Vector3(PI / 2 + 0.5, 0, 0), 0.3)
+	if not await _esp(0.34):
+		return
+	var bate: Vector3 = ancora.global_position - ancora.global_basis.orthonormalized().z * 0.5 + ancora.global_basis.orthonormalized().x * 0.2
+	bate.y = m.TABLE_Y + 0.03
+	_vai(g, ancora.to_local(bate) + Vector3(0, 0, 0.05), Vector3(0.12, 0, 0), 0.11, Tween.TRANS_QUAD)
+	if not await _esp(0.11):
+		return
+	_quebra_lente(g)
+	if not await _esp(0.4):
+		return
+	_vai(g, ancora.to_local(bate) + Vector3(0.05, 0.09, 0.08), Vector3(0.9, 0, 0), 0.25)
+	await _esp(0.35)
+
+
+func _quebra_lente(g: Node3D) -> void:
+	var some := StandardMaterial3D.new()
+	some.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	some.albedo_color = Color(1, 1, 1, 0)
+	var vidro := StandardMaterial3D.new()
+	vidro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vidro.albedo_color = Color(0.82, 0.94, 0.96, 0.6)
+	vidro.roughness = 0.05
+	vidro.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var onde := g.global_position
+	for q: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		for i in q.mesh.get_surface_count():
+			var mt := q.mesh.surface_get_material(i)
+			if mt != null and mt.resource_name == "vidro":
+				q.set_surface_override_material(i, some)
+				onde = q.global_transform * Vector3(0, 0.008, -0.03)
+	m._som("vidro", onde)
+	m._som("bonk", onde, -10.0)
+	for k in 14:   # cacos: pulam da mesa e param nela
+		var c := MeshInstance3D.new()
+		var pr := PrismMesh.new()
+		pr.size = Vector3(randf_range(0.008, 0.022), randf_range(0.01, 0.026), 0.0015)
+		c.mesh = pr
+		c.material_override = vidro
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.world.add_child(c)
+		c.global_position = onde
+		var vai := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(0.04, 0.2)
+		var alto := randf_range(0.03, 0.13)
+		var gira := Vector3(randf(), randf(), randf()).normalized()
+		var tw := c.create_tween()
+		tw.tween_method(func(f: float):
+			c.global_position = Vector3(onde.x, m.TABLE_Y + 0.004, onde.z) + vai * f + Vector3.UP * alto * 4.0 * f * (1.0 - f)
+			c.rotate(gira, 0.3 * (1.0 - f)), 0.0, 1.0, randf_range(0.3, 0.5))
+		tw.tween_property(c, "rotation", Vector3(PI / 2, 0, randf() * TAU), 0.05)
+		tw.tween_interval(2.5)
+		tw.tween_property(c, "scale", Vector3.ONE * 0.01, 0.3)
+		tw.tween_callback(c.queue_free)
 
 
 func _pega_arma_esq() -> void:   # mão esquerda no punho, arma de lado com o cano para a direita

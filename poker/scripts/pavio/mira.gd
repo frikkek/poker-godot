@@ -1,5 +1,5 @@
 ## Pegar a espingarda e apontar: o mouse passeia, a mira gruda em quem está mais perto e o clique atira.
-## Lá embaixo no meio da tela é você mesmo. Serve também para escolher quem vai de algema (sem a espingarda).
+## Atirar em si mesmo é no botão (e ninguém vê antes da hora). Serve também para escolher quem vai de algema (sem a espingarda).
 extends Control
 
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
@@ -78,8 +78,6 @@ func pontos() -> Array:
 		if cam.is_position_behind(o):
 			q = Vector2(0.0 if cam.to_local(o).x < 0.0 else size.x, size.y * 0.4)
 		l.append([gi, q.clamp(Vector2(70, 90), size - Vector2(70, 260))])
-	if modo == "arma" and eu >= 0:
-		l.append([eu, Vector2(size.x * 0.5, size.y * 0.74)])
 	return l
 
 
@@ -131,7 +129,7 @@ func _perto_da_arma(p: Vector2) -> bool:
 
 
 func _confirma() -> void:
-	if modo == "arma" and alvo >= 0 and _desde > 0.35:
+	if modo == "arma" and alvo >= 0 and _desde > 0.2:
 		usos += 1
 		var a := alvo
 		modo = ""
@@ -142,24 +140,24 @@ func _confirma() -> void:
 		m.prende(alvo)
 
 
-func _unhandled_input(e: InputEvent) -> void:
-	if not _livre():
+## Antes da interface: a tela do jogo é um painel inteiro e engolia o clique (por isso só o espaço atirava).
+func _input(e: InputEvent) -> void:
+	if not (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) or not _livre():
 		return
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
-		if e.pressed:
-			_aperta = e.position
-		elif _aperta.x >= 0.0 and _aperta.distance_to(e.position) < 12.0:   # clique, e não arrastar a câmera
-			_aperta = Vector2(-1, -1)
-			if modo != "":
-				_confirma()
-			elif _na_arma:
-				liga("arma")
-	elif e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_SPACE, KEY_ENTER]:
-		if modo != "":
-			_confirma()
-		elif m._pendente == "":
-			liga("arma")
-		get_viewport().set_input_as_handled()
+	var em := get_viewport().gui_get_hovered_control()
+	if em != null and em != m and em != self:   # botão, item, chat: o clique é deles
+		_aperta = Vector2(-1, -1)
+		return
+	if e.pressed:
+		_aperta = e.position
+		if m.third_person:   # ali arrastar gira a câmera: só atira ao soltar no mesmo lugar
+			return
+	elif not m.third_person or _aperta.x < 0.0 or _aperta.distance_to(e.position) > 14.0:
+		return
+	if modo != "":
+		_confirma()
+	elif _na_arma:
+		liga("arma")
 
 
 func _draw() -> void:

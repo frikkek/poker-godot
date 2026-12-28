@@ -70,15 +70,21 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 ### Esconde-esconde
 10. **Estilo Prop Hunt do Garry's Mod:** poder **definir quem procura**; quem morre fica em **câmera livre** vendo tudo (hoje quem é achado passa a procurar). O outro jogo que ele lembra, com cópias de si mesmo, fica para depois.
 
+### Pedidos em aberto, por jogo (28/12; os detalhes estão nas listas de baixo)
+- **Pavio Curto (roleta russa):**
+  - Feito na 0.30.0: clique atira (a tela engolia o clique; `clique_pavio` testa com clique de verdade), botão "Em mim mesmo" sem mostrar aos outros, suspense antes do tiro em si, corpo voa longe, câmera presa à cabeça de quem cai, última vida fica no chão com a cadeira, sem mortal na vitória, lupa quebra na mesa.
+  - Falta: **mãos no estilo Hand Simulator** (mexer a própria mão e os dedos em primeira pessoa, com graça); maleta e pegar item clicando; painel analógico de vidas; cadeira que se desmonta; **modos de blefe** do Liar's Bar; casa própria na praça.
+- **Mesas de poker, blackjack, roleta, Cartada, dominó, Donos:** interfaces mais simples; assentos na medida.
+- **Salão, casa e praça:** mundo novo, casa separada do cassino, quintal atrás da casa, tudo interagível, árvores com vento, casinhas piscando, dardos, faroeste, fliperama, sala da TV, partitura.
+- **Bichos:** chat no canto com Mundo e Players; andar próprio; roupas; **conversas melhores usando o diário** `user://conversas.jsonl` (opção "Guardar as conversas com os bichos", desligada de fábrica: só texto, só a fala de quem ligou, só naquele PC). Ler o arquivo dele em `%APPDATA%/Godot/app_userdata/` e escrever respostas novas para o que ficou sem assunto.
+- **Mata-mata, Noite dos Ossos, esconde-esconde:** ver os lotes; modos novos no fim.
+- **Voz:** RNNoise/Speex, aba no jeito do Discord. A boca exagerada no grito (0.30.0) é **só dos jogadores**, nunca dos bichos.
+- **Dinheiro e loja:** ver a lista.
+
 ### ORDEM NOVA (28/12, depois da 0.29.0; vale mais que a ordem dos lotes)
 **Primeiro os ajustes nos jogos que já existem; modos novos por último.**
 - **0.30.0 FEITA (28/12):** banco da praça, gata no caixote, cartas da Cartada, garçons/pista do quintal/basquete fora, portas, grilos, passos, cumprimento, dança na discoteca, eco, corte de barulho, fila da voz, tiros (som, sem preto, escopeta, bala, recarga com a mão, nome na cabeça), botões redondos. **Ficou para a próxima:** medidas dos outros assentos (`medidas_teste` mede; cadeiras das mesas a 0,42 e bancos altos), interfaces de cada jogo, vida e munição no estilo de poker, medir o atraso do microfone com ele, grito junto com o tiro.
-- Lista original da 0.30.0, para conferir o que sobrou:
-  - **PRIMEIRO, sentar direito (ele já pediu várias vezes):** o Caramelo senta torto no banco da praça, na beirada, com os pés pendurados, e as ripas do banco se atravessam (foto: `referencias/privado/caramelo_banco_torto.webp`). Refazer o banco na medida dos bonecos. Criar uma **tabela única de medidas do boneco** (altura do quadril, joelho, coxa, mão, olhos) e conferir por teste todos os assentos, mesas, balcões e maçanetas contra ela, em todos os bichos.
-  - Rápidos: tirar os **garçons** por enquanto (guardar o código, só desligar); **portas** mais baixas e menos agudas (filtrar e mixar); o **cumprimento estranho** quando a gente passa pelos bichos (mudar o jeito de olhar e cumprimentar); bichos que descem para a **discoteca têm que dançar**; **atraso do microfone** (ele sente 1 a 2 s: medir e diminuir; quem leva tiro falando, o grito sai junto com a queda).
-  - Mais rápidos (28/12, depois da 0.29.0): **gata da roleta em cima de uma caixa**, como a Maçã do blackjack (foto `referencias/privado/gata_roleta_baixa.webp`); **cartas da mão na Cartada** uma por cima da outra, atravessando: organizar o leque; **grilos** da fogueira muito altos; **tirar a pista de dança do quintal** (já existe a discoteca); **eco na voz** conforme a sala, com opção de desligar.
-  - **Tiro nos bichos (28/12):** tirar o som de queda de desenho ("Goofy") quando levam tiro; baixar a flautinha de quando levantam; nome e balão seguem a cabeça quando o corpo voa; não ficar mais preto de pólvora; **escopeta joga longe de verdade**, a partir da parte acertada (tiro na mão puxa pela mão); **ver a bala saindo** da arma; **recarga com a mão pondo as balas**, bem rapidinha (hoje a escopeta recarrega sozinha depois dos 2 tiros).
-  - Grande: **interfaces de todos os jogos** (simples, ícones, sem texto nem botão gigante), vida e munição no estilo de poker, e **botões da tela inicial** redesenhados (ele gosta da tela, mas os botões estão "quadradões").
+- Sobras da lista da 0.30.0: **tabela única de medidas do boneco** e conferir todos os assentos; interfaces de todos os jogos (simples, ícones, vida e munição no estilo de poker); atraso do microfone.
 - **0.31.0, bonecos e conversas**
   - **PRIMEIRO, chat no canto (estilo Roblox):** nada de balão em cima da cabeça. Em cima à esquerda, como já é nas mesas (`ui/papo.gd`): nome do bicho bem pequeno e a fala. Dá para digitar. Duas abas para escolher: **Mundo** (bichos e todos) e **Players** (só gente).
   - **Andar único de cada bicho** (a gata Madame Mia, vidente: mão na cintura, desfilando, charmosa), corrida melhor, mais poses paradas próprias.

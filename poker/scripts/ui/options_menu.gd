@@ -286,6 +286,7 @@ func _microfone() -> void:
 			Settings.bichos_ouvem = on
 			if not on:
 				Settings.ouvido.desliga())
+		_liga("Guardar as conversas com os bichos", "só o texto do que você fala, num arquivo deste PC", Settings.anota_papo, func(on): Settings.anota_papo = on)
 		ouvi_label = _nota("")
 
 

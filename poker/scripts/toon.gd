@@ -143,6 +143,8 @@ var _forma_boca := -1
 var queixo: MeshInstance3D             # focinhudos: mandíbula de fantoche, gira na dobradiça (os de cara lisa só abrem a boquinha)
 var _sorriso: Node3D           # risco do sorriso: some enquanto a boca está aberta
 var _cabeca: Node3D
+var sem_mortal := false        # jogo sério (Pavio Curto): ganhar é só um pulinho na cadeira
+var _grito := 0.0              # microfone estourado: a boca abre um absurdo
 var _abre := 0.0               # quanto a boca está aberta (0..1)
 var _susto_boca := 0.0         # segundos de queixo caído
 var _fala_env := PackedByteArray()   # volume da fala gravada, 25 vezes por segundo
@@ -2128,13 +2130,15 @@ func _process(delta: float) -> void:
 		_susto_boca = maxf(0.0, _susto_boca - delta)
 		if _susto_boca > 0.0:
 			level = 1.0
+		var berra := smoothstep(0.86, 0.99, mic_level)
+		_grito = lerpf(_grito, berra, clampf(delta * (16.0 if berra > _grito else 7.0), 0.0, 1.0))
 		_abre = lerpf(_abre, level, clampf(delta * (26.0 if level > _abre else 18.0), 0.0, 1.0))
 		if queixo != null:
-			queixo.set_blend_shape_value(_forma_boca, _abre)
+			queixo.set_blend_shape_value(_forma_boca, _abre * (1.0 + _grito * (1.1 + sin(_t * 47.0) * 0.12)))
 			mouth.visible = false
 			_cabeca.rotation.x = _abre * float(INCLINA.get(str(look.get("id", "")), 0.12))   # fantoche: a cabeça joga para trás e o queixo não entra no peito
 		else:
-			mouth.scale.y = 0.06 + _abre * (0.72 if _hide_mouth else 1.05)
+			mouth.scale.y = 0.06 + _abre * (0.72 if _hide_mouth else 1.05) * (1.0 + _grito * 1.3)
 			if _hide_mouth:   # cara lisa: abre para baixo a partir da linha do sorriso
 				mouth.scale.x = mouth_wide * (1.0 - 0.3 * _abre)
 				mouth.position.y = _boca_y - 0.05 * mouth.scale.y * 0.6
@@ -3266,7 +3270,7 @@ func _deflate() -> void:
 ## Vitória: pula em cima da mesa, dá um mortal para trás de verdade, dança um pouco e volta para a cadeira.
 ## O boneco sentado tem as pernas dobradas na cadeira; por isso quem sobe é um dublê igualzinho, em pé.
 func _victory() -> void:
-	if standing or not body.visible or get_parent() == null:
+	if sem_mortal or standing or not body.visible or get_parent() == null:
 		_win()
 		return
 	_busy = true
@@ -3360,7 +3364,7 @@ const TOMBO := 2.75       # segundos do tombo inteiro, até sentar de novo
 
 ## Levou o tiro sentado: o corpo mole voa da cadeira para trás, bate no chão, fica largado, levanta e volta para o lugar.
 ## dir = para onde o tiro empurra; limite = o que segura o corpo na cena (mesa, paredes: ver mole.gd). Devolve o dublê que caiu.
-func tomba(dir: Vector3, limite := Callable()) -> Node3D:
+func tomba(dir: Vector3, limite := Callable(), forca := 2.3, fica := false) -> Node3D:
 	if standing or duble != null or not body.visible or get_parent() == null or mole != null:
 		return null
 	_busy = true
@@ -3383,7 +3387,15 @@ func tomba(dir: Vector3, limite := Callable()) -> Node3D:
 	body.visible = false
 	var piso := global_position.y
 	dir = Vector3(dir.x, 0, dir.z).normalized()
-	d.amolece(dir * 2.3 + Vector3(0, 1.5, 0), piso, limite)
+	d.set_meta("tombo", true)
+	d.amolece(dir * forca + Vector3(0, 0.9 + forca * 0.28, 0), piso, limite)
+	d.tree_exiting.connect(func():
+		if is_instance_valid(self) and body != null:
+			duble = null
+			body.visible = true
+			_busy = false)
+	if fica:   # morreu: quem chamou solta o dublê quando for a hora
+		return d
 	var tw := d.create_tween()
 	tw.tween_interval(1.35)
 	tw.tween_callback(func():
@@ -3394,11 +3406,6 @@ func tomba(dir: Vector3, limite := Callable()) -> Node3D:
 	tw.tween_callback(func(): d.set_meta("de", d.position))
 	tw.tween_method(func(f: float): d.position = (d.get_meta("de", casa) as Vector3).lerp(casa, f) + Vector3(0, sin(f * PI) * 0.34, 0), 0.0, 1.0, 0.36)
 	tw.tween_callback(d.queue_free)
-	d.tree_exiting.connect(func():
-		if is_instance_valid(self) and body != null:
-			duble = null
-			body.visible = true
-			_busy = false)
 	return d
 
 

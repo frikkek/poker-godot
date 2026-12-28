@@ -300,7 +300,7 @@ func _after_change() -> void:
 	if game != null:   # os bichos e a rodada seguinte esperam a cena acabar
 		var dura := 0.0
 		if int(game.evento.n) != int(state.get("evento", {}).get("n", -1)) or not _chegando.is_empty():
-			dura = (T_TIRO + (T_QUEDA if game.evento.cheio else 0.0) - (JA_MIROU if game.evento.get("mirou", false) else 0.0)) if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
+			dura = (T_TIRO + (T_QUEDA if game.evento.cheio else 0.0) - (JA_MIROU if game.evento.get("mirou", false) else 0.0) + _drama(game.evento)) if game.evento.tipo == "tiro" else (Usos.dura(game.evento) if game.evento.tipo == "truque" else 0.0)
 		if game.carga != _carga_vista:
 			_carga_vista = game.carga
 			dura += T_CARGA
@@ -375,7 +375,10 @@ func _bicho_mira(gi: int, alvo: int) -> bool:
 		passos.append(outros.pick_random())
 	if randf() < 0.3:
 		_toon(order[gi], "think")
-	passos.append(alvo)
+	if alvo != gi:
+		passos.append(alvo)
+	elif passos.size() == 1 and randf() < 0.7:   # vai atirar em si mesmo: finge que é em outro e ninguém sabe até a hora
+		passos.append(game.vivos().filter(func(i): return i != gi).pick_random())
 	for k in passos:
 		aponta(gi, k)
 		await get_tree().create_timer(0.7 if k == -1 else randf_range(0.8, 1.4)).timeout
@@ -388,6 +391,8 @@ func _bicho_mira(gi: int, alvo: int) -> bool:
 
 ## (host) Alguém pegou a espingarda (-1), apontou para um jogador ou devolveu (-2). Só aparência: quem decide é o tiro.
 func aponta(gi: int, alvo: int) -> void:
+	if alvo == gi:   # em si mesmo é segredo
+		alvo = -1
 	if game == null or game.phase != "play" or gi != game.turn or alvo >= game.players.size() or alvo >= 0 and game.players[alvo].vidas <= 0:
 		return
 	var novo: Array = [] if alvo < -1 else [gi, alvo]
@@ -464,7 +469,7 @@ func _do(gi: int, action: String, truque := "", alvo := -1) -> String:
 		_: err = "ação desconhecida"
 	if err != "":
 		return err
-	if action == "atira" and not _apontando.is_empty() and _apontando[0] == gi and int(_apontando[1]) == alvo:
+	if action == "atira" and not _apontando.is_empty() and _apontando[0] == gi and (int(_apontando[1]) == alvo or alvo == gi):
 		game.evento["mirou"] = true
 	_apontando = []
 	var espera := maxf(0.0, _pronto_em - _agora())
@@ -485,7 +490,7 @@ func _do(gi: int, action: String, truque := "", alvo := -1) -> String:
 		return ""
 	var leva: int = order[ev.em]
 	var de: int = order[ev.de]
-	espera += 1.55 - (JA_MIROU if ev.get("mirou", false) else 0.0)
+	espera += 1.55 - (JA_MIROU if ev.get("mirou", false) else 0.0) + _drama(ev)
 	if ev.cheio:
 		_depois(espera, leva, "bust" if ev.caiu else "shock")
 		if leva != de:
@@ -652,6 +657,7 @@ func _aplica(snap: Dictionary) -> void:
 	names = snap.names.duplicate()
 	looks = snap.looks.duplicate()
 	order = snap.order.duplicate()
+	_acorda()
 	if snap.has("regras"):
 		regras = snap.regras
 	if _pendente != "" and not minha_vez_em(snap):
@@ -671,6 +677,39 @@ func minha_vez_em(s: Dictionary) -> bool:
 	return not s.get("lobby", true) and s.phase == "play" and order.find(my_seat) == int(s.turn)
 
 
+## Quanto dura o suspense de atirar em si mesmo: igual em todos os computadores, diferente a cada tiro.
+static func _drama(ev: Dictionary) -> float:
+	return 0.0 if int(ev.de) != int(ev.em) else 1.7 + fposmod(int(ev.n) * 0.618, 1.0) * 1.9
+
+
+## Cano na cara: treme cada vez mais, o coração acelera e a vista fecha. Às vezes o gatilho faz um clique falso no meio:
+## parece que era seco... e ainda não atirou.
+func _suspense(ev: Dictionary) -> void:
+	var dura := _drama(ev)
+	if dura <= 0.0:
+		return
+	var eu: bool = int(ev.de) < order.size() and order[ev.de] == my_seat
+	var t0 := _relogio
+	var bate := 0.0
+	var falso := dura * 0.55 if posmod(int(ev.n) * 7, 5) < 2 else INF
+	var fov := camera.fov
+	if toons[order[ev.de]] != null:
+		toons[order[ev.de]].humor("susto", dura + 0.5)
+	while is_inside_tree() and not _cena.is_empty() and _relogio - t0 < dura:
+		var f := (_relogio - t0) / dura
+		_cena.medo = f
+		if eu and not third_person:
+			camera.fov = fov - 14.0 * f * f
+		if _relogio - t0 >= bate:   # tum-tum
+			_som("coracao", arma.global_position, -4.0 + 8.0 * f)
+			bate += lerpf(0.72, 0.3, f)
+		if _relogio - t0 >= falso:
+			falso = INF
+			_som("clique", arma.global_position, -7.0)
+		await get_tree().process_frame
+	camera.fov = fov
+
+
 ## Pega a espingarda, mira tremendo, clique ou KABUM; depois bombeia e o cartucho usado pula.
 func _cena_tiro(ev: Dictionary) -> void:
 	if int(ev.de) >= order.size() or int(ev.em) >= order.size():
@@ -688,6 +727,7 @@ func _cena_tiro(ev: Dictionary) -> void:
 	_mira = {}
 	refresh()
 	await _espera(1.5 - (JA_MIROU if ja else 0.0))
+	await _suspense(ev)
 	if not is_inside_tree() or toons[de] == null:
 		_cena = {}
 		return
@@ -703,15 +743,17 @@ func _cena_tiro(ev: Dictionary) -> void:
 		var foi: Vector3 = seat_nodes[em].global_position - (seat_nodes[de].global_position if de != em else Vector3.ZERO)
 		foi = foi.normalized() * 0.5 + seat_nodes[em].global_position.normalized()   # sempre mais para trás da própria cadeira do que de lado
 		_cena.largou = de == em   # atirou em si mesmo: a espingarda cai na mesa
-		if toons[em].tomba(foi, _limite_do_tombo) == null:
+		var fica: bool = ev.get("caiu", false)   # última vida: não levanta mais nesta rodada
+		var d: Node3D = toons[em].tomba(foi, _limite_do_tombo, 4.2, fica)
+		if d == null:
 			toons[em].scorch(3.6)
 		else:
-			_tomba_cadeira(em)
+			_tomba_cadeira(em, fica)
+			if fica:
+				_caidos[em] = d
 		_pancada_no_chao(em)
 		_som("bonk", toons[em].olhos_mundo())
 		_grita(em, "-%d" % int(ev.dano), Color(1, 0.4, 0.3))
-		if em == my_seat:
-			_tomba_camera()
 	await _espera(0.55)
 	if not is_inside_tree():
 		return
@@ -926,33 +968,58 @@ func _grita(seat: int, texto: String, c: Color) -> void:
 	tw.tween_callback(l.queue_free)
 
 
-## Levei um tiro: a câmera pula para trás e volta.
-## O tombo visto pelos olhos de quem caiu: as costas no chão, o teto lá em cima, e de volta para a cadeira.
-func _tomba_camera() -> void:
-	if _tw_cam != null:
-		_tw_cam.kill()
-	var pos := Vector3(0, 0.42, 0.3)
-	var lado := randf_range(-0.28, 0.28)
-	_tw_cam = camera.create_tween().set_trans(Tween.TRANS_QUAD)
-	var tw := _tw_cam
-	tw.tween_property(camera, "rotation", Vector3(0.45, lado * 0.5, lado * 0.6), 0.1)
-	tw.parallel().tween_property(camera, "position", pos + Vector3(0, 0.1, 0.25), 0.1)
-	tw.tween_property(camera, "rotation", Vector3(1.05, lado * 0.4, lado), 0.36).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(camera, "position", Vector3(lado, -0.74, 1.35), 0.36).set_ease(Tween.EASE_IN)
-	tw.tween_property(camera, "position:y", -0.66, 0.09).set_ease(Tween.EASE_OUT)   # quica
-	tw.tween_property(camera, "position:y", -0.76, 0.1).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.7)
-	tw.tween_property(camera, "rotation", Vector3(0.1, 0, 0), 0.8).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(camera, "position", Vector3(0, 0.45, 1.1), 0.8).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(camera, "position", pos, 0.45).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(camera, "rotation", Vector3.ZERO, 0.45).set_trans(Tween.TRANS_SINE)
+## Levei um tiro: a câmera é a cabeça do meu corpo mole, voando e caindo, sempre virada para a mesa de onde veio o tiro.
+## De volta à cadeira, escorrega para o lugar dela. Quem perdeu a última vida fica olhando do chão.
+func _camera_caida(delta: float) -> void:
+	var d: Node3D = toons[my_seat].duble if toons[my_seat] != null else null
+	if d != null and d.has_meta("tombo") and d.is_inside_tree():
+		if _queda < 0.0:
+			_cam_t = camera.global_transform.orthonormalized()
+			olhar.set_process(false)
+		_queda = 1.0
+		var l := Porao.LADO / 2.0 - 0.3
+		var p: Vector3 = d.olhos_mundo() + Vector3(0, 0.12, 0)
+		p = Vector3(clampf(p.x, -l, l), maxf(p.y, 0.3), clampf(p.z, -l, l))
+		var b := Basis.looking_at(Vector3(0, TABLE_Y + 0.55, 0) - p)
+		b = b * Basis(Vector3.BACK, clampf(d.head.global_basis.orthonormalized().x.y, -1.0, 1.0) * 0.45)   # a cabeça deitada entorta a vista
+		_cam_t.origin = _cam_t.origin.lerp(p, 1.0 - exp(-delta * 20.0))
+		_cam_t.basis = _cam_t.basis.slerp(b, 1.0 - exp(-delta * 6.0)).orthonormalized()
+		camera.global_transform = _cam_t
+	elif _queda >= 0.0:
+		_queda -= delta * 3.0
+		olhar._nos_olhos()
+		camera.rotation = Vector3.ZERO
+		if _queda <= 0.0:
+			_queda = -1.0
+			olhar.set_process(true)
+		else:
+			camera.global_transform = camera.global_transform.orthonormalized().interpolate_with(_cam_t, smoothstep(0.0, 1.0, _queda))
 
 
-var _tw_cam: Tween
+var _queda := -1.0        # 1 = caindo ou no chão; descendo até 0 = voltando para a cadeira
+var _cam_t := Transform3D()
+var _caidos := {}         # cadeira -> dublê de quem perdeu a última vida: fica no chão até a rodada seguinte
+
+
+## Rodada nova (ou a pessoa saiu): quem estava estirado volta para a cadeira.
+func _acorda() -> void:
+	for s in _caidos.keys():
+		var gi := order.find(s)
+		var d: Variant = _caidos[s]
+		var mesmo: bool = is_instance_valid(d) and toons[s] != null and toons[s].duble == d
+		if mesmo and kinds[s] != "empty" and gi >= 0 and not state.get("lobby", true) and int(state.players[gi].vidas) <= 0:
+			continue
+		if is_instance_valid(d):
+			d.queue_free()
+		_caidos.erase(s)
+		if cadeiras[s] != null and cadeiras[s].has_meta("casa"):
+			cadeiras[s].transform = cadeiras[s].get_meta("casa")
+
+
 
 
 ## A cadeira vai para trás junto com a pessoa, quica no encosto e, enquanto ela se levanta, volta para o lugar.
-func _tomba_cadeira(s: int) -> void:
+func _tomba_cadeira(s: int, fica := false) -> void:
 	var c: Node3D = cadeiras[s]
 	if c == null:
 		return
@@ -965,6 +1032,8 @@ func _tomba_cadeira(s: int) -> void:
 	tw.tween_method(poe, 0.0, 1.5, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_method(poe, 1.5, 1.32, 0.09).set_ease(Tween.EASE_OUT)
 	tw.tween_method(poe, 1.32, 1.5, 0.1).set_ease(Tween.EASE_IN)
+	if fica:
+		return
 	tw.tween_interval(1.05)
 	tw.tween_method(poe, 1.5, 0.0, 0.5).set_trans(Tween.TRANS_SINE)
 	tw.tween_callback(func(): c.transform = casa)
@@ -972,8 +1041,9 @@ func _tomba_cadeira(s: int) -> void:
 
 func _pancada_no_chao(s: int) -> void:
 	var em: Vector3 = seat_nodes[s].global_position * 1.6
-	Net.after(self, 0.42, func(): _som("queda", em))
-	Net.after(self, 1.5, func(): _som("levanta", em, -20.0))
+	Net.after(self, 0.6, func(): _som("queda", em))
+	if not _caidos.has(s):
+		Net.after(self, 1.5, func(): _som("levanta", em, -20.0))
 
 
 ## O que segura o corpo que cai: a mesa e as paredes do porão.
@@ -1236,11 +1306,22 @@ func _desenha_alvos(my_gi: int) -> void:
 		_desenha_roubo(my_gi)
 		return
 	if mira.modo != "" or _pendente != "":
+		if mira.modo == "arma":
+			var e := UITheme.botao("Em mim mesmo", "skull", UITheme.RED, 18)
+			e.focus_mode = Control.FOCUS_NONE
+			e.size_flags_vertical = Control.SIZE_SHRINK_END
+			e.tooltip_text = "Ninguém vê antes do tiro"
+			e.pressed.connect(func():
+				mira.modo = ""
+				mira.alvo = -1
+				_mine("atira", "", my_gi)
+				refresh())
+			alvos_box.add_child(e)
 		_botao_voltar()
 		return
 	var b := UITheme.botao("Pegar a espingarda", "target", UITheme.RED, 18)
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = "Ou clique nela na mesa. Apontar para alguém gruda a mira; embaixo da tela é você"
+	b.tooltip_text = "Ou clique nela na mesa. Depois, clique em quem vai levar o tiro"
 	b.pressed.connect(func(): mira.liga("arma"))
 	alvos_box.add_child(b)
 
@@ -1269,6 +1350,7 @@ func _set_look(s: int, id: String) -> void:
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
 	t.mesa = {"y": TABLE_Y, "a": TABLE_R, "b": TABLE_R, "dentro": 0.0, "fora": 0.12, "topo": 0.014, "quadrada": true}
+	t.sem_mortal = true
 	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)
 	body_nodes[s].add_child(t)
@@ -1343,6 +1425,7 @@ func _process(delta: float) -> void:
 	head_yaw = olhar.yaw
 	head_pitch = olhar.pitch
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
+	_camera_caida(delta)
 	_anda_arma(delta)
 	var alvo := -1   # todo mundo olha para quem está jogando; quem joga olha para o alvo
 	var actor := -1
@@ -1428,7 +1511,7 @@ func _anda_arma(delta: float) -> void:
 				var o: Vector3 = t.body.global_transform * (t._shoulder[1] as Vector3)
 				p = o + b * Vector3(0.02, -0.06, -0.24) * float(t.body.global_basis.get_scale().x)
 			olha = p - b.z + b.y * 0.5 - b.x * 0.45 if ce.em < 0 else toons[ce.em].olhos_mundo() - Vector3(0, 0.08, 0)   # sem alvo: cano para cima
-		var medo := 0.006 if ce.de == ce.em and not ce.bum else 0.002
+		var medo := 0.004 + 0.009 * float(ce.get("medo", 0.0)) if ce.de == ce.em and not ce.bum else 0.002
 		p += Vector3(sin(ce.t * 57.0), cos(ce.t * 49.0), sin(ce.t * 41.0)) * medo
 		var z := (p - olha).normalized()   # o cano aponta para -Z
 		p += z * 0.12 * _coice

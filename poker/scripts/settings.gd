@@ -24,6 +24,7 @@ var mostra_fps := false
 var pasta_fotos := ""      # vazio = "PorCaria - arquivos/Fotos", ao lado do jogo
 var fotos: Node            # fotos.gd (F9 e a câmera do salão)
 var _fps: Label
+var anota_papo := false    # guarda num arquivo deste PC o que eu disse aos bichos e o que eles responderam (só texto)
 var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
 var ouvido: Node            # reconhecedor de voz (scripts/ouvido.gd)
 var sinuca_guias := 0      # linhas de mira da sinuca; na mesa vale a escolha de quem criou (igual para todos)
@@ -382,6 +383,7 @@ func load_settings() -> void:
 	visual = cfg.get_value("player", "visual", visual)
 	bonecos_classicos = bool(cfg.get_value("player", "bonecos_classicos", bonecos_classicos))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
+	anota_papo = bool(cfg.get_value("audio", "anota_papo", anota_papo))
 	bichos_ouvem = bool(cfg.get_value("audio", "bichos_ouvem", bichos_ouvem))
 	cor_celular = str(cfg.get_value("game", "cor_celular", cor_celular))
 	var rec: Variant = cfg.get_value("game", "recordes", {})
@@ -463,6 +465,7 @@ func save_settings() -> void:
 	cfg.set_value("game", "recordes", recordes)
 	cfg.set_value("audio", "instr_reverb", instr_reverb)
 	cfg.set_value("audio", "instr_delay", instr_delay)
+	cfg.set_value("audio", "anota_papo", anota_papo)
 	cfg.set_value("audio", "bichos_ouvem", bichos_ouvem)
 	cfg.set_value("club", "wins", wins)
 	cfg.set_value("club", "trophies", trophies)
