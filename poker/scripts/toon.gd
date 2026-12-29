@@ -5,7 +5,6 @@ extends Node3D
 
 var look: Dictionary = {}
 const Leve := preload("res://scripts/leve.gd")
-const Sombra := preload("res://scripts/sombra.gd")
 var standing := false
 var arm_pivots: Array[Node3D] = []   # [esquerdo, direito] (só em pé)
 var leg_pivots: Array[Node3D] = []
@@ -299,7 +298,6 @@ func setup(l: Dictionary, lyr: int) -> void:
 		Roupas.tingir(par[0], par[1])
 	_apply_layer(self)
 	Leve.malhas(head_fx, 0.22)   # olho, sobrancelha, boca: sem sombra própria
-	(func(): if is_instance_valid(self): Sombra.junta(self)).call_deferred()   # depois das roupas e panos: a sombra vira uma peça só
 	_ossos()
 
 

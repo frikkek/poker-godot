@@ -31,7 +31,6 @@ arma_teste.tscn
 algema_teste.tscn
 sentado_teste.tscn
 ultima_teste.tscn
-olhos_jogos.tscn main /tmp/oj.png
 clip_teste.tscn so
 mole_teste.tscn
 donos_partida.tscn
