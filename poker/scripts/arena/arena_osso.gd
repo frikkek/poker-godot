@@ -10,6 +10,7 @@ const CANELA := 0.215
 const QUADRIL := 0.475            # altura do quadril em pé
 const SAI := 1.5                  # segundos saindo da terra
 const GOLPE := 0.7
+const TREPA := 1.15               # segundos pulando a janela
 
 var id := 0
 var tipo := "osso"
@@ -29,6 +30,9 @@ var caminho := Callable()
 var sai := SAI                    # ainda saindo da terra
 var bate := 0.0                   # tempo do golpe
 var bateu := false
+var janela := -1                  # host: chegando por esta janela (-1 = já está dentro)
+var puxa_cd := 0.0                # host: folga até a próxima tábua
+var trepa := 0.0                  # pulando a janela
 var joga_cd := 3.0
 var aceso := -1.0                 # pavio: quanto falta para estourar
 var tranco := 0.0                 # levou tiro: o tronco joga para trás
@@ -167,6 +171,17 @@ func muda(p: Vector3) -> void:
 	sai = SAI
 
 
+## Acabou de entrar pela janela: caminho novo.
+func muda_rumo() -> void:
+	velocity = Vector3.ZERO
+	net_p = global_position
+	_rota = PackedVector3Array()
+	_rota_t = 0.0
+	_marco = global_position
+	_antes = global_position
+	entalado = 0.0
+
+
 func _alcance() -> float:
 	return 0.85 + 0.35 * esc
 
@@ -197,6 +212,7 @@ func _process(delta: float) -> void:
 		global_position = global_position.lerp(net_p, clampf(delta * 9.0, 0.0, 1.0)) if global_position.distance_to(net_p) < 5.0 else net_p
 		olhar.x = lerp_angle(olhar.x, net_giro, clampf(delta * 10.0, 0.0, 1.0))
 	sai = maxf(0.0, sai - delta)
+	trepa = maxf(0.0, trepa - delta)
 	tranco = maxf(0.0, tranco - delta * 3.0)
 	quente = maxf(0.0, quente - delta * 6.0)
 	if bate > 0.0:
@@ -250,11 +266,13 @@ func junta(delta: float) -> void:
 	var anda := clampf(r / 0.8, 0.0, 1.0)
 	var bal := sin(_fase)
 	var alto := QUADRIL + lerpf(-0.022 + 0.018 * cos(_fase * 2.0 - 0.4), -0.03 - 0.03 * cos(_fase * 2.0), corre) * anda - 0.02
+	var pula := sin(PI * clampf(1.0 - trepa / TREPA, 0.0, 1.0)) if trepa > 0.0 else 0.0
+	pula = smoothstep(0.0, 0.75, pula)
 	var manca := (0.5 - semente) * 0.24
 	var cintura := Vector3(bal * 0.02 * anda, alto + 0.06, 0)
 	var bq := Basis.from_euler(Vector3(0.05 + 0.1 * corre, bal * 0.16 * anda, bal * 0.07 * anda + manca * 0.3))
 	pecas[3] = chao * Transform3D(bq, cintura)
-	var curva := 0.12 + 0.1 * sin(semente * 40.0) + 0.3 * corre + golpe * 0.35 - tranco * 0.75
+	var curva := 0.12 + 0.1 * sin(semente * 40.0) + 0.3 * corre + golpe * 0.35 - tranco * 0.75 + pula * 0.85
 	var bt := Basis.from_euler(Vector3(-curva, -bal * 0.26 * anda, manca + sin(t * 1.3) * 0.03))
 	var tronco := Transform3D(bt, cintura)
 	pecas[2] = chao * tronco
@@ -278,6 +296,9 @@ func junta(delta: float) -> void:
 			pz = lerpf(larga, -larga, smoothstep(0.0, 1.0, w))
 			py = sin(PI * w) * lerpf(0.05, 0.16, corre) * (1.0 if i == 0 or semente < 0.6 else 0.35)   # alguns arrastam o pé
 		var pe := Vector3(s * 0.1, 0.235 - 0.215 + py * anda, pz * anda + (0.03 * s if anda < 0.5 else 0.0))
+		if pula > 0.0:   # joelhos no peito para passar o peitoril, uma perna antes da outra
+			var w := smoothstep(0.0, 1.0, (1.0 - trepa / TREPA) * 1.5 - (0.0 if i == 0 else 0.5))
+			pe = pe.lerp(Vector3(s * 0.12, 0.24, lerpf(0.22, -0.26, w)), pula)
 		var m := _dobra(a, pe + Vector3(0, 0.0, 0), COXA, CANELA, Vector3(s * 0.12, 0, -1))
 		pecas[8 + i] = chao * _liga(a, m[0], Vector3(s * 0.1, 0, -1))
 		pecas[10 + i] = chao * _liga(m[0], m[1], Vector3(s * 0.12, 0, -1))
@@ -288,6 +309,8 @@ func junta(delta: float) -> void:
 			mao = mao.lerp(o + Vector3(s * 0.07, -0.24, -0.02 - s * bal * 0.26), corre * 0.8)
 		if tipo == "cozinheiro" and s > 0.0 and joga_cd < 0.7 and local or aceso >= 0.0:
 			mao = o + Vector3(s * 0.06, 0.33, 0.06)
+		if pula > 0.0:   # mãos no peitoril
+			mao = mao.lerp(o + Vector3(s * 0.09, -0.3, -0.12), pula)
 		if golpe > 0.0:   # levanta e desce arranhando
 			mao = o + Vector3(-s * 0.05, lerpf(0.3, -0.16, smoothstep(0.75, 0.35, g)), lerpf(0.0, -0.34, smoothstep(0.8, 0.4, g)))
 		m = _dobra(o, mao, 0.2, 0.2, Vector3(s * 0.9, -0.6, 0.35))

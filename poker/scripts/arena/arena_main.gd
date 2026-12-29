@@ -616,7 +616,7 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 		return
 	var f: Dictionary = R.gente[id]
 	match nome:
-		"z_ajuda", "z_compra", "z_porta":
+		"z_ajuda", "z_compra", "z_porta", "z_prega":
 			O.pedido(id, nome, a)
 		"e_vira", "e_provoca":
 			E.pedido(id, nome, a)

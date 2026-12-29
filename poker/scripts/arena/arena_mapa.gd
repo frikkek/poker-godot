@@ -25,6 +25,8 @@ var nascer: Array = []      # {p, giro}
 var caixas: Array = []
 var ronda: Array = []
 var portas: Array = []      # [x, z, giro, preço]: trancadas nas ondas, abertas no resto
+var janelas: Array = []     # [x, z, giro]: vãos com tábuas no muro de fora (arena_tabuas.gd)
+var tabuas: Node3D
 var barracas: Array = []    # [tipo, x, z, giro]: lugar certo de cada uma nas ondas (vazio = o jogo escolhe)
 var partida := Vector3.INF  # onde a turma começa nas ondas
 var altos: Array = []       # [nome, ponto alto, [meio de cada acesso]] (só para o teste)
@@ -84,6 +86,10 @@ func monta() -> void:
 		_por_modelo("arena_%s_%s" % [nome, g])
 	_por_moveis()
 	_enfeites()
+	if not janelas.is_empty():
+		tabuas = load("res://scripts/arena/arena_tabuas.gd").new()
+		add_child(tabuas)
+		tabuas.monta(self)
 
 
 ## Cada mapa põe aqui o que é só dele (mato, luz da rua, letreiros...).
@@ -235,8 +241,10 @@ func _fisica() -> void:
 	var c := tamanho.get_center()
 	var m := tamanho.size / 2.0 - Vector2(0.25, 0.25)
 	for b: Array in [[c.x, c.y - m.y, m.x * 2, 0.3], [c.x, c.y + m.y, m.x * 2, 0.3], [c.x - m.x, c.y, 0.3, m.y * 2], [c.x + m.x, c.y, 0.3, m.y * 2]]:
-		_bloco("madeira", Vector3(b[2], 2.0, b[3]), Transform3D(Basis.IDENTITY, Vector3(b[0], 1, b[1])))
-		_bloco("terra", Vector3(b[2], 16, b[3]), Transform3D(Basis.IDENTITY, Vector3(b[0], 10, b[1])))
+		var pe := 2.0 if janelas.is_empty() else 2.3   # com janelas, o muro de pedra já fecha embaixo e o vão fica livre para a bala
+		if janelas.is_empty():
+			_bloco("madeira", Vector3(b[2], 2.0, b[3]), Transform3D(Basis.IDENTITY, Vector3(b[0], 1, b[1])))
+		_bloco("terra", Vector3(b[2], 18.0 - pe, b[3]), Transform3D(Basis.IDENTITY, Vector3(b[0], (18.0 + pe) / 2.0, b[1])))
 
 
 func _telhado(t: Array) -> void:
@@ -768,7 +776,9 @@ func _em_volta(modelo: String, quantos: int, perto: float, longe: float, k0: flo
 		var k := minf(m.x / maxf(absf(d.x), 0.001), m.y / maxf(absf(d.y), 0.001))
 		var p := tamanho.get_center() + d * (k * sorte.randf_range(perto, longe) + 0.8)
 		var e := sorte.randf_range(k0, k1)
-		ts.append(Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3(e, e * sorte.randf_range(0.9, 1.2), e)), Vector3(p.x, -0.08, p.y)))
+		var t := Transform3D(Basis(Vector3.UP, sorte.randf() * TAU).scaled(Vector3(e, e * sorte.randf_range(0.9, 1.2), e)), Vector3(p.x, -0.08, p.y))
+		if not janelas.any(func(j): return Vector2(j[0], j[1]).distance_to(p) < 4.2):   # nada na frente das janelas
+			ts.append(t)
 	_varios(modelo, ts, false)
 
 

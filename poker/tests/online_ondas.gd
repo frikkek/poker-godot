@@ -44,6 +44,9 @@ func _host() -> void:
 	a.O._machuca(1, 9999.0, a.jogador.global_position, a.jogador.global_position)
 	check(not a.jogador.vivo, "caí")
 	check(await until(func(): return a.jogador.vivo, 25.0), "a Ana me levantou")
+	for i in range(5, -1, -1):   # janela toda aberta, seja lá como os esqueletos a deixaram
+		a._conta("ar_z_tabua", [1, i, false, 0])
+	check(await until(func(): return a.mapa.tabuas.tem[1] == 1, 12.0), "a Ana pregou uma tábua")
 	check(await until(func(): return de("Beto") != 0 and a.R.gente[de("Beto")].vivo, 35.0), "o Beto entrou no meio e nasceu")
 	a.O.onda = 4
 	a.O._pausa = 0.1
@@ -51,7 +54,7 @@ func _host() -> void:
 	for o in a.O.ossos.values():
 		o.veloc = 0.0
 	await pause(1.0)
-	Net.lobby_event_send("ar_teste", [a.O.onda, a.O.ossos.size(), a.O.estados()])
+	Net.lobby_event_send("ar_teste", [a.O.onda, a.O.ossos.size(), a.O.estados(), a.mapa.tabuas.tem.duplicate()])
 	await pause(3.0)
 	for id in a.R.gente:
 		a.R.gente[id].protegido = 0.0
@@ -119,12 +122,20 @@ func _friend() -> void:
 			a.pede("z_ajuda", [1])
 			await pause(0.25)
 		check(await until(func(): return a.corpos[1].vivo, 3.0), "levantei o host")
+		check(await until(func(): return a.mapa.tabuas.tem[1] == 0, 5.0), "vi a janela aberta")
+		await _vai(a, a.mapa.tabuas.onde(1, Vector3(0, 0, 1.0)))
+		check(a.O.perto.has("janela"), "o aviso de pregar apareceu")
+		a.pede("z_prega", [1])
+		a.pede("z_prega", [1])
+		a.pede("z_prega", [55])
+		check(await until(func(): return a.mapa.tabuas.tem[1] == 1, 3.0), "preguei uma")
 	else:
 		check(a.mapa.portas_abertas() == [1, 2], "cheguei com as mesmas portas abertas")
 	check(await until(func(): return not recado.is_empty(), 60.0), "recado do host")
 	if recado.is_empty():
 		return
 	check(a.O.onda == recado[0] and absi(a.O.ossos.size() - int(recado[1])) <= 1, "mesma onda (%d) e mesmos esqueletos (%d, lá %d)" % [a.O.onda, a.O.ossos.size(), recado[1]])
+	check(a.mapa.tabuas.tem == Array(recado[3], TYPE_INT, "", null), "as mesmas tábuas: %s" % [recado[3]])
 	var longe := 0.0
 	var z: PackedFloat32Array = recado[2]
 	for k in range(0, z.size() - 4, 5):

@@ -12,6 +12,8 @@ const Teclas := preload("res://scripts/teclas.gd")
 const Tela := preload("res://scripts/arena/ondas_tela.gd")
 const CORES := {"ferro": Color(0.85, 0.25, 0.2), "cafe": Color(0.75, 0.5, 0.25), "pimenta": Color(1, 0.55, 0.1), "fermento": Color(0.6, 0.85, 0.3)}
 
+const PREGO := 0.7                # segundos segurando para cada tábua
+
 var M: Node                       # arena_main
 var tela: Control
 var ossada: Ossada
@@ -36,6 +38,7 @@ var _solta_t := 0.0
 var _pausa := 0.0
 var _soltei := 0                  # prêmios nesta onda
 var _jogados: Array = []          # ossos no ar: {p, v, no, t}
+var _prego_t := 0.0
 var _segura := 0.0
 var _segura_env := 0.0
 var _caixao: Node3D
@@ -98,7 +101,7 @@ func _pacote_postos() -> Array:
 
 
 func pacote() -> Dictionary:   # quem chega no meio
-	return {"onda": onda, "portas": M.mapa.portas_abertas(), "postos": _pacote_postos(), "ossos": ossos.values().filter(func(o): return o.vivo).map(func(o): return [o.id, OR.NOMES.find(o.tipo), o.global_position]), "premios": premios.keys().map(func(k): return [k, premios[k].tipo, premios[k].p])}
+	return {"onda": onda, "portas": M.mapa.portas_abertas(), "tabuas": M.mapa.tabuas.tem.duplicate() if M.mapa.tabuas != null else [], "postos": _pacote_postos(), "ossos": ossos.values().filter(func(o): return o.vivo).map(func(o): return [o.id, OR.NOMES.find(o.tipo), o.global_position]), "premios": premios.keys().map(func(k): return [k, premios[k].tipo, premios[k].p])}
 
 
 func le(d: Dictionary) -> void:
@@ -106,6 +109,8 @@ func le(d: Dictionary) -> void:
 		return
 	acontece("ar_z_comeca", [d.get("postos", []), d.get("portas", [])])
 	onda = int(d.get("onda", 1))
+	if M.mapa.tabuas != null and not d.get("tabuas", []).is_empty():
+		M.mapa.tabuas.poe(d.tabuas)
 	for o in d.get("ossos", []):
 		acontece("ar_z_nasce", [o[0], o[1], o[2], 0.0])
 	for p in d.get("premios", []):
@@ -284,6 +289,8 @@ func _nova_onda() -> void:
 	_soltei = 0
 	_solta_t = 1.0
 	restam = _faltam + _chefes
+	for f in M.R.gente.values():
+		f["pregou"] = 0
 	for id in M.bichos:   # os bichos da turma se viram: munição cheia a cada onda
 		var f: Dictionary = M.R.gente[id]
 		for a in f.reserva:
@@ -324,6 +331,90 @@ func _buraco(viva: Array) -> Vector3:
 	return bons.slice(0, 9).pick_random() + Vector3(randf_range(-0.3, 0.3), 0.02, randf_range(-0.3, 0.3))
 
 
+## Uma janela perto da turma, com vaga e com o lado de dentro liberado (-1 = nenhuma).
+func _janela(viva: Array) -> int:
+	if M.mapa.tabuas == null:
+		return -1
+	var em: Vector3 = viva.pick_random()[1].global_position
+	var boas: Array = []
+	for k in M.mapa.janelas.size():
+		var p: Vector3 = M.mapa.tabuas.dentro(k)
+		if em.distance_to(p) < 24.0 and M.mapa.alcanca(p) and ossos.values().filter(func(o): return o.vivo and o.janela == k).size() < 4:
+			boas.append(k)
+	return boas.pick_random() if not boas.is_empty() else -1
+
+
+## Do lado de fora: vai até o vão, arranca as tábuas e pula para dentro. Tudo na conta, sem física (o mapa acaba no muro).
+func _na_janela(o: Osso, delta: float, viva: Array) -> void:
+	o.velocity = Vector3.ZERO
+	if o.sai > 0.0:
+		return
+	var t: Node3D = M.mapa.tabuas
+	var k := o.janela
+	var para_dentro: Vector3 = t.onde(k, Vector3(0, 0, 1)) - t.onde(k, Vector3.ZERO)
+	o._vira(para_dentro, delta, 8.0)
+	if o.trepa > 0.0:
+		var u := 1.0 - o.trepa / Osso.TREPA
+		o.global_position = t.onde(k, Vector3(0, 0.6 * smoothstep(0.0, 0.32, u) * (1.0 - smoothstep(0.66, 1.0, u)), lerpf(-0.62, 0.8, smoothstep(0.12, 0.95, u))))
+		if u > 0.96:
+			o.global_position = t.onde(k, Vector3(0, 0.02, 0.8))
+			o.trepa = 0.0
+			o.janela = -1
+			o.muda_rumo()
+		return
+	var vez := 0
+	var pulando := false
+	for q in ossos.values():
+		if q != o and q.vivo and q.janela == k:
+			pulando = pulando or q.trepa > 0.0
+			if q.trepa <= 0.0 and q.id > o.id:   # os números descem: quem nasceu antes vai na frente
+				vez += 1
+	var abriu: bool = t.tem[k] == 0
+	var meu := Vector3(0.0 if abriu and vez == 0 else ((0.34 if vez % 2 == 0 else -0.34)), 0, -0.62 - 0.75 * float(vez / 2) - (0.75 if abriu and vez == 1 else 0.0))
+	var alvo: Vector3 = t.onde(k, meu)
+	if o.bate <= 0.0:
+		o.global_position = o.global_position.move_toward(alvo, maxf(o.veloc, 1.0) * delta)
+	o.puxa_cd -= delta
+	if o.bate > 0.0:
+		if not o.bateu and o.bate < Osso.GOLPE * 0.5:
+			o.bateu = true
+			for g in viva:   # quem fica colado na janela leva a unhada
+				if t.onde(k, Vector3(meu.x * 0.5, 0, 0.45)).distance_to(g[1].global_position) < 0.95:
+					_machuca(g[0], float(o.d.dano) * OR.forca(onda), o.global_position, g[1].global_position + Vector3(0, 0.9, 0))
+					return
+			var i: int = t.de_cima(k)
+			if i >= 0:
+				M._conta("ar_z_tabua", [k, i, false, 0])
+		return
+	if o.global_position.distance_to(alvo) > 0.12:
+		return
+	if abriu:
+		if vez == 0 and not pulando:
+			o.trepa = Osso.TREPA
+			M._conta("ar_z_trepa", [o.id])
+	elif vez < 2 and o.puxa_cd <= 0.0:
+		o.puxa_cd = Osso.GOLPE + randf_range(0.7, 1.3) * OR.folga_da_tabua(onda)
+		o.bate = Osso.GOLPE
+		o.bateu = false
+		M._conta("ar_z_bate", [o.id])
+
+
+## Os bichos da turma também pregam, quando estão do lado e sem esqueleto na janela.
+func _bichos_pregam(delta: float, viva: Array) -> void:
+	_prego_t -= delta
+	if _prego_t > 0.0 or M.mapa.tabuas == null:
+		return
+	_prego_t = 1.4
+	var t: Node3D = M.mapa.tabuas
+	for g in viva:
+		if not M.bichos.has(g[0]):
+			continue
+		for k in t.tem.size():
+			if t.vaga(k) >= 0 and g[1].global_position.distance_to(t.dentro(k)) < 2.4 and not ossos.values().any(func(o): return o.vivo and o.janela == k):
+				M._conta("ar_z_tabua", [k, t.vaga(k), true, g[0]])
+				break
+
+
 func _solta(viva: Array) -> void:
 	var p := _buraco(viva)
 	var tipo := ""
@@ -339,11 +430,19 @@ func _solta(viva: Array) -> void:
 	_n -= 1
 	if _n < OR.PRIMEIRO - 30000:
 		_n = OR.PRIMEIRO - 1
+	var k := _janela(viva) if OR.TIPOS[tipo].esc <= 1.12 and tipo != "rasteja" and randf() < 0.7 else -1
+	if k >= 0:
+		p = M.mapa.tabuas.onde(k, Vector3(randf_range(-1.1, 1.1), 0, randf_range(-3.3, -2.3)))
 	M._conta("ar_z_nasce", [_n, OR.NOMES.find(tipo), p, randf() * TAU])
+	if k >= 0:
+		ossos[_n].janela = k
 
 
 func _cuida(o: Osso, delta: float, viva: Array, turma: Array) -> void:
 	if not o.vivo:
+		return
+	if o.janela >= 0:
+		_na_janela(o, delta, viva)
 		return
 	o.pensa(delta, viva, turma)
 	if o.entalado > 3.5 and not viva.is_empty():
@@ -639,6 +738,19 @@ func pedido(id: int, nome: String, a: Array) -> void:
 				return
 			f.dentes -= custa
 			_entrega(id, f, o, k)
+		"z_prega":
+			var k: int = a[0]
+			var t: Node3D = M.mapa.tabuas
+			var agora := Time.get_ticks_msec()
+			if t == null or k < 0 or k >= t.tem.size() or t.vaga(k) < 0 or eu_em.distance_to(t.dentro(k)) > 3.2 or agora - int(f.get("pregou_em", -9999)) < 550 / Engine.time_scale:
+				return
+			if ossos.values().any(func(o): return o.vivo and o.janela == k and o.trepa > 0.0):
+				return
+			f["pregou_em"] = agora
+			M._conta("ar_z_tabua", [k, t.vaga(k), true, id])
+			if int(f.get("pregou", 0)) < OR.PREGA_PAGA:   # tábua paga, mas só até um tanto por onda
+				f["pregou"] = int(f.get("pregou", 0)) + 1
+				ganha(id, OR.GANHA.tabua)
 		"z_porta":
 			var k: int = a[0]
 			if not M.mapa.porta_fechada(k):
@@ -739,6 +851,8 @@ func acontece(kind: String, d: Array) -> void:
 			for q in d[0]:
 				postos.append({"tipo": str(q[0]), "p": q[1], "giro": float(q[2]), "no": _barraca(str(q[0]), q[1], float(q[2]))})
 			M.mapa.fecha_portas()
+			if M.mapa.tabuas != null:
+				M.mapa.tabuas.enche()
 			for k in d[1]:
 				M.mapa.abre_porta(int(k)).queue_free()
 			_ronda()
@@ -873,6 +987,19 @@ func acontece(kind: String, d: Array) -> void:
 				elif p.tipo == "forja":
 					Arma.toca(M, "bate_metal", p.p + Vector3(0, 0.8, 0), 3.0, 0.9, 8.0)
 					Arma.faiscas(M, p.p + Vector3(0, 0.95, 0), Vector3.UP, 14, Color(1, 0.7, 0.25))
+		"ar_z_tabua":
+			var t: Node3D = M.mapa.tabuas
+			if t == null or int(d[0]) >= t.tem.size():
+				return
+			if d[2]:
+				t.prega(int(d[0]), int(d[1]))
+				if int(d[3]) == M.eu:
+					Net.after(self, t.PREGA, func(): M.jogador.treme(0.7))
+			else:
+				t.arranca(int(d[0]), int(d[1]))
+		"ar_z_trepa":
+			if ossos.has(int(d[0])):
+				ossos[int(d[0])].trepa = Osso.TREPA
 		"ar_z_porta":
 			_derruba(int(d[0]))
 			_ronda()
@@ -1192,6 +1319,12 @@ func _meu_lado(delta: float) -> void:
 				if l < melhor and M.mapa.porta_fechada(k):
 					melhor = l
 					perto = {"porta": k, "preco": int(d[3]), "tem": false}
+			if M.mapa.tabuas != null:
+				for k in M.mapa.tabuas.tem.size():
+					var l: float = j.global_position.distance_to(M.mapa.tabuas.dentro(k))
+					if l < minf(melhor, 1.7) and M.mapa.tabuas.vaga(k) >= 0:
+						melhor = l
+						perto = {"janela": k, "faltam": 6 - M.mapa.tabuas.quantas(k)}
 	for id in M.R.gente:
 		var q: Dictionary = M.R.gente[id]
 		if not M.manda() and float(q.get("caido", 0.0)) > 0.0:
@@ -1202,10 +1335,15 @@ func _meu_lado(delta: float) -> void:
 		if _segura_env <= 0.0:
 			_segura_env = 0.25
 			M.pede("z_ajuda", [int(perto.amigo)])
+	elif perto.has("janela") and M.prende_mouse and Teclas.segura(KEY_E) and not j.travado:
+		_segura += delta
+		if _segura >= PREGO:
+			_segura = 0.0
+			M.pede("z_prega", [int(perto.janela)])
 	else:
 		_segura = 0.0
 		_segura_env = 0.0
-	tela.poe({"onda": onda, "restam": restam, "saldo": saldo, "pocoes": pocoes, "mortal": mortal, "dobro": dobro, "perto": perto, "segura": _segura / OR.LEVANTA, "vivo": j.vivo})
+	tela.poe({"onda": onda, "restam": restam, "saldo": saldo, "pocoes": pocoes, "mortal": mortal, "dobro": dobro, "perto": perto, "segura": _segura / (PREGO if perto.has("janela") else OR.LEVANTA), "vivo": j.vivo})
 
 
 func tecla(k: int) -> bool:

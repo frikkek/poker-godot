@@ -1583,6 +1583,7 @@ Segunda chance => Second chance
 Peça ajuda => Call for help
 Você volta na próxima onda => You return next wave
 Segure para levantar %s => Hold to lift %s
+Segure para pregar as tábuas => Hold to board up the window
 munição => ammo
 Já tem => Owned
 Munição => Ammo

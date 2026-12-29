@@ -405,6 +405,17 @@ def vao(P, p, v, base):
             a = P.pt(u + R.uniform(-.8, .8), (y if y > 1 else 0) + q * .3, R.uniform(.2, .55) * R.choice((-1, 1)))
             cx("tijolo_claro" if base != "tabua" else veio("x", p[0][6:] or "tabua"), a, (q * 2, q * .7, q), R.uniform(0, 180), .006)
         return
+    if tipo == "barricada":   # janela no muro de fora: moldura de madeira velha, peitoril gasto e pregos
+        g = .13
+        for s in (-1, 1):
+            P.cx(veio("y", "escura", int(s > 0)), u + s * (l / 2 + g / 2 - .01), y + h / 2, 0, g, h + .02, e + .07, .014, s * .6)
+        P.cx(veio(P.eixo, "escura"), u, y + h + g / 2 - .01, 0, l + g * 2 + .22, g, e + .1, .016, 1.1)
+        P.cx(veio(P.eixo, "cinza"), u, y - .03, 0, l + .3, .085, e + .16, .018, -.7)
+        for s in (-1, 1):
+            for lado in (-1, 1):
+                for yy in (y + .1, y + h - .12):
+                    bola("ferro_claro", P.pt(u + s * (l / 2 + g / 2), yy, lado * (e / 2 + .035)), .014, 6)
+        return
     if base == "pedra" or tipo in ("portao",):
         if tipo == "portao":
             hp = p[6]
@@ -1377,7 +1388,27 @@ def cana():
             O.poe("folha_clara" if i % 3 == 0 else "folha", [m1 - l, m1 + l, m2], [(0, 1, 2)], True)
 
 
-PECAS = [carroca, poco, banca, banco, lapide_a, lapide_b, lapide_c, arvore, pinheiro, moita, abobora, lampiao, cerca, cerca_oeste, cocho, bigorna, trem, carro, rocha, cacto, tranca, moenda, tacho, cruzeiro, cana]
+def tabua():
+    """Tábua solta das janelas (1,72 m em X): pontas lascadas, um nó, rachadura e dois pregos tortos em cada ponta."""
+    m = veio("x", "tabua")
+    cx(m, (0, 0, 0), (1.5, .165, .034), q=.006)
+    for s in (-1, 1):   # lascas de comprimento diferente em cada ponta
+        yy = -.0825
+        for k in range(4):
+            h = (.05, .035, .045, .035)[k]
+            c = R.uniform(.05, .13)
+            cx(m, (s * (.74 + c / 2), yy + h / 2, R.uniform(-.002, .002)), (c + .03, h - .002, .032), q=.004)
+            yy += h
+        for q in (-1, 1):
+            p = Vector((s * .71, q * .042, .017))
+            cil("ferro_claro", p, p + Vector((R.uniform(-.006, .006), R.uniform(-.006, .006), .016)), .0045, n=5)
+            bola("ferro_claro", p + Vector((0, 0, .017)), .0105, 6)
+    cx("preto", (.22, .03, .0168), (.42, .004, .002), rot=Matrix.Rotation(math.radians(2.5), 3, "Z"), q=0)
+    cx("preto", (-.38, -.035, .0168), (.26, .003, .002), rot=Matrix.Rotation(math.radians(-3), 3, "Z"), q=0)
+    bola(veio("x", "escura"), (-.12, .01, .011), .02, 8)
+
+
+PECAS = [tabua, carroca, poco, banca, banco, lapide_a, lapide_b, lapide_c, arvore, pinheiro, moita, abobora, lampiao, cerca, cerca_oeste, cocho, bigorna, trem, carro, rocha, cacto, tranca, moenda, tacho, cruzeiro, cana]
 
 
 def pecas(so=None):

@@ -21,7 +21,8 @@ const TIPOS := {
 	"durao": {"vida": 4.5, "veloc": 0.72, "dano": 50.0, "esc": 1.3, "desde": 8, "peso": 1.2, "cor": Color(0.72, 0.72, 0.8), "olho": Color(1, 0.15, 0.4), "chapeus": ["viking"]},
 	"rei": {"vida": 22.0, "veloc": 0.85, "dano": 60.0, "esc": 1.85, "desde": 5, "peso": 0.0, "cor": Color(1.1, 0.85, 0.42), "olho": Color(0.8, 0.3, 1), "chapeus": ["coroa"]}}
 const NOMES := ["osso", "rasteja", "canela", "cozinheiro", "pavio", "durao", "rei"]   # o número do tipo na rede
-const GANHA := {"acerto": 10, "corpo": 60, "cabeca": 130, "frigideira": 150, "chefe": 1000, "socorro": 100}
+const GANHA := {"acerto": 10, "corpo": 60, "cabeca": 130, "frigideira": 150, "chefe": 1000, "socorro": 100, "tabua": 10}
+const PREGA_PAGA := 25            # tábuas pagas por onda para cada um
 ## O que se compra: [nome, preço, ícone]
 const VENDE := {"costureira": ["Costureira", 1000], "escopeta": ["Escopeta", 800], "fuzil": ["Lenhador", 1500], "olheiro": ["Olheiro", 1300], "municao": ["Munição", 500], "caixao": ["Caixão da sorte", 950], "forja": ["Forja", 3500],
 	"ferro": ["Caldo de Ferro", 2500], "cafe": ["Café Coado", 2000], "pimenta": ["Pimenta", 2200], "fermento": ["Fermento", 3000]}
@@ -29,6 +30,11 @@ const POCOES := ["ferro", "cafe", "pimenta", "fermento"]
 const EFEITO := {"ferro": "Vida em dobro", "cafe": "Corre mais", "pimenta": "Recarrega rápido", "fermento": "Mais dano"}
 const PREMIOS := ["municao", "mortal", "dobro", "bomba"]
 const DURA_PREMIO := 20.0
+
+
+## Quanto o esqueleto descansa entre uma tábua e outra: menos a cada onda.
+static func folga_da_tabua(onda: int) -> float:
+	return maxf(0.45, 1.5 - onda * 0.07)
 
 
 static func quantos(onda: int, gente: int) -> int:

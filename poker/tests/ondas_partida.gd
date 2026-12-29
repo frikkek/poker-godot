@@ -76,6 +76,9 @@ func _ready() -> void:
 		for o in m.O.ossos.values():
 			tipos[o.tipo] = int(tipos.get(o.tipo, 0)) + 1
 			var p: Vector3 = o.global_position
+			if o.janela >= 0:   # ainda do lado de fora, na janela
+				antes.erase(o.id)
+				continue
 			if p.y < -1.0 or not m._tam().grow(1.0).has_point(Vector2(p.x, p.z)):
 				fora += 1
 			if o.sai <= 0.0 and o.alvo != null and o.global_position.distance_to(o.alvo.global_position) > 3.0:

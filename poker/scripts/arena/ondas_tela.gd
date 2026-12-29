@@ -202,13 +202,18 @@ func poe(d: Dictionary) -> void:
 	if p.is_empty():
 		_v.erase("perto")
 		return
-	_barra.visible = p.has("amigo")
-	if p.has("amigo"):
+	_barra.visible = p.has("amigo") or p.has("janela")
+	if _barra.visible:
 		_barra.custom_minimum_size.x = maxf(1.0, _dica.size.x - 28.0) * clampf(float(d.segura), 0.0, 1.0)
 	if _mudou("perto", [p, int(d.saldo) >= int(p.get("preco", 0))]):
 		if p.has("amigo"):
 			_dica_t.text = tr("Segure para levantar %s") % str(p.nome)
 			_dica_p.text = ""
+			_dica_e.visible = false
+		elif p.has("janela"):
+			_dica_t.text = tr("Segure para pregar as tábuas")
+			_dica_p.text = "%d/6" % (6 - int(p.faltam))
+			_dica_p.add_theme_color_override("font_color", UITheme.GOLD)
 			_dica_e.visible = false
 		elif p.has("porta"):
 			_dica_t.text = tr("Abrir")
