@@ -9,7 +9,9 @@ Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat
 Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 
 **Relatos dele**
-- (esperando: ele disse "vou relatar aqui")
+- [ ] **Braço torto com o revólver** em 3ª pessoa, no salão (Bruna, vista de lado; print em `referencias/privado/braco_torto_bruna_revolver.png`): o braço sai curto e torto do ombro, quase sem antebraço, e a mão fica virada na arma. Conferir em todos os bichos e em todas as armas de uma mão.
+- [ ] **Boca da Loba e do Jubisco ainda ruins: muito largas** (depois da 0.34.0). Estreitar a abertura e o focinho; olhar foto real de loba e de raposa com a boca aberta antes; comparar de frente e de lado.
+- (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
 - Medir de novo o salão, a praça e as mesas com a luz e o céu da 0.34.0 (`peso_teste`, `peso_luz`, `fps_teste`) e cortar o que pesar mais.
