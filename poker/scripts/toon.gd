@@ -2717,8 +2717,11 @@ func desliza(de: Transform3D, gira := true, secs := 0.34) -> void:
 		var s := smoothstep(0.0, 1.0, u)
 		position = a.lerp(_lugar, s) + Vector3(0, sin(PI * u) * 0.05, 0)
 		_estava = Vector3.INF
+		if mole == null:   # sentar e levantar: primeiro o tronco vai à frente, depois o quadril muda de lugar
+			_debruca = 0.6 * sin(PI * minf(1.0, u * 1.08))
 		if gira:
 			rotation.y = lerp_angle(y0, y1, s), 0.0, 1.0, secs)
+	_desliza.tween_callback(func(): _peito_v.x -= 2.2)   # pousou: o peito dá uma molinha
 
 
 ## Um pé no passo: pisa de calcanhar, fica no chão, rola na ponta e volta por cima.
@@ -2785,6 +2788,7 @@ func _animate_standing(delta: float) -> void:
 	var k := clampf(delta * 12.0, 0.0, 1.0)
 	var passo: Array = Poses.ANDAR.get(str(look.get("id", "")), [1.0, 1.0, 1.0, 0.05]) if esq != null else [1.0, 1.0, 1.0, 0.0]
 	var pose := {}
+	var assento := {}
 	if esq != null:
 		if not moving and not sitting and emote == "" and not _busy and absf(lean) < 0.05 and _debruca < 0.05:
 			pose = Poses.parado(str(look.get("id", "")), _t + _phase)
@@ -2803,6 +2807,11 @@ func _animate_standing(delta: float) -> void:
 			body.quaternion = body.quaternion.slerp(Quaternion.from_euler((pose.rot as Vector3) + Vector3(sin(_t * 1.2) * 0.7, 0, sin(_t * 1.7 + _phase)) * bebado * 0.17), pk)
 			if head_fx != null:
 				head_fx.rotation = head_fx.rotation.lerp((pose.head as Vector3) + Vector3(0, 0, sin(_t * 1.1) * 0.35 * bebado), pk)
+		elif sitting and emote == "" and not _busy:   # sentado: cada um do seu jeito (poses.gd)
+			assento = Poses.sentado(str(look.get("id", "")), _t + _phase)
+			_peito_alvo = assento.peito
+			if head_fx != null and bebado < 0.05:
+				head_fx.rotation = head_fx.rotation.lerp(assento.head, clampf(delta * 5.0, 0.0, 1.0))
 		else:   # andando: ombros giram contra o quadril; parando: a coluna volta com molinha
 			_peito_alvo = Vector3(-float(passo[3]) * minf(amp * 2.0, 1.0), -sw * (0.36 + 0.24 * _corre) * amp * float(passo[2]), cos(_walk_phase) * 0.12 * amp * float(passo[0]))
 			if emote != "":
@@ -2834,10 +2843,15 @@ func _animate_standing(delta: float) -> void:
 			var chao: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * 1.25, body_y - TORNOZELO, 0.05 if i == 0 else -0.05)
 			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), chao, Vector3(0.25 * side, 0, -1), k)
 		elif sitting:   # sentado: coxa na horizontal, canela para baixo, pés balançando de leve
-			leg.rotation.x = lerpf(leg.rotation.x, PI / 2, k)
-			leg.rotation.z = lerpf(leg.rotation.z, side * -0.08, k)
+			var abre: float = assento.coxa[i] if not assento.is_empty() else -0.08
+			var estica: float = assento.canela[i] if not assento.is_empty() else sin(_t * 1.3 + i * 2.0) * 0.08
+			leg.rotation.x = lerpf(leg.rotation.x, PI / 2 - body.rotation.x, k)   # o tronco tomba, a coxa continua no assento
+			leg.rotation.z = lerpf(leg.rotation.z, side * abre, k)
 			if knee_pivots.size() == 2:
-				knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(-PI / 2 + sin(_t * 1.3 + i * 2.0) * 0.08, 0, 0), k)
+				if esq != null:
+					knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(-PI / 2 + estica, 0, 0), k)
+				else:
+					knee_pivots[i].rotation = knee_pivots[i].rotation.lerp(Vector3(-PI / 2 + estica, 0, 0), k)
 		elif emote in ["bravo", "desmaiar", "mortal"]:
 			var lg := _emote_leg(i, side)
 			leg.rotation.x = lerpf(leg.rotation.x, lg.x, k)
@@ -2857,6 +2871,12 @@ func _animate_standing(delta: float) -> void:
 		if goal != null and (emote == "" or _agarra[i] != null and emote in ["acenar", "joinha", "palmas"]):   # mão no taco, no copo, fazendo um gesto...
 			_firme[i] = move_toward(_firme[i], 1.0 if _agarra[i] != null else 0.0, delta * 5.0)
 			_point_arm(i, side, goal, lerpf(clampf(delta * 16.0, 0.0, 1.0), 1.0, _firme[i]))
+			continue
+		if not assento.is_empty() and goal == null and int(arm_pose[i]) == 0 and pose_idle and not armado and arm_kick <= 0.0:
+			var h: Vector3 = assento.maos[i]
+			var po: Vector3 = assento.polo[i]
+			_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
+			_reach(arm_pivots[i], elbow_pivots[i], _arms[i].elbow, _arms[i].hand, fora_do_corpo(Vector3(h.x * side, h.y, h.z), 0.03), Vector3(po.x * side, po.y, po.z), clampf(delta * 9.0, 0.0, 1.0))
 			continue
 		_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
 		if int(arm_pose[i]) in [1, 2, 3, 4] or emote != "":
@@ -2923,7 +2943,7 @@ func _animate_standing(delta: float) -> void:
 		var tonto := Vector2(sin(_t * 1.7 + _phase) + sin(_t * 2.9) * 0.4, sin(_t * 1.2) * 0.7) * bebado * 0.17
 		body.rotation.y = lerpf(body.rotation.y, 0.0 if esq == null else sw * 0.2 * maxf(amp, 0.6 * clampf(_larga / 0.14, 0.0, 1.0)) * float(passo[2]), k)
 		body.rotation.z = lerpf(body.rotation.z, (sw if esq == null else -cos(_walk_phase)) * (0.07 * float(passo[0]) + bebado * 0.16) * maxf(amp, 0.0 if esq == null else 0.7 * clampf(_larga / 0.14, 0.0, 1.0) * (1.0 - _corre)) + tonto.x, k)
-		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - 0.17 * _corre * clampf(-_rumo.z, -0.4, 1.0) - lean - _debruca + tonto.y, k)
+		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - 0.17 * _corre * clampf(-_rumo.z, -0.4, 1.0) - lean - _debruca + tonto.y + (float(assento.tomba) * (0.4 if nos_olhos else 1.0) if not assento.is_empty() else 0.0), k)
 		if head_fx != null and bebado > 0.05 and emote == "":
 			head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(_t * 1.1 + 1.0) * 0.4 * bebado, delta * 3.0)
 		if head_fx != null and emote == "":

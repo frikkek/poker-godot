@@ -310,3 +310,53 @@ static func parado(id: String, t: float) -> Dictionary:
 			hr = Vector3(0.155, 0.07, -0.05)
 			pr = Vector3(1, 0.1, 0.4)
 	return {"hip": hip, "rot": rot, "peito": peito, "head": head, "hands": [hl, hr], "pole": [pl, pr], "feet": [fl, fr]}
+
+
+## Jeito de sentar de cada um. Bacia para trás e coluna redonda em quem está à vontade; reta em quem se cuida; pernas nunca iguais.
+const SENTA := {"coruja": "reto", "tucano": "reto", "burro": "reto", "gata": "fino", "loba": "fino", "bruna": "fino", "galinha": "fino", "maca": "fino",
+	"jonento": "largado", "preguica": "largado", "ziriguidum": "largado", "guaxinim": "largado", "coaxo": "largado",
+	"jacare": "joelhos", "jubisco": "joelhos", "macaco": "joelhos", "cavalo": "joelhos", "porco": "joelhos", "buldogue": "joelhos", "caramelo": "joelhos",
+	"coelho": "timido", "chihuahua": "timido", "esquilo": "timido", "ovelha": "timido", "tartaruga": "timido", "leopardo": "apoio", "capivara": "apoio", "pato": "apoio"}
+
+
+## Sentado, no instante t. coxa = [abre esq, abre dir]; canela = quanto o pé vai à frente do joelho; maos e polo no espaço do corpo (x para fora).
+static func sentado(id: String, t: float) -> Dictionary:
+	var resp := sin(t * 1.9)
+	var olha := sin(t * 0.37) * 0.3
+	var troca := clampf(sin(t * 0.33) * 3.0, -1.0, 1.0)   # de vez em quando muda o peso de lado
+	var r := {"peito": Vector3(resp * 0.015, 0, 0.03 * troca), "head": Vector3(resp * 0.02, olha, -0.03 * troca), "tomba": 0.0,
+		"coxa": [0.02, 0.02], "canela": [0.1, 0.02], "maos": [Vector3(0.09, 0.15, -0.13), Vector3(0.09, 0.15, -0.13)], "polo": [Vector3(1, -0.1, 0.5), Vector3(1, -0.1, 0.5)]}
+	match str(SENTA.get(id, "reto")):
+		"fino":   # joelhos juntos caídos para um lado, uma mão sobre a outra
+			r.coxa = [-0.05 - 0.1 * troca, -0.05 + 0.1 * troca]
+			r.canela = [0.04, 0.12]
+			r.maos = [Vector3(0.0, 0.155, -0.15), Vector3(0.035, 0.17, -0.155)]
+			r.peito += Vector3(0.05, 0.08 * troca, 0)
+		"largado":   # escorregado: bacia para a frente, tronco para trás, pernas abertas e esticadas
+			r.tomba = 0.16
+			r.peito += Vector3(-0.16, 0, 0)
+			r.head += Vector3(-0.04, 0, 0.04)
+			r.coxa = [0.24, 0.3]
+			r.canela = [0.38, 0.2 + 0.08 * maxf(0.0, sin(t * 1.1))]
+			r.maos = [Vector3(0.13, 0.15, -0.11), Vector3(0.1, 0.17, -0.1)]
+		"joelhos":   # debruçado, mãos nos joelhos, pernas abertas
+			r.tomba = -0.12
+			r.peito += Vector3(-0.12, 0, 0)
+			r.head += Vector3(0.18, 0, 0)
+			r.coxa = [0.26, 0.2]
+			r.canela = [0.02, 0.12]
+			r.maos = [Vector3(0.14, 0.14, -0.17), Vector3(0.13, 0.14, -0.17)]
+			r.polo = [Vector3(1, 0.3, 0.2), Vector3(1, 0.3, 0.2)]
+		"timido":   # encolhido, pontas para dentro, mãos no colo e uma perna que não para
+			r.peito += Vector3(-0.2, 0, 0)
+			r.head += Vector3(0.12, 0, 0)
+			r.coxa = [-0.06, -0.04]
+			r.canela = [0.03, 0.05 + (0.06 * absf(sin(t * 13.0)) if sin(t * 0.7) > 0.2 else 0.0)]
+			r.maos = [Vector3(0.022, 0.15, -0.16), Vector3(0.026, 0.155, -0.165)]
+		"apoio":   # mãos apoiadas no assento, tronco para trás, balançando os pés
+			r.tomba = 0.1
+			r.coxa = [0.08, 0.05]
+			r.canela = [0.16 + 0.14 * sin(t * 2.1), 0.16 - 0.14 * sin(t * 2.1)]
+			r.maos = [Vector3(0.2, 0.05, 0.03), Vector3(0.2, 0.05, 0.03)]
+			r.polo = [Vector3(1, 0, 1), Vector3(1, 0, 1)]
+	return r
