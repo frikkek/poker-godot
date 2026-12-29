@@ -11,6 +11,7 @@ const ABAS := [
 	["Festa", [["galinha", "Galinha"], ["caldeirao", "Caldeirão"], ["mergulho", "Mergulho"], ["charme", "Charme"], ["corda", "Boneco de corda"], ["balanco", "Balanço"], ["patinete", "Patinete"],
 		["breque", "Breque"], ["chao", "Pé no chão"]]],
 	["Acrobacia", [["mortal", "Mortal"], ["estrela", "Estrela"], ["cambalhota", "Cambalhota"], ["moinho", "Moinho"], ["chute", "Voadora"], ["aviao", "Aviãozinho"], ["boxe", "Boxe"]]],
+	["Olhões", [["olho_salta", "Olho saltado"], ["olho_cone", "Olho de lança"], ["olho_funil", "Olho de funil"], ["olho_fila", "Fila de olhos"], ["olho_soltos", "Olhos fujões"], ["olho_amor", "Apaixonado"]]],
 	["Zoeira", [["gargalhada", "Gargalhada"], ["rir", "Rir"], ["facepalm", "Não acredito"], ["chorar", "Chorar"], ["bravo", "Bravo"], ["ragdoll", "Boneco mole"], ["desmaiar", "Desmaiar"], ["nadar", "Nadar no seco"],
 		["sorrateiro", "Sorrateiro"], ["esteira", "Esteira"]]],
 ]
@@ -31,7 +32,7 @@ var _figs: Array[Control] = []
 var _nome: Label              # nome do emote no meio da roda
 var _abas: Array[Label] = []
 const RAIO := 158.0
-const COR := [Color("f0483e"), Color("2f9e55"), Color("8a5cf0"), Color("e8792b"), Color("2f8fe0"), Color("d9488b"), Color("c79a2a"), Color("3aa6a0")]
+const COR := [Color("f0483e"), Color("2f9e55"), Color("8a5cf0"), Color("e8792b"), Color("2f8fe0"), Color("d9488b"), Color("c79a2a"), Color("3aa6a0"), Color("b8563a")]
 
 
 static func existe(nome: String) -> bool:

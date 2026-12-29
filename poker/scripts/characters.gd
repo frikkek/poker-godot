@@ -667,7 +667,22 @@ static func ids_de(visuais: Array) -> Array:
 	return visuais.map(func(v): return str(v).get_slice("#", 0))
 
 
+## Funcionário da casa (DJ, crupiê): se um jogador está com aquele personagem, outro fica no lugar.
+static func substituto(id: String, usados: Array) -> String:
+	for q in [id, "tucano", "coruja", "pato", "galinha", "esquilo", "burro", "porco"]:
+		if not q in usados:
+			return q
+	return id
+
+
 static var pedido := ""   # bicho escolhido no quadro (ui/escolhe_bicho.gd); vazio = sorteado
+
+
+## Um qualquer que ainda não está na lista (sem olhar o pedido do quadro).
+static func sorteia_livre(sentados: Array, fora: Array = []) -> Dictionary:
+	var ja := ids_de(sentados)
+	var livres: Array = LIST.filter(func(c): return not c.id in ja and not c.id in fora)
+	return {} if livres.is_empty() else livres.pick_random()
 
 
 ## Quem senta na próxima cadeira: o escolhido ou um sorteado que ainda não está na mesa ({} = não sobrou ninguém).

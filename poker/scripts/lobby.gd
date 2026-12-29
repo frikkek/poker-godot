@@ -774,13 +774,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		maca.rotation.y = PI
 		add_child(maca)
 	elif game == "roulette":   # crupiê em pé do outro lado
-		var dealer := Toon.new()
-		dealer.standing = true
-		dealer.setup(Chars.by_id("gata"), 1)
-		dealer.scale = Vector3.ONE * 1.25
-		dealer.position = pos + Vector3(0, 0.0, -1.1)
-		dealer.rotation.y = PI
-		add_child(dealer)
+		_dealer_em = pos + Vector3(0, 0.0, -1.1)
+		_poe_dealer("gata")
 	for k in seats:
 		var a := TAU * k / seats + (PI / 4 if game == "domino" else PI / 6 if game == "donos" else 0.0)   # a do Pavio Curto é quadrada: uma cadeira por lado
 		if game in ["blackjack", "roulette"]:   # cadeiras em arco, do lado dos jogadores
@@ -1466,6 +1461,45 @@ func _throw_anim() -> void:
 
 # ---------------------------------------------------------------- bichos, garrafas e ragdoll
 
+var _dealer: Node3D                # crupiê da roleta
+var _dealer_id := ""
+var _dealer_em := Vector3.ZERO
+
+func _poe_dealer(id: String) -> void:
+	if _dealer != null:
+		if _dealer_id == id:
+			return
+		_dealer.queue_free()
+	_dealer_id = id
+	_dealer = Toon.new()
+	_dealer.standing = true
+	_dealer.setup(Chars.by_id(id), 1)
+	_dealer.scale = Vector3.ONE * 1.25
+	_dealer.position = _dealer_em
+	_dealer.rotation.y = PI
+	add_child(_dealer)
+
+
+## Personagem que um jogador está usando não aparece também como bicho da casa. players = {id: [nome, visual]}.
+func _sem_repetir(players: Dictionary) -> void:
+	var usados: Array = players.values().map(func(p): return str(p[1]).get_slice("#", 0))
+	if not Net.is_client():
+		for i in npcs.size():
+			if npcs[i].garcom or not str(npc_ids[i]).get_slice("#", 0) in usados:
+				continue
+			var c := Chars.sorteia_livre(npc_ids, usados + DA_CASA)
+			if not c.is_empty():
+				npc_ids[i] = c.id
+	for i in mini(npcs.size(), npc_ids.size()):
+		npcs[i].quer_ser = str(npc_ids[i])
+	var fora: Array = usados + Chars.ids_de(npc_ids)
+	_poe_dealer(Chars.substituto("gata", fora))
+	casa.discoteca._poe_dj(Chars.substituto("coaxo", fora + [_dealer_id]))
+
+
+const DA_CASA := ["maca", "coaxo", "gata", "human"]   # estes já trabalham aqui: blackjack, discoteca e roleta
+
+
 func _spawn_npcs(ids: Array, puppet := false) -> void:
 	npc_ids = ids
 	for i in ids.size():
@@ -1733,12 +1767,13 @@ func _net_setup() -> void:
 		return
 	var ids: Array = []
 	for c in Chars.LIST:
-		if not c.id in ["maca", "coaxo"]:   # um está na mesa de blackjack, o outro na cabine da discoteca
+		if not c.id in DA_CASA and c.id != Settings.character:
 			ids.append(c.id)
 	ids.shuffle()
 	var equipe: int = garcons.QUANTOS
 	_spawn_npcs([] if Net.sem_bichos else ids.slice(0, 7) + ids.slice(7, 7 + equipe).map(garcons.farda))
 	garcons.contrata(npcs.slice(7))
+	_sem_repetir({1: [Settings.player_name, Settings.look_key()]})
 	if Net.is_host():
 		roster[1] = [Settings.player_name, Settings.look_key()]
 		lobby_faces[1] = Settings.load_face().save_png_to_buffer()
@@ -1774,6 +1809,7 @@ func _net_setup() -> void:
 
 func _send_roster() -> void:
 	Net.room_players = roster.size()
+	_sem_repetir(roster)
 	var payload := {"players": roster, "npcs": npc_ids, "casa": casa.pacote(), "coisas": coisas.pacote(), "musica": instr.pacote()}
 	Net.lobby_send_roster(payload)
 	_on_roster(payload)
@@ -1846,6 +1882,11 @@ func _on_roster(payload: Dictionary) -> void:
 		var mus: Array = payload.get("musica", [])
 		if mus.size() == 3:
 			instr.comeca(int(mus[0]), str(mus[1]), int(mus[2]))
+	if Net.is_client():
+		var ids: Array = payload.get("npcs", [])
+		if ids.size() == npcs.size():
+			npc_ids = ids
+		_sem_repetir(players)
 	_apply_remote_faces()
 
 
@@ -3029,6 +3070,7 @@ func _me_mudei(roupa: bool) -> void:
 	if roupa and toon.mole == null and Chars.key_of(toon.look_pedido) != Chars.key_of(Chars.by_id(Settings.look_key())):
 		_veste()
 	if Net.mode == Net.Mode.SOLO:
+		_sem_repetir({1: [Settings.player_name, Settings.look_key()]})
 		return
 	_aviso_n += 1
 	var n := _aviso_n

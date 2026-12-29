@@ -123,6 +123,21 @@ def olho_cara(cima, inc, baixo, pup, sob):
 OLHO = {"0": (11, 22, 0, .95, (-5, 2)), "1": (9, -22, 0, 1.15, (4, -4)), "2": (13, 0, 11, .9, (0, 0)), "3": (17, 0, 0, 1, (-1, -3)), "4": (0, 0, 0, .5, (5, 6)), "5": (0, 0, 13, 1.25, (3, 1)), "x": (0, 0, 0, 1, (1, 0))}
 for n, v in OLHO.items():
     open(os.path.join(DEST, "olhos_%s.svg" % n), "w", encoding="utf8", newline="\n").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">%s</svg>\n' % olho_cara(*v))
+# olhos esbugalhados (aba Olhões): carinha amarela de lado, no susto de cada jeito
+def careta(extra, boca=True):
+    s = p("M6 32Q6 10 26 10Q44 10 44 32Q44 56 26 56Q6 56 6 32Z", Y)
+    if boca: s += p("M24 38Q34 36 38 40Q38 52 30 52Q22 50 24 38Z", R)
+    return s + extra
+OLHOES = {
+ "salta": careta(b(24, 24, 12, "#ffffff") + b(27, 24, 4, K) + b(43, 23, 12, "#ffffff") + b(47, 23, 4, K)),
+ "cone": careta(p("M22 15L60 8L62 12L24 31Q16 24 22 15Z", "#ffffff") + p("M30 22L61 15L62 20L33 35Q26 30 30 22Z", "#ffffff") + b(60, 10, 2.6, K) + b(60.5, 17.5, 2.6, K)),
+ "funil": careta(p("M24 20L46 6V38L24 28Z", "#ffb980") + '<ellipse cx="47" cy="21" rx="6" ry="17" fill="#ffffff" stroke="%s" stroke-width="2.4"/><ellipse cx="55" cy="21" rx="6" ry="17" fill="#ffffff" stroke="%s" stroke-width="2.4"/>' % (K, K) + b(48.5, 21, 2.2, K) + b(56.5, 21, 2.2, K)),
+ "fila": careta("".join('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="#ffffff" stroke="%s" stroke-width="2.2"/><ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>' % (x, 24, r, r * 2.1, K, x + .6, 24, r * .42, r * 1.1, K) for x, r in ((23, 3.6), (32, 4.8), (43, 6), (55.5, 7.4)))),
+ "soltos": careta(b(33, 20, 5, "#ffffff") + b(34.5, 20, 2, K) + b(43, 14, 6.4, "#ffffff") + b(45, 14, 2.6, K) + b(55, 22, 8, "#ffffff") + b(57.5, 22, 3.4, K)),
+ "amor": careta("".join(b(x, 25, 11, "#ffffff") + p("M%s 33Q%s 25 %s 21Q%s 17 %s 21Q%s 17 %s 21Q%s 25 %s 33Z" % (x, x - 9, x - 6, x - 2, x, x + 2, x + 6, x + 9, x), R) for x in (18, 38)), False) + f("M17 44Q26 52 36 44", K, 3),
+}
+for n, s in OLHOES.items():
+    open(os.path.join(DEST, "emote_olho_%s.svg" % n), "w", encoding="utf8", newline="\n").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">%s</svg>\n' % s)
 for n, s in I.items():
     open(os.path.join(DEST, "emote_%s.svg" % n), "w", encoding="utf8", newline="\n").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">%s</svg>\n' % s)
 print(len(I))

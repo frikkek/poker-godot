@@ -95,6 +95,7 @@ var _globo: Node3D
 var _brilhos: OmniLight3D
 var _canhoes: Array = []          # {no, luz, feixe (material), fase}
 var _dj: Node3D
+var dj_id := ""
 var _fumacas: Array = []
 var _caixas: Array = []
 
@@ -316,12 +317,22 @@ func _palco() -> void:
 	mi.position = Vector3(26.8, 2.3, 15.0)
 	mi.rotation.y = -PI / 2
 	add_child(mi)
-	_dj = Toon.new()   # o DJ da casa: mora na cabine
+	_poe_dj("coaxo")   # o DJ da casa: mora na cabine
+	casa.caixa(self, Vector3(0.6, DEGRAU, 1.5), CABINE + Vector3(0.78, DEGRAU / 2, 0), casa._cor(Color(0.08, 0.07, 0.1), 0.0, 0.4), true)
+
+
+func _poe_dj(id: String) -> void:
+	if _dj != null:
+		if dj_id == id:
+			return
+		remove_child(_dj)
+		_dj.queue_free()
+	dj_id = id
+	_dj = Toon.new()
 	_dj.standing = true
-	_dj.setup(Chars.by_id("coaxo"), 1)
+	_dj.setup(Chars.by_id(id), 1)
 	_dj.scale = Vector3.ONE * 1.25
 	_dj.position = CABINE + Vector3(0.72, DEGRAU, 0)
-	casa.caixa(self, Vector3(0.6, DEGRAU, 1.5), CABINE + Vector3(0.78, DEGRAU / 2, 0), casa._cor(Color(0.08, 0.07, 0.1), 0.0, 0.4), true)
 	_dj.rotation.y = PI / 2
 	add_child(_dj)
 

@@ -251,6 +251,7 @@ func _gi(seat: int) -> int:
 
 ## Depois de qualquer mudança: manda para cada amigo a visão dele, redesenha e chama os bichos.
 func _after_change() -> void:
+	Viva.sem_repetir(self)
 	var seated := 0
 	for k in kinds:
 		if k != "empty":
@@ -376,7 +377,7 @@ func _on_peer_left(id: int) -> void:
 	else:   # no meio da partida um bicho assume as peças dele
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id):
+			if not c.id in Chars.ids_de(looks):
 				looks[s] = c.id
 				break
 	_after_change()

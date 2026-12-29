@@ -3,9 +3,9 @@
 ## Conta feita no "espaço do globo": o olho (elipsoide) vira uma bola de raio 1 olhando para -Z.
 extends RefCounted
 
-const IRIS := 1.018      # camadas: branco 1,0 < íris < pupila < brilho < pálpebra 1,07
-const PRETO := 1.032
-const BRILHO := 1.045
+const IRIS := 1.009      # camadas bem justas: branco 1,0 < íris < pupila < brilho < pálpebra 1,03 (a de 1,07 passava da borda do olho)
+const PRETO := 1.014
+const BRILHO := 1.018
 
 
 ## Prepara um olho. Devolve o que "mira" precisa, ou {} se o modelo não tem o que se espera.
@@ -78,6 +78,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		casca.mesh = _palpebra()
 		var mt: BaseMaterial3D = material.call(cor)
 		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mt.rim_enabled = false   # senão a de baixo brilha feito bolha
 		casca.material_override = mt
 		t.add_child(casca)
 		var risco := MeshInstance3D.new()   # beirada escura: fechado, vira o traço do olho
@@ -100,7 +101,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 	return o
 
 
-const TAMPA := 1.066     # por cima da pupila e do brilho
+const TAMPA := 1.033     # por cima da pupila e do brilho
 
 
 ## Giro da casca que deixa a borda na beira do vão do olho (quem tem pálpebra caída começa mais embaixo).
@@ -165,7 +166,7 @@ static func _palpebra() -> ArrayMesh:
 	for a in 8:
 		for l in 32:
 			var i := a * 33 + l
-			for j in [i, i + 33, i + 1, i + 1, i + 33, i + 34]:
+			for j in [i, i + 1, i + 33, i + 1, i + 34, i + 33]:
 				st.add_index(j)
 	return st.commit()
 

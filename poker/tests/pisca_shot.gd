@@ -2,7 +2,7 @@ extends Node3D
 ## Folha das piscadas: uma linha por bicho; aberto, descendo, quase, fechado (frente, 3/4 e lado). Uso: pisca_shot.tscn -- <png> bicho ...
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
-const L := 270
+var L := 760 if "--grande" in OS.get_cmdline_user_args() else 270   # --grande: ver de perto
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()

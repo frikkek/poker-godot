@@ -399,6 +399,7 @@ func new_hand() -> void:
 
 ## Depois de qualquer mudança na mesa: manda para cada amigo a visão dele e redesenha.
 func _after_change() -> void:
+	Viva.sem_repetir(self)
 	for id in peer_seat:
 		var snap: Dictionary = table.snapshot_for(peer_seat[id])
 		snap["kinds"] = kinds

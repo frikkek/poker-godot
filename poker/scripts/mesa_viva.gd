@@ -119,8 +119,32 @@ static func entre_rodadas(m: Node, com_bichos := true) -> void:
 			_poe(m, s)
 
 
+## Um jogador está com o personagem de um bicho da mesa: o bicho vira outro que ninguém está usando. (O host chama a cada mudança da mesa.)
+static func sem_repetir(m: Node) -> void:
+	if Net.is_client():
+		return
+	var gente: Array = []
+	for s in m.kinds.size():
+		if m.kinds[s] in ["you", "peer"]:
+			gente.append(str(m.looks[s]).get_slice("#", 0))
+	for s in m.kinds.size():
+		if m.kinds[s] != "bot" or not str(m.looks[s]).get_slice("#", 0) in gente:
+			continue
+		var c := Chars.sorteia_livre(m.looks, ["maca", "human", "gata"] if "dealer_toon" in m else ["human"])
+		if c.is_empty():
+			continue
+		m.looks[s] = c.id
+		if "table" in m and m.table != null and "players" in m.table:
+			m.table.players[s].name = c.name
+		elif "names" in m:
+			m.names[s] = c.name
+			if m.game != null and m.order.has(s):
+				_nome(m, m.order.find(s), c.name)
+
+
 static func senta_bicho(m: Node, s: int) -> bool:
-	var livres: Array = Chars.LIST.filter(func(c): return not m.looks.has(c.id) and c.id != "maca")
+	var ja := Chars.ids_de(m.looks)   # o visual de gente vem com a roupa junto (gata#...): compara só o bicho
+	var livres: Array = Chars.LIST.filter(func(c): return not c.id in ja and c.id != "maca")
 	if livres.is_empty() or m.kinds[s] != "empty":
 		return false
 	var c: Dictionary = livres.pick_random()

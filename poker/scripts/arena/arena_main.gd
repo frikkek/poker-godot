@@ -120,6 +120,7 @@ func _ready() -> void:
 		Net.hook(self, Net.look_from_peer, func(id: int, face: PackedByteArray, look: String):
 			if R.gente.has(id):
 				R.gente[id].visual = look
+				_sem_repetir()
 				faces[id] = face
 				Net.broadcast_faces(faces)
 				_mudou())
@@ -279,10 +280,21 @@ func _on_entrou(id: int, nome: String, face: PackedByteArray, look: String) -> v
 	if R.fase == "jogo":
 		f.volta = INF   # nasce quando a cena dele carregar
 		f.time = _time_que_falta(id) if not E.ativa else 0
+	_sem_repetir()
 	faces[id] = face
 	Net.send_welcome(id, 0)
 	Net.broadcast_faces(faces)
 	_mudou()
+
+
+## Bicho com o mesmo personagem de um jogador: sai e entra outro no lugar.
+func _sem_repetir() -> void:
+	var gente: Array = R.gente.values().filter(func(f): return not f.bicho).map(func(f): return str(f.visual).get_slice("#", 0))
+	for id in R.gente.keys():
+		if R.gente[id].bicho and str(R.gente[id].visual).get_slice("#", 0) in gente:
+			var time: int = R.gente[id].time
+			_tira(id)
+			_poe_bicho(time)
 
 
 func _on_saiu(id: int) -> void:

@@ -296,6 +296,7 @@ func _nova_partida() -> void:
 
 
 func _after_change() -> void:
+	Viva.sem_repetir(self)
 	var seated := 0
 	for k in kinds:
 		if k != "empty":
@@ -493,7 +494,7 @@ func _on_peer_left(id: int) -> void:
 		Net.keep_seat(id, str(names[s]), s)
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id):
+			if not c.id in Chars.ids_de(looks):
 				looks[s] = c.id
 				break
 	_after_change()

@@ -129,6 +129,7 @@ var head_fx: Node3D     # efeitos por cima do olhar (tremer, girar, inclinar)
 var eyes: Array = []    # nós dos olhos (piscar / saltar)
 var pupils: Array = []  # pupilas
 const Olhos := preload("res://scripts/olhos.gd")
+const Olhoes := preload("res://scripts/olhoes.gd")
 var _globos: Array = []      # olhos do Blender (olhos.gd)
 var _foco := Vector3.INF     # ponto que a cena mandou olhar, e até quando
 var _foco_ate := 0.0
@@ -588,7 +589,7 @@ func _ossos() -> void:
 		var xx: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
 		var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
 		var q := (nat.orthonormalized().inverse() * Basis(xx, -dd, xx.cross(-dd)).orthonormalized()).get_rotation_quaternion()
-		_giro[i] = _pulso_real(q)
+		_giro[i] = _pulso_real(q, i)
 	for i in 2:
 		var n: String = ["E", "D"][i]
 		var ap: Node3D = arm_pivots[i]
@@ -749,6 +750,16 @@ func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado:
 	hold[i] = no - mb * ((j.d0a as Vector3) * e)
 	_agarra[i].onde = hold[i]
 	_agarra[i].ms = Time.get_ticks_msec()
+
+
+## Onde fica (no espaço do corpo) uma coisa encostada na palma como a mão está AGORA. ponto, dedos e palma: no espaço da coisa.
+func na_mao(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, tam: float) -> Transform3D:
+	var d := dedos.normalized()
+	var p := (palma - d * palma.dot(d)).normalized()
+	var s := 1.0 if i == 0 else -1.0
+	var m: Transform3D = _mao_x[i]
+	var b := (m.basis.orthonormalized() * Basis(p * s, -d, (p * s).cross(-d)).transposed()).scaled_local(Vector3.ONE * tam)
+	return Transform3D(b, m.origin + m.basis.orthonormalized() * (Vector3(_palma_g * s, -0.06, 0) * float(_mao_e[i])) - b * ponto)
 
 
 func agarrando(i: int) -> bool:
@@ -1079,7 +1090,7 @@ func _pegada() -> Dictionary:
 
 func _punhos(dt: float) -> void:
 	for i in 2:
-		var alvo := Quaternion.IDENTITY
+		var alvo := Quaternion(Vector3.UP, _neutro(i))   # mão livre: polegar do lado de dentro do cotovelo, como gente
 		var pose: Array = MAO.solta
 		var preso: bool = hold[i] != null
 		var ag: Variant = _agarra[i]
@@ -1092,7 +1103,7 @@ func _punhos(dt: float) -> void:
 			var x: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
 			var g := Basis(x, -d, x.cross(-d)).orthonormalized()
 			var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
-			alvo = _pulso_real((nat.orthonormalized().inverse() * g).get_rotation_quaternion())
+			alvo = _pulso_real((nat.orthonormalized().inverse() * g).get_rotation_quaternion(), i)
 			if _agarra[i] != null:
 				_agarra[i].t -= 1
 				var longe: bool = hold[i] != null and (body.global_transform.affine_inverse() * (hold[i] as Vector3)).distance_to(arm_pivots[i].position) > 0.85
@@ -1107,9 +1118,10 @@ func _punhos(dt: float) -> void:
 			elif ap == 4: pose = MAO.arma
 			elif emote in ["flexao", "bravo", "boxe"] or gesture == "soco": pose = MAO.punho
 			elif _corre > 0.4 and emote == "" and ap == 0 and not preso and not (carry != null and i == 1) and gesture == "": pose = MAO.punho   # correndo: mão fechada
-			elif ap in [1, 2] or emote in ["acenar", "comemorar", "palmas", "facepalm", "empurrar"] or gesture in ["palmas", "comemorar", "susto", "rosto", "facepalm", "ombros"]: pose = MAO.aberta
+			elif ap in [1, 2] or emote in ["acenar", "comemorar", "palmas", "facepalm", "empurrar"] or emote.begins_with("olho_") or gesture in ["palmas", "comemorar", "susto", "rosto", "facepalm", "ombros"]: pose = MAO.aberta
 			elif preso or carry != null and i == 1: pose = MAO.segura
-		_giro[i] = (_giro[i] as Quaternion).slerp(alvo, lerpf(clampf(dt * 16.0, 0.0, 1.0), 1.0, _firme[i])).normalized()
+		var pressa := 16.0 + 40.0 * clampf(((_giro[i] as Quaternion).angle_to(alvo) - 0.6) / 0.8, 0.0, 1.0)   # ficou para trás do cotovelo: corre, senão o polegar passa invertido
+		_giro[i] = (_giro[i] as Quaternion).slerp(alvo, lerpf(clampf(dt * pressa, 0.0, 1.0), 1.0, _firme[i])).normalized()
 		var ds: Array = _dedos[i]
 		var solta := pose == MAO.solta
 		for q in 9:
@@ -1395,6 +1407,12 @@ func _head_model() -> bool:
 		var globo := Olhos.montar(e, p, _mat.bind(false), PALPEBRA.get(str(look.get("id", "")), look.skin))
 		if not globo.is_empty():
 			_globos.append(globo)
+			if str(look.get("id", "")) in ["coaxo", "jacare"]:   # olho saindo da cabeça: a pálpebra também leva o contorno
+				var fio := _outline.duplicate() as ShaderMaterial
+				for par in ["grosso", "recua"]:   # a pálpebra é uma esfera de raio 1 encolhida: o traço vai na medida do olho
+					fio.set_shader_parameter(par, {"grosso": 0.0068, "recua": 0.009}[par] / float(globo.meio.y))
+				for tp: Node3D in globo.tampas:
+					((tp.get_child(0) as MeshInstance3D).material_override as BaseMaterial3D).next_pass = fio
 		for pair in [["Sobr_", brows], ["Orelha_", ears]]:
 			var n := root.find_child(pair[0] + s, true, false) as Node3D
 			if n != null:
@@ -2381,6 +2399,9 @@ func _process(delta: float) -> void:
 				tw.tween_property(e, "scale:y", 0.1, 0.05)
 				tw.tween_property(e, "scale:y", 1.0, 0.07)
 	_anda_cara(delta)
+	if _olhao != null and not _olhao.passo(delta):
+		_olhao = null
+		_popping = false
 	if _pisca_t >= 0.0:   # fecha rápido (70 ms), segura um tiquinho e abre mais devagar (130 ms)
 		_pisca_t += delta
 		_fecha_olhos(smoothstep(0.0, 0.07, _pisca_t) - smoothstep(0.1, 0.23, _pisca_t))
@@ -2846,6 +2867,10 @@ func _animate_standing(delta: float) -> void:
 			bend = 1.75 if i == 1 else 1.2
 		elif emote == "chorar":
 			bend = 1.6
+		elif emote == "olho_amor":
+			bend = 1.95
+		elif emote.begins_with("olho_"):
+			bend = 0.45
 		elif emote == "flexao":
 			bend = 1.9 if fmod(_emote_t, 0.6) < 0.3 else 1.3
 		var bk := k
@@ -3166,6 +3191,8 @@ func _balanca_lingua(delta: float) -> void:
 	else:
 		_lingua_v += ((alvo - _lingua) * 150.0 - _lingua_v * 7.5) * dt
 		_lingua = (_lingua + _lingua_v * dt).clamp(Vector2(-1.1, -0.06), Vector2(1.1, 1.2))
+	if _olhao != null and is_instance_valid(_olhao):   # olho para fora, língua para fora
+		_lingua.y = maxf(_lingua.y, 1.15 * float(_olhao.lingua))
 	queixo.set_blend_shape_value(_forma_lingua, _lingua.x)
 	queixo.set_blend_shape_value(_forma_lingua + 1, _lingua.y)
 
@@ -3319,7 +3346,8 @@ func _balanca_rabo(delta: float) -> void:
 
 ## Limites do pulso de verdade: gira junto com o antebraço (uns 100° contando o ombro), dobra 65° para frente e para trás
 ## e só uns 25° para os lados. O que passar disso não aparece: quem tem que resolver é o braço.
-func _pulso_real(q: Quaternion) -> Quaternion:
+func _pulso_real(q: Quaternion, i: int) -> Quaternion:
+	var c := _neutro(i)
 	if q.w < 0.0:
 		q = -q
 	var gira := Quaternion(0, q.y, 0, q.w).normalized() if absf(q.y) + absf(q.w) > 0.001 else Quaternion.IDENTITY
@@ -3330,8 +3358,27 @@ func _pulso_real(q: Quaternion) -> Quaternion:
 	var v := dobra.get_axis() * a if a > 0.001 else Vector3.ZERO
 	v = Vector3(clampf(v.x, -0.45, 0.45), v.y, clampf(v.z, -1.15, 1.15))
 	var g := 2.0 * atan2(gira.y, gira.w)
-	gira = Quaternion(Vector3.UP, clampf(wrapf(g, -PI, PI), -2.1, 2.1))
+	var lim := TORCE if gesture != "" or emote != "" else 2.3   # segurando coisa o ombro ajuda: a mão tem que ficar no lugar
+	gira = Quaternion(Vector3.UP, c + clampf(wrapf(g - c, -PI, PI), -lim, lim))
 	return (gira * Quaternion(v.normalized(), v.length()) if v.length() > 0.001 else gira).normalized()
+
+
+const TORCE := 1.6   # uns 92° para cada lado do neutro (punho de gente: 80 a 90)
+
+## Quanto o punho gira, a partir do desenho, para o polegar ficar do lado de dentro do cotovelo (o lado para onde o braço dobra).
+## É o descanso do antebraço de verdade. Braço quase reto não tem "dentro": vai voltando para o giro zero.
+func _neutro(i: int) -> float:
+	if _arms.size() < 2 or _juntas[i].is_empty() or not _juntas[i].has("pola"):
+		return 0.0
+	var eb: Basis = elbow_pivots[i].basis
+	var sobe: Vector3 = eb.inverse() * -(_arms[i].elbow as Vector3)      # do cotovelo para o ombro, no espaço do antebraço
+	var m: Vector3 = (Basis(_turn(Vector3.DOWN, _arms[i].hand)).inverse() * sobe) / sobe.length()
+	m.y = 0.0
+	var k := smoothstep(0.12, 0.42, m.length())
+	if k <= 0.0:
+		return 0.0
+	var pol := signf((_juntas[i].pola as Vector3).z)
+	return atan2(m.x * pol, m.z * pol) * k
 
 
 ## Ponto do mundo onde está a palma da mão.
@@ -3351,6 +3398,11 @@ func play_emote(name: String) -> void:
 		return
 	emote = name
 	_emote_t = 0.0
+	if name.begins_with("olho_"):
+		if name == "olho_salta":
+			_pop_eyes(0.99)
+		else:
+			esbugalha(name.substr(5))
 	if Dancas.BPM.has(name):   # entra na batida: quem dança junto fica no mesmo tempo
 		_beat0 = fposmod(Time.get_ticks_msec() / 1000.0 * Dancas.BPM[name] / 60.0, 1.0)
 		if name == "frevo":
@@ -3554,6 +3606,11 @@ func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
 			return Vector3(0.2 + sin(t * 30.0) * 0.08, 0, side * 0.3)
 		"desmaiar":
 			return Vector3(-0.3, 0, side * 1.2)
+		"olho_amor":   # mãos no coração
+			return Vector3(-0.75, side * 0.62, 0)
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # braços jogados para o alto, tremendo
+			var sobe := smoothstep(0.04, 0.2, t) * (1.0 - smoothstep(1.9, 2.15, t))
+			return Vector3(-0.3 * sobe + sin(t * 44.0 + i) * 0.05, 0, side * lerpf(0.1, 2.05, sobe))
 		"mortal":   # agacha com braços para trás, abraça os joelhos no ar, pousa com ta-dá
 			if t < 0.25:
 				return Vector3(0.9, 0, side * 0.2)
@@ -3583,6 +3640,15 @@ func _emote_leg(i: int, side: float) -> Vector3:
 func _emote_body() -> void:
 	var t := _emote_t
 	match emote:
+		"olho_amor":   # derretido: balança de um lado para o outro
+			if head_fx != null:
+				head_fx.rotation.z = sin(t * 3.6) * 0.16
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # encolhe e espicha no estalo
+			var e := smoothstep(0.08, 0.16, t) * (1.0 - smoothstep(1.9, 2.15, t))
+			var c := sin(PI * clampf(t / 0.12, 0.0, 1.0)) * 0.1
+			body.scale = Vector3(1.0 + c - 0.05 * e, 1.0 - c + 0.07 * e, 1.0 + c - 0.05 * e)
+			if head_fx != null:
+				head_fx.rotation.x = 0.12 * e
 		"comemorar":
 			body.position.y = body_y + absf(sin(t * 7.0)) * 0.18
 		"chorar":
@@ -3868,8 +3934,28 @@ func _nod(amount: float) -> void:
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.2)
 
 
+var _olhao: Node3D = null       # esbugalhado de desenho antigo em cena (olhoes.gd)
+
+
+## Esbugalhado grande: funil, cone, fila, amor ou soltos.
+func esbugalha(jeito: String) -> void:
+	if eyes.size() < 2 or mole != null:
+		return
+	if _olhao != null and is_instance_valid(_olhao):
+		_olhao.acaba()
+	_olhao = Olhoes.new()
+	(eyes[0] as Node3D).get_parent().add_child(_olhao)
+	_olhao.monta(self, jeito)
+	_popping = true
+	if jeito != "amor":
+		_susto_boca = Olhoes.DURA - 0.25   # queixo cai
+
+
 func _pop_eyes(t: float) -> void:
-	if eyes.is_empty():
+	if eyes.is_empty() or _olhao != null:
+		return
+	if t >= 1.0 and randf() < 0.4:   # susto grande: às vezes vem um dos exagerados
+		esbugalha(["funil", "cone", "fila", "soltos"].pick_random())
 		return
 	_popping = true
 	for e in eyes:
@@ -3882,7 +3968,7 @@ func _pop_eyes(t: float) -> void:
 		tw.tween_property(e, "scale", Vector3.ONE, 0.25)
 		tw.parallel().tween_property(e, "position", base, 0.25)
 	_susto_boca = t * 0.6 + 0.15   # queixo cai
-	Net.after(self, t + 0.4, func(): _popping = false)
+	Net.after(self, t + 0.4, func(): _popping = _olhao != null)
 
 
 func _deflate() -> void:

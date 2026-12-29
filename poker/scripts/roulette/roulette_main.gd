@@ -143,7 +143,7 @@ func _ready() -> void:
 		voices.append(vo)
 	dealer_toon = Toon.new()
 	dealer_toon.standing = true
-	dealer_toon.setup(Chars.by_id(DEALER_ID), 1)
+	dealer_toon.setup(Chars.by_id(Chars.substituto(DEALER_ID, Chars.ids_de(looks))), 1)   # se eu sou a Gata, outro gira a roleta
 	dealer_toon.scale = Vector3.ONE * Toon.EM_PE
 	dealer_toon.position = Vector3(0, 0, -RZ - 0.35)
 	dealer_toon.rotation.y = PI
@@ -288,6 +288,7 @@ func _gi(seat: int) -> int:
 
 
 func _after_change() -> void:
+	Viva.sem_repetir(self)
 	var seated := 0
 	for k in kinds:
 		if k != "empty":
@@ -415,7 +416,7 @@ func _on_peer_left(id: int) -> void:
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id) and c.id != DEALER_ID:
+			if not c.id in Chars.ids_de(looks) and c.id != DEALER_ID:
 				looks[s] = c.id
 				break
 	_after_change()

@@ -114,6 +114,34 @@ var garcom := false               # trabalha no restaurante (só o host sabe)
 var _mandado := false             # cumprindo um pedido: não para para acenar nem desiste no caminho
 
 
+var quer_ser := ""                # outro personagem, quando um jogador entra com o meu
+
+
+func _corpo(look_id: String) -> void:
+	var antes := toon
+	toon = Toon.new()
+	toon.standing = true
+	toon.setup(Chars.by_id(look_id), 1)
+	toon.scale = Vector3.ONE * 1.25
+	add_child(toon)
+	toon.para_ao_andar = true
+	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -5.0)
+	if antes != null:
+		toon.transform = antes.transform
+		remove_child(antes)
+		antes.queue_free()
+
+
+## Troca de personagem quando está de mãos livres e em pé (nunca no meio de uma queda, um gole ou uma dança).
+func _vira_outro() -> void:
+	var id := quer_ser.get_slice("#", 0)
+	if id == look or down or toon.mole != null or toon.sitting or toon.carry != null or toon.emote != "" or levando != 0:
+		return
+	_corpo(quer_ser)
+	look = id
+	_tag.text = str(Chars.by_id(quer_ser).get("name", ""))
+
+
 func setup(look_id: String, area: Vector2) -> void:
 	bounds = area
 	var cs := CollisionShape3D.new()
@@ -124,13 +152,8 @@ func setup(look_id: String, area: Vector2) -> void:
 	cs.position = Vector3(0, 0.725, 0)
 	add_child(cs)
 	_shape = cs
-	toon = Toon.new()
-	toon.standing = true
-	toon.setup(Chars.by_id(look_id), 1)
-	toon.scale = Vector3.ONE * 1.25
-	add_child(toon)
-	toon.para_ao_andar = true
-	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -5.0)
+	_corpo(look_id)
+	quer_ser = look_id
 	_tag = Label3D.new()
 	_tag.text = str(Chars.by_id(look_id).get("name", ""))
 	_tag.font_size = 36
@@ -750,6 +773,8 @@ func _texto_na_cabeca() -> void:
 
 func _physics_process(delta: float) -> void:
 	_texto_na_cabeca()
+	if quer_ser.get_slice("#", 0) != look:
+		_vira_outro()
 	if down:
 		toon.walk_speed = 0.0
 		return

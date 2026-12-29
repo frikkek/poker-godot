@@ -632,7 +632,7 @@ func _segura(dono: int, d: Dictionary) -> void:
 		var b := Basis(Vector3.RIGHT, 0.32) * Basis(Vector3.UP, -PI / 2 - 0.12)
 		n.global_transform = t.head.global_transform * Transform3D(b.scaled(Vector3.ONE * 1.25), Vector3(x, -0.13, -0.09))
 	else:
-		n.transform = Transform3D(Basis(Vector3.RIGHT, -0.5).scaled(Vector3.ONE * 1.25), Vector3(0.0, 0.17, -0.27 * t._fundo(Vector3(0.05, 0.2, -0.2)) - 0.1))
+		n.transform = Transform3D((Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, -0.7)).scaled(Vector3.ONE * 1.02), Vector3(0.125, 0.235, -0.27 * t._fundo(Vector3(0.12, 0.2, -0.2)) - 0.12))
 	var x := n.global_transform
 	if dono == 0 and vista != null and vista.visible:
 		x = vista.global_transform
@@ -645,11 +645,18 @@ func _segura(dono: int, d: Dictionary) -> void:
 		var o := x.basis.orthonormalized()
 		t.agarra(1, x * Vector3(0.004, 0.03, -0.013), o * Vector3(-0.15, 1, 0), o * Vector3(0, 0, 1), [0.25, 0.45, 0.25, 0.45, 0.25, 0.5, 0.9, 0.5, 0.0])
 		return
-	# as duas mãos por trás, dedos cruzados nas costas e polegares no teclado
+	# uma mão só: o aparelho deitado na palma, dedos por trás e dobrados na beirada de lá, polegar por cima do teclado
 	var b2 := x.basis.orthonormalized()
-	for i in 2:
-		var s := -1.0 if i == 0 else 1.0
-		t.agarra(i, x * Vector3(0.043 * s, 0.02, -0.013), b2 * Vector3(-0.55 * s, 1, -0.05), b2 * Vector3(-0.2 * s, 0, 1), _polegares(i))
+	if dono == 0 and vista != null and vista.visible:   # nos meus olhos: dedos mais deitados e palma mais atrás, para nenhum furar a tampa
+		t.agarra(1, x * Vector3(0.016, 0.018, -0.021), b2 * Vector3(-0.95, 0.42, -0.1), b2 * NA_PALMA, _polegares(1))
+	else:   # o pulso tem limite: quem vai até a mão é o aparelho, senão sobra um vão
+		t.agarra(1, x * PALMA, b2 * DEDOS, b2 * NA_PALMA, _polegares(1))
+		n.transform = t.na_mao(1, PALMA, DEDOS, NA_PALMA, 1.02)
+
+
+static var PALMA := Vector3(0.012, 0.03, -0.0125)      # onde a palma encosta (medidas do modelo)
+static var DEDOS := Vector3(-0.68, 0.74, 0.0)
+static var NA_PALMA := Vector3(-0.12, 0, 1)
 
 
 ## Os polegares apertam as teclas (alternando enquanto digita ou joga).
@@ -658,7 +665,7 @@ var _vista_p := Vector3.ZERO
 
 func _polegares(i: int) -> Array:
 	var bate := 0.0
-	if _bate_t > 0.0 and i == _bate_i:
+	if _bate_t > 0.0:
 		bate = sin(minf(_bate_t / 0.12, 1.0) * PI) * 0.22
 	return [0.08, 0.12, 0.1, 0.14, 0.12, 0.16, 1.25 + bate, 0.55 + bate, 0.1]
 

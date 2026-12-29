@@ -269,6 +269,7 @@ func _gi(seat: int) -> int:
 
 
 func _after_change() -> void:
+	Viva.sem_repetir(self)
 	var seated := 0
 	for k in kinds:
 		if k != "empty":
@@ -431,7 +432,7 @@ func _on_peer_left(id: int) -> void:
 	else:
 		kinds[s] = "bot"
 		for c in Chars.LIST:
-			if not looks.has(c.id) and c.id != "maca":   # ela é a dealer
+			if not c.id in Chars.ids_de(looks) and c.id != "maca":   # ela é a dealer
 				looks[s] = c.id
 				break
 	_after_change()
