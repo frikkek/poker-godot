@@ -158,6 +158,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 89. Arena de itens aleatórios (Item Asylum).
 
 ## 14. Mata-mata (por último, como você pediu)
+- [ ] **Costureira: volante de trás girando errado** (29/12; print em `referencias/privado/costureira_volante.png`): a roda da manivela tomba para a frente da arma; tem que girar no próprio plano, como volante, no sentido horário visto por quem segura (eixo errado na animação de `arena_arma.gd`). Conferir girando em foto de várias fases e ver se outra arma com roda ou tambor tem o mesmo erro.
 90. Vida 100 e dano ajustado; áreas de acerto; animação de dano; mira da pistola.
 91. Bala atravessa garrafa e madeira conforme o material; barril que jorra; piano que toca e estoura; comida no mapa.
 92. Mapas mais estratégicos; mesas mais baixas.
