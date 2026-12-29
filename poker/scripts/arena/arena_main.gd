@@ -82,7 +82,7 @@ func _ready() -> void:
 	add_child(jogador)
 	jogador.prepara(Settings.look_key())
 	jogador.atirou.connect(_meu_tiro)
-	jogador.recarregou.connect(func(tipo: String): pede("rec", [Regras.NOMES.find(tipo)]))
+	jogador.recarregou.connect(func(tipo: String, truque: int): pede("rec", [Regras.NOMES.find(tipo), truque]))
 	jogador.jogou.connect(func(de: Vector3, v: Vector3): pede("joga", [de.x, de.y, de.z, v.x, v.y, v.z]))
 	corpos[eu] = jogador
 	_monta_tela()
@@ -636,7 +636,7 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 				_mudou()
 		"rec":
 			if _numeros(a, 0, 1) and int(a[0]) >= 0 and int(a[0]) < Regras.NOMES.size() and R.recarrega(id, Regras.NOMES[int(a[0])]):
-				_conta("ar_rec", [id, int(a[0])])
+				_conta("ar_rec", [id, int(a[0]), clampi(int(a[1]), 0, 2) if _numeros(a, 1, 1) else 0])
 		"joga":
 			if _numeros(a, 0, 6):
 				_joga(id, _v3(a, 0), _v3(a, 3))
@@ -855,7 +855,7 @@ func _liga_bicho(id: int, c: Outro) -> void:
 	b.quer_atirar.connect(_bicho_atira.bind(id))
 	b.quer_recarregar.connect(func(tipo: String):
 		if R.recarrega(id, tipo):
-			_conta("ar_rec", [id, Regras.NOMES.find(tipo)]))
+			_conta("ar_rec", [id, Regras.NOMES.find(tipo), preload("res://scripts/arena/arena_arma.gd").sorteia_rara(tipo)]))
 	b.quer_jogar.connect(func(de: Vector3, v: Vector3): _joga(id, de, v))
 	add_child(b)
 	bichos[id] = b
@@ -1001,7 +1001,7 @@ func _acontece(kind: String, d: Array) -> void:
 			if int(d[0]) != eu and corpos.has(int(d[0])):
 				var c: Outro = corpos[int(d[0])]
 				c.arma.troca(Regras.NOMES[int(d[1])])
-				c.arma.recarrega(float(Dados.ARMAS[Regras.NOMES[int(d[1])]].recarga))
+				c.arma.recarrega(float(Dados.ARMAS[Regras.NOMES[int(d[1])]].recarga), int(d[2]) if d.size() > 2 else 0)
 		"ar_dano":
 			_doeu(int(d[0]), int(d[1]), float(d[2]), Vector2(d[4], d[5]), _v3(d, 6))
 		"ar_morte":

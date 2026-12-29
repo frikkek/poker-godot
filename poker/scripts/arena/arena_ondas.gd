@@ -676,11 +676,16 @@ func _entrega(id: int, f: Dictionary, o: String, k: int) -> void:
 			f.forja.append(f.arma)
 			_enche(id)
 		"caixao":
-			var ops := Dados.PRINCIPAIS.filter(func(q): return q != f.arma)
-			_arma_nova(id, f, ops.pick_random())
-			if randf() < 0.18 and not f.forja.has(f.arma):   # sorte grande: já vem forjada
-				f.forja.append(f.arma)
-			M._conta("ar_z_caixao", [k, Regras.NOMES.find(f.arma)])
+			var ops := (Dados.PRINCIPAIS + Dados.DA_SORTE).filter(func(q): return q != f.arma)
+			var saiu: String = ops.pick_random()
+			M._conta("ar_z_caixao", [k, Regras.NOMES.find(saiu)])
+			Net.after(self, SORTEIO, func():   # entrega quando o caixão termina de escolher
+				if M.R.gente.get(id) != f or M.R.fase != "jogo":
+					return
+				if randf() < 0.18 and not f.forja.has(saiu):   # sorte grande: já vem forjada
+					f.forja.append(saiu)
+				_arma_nova(id, f, saiu)
+				_acerta(id))
 		_:
 			if f.arma == o:
 				_enche(id)
@@ -1037,6 +1042,20 @@ func _barraca(tipo: String, p: Vector3, giro: float) -> Node3D:
 	return g
 
 
+const SORTEIO := 2.2   # segundos até a arma do caixão chegar na mão
+
+
+func tw_sobe(gira: Node3D) -> void:   # a arma sobe girando, com luz roxa de dentro
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.75, 0.45, 1)
+	l.light_energy = 2.5
+	l.omni_range = 3.0
+	gira.add_child(l)
+	var tw := gira.create_tween().set_parallel()
+	tw.tween_property(gira, "position:y", 1.1, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(gira, "rotation:y", TAU * 1.5, 2.8)
+
+
 func _abre_caixao(k: int, arma: String) -> void:
 	if k >= postos.size() or DisplayServer.get_name() == "headless":
 		return
@@ -1048,10 +1067,20 @@ func _abre_caixao(k: int, arma: String) -> void:
 	gira.position = Vector3(0, 0.4, 0)
 	var tw := g.create_tween()
 	tw.tween_property(eixo, "rotation:z", 1.9, 0.35).set_trans(Tween.TRANS_BACK)
-	tw.tween_callback(func(): gira.add_child(Arma.faz(arma)))
-	tw.tween_property(gira, "position:y", 1.1, 0.6).set_trans(Tween.TRANS_SINE)
-	tw.parallel().tween_property(gira, "rotation:y", TAU, 1.2)
-	tw.tween_interval(0.6)
+	tw.tween_callback(func(): tw_sobe(gira))
+	var ops: Array = Dados.PRINCIPAIS + Dados.DA_SORTE
+	var i := randi() % ops.size()
+	for q in 9:   # passa as armas uma por uma, cada vez mais devagar
+		i += 1
+		var esta: String = arma if q == 8 else ops[i % ops.size()]
+		tw.tween_callback(func():
+			for c in gira.get_children():
+				if not c is OmniLight3D:
+					c.queue_free()
+			gira.add_child(Arma.faz(esta))
+			Arma.toca(M, "tique" if q < 8 else "sino", g.global_position, -6.0 if q < 8 else -3.0, 1.0 + 0.06 * q, 5.0))
+		tw.tween_interval(0.08 + 0.028 * q)
+	tw.tween_interval(0.5)
 	tw.tween_callback(gira.queue_free)
 	tw.tween_property(eixo, "rotation:z", 0.0, 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 

@@ -21,7 +21,7 @@ const DERRAPA_T := 0.75
 const MIRA_T := 0.12           # segundos para a mira chegar no olho
 
 signal atirou(tipo: String, de: Vector3, dir: Vector3, resta: int)
-signal recarregou(tipo: String)
+signal recarregou(tipo: String, truque: int)
 signal jogou(de: Vector3, vel: Vector3)
 
 var toon: Node3D
@@ -178,6 +178,7 @@ func pega(qual: String) -> void:
 	_golpe_t = -1.0
 	_cd = maxf(_cd, 0.0) if atual == "frigideira" else 0.28
 	arma.troca(qual)
+	arma.sem = clampi(2 - int(pente.get(qual, 2)), 0, 2)
 	arma.doura()
 	Arma.toca(get_parent(), "sacar", global_position + Vector3(0, 1, 0), -12.0, 1.1, 3.0)
 
@@ -191,8 +192,9 @@ func recarrega() -> void:
 	if not vivo or _rec >= 0.0 or atual == "frigideira" or arma.ocupada() or int(pente[atual]) >= int(Dados.ARMAS[atual].pente) or int(reserva[atual]) <= 0:
 		return
 	_rec = 0.0
-	arma.recarrega(_dura_rec())
-	recarregou.emit(atual)
+	var truque: int = int(teste.get("rara", arma.sorteia_rara(atual)))
+	arma.recarrega(_dura_rec(), truque)
+	recarregou.emit(atual, truque)
 
 
 func recarregando() -> float:

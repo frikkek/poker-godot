@@ -9,6 +9,7 @@ const ARMAS := {
 	"escopeta": {"nome": "Escopeta", "dano": 13, "cabeca": 1.3, "cad": 0.42, "pente": 2, "reserva": 24, "recarga": 2.3, "abre": [5.5, 4.0], "coice": 5.0, "alcance": 9.0, "bagos": 9, "auto": false, "zoom": 60.0, "peso": 0.94},
 	"fuzil": {"nome": "Lenhador", "dano": 27, "cabeca": 1.8, "cad": 0.13, "pente": 24, "reserva": 96, "recarga": 2.7, "abre": [1.7, 0.12], "coice": 1.15, "alcance": 45.0, "bagos": 1, "auto": true, "zoom": 48.0, "peso": 0.93},
 	"olheiro": {"nome": "Olheiro", "dano": 85, "cabeca": 2.0, "cad": 1.45, "pente": 5, "reserva": 20, "recarga": 3.6, "abre": [6.0, 0.0], "coice": 5.5, "alcance": 200.0, "bagos": 1, "auto": false, "zoom": 16.0, "peso": 0.88},
+	"torradeira": {"nome": "Torradeira", "dano": 95, "cabeca": 1.5, "cad": 0.4, "pente": 2, "reserva": 28, "recarga": 2.2, "abre": [2.0, 0.3], "coice": 3.6, "alcance": 26.0, "bagos": 1, "auto": false, "zoom": 56.0, "peso": 0.95},
 	"frigideira": {"nome": "Frigideira", "dano": 55, "cabeca": 1.0, "cad": 0.65, "pente": 0, "reserva": 0, "recarga": 0.0, "abre": [0.0, 0.0], "coice": 0.0, "alcance": 1.9, "bagos": 1, "auto": true, "zoom": 70.0, "peso": 1.06}}
 ## Recuo: a bala sai reta, bem onde a mira está; quem mexe é a mira. Segurando o gatilho ela anda sempre pelo mesmo caminho
 ## (graus somados desde o primeiro tiro: lado, altura), e dá para aprender a segurar puxando o mouse ao contrário.
@@ -16,6 +17,7 @@ const ARMAS := {
 const RECUO := {
 	"pistola": {"firma": 0.2, "caminho": [Vector2(0.1, 2.3), Vector2(-0.3, 4.4), Vector2(0.4, 6.2), Vector2(-0.4, 7.6), Vector2(0.5, 8.6), Vector2(0, 9.3)]},
 	"escopeta": {"firma": 0.16, "caminho": [Vector2(0.5, 5.2), Vector2(-0.5, 9.0)]},
+	"torradeira": {"firma": 0.18, "caminho": [Vector2(0.3, 3.6), Vector2(-0.3, 6.4)]},
 	"olheiro": {"firma": 0.1, "caminho": [Vector2(0.4, 6.0), Vector2(-0.4, 9.0)]},
 	"costureira": {"firma": 0.1, "caminho": [Vector2(0, 0.35), Vector2(0.05, 0.8), Vector2(0.15, 1.35), Vector2(0.1, 1.95), Vector2(-0.1, 2.5), Vector2(-0.4, 3.0), Vector2(-0.8, 3.4), Vector2(-1.15, 3.7), Vector2(-1.3, 3.95), Vector2(-1.1, 4.15),
 		Vector2(-0.7, 4.3), Vector2(-0.2, 4.4), Vector2(0.3, 4.5), Vector2(0.8, 4.55), Vector2(1.2, 4.6), Vector2(1.5, 4.65), Vector2(1.6, 4.7), Vector2(1.4, 4.75), Vector2(1.0, 4.8), Vector2(0.5, 4.8), Vector2(0, 4.85), Vector2(-0.5, 4.85), Vector2(-0.9, 4.9), Vector2(-1.2, 4.9)]},
@@ -39,6 +41,7 @@ static func recuo(tipo: String, n: int) -> Vector2:
 const ABACAXI := {"dano": 95, "raio": 4.6, "pavio": 2.4, "leva": 2}   # granada
 ## Todo mundo nasce com revólver, frigideira e 1 abacaxi, e escolhe uma arma principal:
 const PRINCIPAIS := ["costureira", "escopeta", "fuzil", "olheiro"]
+const DA_SORTE := ["torradeira"]   # só saem do Caixão da sorte
 const VIDA := 100
 const VIDA_MATA := 220       # no mata-mata a vida dura mais: dá tempo de fugir, revidar e fazer graça
 const CURA_ESPERA_MATA := 3.5

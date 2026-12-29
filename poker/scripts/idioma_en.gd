@@ -1554,6 +1554,7 @@ Revólver => Revolver
 Costureira => Seamstress
 Lenhador => Lumberjack
 Olheiro => Lookout
+Torradeira => Toaster
 Frigideira => Frying Pan
 Mata-mata => Deathmatch
 MATA-MATA => DEATHMATCH

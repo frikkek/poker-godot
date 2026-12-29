@@ -8,7 +8,7 @@ const Pistola := preload("res://scripts/pistola.gd")
 const Dados := preload("res://scripts/arena/arena_armas.gd")
 const PAN := 0.95
 const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]
-const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "caixa": "arma_caixa_municao"}
+const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "caixa": "arma_caixa_municao"}
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
@@ -23,11 +23,13 @@ const POSE := {
 	"olheiro": {"quadril": Vector3(0.13, -0.21, -0.32), "esc": 1.0, "gat": Vector3(0, 0.0133, -0.0399), "lado": 0.0447, "cai": -0.57, "dedos": [0.0, 1.5, 1.08, 0.97, 0.9, 1.3, -0.3, -0.13, 0.44],
 		"dmao": Vector3(0.0135, 0.041, -0.01), "telha": [0.53, 1.0, 1.2, 0.65, 1.4, 0.93, -0.05, 0.54, 0.15],
 		"dpente": Vector3(0.022, -0.003, 0.012), "pega": [0.7, 0.95, 0.75, 1.1, 0.78, 1.15, 0.75, 0.55, -0.1], "olho": 0.0, "fora": Vector3(0.04, -0.14, -0.13)},
+	"torradeira": {"quadril": Vector3(0.14, -0.27, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "olho": 0.06, "fora": Vector3(0.06, -0.21, -0.23)},
 	"frigideira": {"quadril": Vector3(0.24, -0.24, -0.46), "esc": 1.0, "cabo": Vector3(-0.0055, -0.004, 0.0294), "dedos": [1.33, 1.17, 1.4, 1.11, 1.18, 1.1, 0.77, 0.96, -0.24], "olho": 0.0, "fora": Vector3(0.05, -0.12, -0.3)}}
 ## Abacaxi na mão esquerda: onde fica o meio dele a partir da palma e os dedos em volta
 const ABACAXI := {"dab": Vector3(-0.0157, -0.0366, -0.0353), "pab": [1.2, 0.56, 0.45, 0.58, 0.85, 0.9, 0.67, 0.37, 0.38]}
 ## [som, tom, dB, até onde se ouve]
-const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
+const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "torradeira": ["tiro_torradeira", 1.0, 1.0, 10.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
 const PASSOS := {"terra": ["passo_areia", 0.95, -3.0], "madeira": ["passo_madeira", 1.0, -2.0], "pedra": ["passo_pedra", 1.0, -3.0], "metal": ["passo_piso", 1.15, -2.0]}
 
 var t: Node3D
@@ -46,6 +48,9 @@ var modelo: Node3D
 var boca_no: Node3D
 var rec := -1.0                   # 0 a 1 na recarga
 var rec_dura := 1.0
+var sem := 0                      # torradeira: quantas fendas estão vazias
+var _alavanca := 0.0              # 0 em cima, 1 abaixada
+var rara := 0                     # recarga rara: 0 = a de sempre; 1 e 2 = truques do revólver; nas outras armas só o 1
 var _coice := 0.0
 var _saque := 0.0
 var pende := 0.0                 # nos olhos: quanto o corpo inclinou e quanto está derrapando
@@ -202,6 +207,9 @@ func dispara(resta := 1) -> void:
 				_pecas[n][0].rotation.x = 0.75
 			_pecas[["CaoE", "CaoD"][k]][0].rotation.x = 0.0
 			boca_no.position.x = [-0.0215, 0.0215][k]
+		"torradeira":
+			sem = clampi(2 - resta, 0, 2)
+			_alavanca = 0.0   # pula para cima com a mola
 		"olheiro":
 			_ferrolho_t = 0.0
 		_:
@@ -212,10 +220,21 @@ func dispara(resta := 1) -> void:
 					(_pecas[n][0] as Node3D).rotation.x -= 0.9
 
 
-func recarrega(secs: float) -> void:
+const CHANCE_RARA := 0.04        # uma em cada 25
+
+
+## Sorteia o truque desta recarga (0 = normal). Dura o mesmo tempo: é só graça, sem vantagem.
+static func sorteia_rara(qual: String) -> int:
+	if randf() >= CHANCE_RARA or qual == "frigideira":
+		return 0
+	return randi_range(1, 2) if qual == "pistola" else 1
+
+
+func recarrega(secs: float, truque := 0) -> void:
 	if rec >= 0.0 or tipo == "frigideira":
 		return
 	rec = 0.0
+	rara = truque
 	rec_dura = secs
 	_marcos = 0
 
@@ -248,8 +267,18 @@ func doura() -> void:
 
 func cancela() -> void:
 	rec = -1.0
+	rara = 0
 	_marcos = 0
 	_larga_da_mao()
+	for q in _voando:
+		if is_instance_valid(q):
+			q.queue_free()
+	_voando.clear()
+	if modelo != null and is_instance_valid(modelo):
+		modelo.visible = true
+		modelo.position = Vector3.ZERO
+		if tipo != "frigideira":
+			modelo.rotation = Vector3.ZERO
 	for n in ["Pente", "Ferrolho", "Cart0", "Cart1"]:
 		if _pecas.has(n) and is_instance_valid(_pecas[n][0]):
 			_pecas[n][0].visible = true
@@ -305,6 +334,7 @@ func passo(delta: float) -> void:
 		rec += delta / rec_dura
 		_recarga()
 		if rec >= 1.0:
+			sem = 0
 			cancela()
 	if _golpe >= 0.0:
 		_golpe += delta / 0.42
@@ -317,13 +347,15 @@ func passo(delta: float) -> void:
 		if _joga >= 1.0:
 			_joga = -1.0
 	_anda_ferrolho(delta)
+	if tipo == "torradeira":
+		_torradas(delta)
 	_poe(delta)
 
 
 ## Correndo ninguém aponta: a arma longa vai atravessada no peito, cano para o lado; a curta, baixa, junto do quadril.
 ## Ela balança com os passos (um oito deitado), e as mãos vão junto. Devolve [quanto anda, quanto gira].
 func _corrida(meus_olhos: bool) -> Array:
-	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo), meus_olhos)
+	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo) * (0.25 if tipo == "torradeira" and not meus_olhos else 1.0), meus_olhos)
 
 
 static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Array:
@@ -343,6 +375,7 @@ static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Arr
 func _poe(delta := 0.0) -> void:
 	if modelo == null or not visible and _fora < 0.5 or t.mole != null:
 		return
+	_puxa = Vector3.ZERO
 	var po := _po()
 	var sobe := 1.0 - pow(1.0 - _saque, 3.0)
 	var forca := clampf(float(Dados.ARMAS[tipo].coice) / 3.0, 0.22, 1.4)
@@ -361,6 +394,9 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(-0.05, 0.05, -0.02) * inclina 
 		p += Vector3(-0.035, 0.012, 0.03) * desliza + Vector3(-0.022 * pende, -0.012 * absf(pende), 0)   # o corpo leva a arma junto
 		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6, -tremida.x * 0.8 + 0.08, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + desliza * 0.38 - pende * 0.13)
+		if tipo == "torradeira":   # boca para cima, tombada para o olho: aparecem as fendas
+			p += Vector3(-0.06, -0.1, -0.08) * inclina
+			r += Vector3(0.75, 0.0, -0.35) * inclina
 		if correndo > 0.0:
 			var j := _corrida(true)
 			p += j[0]
@@ -393,6 +429,12 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(0.03, -0.05, -0.07) * maxf(0.0, d.y)   # mirando alto, longe do queixo
 		p += Vector3(0.05, -0.05, -0.09) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
 		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25, 0.0, inclina * 0.3)
+		if not tipo in ["pistola", "frigideira"]:   # apontando para baixo, "abaixo do ombro" virava "dentro da barriga"
+			p += Vector3(0.05, 0.36, 0.0) * maxf(0.0, -d.y) * (1.0 - correndo)
+			p += Vector3(0.02, 0.09, -0.02) * float(t.derrapa) + Vector3(0.02, 0.05, -0.02) * maxf(0.0, float(t.inclina))
+		if tipo == "torradeira":
+			p += Vector3(0.05, -0.05, 0.0) * maxf(0.0, d.y)
+			r.x += 0.55 * inclina
 		if correndo > 0.0:
 			var j := _corrida(false)
 			p += j[0]
@@ -405,18 +447,21 @@ func _poe(delta := 0.0) -> void:
 		if delta == 0.0:   # segunda passada: o corpo já está no lugar
 			_sai = _sai.move_toward(t.tira_do_corpo(x * modelo.transform, _pontos, _sai), 0.004)   # aos poucos: a arma não treme
 		x.origin += _sai
+	if rara > 0 and rec >= 0.0:
+		x = _palco_arma(x)
 	global_transform = x
-	if tipo == "pistola":
+	if tipo == "pistola" and rara == 0:
 		modelo.rotation.x = (1.0 - sobe) * TAU if olhos else 0.0
 		if _pecas.has("Cao") and _coice <= 0.0:
 			_pecas.Cao[0].rotation.x = 0.9 * mirando
 	_maos(x)
 	if not olhos:   # braço curto: a arma vem para mais perto do corpo, em vez de a mão ficar no ar
 		for k in 3:
-			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0) if rec < 0.0 else t.falta_braco(1)
+			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0) if rec < 0.0 or rara > 0 else t.falta_braco(1)
 			if f.length() < 0.002:
 				break
 			x.origin += f
+			_puxa += f
 			global_transform = x
 			_maos(x)
 
@@ -447,6 +492,9 @@ func _maos(x: Transform3D) -> void:
 	if _joga >= 0.0:
 		_mao_joga(x, b)
 		return
+	if rara > 0 and rec >= 0.0:
+		_maos_raras(x, b)
+		return
 	if rec < 0.0 and tipo in ["pistola", "frigideira"]:
 		t.hold[0] = null
 		return
@@ -457,7 +505,13 @@ func _maos(x: Transform3D) -> void:
 	var bolso := [x * Vector3(-0.12, -0.36, 0.06), b * Vector3(0, -0.4, -1), b * Vector3(1, 0, 0)]
 	var pente := _pega_pente(x, b)
 	var rota: Array = [[0.0, telha], [0.14, pente], [0.3, pente], [0.46, bolso], [0.68, pente], [0.76, pente]]
-	if tipo in ["pistola", "escopeta"]:
+	if tipo == "torradeira":
+		var mt := x * modelo.transform
+		var cima := [mt * Vector3(-0.05, 0.118, -0.33), b * Vector3(0.25, -0.1, 1), b * Vector3(1, 0, -0.25)]
+		var ala: Vector3 = _pecas.Ferrolho[0].position + Vector3(-0.045, 0.0, -0.02)
+		var empurra := [mt * ala, b * Vector3(1, -0.1, 0.3), b * Vector3(-0.2, 0, 1)]
+		rota = [[0.0, telha], [0.08, telha], [0.34, bolso], [0.46, bolso], [0.64, cima], [0.7, cima], [0.78, empurra], [0.85, empurra], [0.96, telha], [1.0, telha]]
+	elif tipo in ["pistola", "escopeta"]:
 		rota = [[0.0, telha if tipo == "escopeta" else bolso], [0.22, telha if tipo == "escopeta" else pente], [0.4, bolso], [0.6, pente], [0.72, pente], [0.84, telha if tipo == "escopeta" else bolso], [1.0, telha if tipo == "escopeta" else bolso]]
 	else:
 		rota += [[0.92, telha], [1.0, telha]]
@@ -519,10 +573,273 @@ func _mao_joga(x: Transform3D, b: Basis) -> void:
 		_na_mao.global_transform = Transform3D(base.basis, em + base.basis * (ajuste.get("dab", ABACAXI.dab) as Vector3))
 
 
+# ---------------------------------------------------------------- recargas raras
+## Inspiradas nas recargas secretas dos jogos de tiro, com truques nossos: mágica (o revólver some e volta carregado), malabares
+## (o tambor gira na palma e as balas caem dentro), pente que vem voando e cartuchos que caem do céu na escopeta.
+
+var _puxa := Vector3.ZERO         # visto de fora: o palco vem para onde os braços alcançam
+var _voando: Array = []           # balas, cartuchos ou pente no ar
+
+
+## O "palco": na frente dos olhos (ou do rosto, para quem vê de fora). x para a direita, y para cima, z negativo para a frente.
+func _palco() -> Transform3D:
+	if olhos and cam != null:
+		return cam.global_transform.orthonormalized()
+	var b := t.global_basis.orthonormalized()
+	var e: float = t.body.global_basis.get_scale().x
+	return Transform3D(b.scaled(Vector3.ONE * e * 0.8), t.head.global_position + b * Vector3(0, -0.13, -0.02) * e + _puxa)
+
+
+func _entra(a: float, z: float) -> float:   # 0 → 1 → 0 dentro da recarga
+	return smoothstep(0.0, a, rec) * (1.0 - smoothstep(z, 1.0, rec))
+
+
+func _palco_arma(x: Transform3D) -> Transform3D:
+	var p := _palco()
+	var alvo := Vector3(0.0, -0.13, -0.46)
+	var giro := Vector3.ZERO
+	if tipo == "pistola" and rara == 1:
+		alvo = Vector3(0.02, -0.12, -0.42)
+		giro = Vector3(0.25, 0.5, 0.0)
+		if rec > 0.62:
+			var u := smoothstep(0.66, 0.88, rec)
+			alvo = Vector3(0.05, -0.09 + sin(u * PI) * 0.04, -0.42)
+			giro = Vector3(-u * TAU * 2.0, 0.35 * (1.0 - u), 0.0)
+	elif tipo == "pistola":
+		alvo = Vector3(0.11, -0.1 + sin(rec * 19.0) * 0.006, -0.44)
+		giro = Vector3(smoothstep(0.12, 0.86, rec) * TAU * 3.0, 1.15 * _entra(0.2, 0.84), 0.0)
+	elif tipo == "torradeira":
+		alvo = Vector3(0.1, -0.33, -0.42)
+		giro = Vector3(1.05, 0.1, -0.1)
+		if not olhos:   # longe do focinho
+			alvo.y -= 0.1
+			giro.x = 0.7
+	elif tipo == "escopeta":
+		alvo = Vector3(0.09, -0.2, -0.4)
+		giro = Vector3(0.62, 0.12, 0.1)
+	else:
+		alvo = Vector3(0.12, -0.17, -0.36)
+		giro = Vector3(0.42, 0.18, -0.3)
+	var k := _entra(0.16, 0.84)
+	var e := x.basis.get_scale().x
+	var q := (p.basis.orthonormalized() * Basis.from_euler(giro)).orthonormalized()
+	var b := q if k > 0.999 or tipo == "pistola" and k > 0.5 else x.basis.orthonormalized().slerp(q, k)
+	return Transform3D(b.scaled(Vector3.ONE * e), x.origin.lerp(p * alvo, k))
+
+
+func _peca_no_ar(k: int, molde: Node3D) -> Node3D:
+	while _voando.size() <= k:
+		_voando.append(null)
+	if _voando[k] == null or not is_instance_valid(_voando[k]):
+		var n := (molde.duplicate() if molde.is_inside_tree() else molde) as Node3D
+		n.visible = true
+		add_child(n)
+		n.top_level = true
+		_voando[k] = n
+	return _voando[k]
+
+
+func _guarda_no_ar(k: int) -> void:
+	if k < _voando.size() and is_instance_valid(_voando[k]):
+		_voando[k].queue_free()
+		_voando[k] = null
+
+
+const PETELECOS := [0.3, 0.45, 0.6]
+
+
+func _recarga_rara(em: Vector3) -> void:
+	var p := _palco()
+	if tipo == "pistola" and rara == 1:
+		modelo.visible = rec < 0.2 or rec > 0.62
+		if _marca(0, 0.18):
+			som("bate_metal", em, -14.0, 1.5)
+			som("ar", em, -2.0, 1.3)
+			_plim(p * Vector3(0.0, -0.1, -0.42))
+		if _marca(1, 0.62):
+			som("tambor", em, -3.0)
+			_plim(p * Vector3(0.03, -0.09, -0.42))
+		if _marca(2, 0.7): som("ar", em, -4.0, 1.5)
+		if _marca(3, 0.86): som("fecha_arma", em, -5.0, 1.4)
+		return
+	if tipo == "pistola":
+		if _marca(0, 0.14): som("tambor", em, -3.0)
+		if _marca(1, 0.18):
+			for _k in 3:
+				_solta_capsula(true)
+		for k in 3:
+			var u := (rec - float(PETELECOS[k])) / 0.13
+			if u > 0.0 and u < 1.0:
+				var bala := _peca_no_ar(k, faz("capsula") if _voando.size() <= k or _voando[k] == null else _voando[k])
+				var a := Vector3(-0.13, -0.09, -0.43).lerp(Vector3(0.1, -0.07, -0.44), u) + Vector3.UP * sin(u * PI) * 0.17
+				bala.global_transform = Transform3D(p.basis.orthonormalized() * Basis.from_euler(Vector3(u * 11.0, 0.4, u * 5.0)).scaled(Vector3.ONE * 1.25), p * a)
+			elif u >= 1.0:
+				_guarda_no_ar(k)
+			if _marcos == 2 + k and u >= 1.0:
+				_marcos += 1
+				som("clique", em, -3.0, 1.0 + 0.12 * k)
+		if _marca(5, 0.84): som("fecha_arma", em, -4.0, 1.4)
+		return
+	if tipo == "escopeta" or _pecas.has("Cart0"):
+		if _pecas.has("Canos"):
+			_pecas.Canos[0].rotation.x = -0.75 * smoothstep(0.1, 0.2, rec) * (1.0 - smoothstep(0.78, 0.84, rec))
+		if _marca(0, 0.12): som("abre_arma", em, -3.0)
+		if _marca(1, 0.22):
+			for k in 2:
+				_pecas["Cart%d" % k][0].visible = false
+				_cai(_pecas["Cart%d" % k][0], (_pecas["Cart%d" % k][0] as Node3D).global_transform, "cartucho")
+		if _marca(2, 0.34): som("ar", em, -5.0, 1.2)
+		for k in 2:
+			var c: Node3D = _pecas["Cart%d" % k][0]
+			var u := (rec - 0.34 - k * 0.07) / 0.32
+			if u > 0.0 and u < 1.0:   # sobe junto, gira no alto e cai de pé, bem dentro do cano
+				var n := _peca_no_ar(k, c)
+				var fim: Transform3D = (c.get_parent() as Node3D).global_transform * Transform3D(Basis.IDENTITY, _pecas["Cart%d" % k][1])
+				var de := p * Vector3(-0.16 + k * 0.03, -0.12, -0.42)
+				var pos := de.lerp(fim.origin, smoothstep(0.0, 0.85, u)) + p.basis.y.normalized() * sin(PI * minf(1.0, u * 1.02)) * (0.24 if olhos else 0.12)
+				n.global_transform = Transform3D((fim.basis.orthonormalized() * Basis.from_euler(Vector3((1.0 - u) * TAU * 2.0, 0, 0))).scaled(fim.basis.get_scale()), pos)
+			elif u >= 1.0:
+				_guarda_no_ar(k)
+				c.visible = true
+			if _marcos == 3 + k and u >= 1.0:
+				_marcos += 1
+				som("clique", em, -2.0, 1.0 + 0.15 * k)
+		if _marca(5, 0.82):
+			som("fecha_arma", em)
+			for n in ["CaoE", "CaoD"]:
+				if _pecas.has(n):
+					_pecas[n][0].rotation.x = 0.75
+		return
+	# pente que vem voando quando a mão chama
+	var no: Node3D = _pecas.Pente[0]
+	if _marca(0, 0.18): som("pente_sai", em, -3.0)
+	if _marca(1, 0.22):
+		_cai(no, no.global_transform, "lata")
+		no.visible = false
+	var no_ar := smoothstep(0.24, 0.4, rec)
+	var vai := smoothstep(0.62, 0.72, rec)
+	if rec > 0.24 and rec < 0.72:
+		var n := _peca_no_ar(0, no)
+		var fim: Transform3D = modelo.global_transform * Transform3D(no.basis, _pecas.Pente[1])
+		var par := p * Vector3(-0.09, lerpf(-0.5, -0.05, no_ar) + sin(_t * 5.0) * 0.012, -0.46)
+		var gira := p.basis.orthonormalized() * Basis.from_euler(Vector3(sin(_t * 3.1) * 0.2, _t * 2.6 * (1.0 - vai), sin(_t * 2.3) * 0.25))
+		n.global_transform = Transform3D(gira.slerp(fim.basis.orthonormalized(), vai).scaled(fim.basis.get_scale()), par.lerp(fim.origin, vai * vai))
+	if _marca(2, 0.3): som("ar", em, -9.0, 0.7)
+	if _marca(3, 0.62): som("ar", em, -3.0, 1.4)
+	if _marca(4, 0.72):
+		_guarda_no_ar(0)
+		no.visible = true
+		som("pente_entra", em, 0.0)
+		_coice = 0.5
+	if _pecas.has("Ferrolho"):
+		(_pecas.Ferrolho[0] as Node3D).position = (_pecas.Ferrolho[1] as Vector3) + Vector3(0, 0, 0.045 * smoothstep(0.02, 0.08, rec) * (1.0 - smoothstep(0.86, 0.88, rec)))
+	if _marca(5, 0.86): som("ferrolho", em, -4.0)
+
+
+## Estrelinhas de mágica.
+func _plim(em: Vector3) -> void:
+	if is_inside_tree() and DisplayServer.get_name() != "headless" and (olhos or not _longe(em, 14.0)):
+		for k in 7:
+			Pistola.fumaca(_mundo(), em + Vector3(randf_range(-0.05, 0.05), randf_range(-0.05, 0.05), randf_range(-0.05, 0.05)), 0.02, Color(0.95, 0.92, 1.0, 0.5) if k % 2 == 0 else Color(1.0, 0.85, 0.35, 0.8), Vector3(randf_range(-0.3, 0.3), randf_range(0.0, 0.4), randf_range(-0.3, 0.3)), 0.5)
+
+
+func _maos_raras(x: Transform3D, b: Basis) -> void:
+	var p := _palco()
+	var pb := p.basis.orthonormalized()
+	var po := _po()
+	var telha := _telha(x, b) if tipo != "pistola" else [p * Vector3(-0.2, -0.42, -0.3), pb * Vector3(0, 0.6, -1), pb * Vector3(1, 0, 0)]
+	var de: Array = telha                    # onde a esquerda está
+	var pose: Variant = "aberta"
+	if tipo == "pistola" and rara == 1:
+		var junta := [p * Vector3(-0.012, -0.11, -0.42), pb * Vector3(0.25, 0.8, -0.35), pb * Vector3(1, 0, 0)]
+		var mostra := smoothstep(0.2, 0.28, rec) * (1.0 - smoothstep(0.55, 0.62, rec))
+		var vira := smoothstep(0.38, 0.45, rec)   # mostra as costas e depois a palma: nada aqui, nada ali
+		for i in 2:
+			if i == 1 and modelo.visible:
+				continue
+			var s := -1.0 if i == 0 else 1.0
+			var onde := (p * Vector3(0.02 * s, -0.11, -0.42)).lerp(p * Vector3(0.15 * s, -0.05 + sin(_t * 9.0 + i) * 0.004, -0.44), mostra)
+			var palma := pb * Vector3(-s, 0, 0).slerp(Vector3(0, 0, lerpf(-1.0, 1.0, vira)).normalized() if absf(vira - 0.5) > 0.02 else Vector3(-s, 0, 0), mostra)
+			t.agarra(i, onde, pb * Vector3(0.12 * s, 1, -0.12), palma, "aberta")
+		if modelo.visible:
+			var k := smoothstep(0.02, 0.15, rec) if rec < 0.4 else 1.0 - smoothstep(0.66, 0.8, rec)
+			t.agarra(0, (telha[0] as Vector3).lerp(junta[0], k), junta[1], junta[2], "aberta")
+		return
+	if tipo == "pistola":   # revólver solto, girando na palma direita; a esquerda dá os petelecos
+		var solto := _entra(0.16, 0.86)
+		if solto > 0.5:
+			t.agarra(1, p * Vector3(0.13, -0.19, -0.43), pb * Vector3(-0.5, 0.25, -1), pb * Vector3(-0.15, 1, 0.1), "aberta")
+		var tranco := 0.0
+		for q in PETELECOS:
+			tranco = maxf(tranco, 1.0 - absf(rec - float(q)) / 0.03)
+		var on := (telha[0] as Vector3).lerp(p * Vector3(-0.15, -0.15 + 0.03 * maxf(0.0, tranco), -0.42), _entra(0.2, 0.8))
+		t.agarra(0, on, pb * Vector3(0.75, 0.1, -0.6), pb * Vector3(0.3, 0.2, 1), "joinha" if tranco > 0.0 else "punho")
+		return
+	if _pecas.has("Cart0"):
+		var arremessa := smoothstep(0.26, 0.36, rec)
+		var baixo := [p * Vector3(-0.14, -0.4, -0.36), pb * Vector3(0.2, 0.3, -1), pb * Vector3(0, 1, 0)]
+		var alto := [p * Vector3(-0.17, -0.13, -0.42), pb * Vector3(0.2, 0.3, -1), pb * Vector3(0.1, 1, 0.1)]
+		var ida := smoothstep(0.02, 0.18, rec)
+		var volta := smoothstep(0.66, 0.8, rec)
+		var a := _mistura(_mistura(_mistura(telha, baixo, ida), alto, arremessa), telha, volta)
+		t.agarra(0, a[0], a[1], a[2], po.get("telha", "telha") if ida < 0.4 or volta > 0.6 else "aberta")
+		return
+	var chama := [p * Vector3(-0.24, -0.1 + sin(_t * 5.0) * 0.006, -0.44), pb * Vector3(0.25, 1, -0.3), pb * Vector3(1, -0.1, -0.2)]
+	var ida := smoothstep(0.14, 0.3, rec)
+	var puxa := smoothstep(0.6, 0.68, rec)
+	var fora := [p * Vector3(-0.15, -0.2, -0.4), pb * Vector3(0.7, 0.5, -0.6), pb * Vector3(0.6, -0.6, 0)]
+	var volta := smoothstep(0.76, 0.92, rec)
+	var a := _mistura(_mistura(_mistura(telha, chama, ida), fora, puxa), telha, volta)
+	t.agarra(0, a[0], a[1], a[2], po.get("telha", "telha") if ida < 0.4 or volta > 0.6 else "punho" if puxa > 0.6 else "aberta")
+
+
+static func _mistura(a: Array, b: Array, k: float) -> Array:
+	return [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).normalized().lerp((b[1] as Vector3).normalized(), k), (a[2] as Vector3).normalized().lerp((b[2] as Vector3).normalized(), k)]
+
+
 # ---------------------------------------------------------------- recarga e peças
+
+## As torradas nas fendas e a alavanca: abaixada enquanto tem pão, em cima quando acabou.
+func _torradas(delta: float) -> void:
+	if not _pecas.has("Ferrolho") or not _pecas.has("Cart1"):
+		return
+	var alvo := 0.0 if sem >= 2 else 1.0
+	if rec >= 0.0:
+		alvo = 0.0 if rec < 0.78 else smoothstep(0.78, 0.84, rec)
+	_alavanca = move_toward(_alavanca, alvo, delta * 7.0)
+	(_pecas.Ferrolho[0] as Node3D).position = (_pecas.Ferrolho[1] as Vector3) + Vector3(0, 0, 0.075 * _alavanca)
+	if rara > 0:
+		return
+	for k in 2:
+		var c: Node3D = _pecas["Cart%d" % k][0]
+		c.position = (_pecas["Cart%d" % k][1] as Vector3) - Vector3(0, 0, 0.022 * (1.0 - _alavanca))
+		c.visible = k >= sem
+		if rec > 0.48 and k < sem:   # vêm na mão e caem na fenda
+			c.visible = true
+			if rec < 0.68:
+				var de: Vector3 = t.centro_mao(0) - _em_cima_das_fendas()
+				c.global_position = modelo.global_transform * ((_pecas["Cart%d" % k][1] as Vector3) - Vector3(0, 0, 0.1)) + de
+			else:
+				var u := smoothstep(0.68, 0.73, rec)
+				c.position = (_pecas["Cart%d" % k][1] as Vector3) - Vector3(0, 0, lerpf(0.1, 0.022 * (1.0 - _alavanca), u * u))
+
+
+func _em_cima_das_fendas() -> Vector3:   # as fendas olham para a frente da arma
+	return modelo.global_transform * Vector3(-0.05, 0.118, -0.33)
+
 
 func _recarga() -> void:
 	var em := global_position
+	if rara > 0:
+		_recarga_rara(em)
+		return
+	if tipo == "torradeira":
+		if _marca(0, 0.1): som("alavanca_torradeira", em, -8.0, 1.3)
+		if _marca(1, 0.2) and is_inside_tree() and DisplayServer.get_name() != "headless":   # migalhas
+			faiscas(_mundo(), modelo.global_transform * Vector3(0, 0.118, -0.24), -global_basis.z.normalized(), 6, Color(0.62, 0.36, 0.14))
+		if _marca(2, 0.71): som("torrada", em, -8.0, 1.2)
+		if _marca(3, 0.82): som("alavanca_torradeira", em, 0.0)
+		return
 	if tipo == "escopeta":
 		var a := smoothstep(0.1, 0.24, rec) * (1.0 - smoothstep(0.82, 0.9, rec))
 		_pecas.Canos[0].rotation.x = -0.62 * a
@@ -682,12 +999,41 @@ static func tiro_fx(host: Node, tipo: String, de: Vector3, ate: Vector3, bate: D
 		toca(host, s[0], de, s[2], s[1], s[3])
 		if tipo == "frigideira":
 			return
+		if tipo == "torradeira":
+			_voa_torrada(host, de, ate, bate)
+			return
 		Pistola.clarao(host, de, {"costureira": 0.26, "fuzil": 0.34, "escopeta": 0.7, "olheiro": 0.6}.get(tipo, 0.4) * (1.0 if meu else 1.4))
 		if not tipo in ["costureira", "fuzil"] or randf() < 0.3:
 			Pistola.fumaca(host, de, 0.03, Color(0.9, 0.9, 0.88, 0.35), Vector3(0, 0.3, 0), 0.6)
 	risco(host, de, ate)
 	if not bate.is_empty():
 		batida(host, bate.position, bate.normal, piso_de(bate.get("collider")))
+
+
+## A torrada voa rodando, bate e vira migalha.
+static func _voa_torrada(host: Node, de: Vector3, ate: Vector3, bate: Dictionary) -> void:
+	Pistola.fumaca(host, de, 0.035, Color(0.95, 0.9, 0.82, 0.5), Vector3(0, 0.45, 0), 0.7)
+	var g := faz("torradeira")
+	var c := g.find_child("Cart0", true, false) as Node3D
+	if c == null:
+		g.free()
+		return
+	c.owner = null
+	c.get_parent().remove_child(c)
+	g.free()
+	host.add_child(c)
+	var d := (ate - de).normalized()
+	var base := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT)
+	var dura := clampf(de.distance_to(ate) / 55.0, 0.05, 0.6)
+	var tw := c.create_tween()
+	tw.tween_method(func(u: float): c.global_transform = Transform3D(base * Basis(Vector3.RIGHT, u * dura * 26.0), de.lerp(ate, u)), 0.0, 1.0, dura)
+	tw.tween_callback(func():
+		if not longe(host, ate, 32.0):
+			var n: Vector3 = bate.normal if not bate.is_empty() else -d
+			toca(host, "torrada", ate, -4.0, randf_range(0.9, 1.1), 5.0)
+			faiscas(host, ate, n, 9, Color(0.66, 0.38, 0.14))
+			faiscas(host, ate, n, 5, Color(0.95, 0.78, 0.48))
+		c.queue_free())
 
 
 static var _mat_risco: StandardMaterial3D

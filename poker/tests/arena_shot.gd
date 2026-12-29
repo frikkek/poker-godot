@@ -17,7 +17,7 @@ func _ready() -> void:
 	var png: String = a[a.find("--shot") + 1]
 	var modo: String = a[a.find("--shot") + 2]
 	var resto := a.slice(a.find("--shot") + 3)
-	if modo in ["maos", "acha"] or not ResourceLoader.exists(Main.MAPA) or "caixas" in resto:
+	if modo in ["maos", "acha", "raras"] or not ResourceLoader.exists(Main.MAPA) or "caixas" in resto:
 		Main.mapa_de_teste = Partida.provisorio
 	m = load("res://scenes/arena.tscn").instantiate()
 	add_child(m)
@@ -27,6 +27,9 @@ func _ready() -> void:
 			m._regra("mapa", resto[0])
 		await _q(40)
 		_guarda().save_png(png)
+	elif modo == "raras":
+		await _raras(resto)
+		_folha(8).save_png(png)
 	elif modo == "acha":
 		await _acha(resto)
 	elif modo == "jogo":
@@ -68,6 +71,59 @@ func _foto(corte: Rect2, lado: Vector2i) -> void:
 	fotos.append(im)
 
 
+## Recargas raras, uma linha por truque: em cima pelos olhos, embaixo vista de fora. "raras [arma:truque,]"
+func _raras(a: Array) -> void:
+	m.tela.visible = false
+	m._regra("bichos", 1)
+	var bid: int = m.bichos.keys()[0]
+	var o: Node3D = m.corpos[bid]
+	m.bichos[bid].set_physics_process(false)
+	var j: Node3D = m.jogador
+	var cam := Camera3D.new()
+	cam.fov = 42
+	add_child(cam)
+	for q: String in (Array(a[0].split(",")) if not a.is_empty() else ["pistola:1", "pistola:2", "escopeta:1", "fuzil:1", "costureira:1", "olheiro:1"]):
+		var arma: String = q.get_slice(":", 0)
+		var truque := int(q.get_slice(":", 1)) if ":" in q else 0
+		var princ: String = arma if arma in Main.Dados.PRINCIPAIS + Main.Dados.DA_SORTE else "fuzil"
+		m.R.fase = "jogo"
+		m.R.tempo = 900.0
+		m.R.gente[1].protegido = 999.0
+		m._nasceu(1, Vector3(0, 0.02, 0), 0.0, princ, 1)
+		m._nasceu(bid, Vector3(0, 0.02, -6), 0.0, princ, 1)
+		j.pega(arma)
+		o.arma.troca(arma)
+		m.R.gente[bid].vivo = true
+		await _q(60)
+		var fora: Array = []
+		cam.global_position = o.global_position + Vector3(-1.15, 1.1, -1.35)
+		cam.look_at(o.global_position + Vector3(0, 0.78, -0.1))
+		j.arma.sem = 2
+		o.arma.sem = 1
+		j.arma.recarrega(2.4, truque)
+		o.arma.recarrega(2.4, truque)
+		for u in [0.1, 0.24, 0.34, 0.44, 0.52, 0.64, 0.74, 0.88]:
+			for c: Node3D in [j, o]:
+				c.arma.rec_dura = 2.4
+			while j.arma.rec >= 0.0 and j.arma.rec < u:
+				await _q(1)
+			for c: Node3D in [j, o]:
+				c.arma.rec_dura = 100000.0
+			j.camera.make_current()
+			await _q(8)
+			await _foto(Rect2(0.2, 0.2, 0.7, 0.8), Vector2i(480, 343))
+			cam.make_current()
+			m.mapa.visible = false
+			await _q(2)
+			await _foto(Rect2(0.15, 0.1, 0.7, 0.8), Vector2i(480, 343))
+			fora.append(fotos.pop_back())
+			m.mapa.visible = true
+			j.camera.make_current()
+		fotos.append_array(fora)
+		j.arma.cancela()
+		o.arma.cancela()
+
+
 func _maos(a: Array) -> void:
 	m.tela.visible = false
 	m._regra("bichos", 1)
@@ -80,7 +136,7 @@ func _maos(a: Array) -> void:
 	var j: Node3D = m.jogador
 	for q in quais:
 		var arma: String = "fuzil" if q == "abacaxi" else q
-		var princ: String = arma if arma in Main.Dados.PRINCIPAIS else "fuzil"
+		var princ: String = arma if arma in Main.Dados.PRINCIPAIS + Main.Dados.DA_SORTE else "fuzil"
 		m.R.fase = "jogo"
 		m.R.tempo = 900.0
 		m.R.gente[1].protegido = 999.0
@@ -316,7 +372,7 @@ func _acha(a: Array) -> void:
 	m.R.fase = "jogo"
 	m.R.tempo = 9999.0
 	var j: Node3D = m.jogador
-	m._nasceu(1, Vector3(0, 0.02, 0), 0.0, tipo if tipo in Main.Dados.PRINCIPAIS else "fuzil", 1)
+	m._nasceu(1, Vector3(0, 0.02, 0), 0.0, tipo if tipo in Main.Dados.PRINCIPAIS + Main.Dados.DA_SORTE else "fuzil", 1)
 	m.R.gente[1].protegido = 9999.0
 	j.pega(tipo)
 	var ar: Node3D = j.arma
