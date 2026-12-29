@@ -467,7 +467,7 @@ func _firme_mesmo(i: int) -> bool:
 
 
 ## Pontos espalhados da malha de uma arma (no espaço dela), para a colisão com o corpo.
-static func pontos_da_arma(modelo: Node3D, quantos := 32) -> PackedVector3Array:
+static func pontos_da_arma(modelo: Node3D, quantos := 44) -> PackedVector3Array:
 	var todos := PackedVector3Array()
 	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 		var x := mi.transform
@@ -478,6 +478,17 @@ static func pontos_da_arma(modelo: Node3D, quantos := 32) -> PackedVector3Array:
 		var f := mi.mesh.get_faces()
 		for k in range(0, f.size(), maxi(1, f.size() / 240)):
 			todos.append(x * f[k])
+	var z0 := INF
+	var z1 := -INF
+	for p in todos:
+		z0 = minf(z0, p.z)
+		z1 = maxf(z1, p.z)
+	if z1 - z0 > 0.35:   # arma comprida: só a parte de trás chega perto do corpo; os pontos ficam todos nela
+		var tras := PackedVector3Array()
+		for p in todos:
+			if p.z > lerpf(z0, z1, 0.22):
+				tras.append(p)
+		todos = tras
 	var sai := PackedVector3Array()
 	if todos.is_empty():
 		return sai
@@ -518,7 +529,7 @@ func tira_do_corpo(x: Transform3D, pontos: PackedVector3Array, antes: Vector3) -
 			break
 		if pior.z > 0.0:   # nunca foge para trás das costas
 			pior.z = -pior.z
-		soma += (pior + Vector3(0, 0, -fundo * 0.6)) * 0.5   # e sempre um pouco para a frente, longe do peito
+		soma += (pior + Vector3(fundo * 0.6, 0, -fundo * 0.5)) * 0.5   # e sempre um pouco para a frente, longe do peito
 	return bx.basis * soma.limit_length(0.22)
 
 
@@ -3072,6 +3083,9 @@ var _alcance := 0.0      # quanto o corpo se inclina para a mão chegar longe (s
 var _debruca := 0.0
 const PERFIL := 0.92
 const ESTICA_ARMA := 1.16    # com arma longa na barriga dos gordinhos falta um tico de braço
+var _vez_arma := randi() % 3
+var _quer_arma := Vector3.INF
+var mais_braco := 0.0        # bicho largo com arma longa: o braço de desenho estica mais um pouco (folga_braco)
 var _perfil := 0.0
 var de_perfil := false       # segurando espingarda com as duas mãos (Pavio Curto)
 
@@ -3094,7 +3108,7 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 	if _agarra[i] != null:
 		folga = float(_agarra[i].get("estica", 1.0))
 		need = maxf(need, folga)
-	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 1.35 if nos_olhos else ESTICA_ARMA if armado or de_perfil else maxf(ESTICA, folga)), k))
+	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 1.35 if nos_olhos else ESTICA_ARMA + mais_braco if armado or de_perfil else maxf(ESTICA, folga)), k))
 	var f: float = _arms[i].f
 	var polo := Vector3(0.9 * side, -0.8, 0.25)
 	if not mesa.is_empty():   # mão no tampo: cotovelo para o lado; mão no alto (cartas): cotovelo caído
@@ -3134,8 +3148,39 @@ func falta_braco(i: int) -> Vector3:
 	if hold[i] == null or _agarra[i] == null or _arms.size() < 2:
 		return Vector3.ZERO
 	var v: Vector3 = (hold[i] as Vector3) - ombro_mundo(i)
-	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * ESTICA_ARMA * body.global_basis.get_scale().x - 0.004
+	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * (ESTICA_ARMA + mais_braco) * body.global_basis.get_scale().x - 0.004
 	return -v.normalized() * maxf(0.0, v.length() - ate)
+
+
+## Onde a arma cabe: fora do corpo E ao alcance das mãos. As duas contas se revezam, partindo do lugar do quadro anterior
+## (senão ela pula de um lado para o outro), e o resultado anda poucos milímetros por quadro. Tudo na medida do corpo.
+func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, antes: Vector3, maos: Callable, duas: bool) -> Vector3:
+	_vez_arma += 1
+	if _vez_arma % 3 != 0 and _quer_arma.is_finite():   # a conta cara é feita um quadro sim, dois não: o caminho até lá já é suave
+		return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
+	var bb := body.global_basis
+	var y := Transform3D(x.basis, x.origin + bb * antes * 0.985)
+	var resto := 0.0
+	for k in 5:
+		var sai := tira_do_corpo(y * mt, pontos, Vector3.ZERO)
+		resto = sai.length()
+		y.origin += sai
+		maos.call(y)
+		var f := falta_braco(1) + (falta_braco(0) if duas else Vector3.ZERO)
+		y.origin += f
+		if resto < 0.004 and f.length() < 0.002:
+			break
+	folga_braco(resto)
+	_quer_arma = (bb.inverse() * (y.origin - x.origin)).limit_length(0.24)
+	return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
+
+
+## A arma ainda está "resto" metros dentro do corpo: o braço ganha folga aos poucos, e devolve mais devagar (sem tremer).
+func folga_braco(resto: float) -> void:
+	if resto > 0.012:
+		mais_braco = minf(mais_braco + 0.012, 0.24)
+	elif resto < 0.004:
+		mais_braco = maxf(mais_braco - 0.003, 0.0)
 
 
 ## Fantoche de mão: o queixo (o polegar) desce e a parte de cima levanta só um pouco, dobrando no canto da boca.

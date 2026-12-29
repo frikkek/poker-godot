@@ -184,8 +184,8 @@ func _poe(delta := 0.0) -> void:
 		if _pontos.is_empty():
 			_pontos = t.pontos_da_arma(modelo)
 		if delta == 0.0:
-			_sai = _sai.move_toward(t.tira_do_corpo(x * modelo.transform, _pontos, _sai), 0.004)
-		x.origin += _sai
+			_sai = t.acha_lugar(x, modelo.transform, _pontos, _sai, _maos, true)
+		x.origin += t.body.global_basis * _sai
 	global_transform = x
 	if not dois and _coice <= 0.0:   # mirando, o polegar arma o cão: ele sai da frente da mira
 		(modelo.find_child("Cao", true, false) as Node3D).rotation.x = ARMADO * mirando

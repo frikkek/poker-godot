@@ -601,9 +601,9 @@ func _poe(delta := 0.0) -> void:
 			p += Vector3(-0.2 * g, 0.12 * g, -0.06 * g)
 			r += Vector3(0.7 * cos(PI * _golpe), 0.9 * g, 0.7 * g)
 		x = Transform3D(b * Basis.from_euler(r).scaled(Vector3.ONE * e * 0.95), o + b * p * e)
-		if delta == 0.0:   # segunda passada: o corpo já está no lugar
-			_sai = _sai.move_toward(t.tira_do_corpo(x * modelo.transform, _pontos, _sai), 0.004)   # aos poucos: a arma não treme
-		x.origin += _sai
+		if delta == 0.0 and rara == 0 and _bebe < 0.0:   # segunda passada: o corpo já está no lugar
+			_sai = t.acha_lugar(x, modelo.transform, _pontos, _sai, _maos, rec < 0.0)
+		x.origin += t.body.global_basis * _sai
 	if rara > 0 and rec >= 0.0:
 		x = _palco_arma(x)
 	global_transform = x

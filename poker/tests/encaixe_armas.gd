@@ -65,6 +65,8 @@ func _ready() -> void:
 				t.position = Vector3.ZERO
 				var pior := [0.0, 0.0]
 				var fura := 0.0
+				var treme := 0.0   # quanto a arma muda de rumo de um quadro para o outro (mm), parado no lugar
+				var ant := [Vector3.ZERO, Vector3.ZERO]
 				for f in 90:   # cada quadro conta: a mão não pode atrasar nem no meio do passo
 					t.walk_speed = d[0]
 					t.position.z -= float(d[0]) / 60.0
@@ -82,15 +84,19 @@ func _ready() -> void:
 					arma.passo(1.0 / 60.0)
 					t._process(1.0 / 60.0)
 					if f < 40:
+						ant = [ant[1], arma.global_position]
 						continue
+					if float(d[0]) == 0.0:
+						treme = maxf(treme, (arma.global_position - ant[1] * 2.0 + ant[0]).length() * 1000.0)
+					ant = [ant[1], arma.global_position]
 					for i in 2:
 						if t.hold[i] != null and t._agarra[i] != null:
 							var mao: Vector3 = t.body.global_transform * (t._mao_x[i] as Transform3D).origin
 							pior[i] = maxf(pior[i], mao.distance_to(t.hold[i]) * 1000.0)
 				fura = _no_corpo(t, arma)
-				var feio: bool = pior[0] > 6.0 or pior[1] > 6.0 or fura > 25.0
+				var feio: bool = pior[0] > 6.0 or pior[1] > 6.0 or fura > 25.0 or treme > 6.0
 				ruim += 1 if feio else 0
-				linha += "\n      %s %-17s mão E %3d mm  mão D %3d mm  arma no corpo %3d mm  %s" % ["RUIM" if feio else "ok  ", p, pior[0], pior[1], fura, onde if fura > 5.0 else ""] if feio or not a.is_empty() else ""
+				linha += "\n      %s %-17s mão E %3d mm  mão D %3d mm  arma no corpo %3d mm  treme %.1f  %s" % ["RUIM" if feio else "ok  ", p, pior[0], pior[1], fura, treme, onde if fura > 5.0 else ""] if feio or not a.is_empty() else ""
 				if png != "":
 					t.position.z = 0.0
 					arma.passo(0.0)
@@ -125,5 +131,5 @@ func _no_corpo(t: Node3D, arma: Node3D) -> float:
 			var fundo: float = p.distance_to(t.fora_do_corpo(p, 0.0)) * t.body.global_basis.get_scale().x * 1000.0
 			if fundo > pior:
 				pior = fundo
-				onde = "%s em %s, empurrão %s" % [mi.name, p.snapped(Vector3.ONE * 0.01), (inv.basis * arma._sai).snapped(Vector3.ONE * 0.01)]
+				onde = "%s em %s, empurrão %s" % [mi.name, p.snapped(Vector3.ONE * 0.01), (arma._sai as Vector3).snapped(Vector3.ONE * 0.01)]
 	return pior

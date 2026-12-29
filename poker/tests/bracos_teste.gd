@@ -30,7 +30,7 @@ func _run() -> void:
 	while Time.get_ticks_msec() < fim:
 		await get_tree().process_frame
 		for t in get_tree().get_nodes_in_group("boneco"):
-			if not t.is_visible_in_tree() or t.esq == null or t._arms.size() < 2 or t.mole != null:
+			if not t.is_visible_in_tree() or not t.body.visible or t.duble != null or t.esq == null or t._arms.size() < 2 or t.mole != null:
 				continue
 			for i in 2:
 				var p: Array = t.braco_pontos(i)
@@ -41,7 +41,7 @@ func _run() -> void:
 					vao = ((t.body.global_transform * (p[2] as Vector3)) as Vector3).distance_to(t.hold[i])
 				if vao > 0.06 and a.size() > 2 and a[2] == "ver" and Engine.get_process_frames() % 40 == 0:
 					var inv: Transform3D = t.body.global_transform.affine_inverse()
-					print("VAO %s mao %d %3.0f mm alvo %s ombro %s dobra %.2f cena %s" % [t.look.get("id"), i, vao * 1000, (inv * (t.hold[i] as Vector3)).snapped(Vector3.ONE * 0.01), (p[0] as Vector3).snapped(Vector3.ONE * 0.01), t._debruca, sc.get("_cena")])
+					print("VAO %s mao %d %3.0f mm alvo %s ombro %s dobra %.2f cena %s" % [t.look.get("id"), i, vao * 1000, (inv * (t.hold[i] as Vector3)).snapped(Vector3.ONE * 0.01), (p[0] as Vector3).snapped(Vector3.ONE * 0.01), t._debruca, [sc.get("_cena"), sc.get("usos").qual if sc.get("usos") != null and "qual" in sc.get("usos") else ""]])
 				var g := "%s%s%s" % ["olhos " if t.nos_olhos else "", "em pe " if t.standing else "sentado ", t.gesture if t.gesture != "" else ("segura" if t.hold[i] != null else "solto")]
 				var q: Array = pior.get(g, [0.0, 0.0, 0, ""])
 				if c > q[0]:
