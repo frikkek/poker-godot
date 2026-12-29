@@ -16,6 +16,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 - [ ] **Pantera (Rosa Choque) é HOMEM** (29/12): a voz está de mulher. Trocar por voz masculina em `gravar_falas.py`, regravar todas as falas (português e inglês), ajustar o tom em `fala.gd` e revisar textos no feminino (falas, banco, diálogos, manual).
 - [ ] **Boca da Pantera** (29/12): melhorar; olhar referência antes e fazer junto com as da Loba e do Jubisco.
 - [ ] **Móveis ainda pequenos** (29/12, TERCEIRA vez que ele pede; a 0.34.0 não resolveu): altura e tamanho de TODOS, não só dos assentos. Medir cada móvel contra um boneco em pé e sentado (mesas, cadeiras, camas, armários, balcões, estantes, geladeira, fogão, pia, portas, piano, jukebox, móveis da praça, do quintal e dos mapas), fazer uma tabela com o tamanho certo, aplicar em lote e fotografar cada sala com bonecos do lado ANTES de dizer que está pronto. Rodar canela, medidas, esbarra e mapa_foto depois.
+- [ ] **Rosto e pescoço da Loba mais femininos** (29/12): pescoço mais fino e comprido, queixo e focinho delicados, bochecha menos larga, olhos e cílios mais elegantes. Diva elegante e vestida, sem sexualizar. Fazer no mesmo lote da boca e do cabelo ruivo; conferir que cabeça, pescoço e gola não se atravessam.
 - (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
