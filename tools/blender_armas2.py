@@ -727,13 +727,39 @@ def caixa_municao():
     salva("caixa_municao", 7000)
 
 
+def pocao():
+    """Garrafinha de refrigerante antiga (24 cm): cintura para a mão, ombro redondo, gargalo com anel e tampinha de metal serrilhada, que sai inteira.
+    O jogo pinta "vidro", "liquido" e "rotulo" conforme a poção."""
+    v, r, c, l = liso("vidro", (.75, .3, .2), .15), liso("rotulo", (.95, .9, .78), .7), liso("creme", (.98, .95, .86), .7), paleta()["latao"]
+    lathe(v, [(0, .006), (.024, .001), (.031, .004), (.0335, .014), (.0335, .04), (.031, .06), (.0295, .078), (.0305, .096), (.0335, .115), (.0335, .13), (.030, .148), (.0225, .166), (.0155, .182), (.0128, .2),
+              (.0125, .216), (.0148, .219), (.0148, .225), (.0125, .228), (.0125, .235), (.0095, .236), (.0095, .224), (0, .222)], steps=28)
+    for k in range(10):   # gomos na base
+        a = TAU * k / 10
+        cano(v, [(math.cos(a) * .0325, math.sin(a) * .0325, .012), (math.cos(a) * .0335, math.sin(a) * .0335, .026), (math.cos(a) * .0325, math.sin(a) * .0325, .044)], [.0015, .0032, .0015], 6)
+    lathe(r, [(.0318, .06), (.0322, .061), (.0308, .078), (.0318, .096), (.0345, .1135), (.034, .1145)], steps=28)
+    for z, q in ((.064, .0327), (.1105, .0349)):
+        ring(c, (0, 0, z), q - .0005, .0012, (0, 0, 0))
+    for s in (-1, 1):   # medalhão com um dentinho dos dois lados
+        disco(c, (0, .031 * s, .087), (0, s, 0), [(.0145, -.003), (.0145, .0015), (.013, .0025), (0, .0028)], 24)
+        for x in (-.0036, .0036):
+            ball(r, (x, .0335 * s, .0895), (.0052, .0022, .0058), seg=12)
+            ball(r, (x * 1.05, .0335 * s, .0825), (.0028, .002, .0068), seg=10)
+    antes = tem()
+    lathe(l, [(0, .2415), (.0115, .2412), (.0145, .2385), (.0158, .234), (.0162, .2305), (.0135, .2305), (.0135, .236), (0, .2365)], steps=24)
+    for k in range(21):
+        a = TAU * k / 21
+        cano(l, [(math.cos(a) * .0145, math.sin(a) * .0145, .2375), (math.cos(a) * .0168, math.sin(a) * .0168, .2302)], [.0009, .0017], 5)
+    solta("Tampa", antes, (0, 0, .236))
+    salva("pocao", 5000)
+
+
 def parafuso_y(m, c, s, r=.0085):
     disco(m, c, (0, s, 0), [(r, -.002), (r, .002), (r * .6, .0035), (0, .004)], 10)
 
 
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (costureira, fuzil, torradeira, olheiro, frigideira, abacaxi, capsula, caixa_municao):
+    for f in (costureira, fuzil, torradeira, olheiro, frigideira, abacaxi, capsula, caixa_municao, pocao):
         if not quais or f.__name__ in quais:
             clear()
             random.seed(7)

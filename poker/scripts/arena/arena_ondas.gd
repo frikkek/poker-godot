@@ -10,7 +10,6 @@ const Arma := preload("res://scripts/arena/arena_arma.gd")
 const Regras := preload("res://scripts/arena/arena_regras.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 const Tela := preload("res://scripts/arena/ondas_tela.gd")
-const Garrafa := {"ferro": 2, "cafe": 5, "pimenta": 7, "fermento": 9}
 const CORES := {"ferro": Color(0.85, 0.25, 0.2), "cafe": Color(0.75, 0.5, 0.25), "pimenta": Color(1, 0.55, 0.1), "fermento": Color(0.6, 0.85, 0.3)}
 
 var M: Node                       # arena_main
@@ -867,7 +866,10 @@ func acontece(kind: String, d: Array) -> void:
 				var p: Dictionary = postos[int(d[1])]
 				Arma.toca(M, "moedas", p.p + Vector3(0, 1, 0), 0.0, 1.0, 5.0)
 				if p.tipo in OR.POCOES and M.corpos.has(int(d[0])):
-					Arma.toca(M, "gole", p.p + Vector3(0, 1, 0), 0.0, 1.0, 4.0)
+					var arma_: Node3D = M.corpos[int(d[0])].arma
+					if int(d[0]) == M.eu:
+						M.jogador._rec = -1.0
+					arma_.bebe(CORES[p.tipo])
 				elif p.tipo == "forja":
 					Arma.toca(M, "bate_metal", p.p + Vector3(0, 0.8, 0), 3.0, 0.9, 8.0)
 					Arma.faiscas(M, p.p + Vector3(0, 0.95, 0), Vector3.UP, 14, Color(1, 0.7, 0.25))
@@ -1000,9 +1002,9 @@ func _barraca(tipo: String, p: Vector3, giro: float) -> Node3D:
 		g.add_child(b)
 		if tipo in OR.POCOES:
 			cor = CORES[tipo]
-			var gr := _modelo("garrafa_%d" % int(Garrafa[tipo]))
+			var gr: Node3D = Arma.pocao(cor)
 			gr.position = Vector3(0, 0.85, 0)
-			gr.scale = Vector3.ONE * 1.5
+			gr.scale = Vector3.ONE * 1.8
 			g.add_child(gr)
 			alto = 1.35
 		else:

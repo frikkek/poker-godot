@@ -91,8 +91,8 @@ func _raras(a: Array) -> void:
 		m.R.gente[1].protegido = 999.0
 		m._nasceu(1, Vector3(0, 0.02, 0), 0.0, princ, 1)
 		m._nasceu(bid, Vector3(0, 0.02, -6), 0.0, princ, 1)
-		j.pega(arma)
-		o.arma.troca(arma)
+		j.pega(arma if arma != "bebe" else "pistola")
+		o.arma.troca(arma if arma != "bebe" else "pistola")
 		m.R.gente[bid].vivo = true
 		await _q(60)
 		var fora: Array = []
@@ -100,6 +100,10 @@ func _raras(a: Array) -> void:
 		cam.look_at(o.global_position + Vector3(0, 0.78, -0.1))
 		j.arma.sem = 2
 		o.arma.sem = 1
+		if arma == "bebe":   # "bebe:2" = a poção 2
+			await _bebendo(j, o, cam, truque, fora)
+			fotos.append_array(fora)
+			continue
 		j.arma.recarrega(2.4, truque)
 		o.arma.recarrega(2.4, truque)
 		for u in [0.1, 0.24, 0.34, 0.44, 0.52, 0.64, 0.74, 0.88]:
@@ -122,6 +126,30 @@ func _raras(a: Array) -> void:
 		fotos.append_array(fora)
 		j.arma.cancela()
 		o.arma.cancela()
+
+
+func _bebendo(j: Node3D, o: Node3D, cam: Camera3D, qual: int, fora: Array) -> void:
+	var cor: Color = preload("res://scripts/arena/arena_ondas.gd").CORES.values()[qual % 4]
+	j.arma.bebe(cor)
+	o.arma.bebe(cor)
+	for u in [0.1, 0.2, 0.26, 0.31, 0.46, 0.64, 0.8, 0.87]:
+		while j.arma._bebe >= 0.0 and j.arma._bebe < u:
+			await _q(1)
+		for _k in 8:
+			for c: Node3D in [j, o]:
+				if c.arma._bebe >= 0.0:
+					c.arma._bebe = u
+			await _q(1)
+		j.camera.make_current()
+		await _q(1)
+		await _foto(Rect2(0.2, 0.2, 0.7, 0.8), Vector2i(480, 343))
+		cam.make_current()
+		m.mapa.visible = false
+		await _q(1)
+		await _foto(Rect2(0.15, 0.1, 0.7, 0.8), Vector2i(480, 343))
+		fora.append(fotos.pop_back())
+		m.mapa.visible = true
+		j.camera.make_current()
 
 
 func _maos(a: Array) -> void:

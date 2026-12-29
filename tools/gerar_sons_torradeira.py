@@ -61,3 +61,13 @@ for k in range(4):   # torrada: muitas quebrinhas curtas e secas
     for q in range(26):
         em(x, float(rng.exponential(0.035)), norma(estalo(0.008, rng.uniform(900, 2200), rng.uniform(4500, 9500), 600)) * rng.uniform(0.1, 0.55))
     grava("torrada_%d" % k, x, 0.7)
+
+for k in range(2):   # tampa da garrafa: estalo oco que sobe de tom e o gás escapando
+    x = np.zeros(int(R * 0.5)); t = np.arange(int(R * 0.09)) / R
+    pop = np.sin(2 * np.pi * np.cumsum(380 + 60 * k + 5200 * t) / R) * np.exp(-t * 70)
+    em(x, 0.0, norma(estalo(0.01, 1500, 9000, 500)) * 0.5)
+    em(x, 0.002, norma(pop))
+    g = banda(rng.standard_normal(int(R * 0.42)), 3500, 11000) * np.exp(-np.arange(int(R * 0.42)) / R * 9)
+    em(x, 0.02, norma(g) * 0.22)
+    em(x, 0.05, norma(lata([(2100, 1), (3350, .6), (5200, .4)], 0.12, 45)) * 0.16)
+    grava("rolha_%d" % k, x, 0.8)

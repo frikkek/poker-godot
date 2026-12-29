@@ -8,7 +8,7 @@ const Pistola := preload("res://scripts/pistola.gd")
 const Dados := preload("res://scripts/arena/arena_armas.gd")
 const PAN := 0.95
 const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]
-const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "caixa": "arma_caixa_municao"}
+const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "pocao": "arma_pocao", "caixa": "arma_caixa_municao"}
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
@@ -268,6 +268,7 @@ func doura() -> void:
 
 
 func cancela() -> void:
+	_para_de_beber()
 	rec = -1.0
 	rara = 0
 	_marcos = 0
@@ -298,8 +299,138 @@ func joga() -> void:
 	_na_mao.top_level = true
 
 
+# ---------------------------------------------------------------- beber a poção
+## Referência: as bebidas dos jogos de zumbi. A garrafa sobe na direita, a esquerda passa e arranca a tampa num tapa, vira de uma vez
+## com a cabeça para trás, e o casco voa para o lado. Uns 2,3 s, sem atirar.
+const BEBE_DURA := 2.3
+var _bebe := -1.0
+var _garrafa: Node3D
+var _alto_g := 0.28               # altura da garrafa
+var gole := 0.0                   # quanto a cabeça está para trás (a câmera usa)
+
+
+## A garrafinha da poção, com o vidro da cor dela (a tampa é uma peça solta).
+static func pocao(cor: Color) -> Node3D:
+	var g := faz("pocao")
+	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		for k in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(k) as StandardMaterial3D
+			var n := str(m.resource_name) if m != null else ""
+			if n.begins_with("vidro") or n.begins_with("rotulo"):
+				m = m.duplicate()
+				m.albedo_color = cor.darkened(0.12) if n.begins_with("vidro") else cor.darkened(0.55)
+				mi.set_surface_override_material(k, m)
+	return g
+
+
+func bebe(cor: Color) -> void:
+	cancela()
+	_garrafa = pocao(cor)
+	add_child(_garrafa)
+	_garrafa.top_level = true
+	_garrafa.visible = false
+	var c := AABB()
+	for mi: MeshInstance3D in _garrafa.find_children("*", "MeshInstance3D", true, false):
+		c = mi.transform * mi.get_aabb() if c.size == Vector3.ZERO else c.merge(mi.transform * mi.get_aabb())
+	_alto_g = c.end.y
+	_bebe = 0.0
+	_marcos = 0
+
+
+func _para_de_beber() -> void:
+	if _bebe >= 0.0 and modelo != null and is_instance_valid(modelo):
+		modelo.visible = true
+		_saque = 0.0
+	_bebe = -1.0
+	gole = 0.0
+	if _garrafa != null and is_instance_valid(_garrafa):
+		_garrafa.queue_free()
+	_garrafa = null
+
+
+## A garrafa agora: [pé da garrafa, rumo do gargalo], no espaço do palco.
+func _onde_garrafa() -> Array:
+	var u := _bebe
+	var labio := Vector3(0.0, -0.085, -0.13)
+	if not olhos:   # visto de fora, vai na boca de verdade deste bicho
+		labio = _palco().affine_inverse() * (t.mouth.global_position - t.global_basis.orthonormalized().z * 0.012)
+	var baixo := [Vector3(0.2, -0.62, -0.36), Vector3(-0.1, 1, 0)]
+	var mostra := [Vector3(0.13, -0.27, -0.44), Vector3(-0.32, 1, 0.12)]
+	var vira := smoothstep(0.52, 0.66, u)
+	var rumo := Vector3(0.1, lerpf(0.55, -0.3, vira), 1.0).normalized()
+	var bebendo := [labio - rumo * _alto_g + Vector3(0, sin(u * 62.0) * 0.004 * vira, 0), rumo]
+	var lado := [Vector3(0.3, -0.24, -0.42), Vector3(0.5, 1, -0.2)]
+	var a := _mist2(baixo, mostra, smoothstep(0.0, 0.16, u))
+	a = _mist2(a, bebendo, smoothstep(0.36, 0.52, u))
+	return _mist2(a, lado, smoothstep(0.76, 0.86, u))
+
+
+static func _mist2(a: Array, b: Array, k: float) -> Array:
+	return [(a[0] as Vector3).lerp(b[0], k), (a[1] as Vector3).normalized().slerp((b[1] as Vector3).normalized(), k)]
+
+
+func _bebendo(delta: float) -> void:
+	_bebe += delta / BEBE_DURA
+	var em := global_position
+	modelo.visible = false
+	gole = smoothstep(0.5, 0.64, _bebe) * (1.0 - smoothstep(0.74, 0.84, _bebe))
+	if _marca(0, 0.03): som("ar", em, -10.0, 1.2)
+	if _marca(1, 0.265):   # tapa na tampa
+		som("rolha", em, 1.0)
+		var g := _onde_garrafa()
+		var p := _palco()
+		var boca_g: Vector3 = p * (g[0] + g[1] * _alto_g)
+		if is_inside_tree() and DisplayServer.get_name() != "headless" and (olhos or not _longe(em, 14.0)):
+			for _k in 4:
+				Pistola.fumaca(_mundo(), boca_g, 0.02, Color(1, 1, 1, 0.4), Vector3(randf_range(-0.2, 0.2), 0.4, 0), 0.5)
+			var tampa := _garrafa.find_child("Tampa", true, false) as Node3D
+			tampa.visible = false
+			cai(_mundo(), tampa.duplicate(0), Transform3D(p.basis, boca_g), p.basis.x.normalized() * 1.9 + Vector3.UP * 1.6, "cartucho")
+	for k in 3:
+		if _marca(2 + k, 0.55 + k * 0.075):
+			som("gole", em, -3.0, 1.0 + 0.08 * k)
+	if _marca(5, 0.875):
+		som("ar", em, -3.0, 0.9)
+		if _garrafa != null and is_inside_tree():
+			var x := _garrafa.global_transform
+			remove_child(_garrafa)
+			var b := _palco().basis.orthonormalized()
+			cai(_mundo(), _garrafa, x, b.x * 2.4 + Vector3.UP * 1.2 - b.z * 0.6, "vidro")
+			_garrafa = null
+	if _bebe >= 0.9:
+		_para_de_beber()
+
+
+func _maos_bebendo() -> void:
+	var p := _palco()
+	var pb := p.basis.orthonormalized()
+	var e: float = p.basis.get_scale().x
+	var g := _onde_garrafa()
+	var rumo: Vector3 = (pb * (g[1] as Vector3)).normalized()
+	var pe: Vector3 = p * (g[0] as Vector3)
+	if _garrafa != null:
+		var z := (pb.z - rumo * pb.z.dot(rumo))
+		z = z.normalized() if z.length() > 0.2 else (pb.y - rumo * pb.y.dot(rumo)).normalized()
+		_garrafa.visible = true
+		_garrafa.global_transform = Transform3D(Basis(rumo.cross(z), rumo, z).scaled(Vector3.ONE * e), pe)
+	# direita: abraça a barriga da garrafa pelo lado de fora
+	var solta := smoothstep(0.86, 0.9, _bebe)
+	var fora := (pb.x - rumo * pb.x.dot(rumo)).normalized()
+	var meio := pe + rumo * _alto_g * 0.36 * e
+	var frente := -rumo.cross(fora) if rumo.cross(fora).dot(pb.z) > 0.0 else rumo.cross(fora)
+	if absf(rumo.dot(pb.z)) > 0.7:   # virada na boca: a mão vem por baixo, os dedos sobem pelo outro lado
+		frente = (pb.y - rumo * pb.y.dot(rumo)).normalized()
+	t.agarra(1, meio + fora * 0.034 * e, frente, -fora, "segura" if solta < 0.5 else "aberta")
+	# esquerda: vem do lado, tapa a tampa e sai
+	var topo := (pe + rumo * _alto_g * e)
+	var longe_ := p * Vector3(-0.42, -0.3, -0.36)
+	var passa := p * Vector3(-0.3, 0.03, -0.4)
+	var ponto := longe_.lerp(topo + pb.x * -0.03 * e + pb.y * 0.02 * e, smoothstep(0.1, 0.26, _bebe)) if _bebe < 0.265 else (topo + pb.y * 0.02 * e).lerp(passa, smoothstep(0.265, 0.34, _bebe)).lerp(p * Vector3(-0.3, -0.6, -0.3), smoothstep(0.34, 0.5, _bebe))
+	t.agarra(0, ponto, pb * Vector3(0.75, 0.35, -0.5), pb * Vector3(0.35, -1, -0.1), "aberta")
+
+
 func ocupada() -> bool:
-	return rec >= 0.0 or _joga >= 0.0
+	return rec >= 0.0 or _joga >= 0.0 or _bebe >= 0.0
 
 
 func _larga_da_mao() -> void:
@@ -338,6 +469,8 @@ func passo(delta: float) -> void:
 		if rec >= 1.0:
 			sem = 0
 			cancela()
+	if _bebe >= 0.0:
+		_bebendo(delta)
 	if _golpe >= 0.0:
 		_golpe += delta / 0.42
 		if _golpe >= 1.0:
@@ -459,7 +592,7 @@ func _poe(delta := 0.0) -> void:
 	_maos(x)
 	if not olhos:   # braço curto: a arma vem para mais perto do corpo, em vez de a mão ficar no ar
 		for k in 3:
-			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0) if rec < 0.0 or rara > 0 else t.falta_braco(1)
+			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0) if rec < 0.0 or rara > 0 or _bebe >= 0.0 else t.falta_braco(1)
 			if f.length() < 0.002:
 				break
 			x.origin += f
@@ -487,6 +620,9 @@ func _maos(x: Transform3D) -> void:
 	var b := x.basis.orthonormalized()
 	var e := x.basis.get_scale().x
 	var po := _po()
+	if _bebe >= 0.0:
+		_maos_bebendo()
+		return
 	if tipo == "frigideira":
 		t.agarra(1, x * modelo.transform * (po.cabo as Vector3), b * Vector3(0, -cos(PAN), -sin(PAN)), b * Vector3(-1, 0, 0), po.dedos)
 	else:
@@ -896,7 +1032,7 @@ func _recarga() -> void:
 
 ## Passou deste ponto da recarga agora? (cada marco vale uma vez, na ordem)
 func _marca(k: int, em: float) -> bool:
-	if _marcos == k and rec >= em:
+	if _marcos == k and maxf(rec, _bebe) >= em:
 		_marcos += 1
 		tranquinho.emit(clampf(em, 0.0, 1.0))
 		return true

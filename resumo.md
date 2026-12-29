@@ -11,7 +11,8 @@ _Última atualização: 2026-12-29_
     - FEITO: recargas raras 1 em 25 (`sorteia_rara`, `_recarga_rara` em `arena_arma.gd`; o truque vai no evento "rec" e os outros veem): revólver some e volta (mágica) ou gira na palma com balas caindo no tambor; cartuchos caem do alto nos canos; pente vem voando quando a mão chama.
     - FEITO: Torradeira (cospe torrada, só no Caixão da sorte), sons próprios (`tools/gerar_sons_torradeira.py`), sorteio do Caixão passando as armas, tranquinho da vista nas batidas da recarga, armas longas fora da barriga ao mirar para baixo.
     - Fotos: `arena_shot -- --shot <png> raras [arma:truque,]`, `caixao_shot -- <png>`, `soco_teste`.
-    - FALTA: bebida (poção tomada de verdade: garrafa na mão, tampa, virar), tábuas nas janelas (barreiras) com pancada e poeira, mais armas criativas, encostada leve em Jonento e Porco ao inclinar.
+    - FEITO: poção bebida de verdade (`bebe()` em `arena_arma.gd`, modelo `arma_pocao`, foto `raras bebe:0..3`).
+    - FALTA: tábuas nas janelas (barreiras) com pancada e poeira, mais armas criativas, encostada leve em Jonento e Porco ao inclinar.
   - **Depois, personagens:** pescoços e cabeça do cavalo, dentes por animal, olhos esbugalhados, espuma do Leopardo, boca de sino do Jacaré. Ver os PEDIDOS (29/12) abaixo.
   - O plano antigo, por blocos (o que não foi riscado continua valendo):
   - **B. 0.31.1, encaixe dos bichos:** arma na barriga (jonento, jacaré, coruja, burro); segurar copo, cartas, taco e instrumentos com a mão nova (`pegada_teste`, `encaixe_teste`, `pianista_teste`); Pavio com braço longe (`bracos_teste -- pavio`); quepe do tucano; barbas e cachimbo; roupa atravessando; polir os braços cruzados do jacaré.

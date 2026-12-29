@@ -309,7 +309,7 @@ func _para_o_lado() -> Vector3:
 
 
 func _atira() -> void:
-	if _cd > 0.0 or not vivo or arma._joga >= 0.0:
+	if _cd > 0.0 or not vivo or (arma._joga >= 0.0 or arma._bebe >= 0.0):
 		return
 	var a: Dictionary = Dados.ARMAS[atual]
 	if atual == "frigideira":
@@ -372,7 +372,7 @@ func _process(delta: float) -> void:
 		return
 	_cd -= delta
 	var solto := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not travado
-	var quer_mira: bool = bool(teste.get("mira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and atual != "frigideira" and _rec < 0.0 and arma._joga < 0.0 and _solta_t < 0.0 and not (atual == "olheiro" and arma._ferrolho_t >= 0.3)
+	var quer_mira: bool = bool(teste.get("mira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and atual != "frigideira" and _rec < 0.0 and arma._joga < 0.0 and arma._bebe < 0.0 and _solta_t < 0.0 and not (atual == "olheiro" and arma._ferrolho_t >= 0.3)
 	mirando = move_toward(mirando, 1.0 if quer_mira else 0.0, delta / MIRA_T)
 	var quer: bool = bool(teste.get("atira", solto and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)))
 	if quer and (bool(Dados.ARMAS[atual].auto) or not _segurando):
@@ -424,7 +424,7 @@ func _camera(delta: float) -> void:
 	_soco_v += (-_soco * 260.0 - _soco_v * 19.0) * passo_
 	_soco += _soco_v * passo_
 	var olha: float = arma._inclina()   # a cabeça pende de leve para a arma enquanto recarrega
-	_pivo.rotation += Vector3(_soco.x - 0.022 * olha, 0.0, _soco.y - 0.02 * olha)
+	_pivo.rotation += Vector3(_soco.x - 0.022 * olha + 0.2 * arma.gole, 0.0, _soco.y - 0.02 * olha)
 	_tranco = lerpf(_tranco, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 	var k := smoothstep(0.0, 1.0, mirando)
 	var aberto := FOV + (4.0 if correndo else 0.0) + 8.0 * derrapada
@@ -444,7 +444,7 @@ func _camera(delta: float) -> void:
 	arma.pende = pende
 	arma.desliza = derrapada
 	arma.voo = clampf(velocity.y, -6.0, 6.0) if not is_on_floor() else 0.0
-	arma.correndo = move_toward(arma.correndo, 1.0 if correndo and _cd <= 0.0 and _rec < 0.0 and arma._joga < 0.0 else 0.0, delta * 7.0)
+	arma.correndo = move_toward(arma.correndo, 1.0 if correndo and _cd <= 0.0 and _rec < 0.0 and arma._joga < 0.0 and arma._bebe < 0.0 else 0.0, delta * 7.0)
 	arma.passo(delta)
 
 
