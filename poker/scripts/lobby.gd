@@ -41,6 +41,8 @@ const WALK := 2.6
 const RUN := 5.0
 const EYE := 1.1
 const Medidas := preload("res://scripts/medidas.gd")
+const TETO := 5.25                   # pé-direito do cassino (no tamanho antigo: 4,2 m de verdade)
+const SUBIU := TETO / 4.2            # cortinas e colunas foram modeladas para 4,2
 const SET := 0.8   # o cenário todo é construído em tamanho antigo e encolhido para a escala dos bonecos chibi
 
 var player: CharacterBody3D
@@ -534,7 +536,7 @@ func _room() -> void:
 	_collider(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, -0.1, 0))
 	# paredes escuras com cortinas vermelhas de veludo
 	var wall := _mat(Color(0.12, 0.06, 0.06))
-	var h := 4.2
+	var h := TETO
 	var vao := Casa.PORTA_H / SET   # vãos das portas para as outras salas
 	for lado in [[ROOM.y / 2, [[-7.5, 1.5], [7.5, 1.2], [99.0, 0.0]]], [-ROOM.y / 2, [[0.0, 3.4], [99.0, 0.0]]]]:   # frente: faroeste e porão; fundo: a praça dos jogos
 		vao = (Casa.PORTA_H if lado[0] > 0.0 else Casa.ARCO_H) / SET
@@ -558,16 +560,16 @@ func _room() -> void:
 	for k in nx:   # parede do fundo e da frente
 		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
 		if absf(x) > 3.0:   # no meio fica a passagem para a praça
-			_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
+			_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1)
 		if k in [1, nx - 2]:   # aqui ficam as portas
 			continue
-		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, 1, 1)
+		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1)
 	var nz := int(ROOM.y / 4.0)
 	for k in nz:   # parede da direita
 		var z := -ROOM.y / 2 + ROOM.y / nz * (k + 0.5)
 		if k == 3:
 			continue
-		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2).scale = Vector3(ROOM.y / nz / 4.0 * 1.06, 1, 1)
+		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2).scale = Vector3(ROOM.y / nz / 4.0 * 1.06, SUBIU, 1)
 	# parede do bar (esquerda): lambri de madeira com filete de latão, em vez de cortina
 	var panel := Mat.wood(Color(0.26, 0.11, 0.05))
 	_box(Vector3(0.08, 1.2, ROOM.y), Vector3(-ROOM.x / 2 + 0.14, 0.6, 0), panel)
@@ -664,14 +666,14 @@ func _roulette_tex() -> ImageTexture:
 
 
 func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
-	var path := "res://assets/models/%s.glb" % name
+	var path := Medidas.arquivo(name)
 	if not ResourceLoader.exists(path):
 		return Node3D.new()
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	Mat.apply_to(n)   # feltro, madeira, veludo... com textura
 	n.position = pos
 	n.rotation.y = rot_y
-	n.scale = Vector3(sc, sc * Medidas.fator(name), sc)
+	n.scale = Vector3(sc, sc * Medidas.estica(name), sc)
 	add_child(n)
 	return n
 
@@ -788,15 +790,17 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		var cp := pos + Vector3(cos(a) * rx, 0, sin(a) * rz)
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
+		cp += Vector3(cos(a), 0, sin(a)) * {"domino": 0.38, "cartada": 0.28}.get(game, 0.15)   # cadeira um pouco afastada: o joelho não entra na mesa
 		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr)
 		_collider(Vector3(0.42, 0.65, 0.42), cp + Vector3(0, 0.325, 0))
-		_seat(cp, cr, Vector3(0, Medidas.ASSENTO / SET, -0.02), true)
+		_seat(cp, cr, Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.cadeira / SET), true)
 	if game == "pavio":   # a luz e o resto são do porão (pavio/porao.gd)
 		tables.append({"pos": pos, "game": game, "name": title})
 		for k in range(antes, get_child_count()):
 			get_child(k).set_meta("jogo", game)
 		return
 	_model("luminaria_mesa", pos + Vector3(0, 2.35, 0))
+	_box(Vector3(0.022, TETO - 4.0, 0.022), pos + Vector3(0, (TETO + 4.0) / 2, 0), Mat.brass(Color(0.7, 0.52, 0.22)))   # o resto do cabo, até o teto novo
 	var spot := SpotLight3D.new()
 	spot.position = pos + Vector3(0, 2.3, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
@@ -893,13 +897,13 @@ func _decor() -> void:
 	add_child(jb)
 	_collider(Vector3(1.6, 2.6, 0.9), Vector3(6.6, 1.3, -ROOM.y / 2 + 0.8))
 	# lustres de cristal: um no meio e dois nas laterais
-	for lp in [Vector3(0, 3.1, 1.5), Vector3(-9.0, 3.1, 1.0), Vector3(9.0, 3.1, 1.0)]:
+	for lp in [Vector3(0, TETO - 1.1, 1.5), Vector3(-9.0, TETO - 1.1, 1.0), Vector3(9.0, TETO - 1.1, 1.0)]:
 		_model("lustre", lp)
 		var chand := OmniLight3D.new()
 		chand.position = lp - Vector3(0, 0.2, 0)
 		chand.light_color = Color(1, 0.82, 0.6)
-		chand.light_energy = 1.8 if lp.x == 0 else 1.35
-		chand.omni_range = 9.0
+		chand.light_energy = 2.3 if lp.x == 0 else 1.75
+		chand.omni_range = 10.5
 		chand.omni_attenuation = 0.8
 		Luz.macia(chand)
 		chand.shadow_enabled = lp.x == 0
@@ -907,21 +911,21 @@ func _decor() -> void:
 		add_child(chand)
 	# colunas de mármore com capitel dourado
 	for cp in [Vector3(-10.5, 0, -6.5), Vector3(10.5, 0, -6.5), Vector3(-10.5, 0, 7.0), Vector3(10.5, 0, 7.0), Vector3(-3.2, 0, 2.4), Vector3(3.2, 0, 2.4)]:
-		_model("coluna", cp)
-		_collider(Vector3(0.8, 4.2, 0.8), cp + Vector3(0, 2.1, 0))
+		_model("coluna", cp).scale.y = SUBIU
+		_collider(Vector3(0.8, TETO, 0.8), cp + Vector3(0, TETO / 2, 0))
 	# canto de estar na parede da direita: sofá, poltronas, mesinha e tapete
 	var lounge := Vector3(ROOM.x / 2 - 2.6, 0, 0.5)
 	_rug(lounge + Vector3(-0.6, 0, 0), 2.4)
 	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
 	_collider(Vector3(0.9, 0.58, 2.2), lounge + Vector3(1.2, 0.29, 0))
 	for sx in [-0.67, 0.0, 0.67]:
-		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, 0.08))
+		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, Medidas.FRENTE.sofa / SET))
 	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
 	_collider(Vector3(1.0, 0.38, 1.0), lounge + Vector3(-0.4, 0.19, 0))
 	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
 		_collider(Vector3(0.9, 0.62, 0.9), p[0] + Vector3(0, 0.31, 0))
-		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, 0.06))
+		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.poltrona / SET))
 	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
 	for lp in lamps:
 		_model("luminaria", lp)
@@ -2989,6 +2993,13 @@ func tira_bichos(tira: bool) -> void:
 ## O meu boneco com o visual de agora. Trocar de roupa no guarda-roupa refaz ele na hora.
 func _veste() -> void:
 	var antes := toon
+	var na_mao := item
+	if antes != null:   # o boneco velho não pode sumir segurando coisa: a filmadora, o celular e a arma iam junto e o jogo fechava
+		_equip("")
+		if held != null:
+			held.queue_free()
+			held = null
+			antes.carry = null
 	toon = Toon.new()
 	toon.standing = true
 	toon.setup(Chars.by_id(Settings.look_key()), 2)
@@ -3008,6 +3019,8 @@ func _veste() -> void:
 		toon.rotation = antes.rotation
 		player.remove_child(antes)
 		antes.queue_free()
+		if na_mao != "" and na_mao != "instrumentos":
+			_equip(na_mao)
 
 
 ## Mudei a roupa ou o nick: o meu boneco troca já; os amigos recebem quando eu paro de clicar (meio segundo).
@@ -3035,11 +3048,7 @@ func _me_mudei(roupa: bool) -> void:
 ## Guarda-roupa dos quartos: abre a personalização ali mesmo.
 func abre_armario() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_equip("")   # mãos livres: o boneco vai ser refeito
-	if held != null:
-		held.queue_free()
-		held = null
-		toon.carry = null
+	_equip("")
 	var ed: Control = preload("res://scripts/ui/customize.gd").new()
 	armario = ed
 	ed.closed.connect(func():

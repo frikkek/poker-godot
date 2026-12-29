@@ -64,7 +64,7 @@ func mostra(on: bool) -> void:
 	if not on:
 		para()
 		guarda(0)
-		vista.queue_free()
+		Instr.apaga(vista)
 		vista = null
 		vp.queue_free()
 		vp = null
@@ -98,7 +98,7 @@ func mostra(on: bool) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = visor.get_texture()
-	(vista.find_child("Tela", true, false) as MeshInstance3D).material_override = m
+	Instr.por_cima(vista.find_child("Tela", true, false), m)
 	lobby.camera.add_child(vista)
 	lobby._set_layer(vista, FORA)
 	_p = Vector3(0.12, -0.6, -0.4)
@@ -163,7 +163,7 @@ func guarda(dono: int) -> void:
 	var d: Dictionary = _na_mao[dono]
 	_na_mao.erase(dono)
 	if is_instance_valid(d.no):
-		d.no.queue_free()
+		Instr.apaga(d.no)
 	if is_instance_valid(d.toon):
 		d.toon.hold = [null, null]
 
@@ -178,7 +178,7 @@ func _acende(n: Node3D, on: bool) -> void:
 	m.emission_enabled = on
 	m.emission = Color(1, 0.08, 0.05)
 	m.emission_energy_multiplier = 5.0
-	l.material_override = m
+	Instr.por_cima(l, m)
 
 
 func _segura(dono: int, d: Dictionary) -> void:

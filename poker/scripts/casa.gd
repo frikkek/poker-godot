@@ -7,7 +7,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Mat := preload("res://scripts/materiais.gd")
 const Bebida := preload("res://scripts/bebida.gd")
 
-const ALTURA := 2.6
+const ALTURA := 3.4              # pé-direito: 2,6 deixava tudo apertado
 const PORTA_H := 1.96
 const PortaFisica := preload("res://scripts/porta_fisica.gd")
 const ESPELHO_Y := 1.31          # os olhos dos bonecos ficam a 1,05 m
@@ -241,9 +241,9 @@ func _casca(s: String) -> void:
 			var k := (i + 0.5) / n
 			_peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "corredor" else 0.75)
 	var luz := OmniLight3D.new()
-	luz.position = Vector3(c.x, h - 0.75, c.y)
+	luz.position = Vector3(c.x, h - 1.0, c.y)
 	luz.light_color = (d[6] as Color).lerp(Color.WHITE, 0.08)
-	luz.light_energy = d[7] * 1.15
+	luz.light_energy = d[7] * 1.35
 	luz.omni_range = maxf(r.size.x, r.size.y) * 0.9 + 2.5
 	luz.omni_attenuation = 0.6
 	Luz.macia(luz, 0.08)
@@ -467,7 +467,7 @@ func _mostra() -> void:
 
 static func cena(nome: String) -> PackedScene:
 	if not _cenas.has(nome):
-		_cenas[nome] = load("res://assets/models/%s.glb" % nome) if tem(nome) else null
+		_cenas[nome] = load(Medidas.arquivo(nome)) if tem(nome) else null
 	return _cenas[nome]
 
 
@@ -477,7 +477,7 @@ func _peca(pai: Node3D, nome: String, em: Vector3, giro := 0.0, escala := 1.0) -
 	Mat.apply_to(n)
 	n.position = em
 	n.rotation.y = giro
-	n.scale = Vector3(escala, escala * Medidas.fator(nome), escala)
+	n.scale = Vector3(escala, escala * Medidas.estica(nome), escala)
 	pai.add_child(n)
 	return n
 
@@ -499,9 +499,10 @@ var estantes: Array = []
 
 
 ## Lugar de sentar: "giro" é o do móvel (frente = +Z dele); alto = altura do assento.
-func assento(em: Vector3, giro: float, alto: float, extra := {}) -> void:
+func assento(em: Vector3, giro: float, alto: float, extra := {}, movel_nome := "") -> void:
 	var f := Basis(Vector3.UP, giro) * Vector3(0, 0, 1)
 	var fora := em + f * 0.62
+	em += f * float(Medidas.FRENTE.get(movel_nome, 0.0))
 	fora.y = chao(fora) + 0.05
 	var s := {"pos": Vector3(em.x, em.y + alto - 0.4, em.z), "yaw": atan2(-f.x, -f.z), "out": fora, "table": false, "who": null}
 	s.merge(extra, true)
@@ -669,7 +670,7 @@ func _musica() -> void:
 	ponto(s, Vector3(17.25, 0, 0.75), 1.15, func(): return tv_clipes.dica(), func(): tv_clipes.usa())
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
 	for x in [-0.54, 0.0, 0.54]:
-		assento(Vector3(15.6 + x, 0, 2.94), PI, Medidas.ASSENTO)
+		assento(Vector3(15.6 + x, 0, 3.0), PI, Medidas.ASSENTO, {}, "sofa")
 	movel(s, "casa_criado_mudo", Vector3(16.95, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
 	movel(s, "controle_tv", Vector3(17.03, Medidas.sobre("casa_criado_mudo", 0.47, 0.45), 3.02), 2.9, 1.25, false)
 	ponto(s, Vector3(16.95, 0, 3.05), 1.15, "[F] Trocar de canal", func(): tv_clipes.controle())
@@ -681,7 +682,7 @@ func _musica() -> void:
 	_fogo(s, Vector3(17.7, 0.16, 8.3), 0.24, 1.5)
 	for x in [-1.05, 1.05]:
 		movel(s, "poltrona", Vector3(17.7 + x, 0, 6.3), -0.35 * signf(x), 0.8)
-		assento(Vector3(17.7 + x, 0, 6.35), -0.35 * signf(x), Medidas.ASSENTO)
+		assento(Vector3(17.7 + x, 0, 6.3), -0.35 * signf(x), Medidas.ASSENTO, {}, "poltrona")
 	for z in [2.2, 3.75]:   # a prateleira do meio recebe os livros de verdade (livro.gd)
 		estantes.append(movel(s, "casa_estante_titulos", Vector3(20.66, 0, z), -PI / 2))
 	programa(s, Vector3(19.9, 0, 3.0), Vector3(20.6, 0, 3.0), "livro")
@@ -859,7 +860,7 @@ func _quartos() -> void:
 		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.42, -8.66), 0.0)
 		_quadro(s, 3 - q, Vector3(x0 + 0.14, 1.32, -4.0) if q == 0 else Vector3(x0 + 4.86, 1.32, -4.2), PI / 2 if q == 0 else -PI / 2, 0.8)
 	movel("quarto1", "casa_cadeira", Vector3(12.6, 0, -2.7), PI / 2 + 0.4)
-	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, Medidas.ASSENTO)
+	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, Medidas.ASSENTO, {}, "casa_cadeira")
 
 
 ## Água correndo: fio (ou chuveirada) com respingo embaixo e o barulho, ligados pelo estado.
@@ -1009,7 +1010,7 @@ func _cozinha() -> void:
 		var p := Vector3(23.6 + lado * 0.86, 0, 4.0 + (0.4 if k % 2 == 0 else -0.4))
 		var g := PI / 2 * (1.0 if lado < 0 else -1.0)
 		movel(s, "casa_cadeira", p, g)
-		assento(p, g, Medidas.ASSENTO)
+		assento(p, g, Medidas.ASSENTO, {}, "casa_cadeira")
 		lobby.seats[-1].out = p + Vector3(lado * 0.5, 0.05, 0)
 	_quadro(s, 0, Vector3(23.6, 1.32, 8.66), PI, 1.0)
 	_janela(s, Vector3(26.86, 1.42, 7.2), -PI / 2)
@@ -1050,7 +1051,7 @@ func _faroeste() -> void:
 		movel(s, "casa_barril", c)
 	for c in [[Vector3(-11.2, 0, 10.9), 0.4], [Vector3(-0.7, 0, 11.2), 1.4], [Vector3(-3.4, 0, 9.5), 0.05]]:
 		movel(s, "casa_feno", c[0], c[1])
-	assento(Vector3(-3.4, 0, 9.5), 0.05, 0.45)
+	assento(Vector3(-3.4, 0, 9.5), 0.05, 0.45, {}, "casa_feno")
 
 
 func _fundos() -> void:

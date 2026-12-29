@@ -121,10 +121,7 @@ func _ready() -> void:
 			Settings.hat = ""
 			Settings.visual = {}
 			_changed()
-			_open_tab(_tab)], ["Pronto", func():
-			visible = false
-			closed.emit()
-			queue_free()]]:
+			_open_tab(_tab)], ["Pronto", fecha]]:
 		var b := Button.new()
 		b.text = spec[0]
 		b.custom_minimum_size = Vector2(0, 44)
@@ -477,6 +474,23 @@ func _refresh_cards() -> void:
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture = CardArt.back_texture(Settings.card_skin, Settings.back_color) if code == "" else CardArt.face_texture(Settings.card_skin, code)
 		card_preview.add_child(tr)
+
+
+func fecha() -> void:
+	if not visible:
+		return
+	visible = false
+	closed.emit()
+	queue_free()
+
+
+func _input(e: InputEvent) -> void:   # Esc = Pronto (o editor do rosto, se estiver aberto, cuida do dele)
+	if visible and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_ESCAPE:
+		for c in get_children() + get_parent().get_children():
+			if c.get_script() == FaceEditor and c.visible:
+				return
+		get_viewport().set_input_as_handled()
+		fecha()
 
 
 func _process(delta: float) -> void:

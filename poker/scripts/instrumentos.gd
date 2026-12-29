@@ -510,8 +510,14 @@ func _boneco(dono: int) -> Node3D:
 	return lobby.remotes[dono].toon if lobby.remotes.has(dono) else null
 
 
+## Os modelos ficam guardados: descarregar um item com a cópia da mão e a da visão sumindo juntas deixava a placa com material apagado (o jogo fechava).
+static var _cenas := {}
+
+
 static func modelo(id: String) -> Node3D:
-	var n := (load("res://assets/models/item_%s.glb" % id) as PackedScene).instantiate() as Node3D
+	if not _cenas.has(id):
+		_cenas[id] = load("res://assets/models/item_%s.glb" % id)
+	var n := (_cenas[id] as PackedScene).instantiate() as Node3D
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := (mi as MeshInstance3D).mesh
 		for i in m.get_surface_count():
@@ -637,6 +643,25 @@ const TELA := {
 
 
 ## O mesmo traço preto dos bonecos em volta do instrumento.
+## Tira a imagem ao vivo da telinha (celular, filmadora) ANTES de apagar o aparelho: a placa ainda usava o material já apagado e o jogo fechava.
+## Material por cima da peça inteira (tela, luz). Nunca junto com o da superfície: ao apagar a peça, a placa volta a olhar o de baixo, que
+## já foi embora, e o jogo fechava (tests/guarda_teste.tscn procura isso).
+static func por_cima(mi: MeshInstance3D, m: Material) -> void:
+	for i in mi.get_surface_override_material_count():
+		mi.set_surface_override_material(i, null)
+	mi.material_override = m
+
+
+## Sai da cena já e só é apagado alguns quadros depois, quando a placa não usa mais.
+static func apaga(n: Node3D) -> void:
+	var t := n.find_child("Tela", true, false) as MeshInstance3D
+	if t != null and t.material_override is BaseMaterial3D:
+		(t.material_override as BaseMaterial3D).albedo_texture = null
+	if n.get_parent() != null:
+		n.get_parent().remove_child(n)
+	(Engine.get_main_loop() as SceneTree).create_timer(0.2, true, false, true).timeout.connect(n.queue_free)
+
+
 static func _contorno(n: Node3D, grosso := 0.004) -> void:
 	var c := StandardMaterial3D.new()
 	c.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

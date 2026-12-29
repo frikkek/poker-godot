@@ -491,7 +491,7 @@ func guarda(dono: int) -> void:
 	var d: Dictionary = _na_mao[dono]
 	_na_mao.erase(dono)
 	if is_instance_valid(d.no):
-		d.no.queue_free()
+		Instr.apaga(d.no)
 	if is_instance_valid(d.toon):
 		d.toon.hold = [null, null]
 
@@ -526,7 +526,7 @@ func mostra(on: bool) -> void:
 		foto.liga(false)
 		desliga()
 		guarda(0)
-		vista.queue_free()
+		Instr.apaga(vista)
 		vista = null
 		vp.queue_free()
 		vp = null
@@ -549,7 +549,7 @@ func mostra(on: bool) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = vp.get_texture()
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	(vista.find_child("Tela", true, false) as MeshInstance3D).material_override = m
+	Instr.por_cima(vista.find_child("Tela", true, false), m)
 	lobby.camera.add_child(vista)
 	lobby._set_layer(vista, foto.FORA)
 	_vista_p = Vector3(0, -0.6, -0.4)

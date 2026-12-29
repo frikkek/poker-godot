@@ -22,6 +22,7 @@ var _titulo: Label
 var _botoes: Array[Button] = []
 var _rolagem: ScrollContainer
 var aba := 0
+var editando := false          # com o Personalizar aberto por cima
 
 
 func _ready() -> void:
@@ -132,12 +133,14 @@ static func vozes(cena: Node) -> Button:
 
 
 func fecha() -> void:
-	if visible:
+	if visible and not editando:
 		visible = false
 		closed.emit()
 
 
 func _input(e: InputEvent) -> void:
+	if editando:
+		return
 	if is_visible_in_tree() and _pega_tecla(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -421,8 +424,11 @@ func _bichos() -> void:
 	var b := T.botao("Personalizar", "t-shirt", T.GREEN, 17)
 	b.pressed.connect(func():
 		var ed := Customize.new()
-		visible = false
-		ed.closed.connect(func(): visible = true)
+		editando = true   # continua "visible": o salão e as mesas sabem que tem menu aberto e não prendem o mouse
+		modulate.a = 0.0
+		ed.closed.connect(func():
+			editando = false
+			modulate.a = 1.0)
 		get_parent().add_child(ed))
 	r.add_child(b)
 	_escolha("Quanto eles conversam", "", Settings.TALK_LEVELS, Settings.talk_level, func(i): Settings.talk_level = i)

@@ -3173,7 +3173,7 @@ func _balanca_lingua(delta: float) -> void:
 ## Quem fica parado com as mãos juntas: cada mão tem o seu lugar, para uma não atravessar a outra.
 ## cruza = braços cruzados, cada mão no braço oposto; palmas = uma palma contra a outra; sobre = uma pousada nas costas da outra; patas = lado a lado no peito, molinhas.
 const MAOS_JUNTAS := {"guaxinim": "palmas", "capivara": "reza", "tartaruga": "sobre", "maca": "sobre", "ovelha": "sobre",
-	"caramelo": "patas", "bruna": "patas", "esquilo": "patas", "chihuahua": "patas", "jacare": "cruza", "coelho": "patas"}
+	"caramelo": "patas", "esquilo": "patas", "chihuahua": "patas", "jacare": "cruza", "coelho": "patas"}
 
 
 func _maos_juntas(tipo: String, maos: Array) -> void:
