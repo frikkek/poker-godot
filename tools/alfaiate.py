@@ -907,6 +907,71 @@ def rabbit(c):   # Cartolino: colete roxo de mágico com estrelas, camisa branca
     c.depois(f)
 
 
+def rat(c):   # Tião Gambiarra: colete refletivo laranja de eletricista, camiseta marinho e cinto de ferramentas com fita isolante
+    la, fx, am = cor("refletivo", (1.0, 0.46, 0.08)), cor("faixa_prata", (0.86, 0.89, 0.92)), cor("faixa_limao", (0.86, 0.95, 0.25))
+    mr, br, pr = cor("camiseta_mar", (0.15, 0.2, 0.34)), cor("couro_esc", (0.28, 0.15, 0.08)), cor("preto", PRETO)
+    c.calca(cor("calca_cargo", (0.36, 0.37, 0.33)))
+    c.pinta(mr, c.tronco(0.04), 0.005)
+    c.pinta(mr, c.manga(0.125), 0.0105)
+    c.pinta(la, lambda p: min(c.tronco(0.058)(p), 0.038 - c.desce(p) if p.z > 0.2 and c.dbraco(p) < 0.03 else 1), 0.0125)
+    c.pinta(am, lambda p: min(c.tronco(0.058)(p), 0.021 - abs(p.z - 0.143)) if c.dbraco(p) > 0.012 or p.z < 0.2 else -1, 0.0132)   # faixa refletiva: limão com prata no meio
+    c.pinta(fx, lambda p: min(c.tronco(0.058)(p), 0.0115 - abs(p.z - 0.143)) if c.dbraco(p) > 0.012 or p.z < 0.2 else -1, 0.0138)
+    abertura(c, mr, 0.01, 0.05, 0.058, g=0.005)
+    cinto(c, br, cor("metal", (0.8, 0.83, 0.88)), 0.022, 0.05)
+
+    def f(s):
+        for x in (-1, 1):
+            s.fio(fx, [(0.05 * x, 0.166), (0.056 * x, 0.24), (0.066 * x, 0.305)], 0.0062, sobe=0.8)   # suspensório refletivo
+            s.fio(pr, [(0.012 * x, 0.064), (0.024 * x, 0.18), (0.047 * x, 0.312)], 0.0032, sobe=1.0)
+        # bolso do cinto: chave de fenda e alicate
+        bolso(s, br, -0.088, 0.026, 0.026, 0.03, cor("couro_clr", (0.24, 0.23, 0.28)))
+        s.fio(cor("cabo_verm", (0.88, 0.16, 0.14)), [(-0.1, 0.05), (-0.102, 0.078)], 0.0068, sobe=1.6)
+        s.fio(cor("cabo_azul", (0.12, 0.4, 0.85)), [(-0.08, 0.05), (-0.077, 0.074)], 0.0056, sobe=1.6)
+        # rolo de fita isolante pendurado do outro lado
+        c_, n = s.em(0.085, 0.02)
+        g = Vector((0, 0, 1)).rotation_difference(n).to_matrix().to_4x4()
+        for m, prof in ((pr, [(0.013, 0.0), (0.026, 0.0), (0.0275, 0.002), (0.0275, 0.013), (0.026, 0.015), (0.013, 0.015)]), (cor("papelao", (0.78, 0.6, 0.38)), [(0.0135, -0.001), (0.0135, 0.0162), (0.0105, 0.0162), (0.0105, -0.001)])):
+            e = C.lathe(m, prof)
+            e.data.transform(Matrix.Translation(c_ + n * 0.002) @ g)
+            s.prende(e)
+        s.fio(br, [(0.085, 0.036), (0.085, 0.052)], 0.004, sobe=1.4)
+        # crachá torto no peito
+        s.forma(cor("cracha", (0.97, 0.97, 0.94)), [(-0.017, -0.012), (0.018, -0.009), (0.017, 0.013), (-0.018, 0.01)], -0.076, 0.2, e=0.0065)
+        s.forma(cor("cracha_foto", (0.3, 0.55, 0.85)), [(-0.006, -0.006), (0.005, -0.006), (0.005, 0.006), (-0.006, 0.006)], -0.084, 0.2, e=0.0085)
+    c.depois(f)
+
+
+def panther(c):   # Rosa Choque: agasalho petróleo de atleta com listras brancas e o cinturão de campeã
+    pt, es, br = cor("agasalho", (0.04, 0.42, 0.46)), cor("agasalho_esc", (0.03, 0.27, 0.32)), cor("branco", BRANCO)
+    pr, ouro = cor("calca_luta", (0.12, 0.13, 0.2)), cor("ouro_fosco", OURO)
+    c.calca(pr)
+    c.pinta(br, lambda p: min(c.perna(-0.3)(p), 0.011 - abs(p.y)) if abs(p.x) > 0.1 and p.z < 0.04 and p.z > -0.23 else -1, 0.0098)   # listra do lado da calça
+    c.pinta(pt, c.tronco(0.05), 0.0125)
+    c.pinta(pt, c.manga(0.26), 0.0115)
+    c.pinta(es, lambda p: min(c.manga(0.26)(p), c.desce(p) - 0.238), 0.0135)
+    abertura(c, cor("top_luta", (0.12, 0.13, 0.2)), 0.004, 0.05, 0.2, g=0.005)
+
+    def f(s):
+        for x in (-1, 1):
+            s.fio(br, [(0.013 * x, 0.212), (0.03 * x, 0.262), (0.055 * x, 0.318)], 0.004, sobe=1.0)
+        s.fio(cor("ziper", (0.85, 0.87, 0.92)), [(0, 0.105), (0, 0.2)], 0.0036, sobe=0.9)
+        for d in (0.052, 0.074):   # duas listras em cada manga
+            s.pulso(br, d, 0.0042, 0.2)
+        s.volta(es, 0.332, 0.0125, 0.012, 0.4)
+        # cinturão: faixa preta larga, placa dourada com raio e quatro plaquinhas
+        for z in (0.052, 0.066, 0.08):
+            s.volta(cor("preto", PRETO), z, 0.0092, 0.0, 0.5)
+        s.forma(ouro, [(math.cos(math.tau * k / 20) * 0.05, math.sin(math.tau * k / 20) * 0.037) for k in range(20)], 0, 0.068, e=0.017)
+        s.forma(cor("ouro_esc", (0.75, 0.48, 0.08)), [(math.cos(math.tau * k / 20) * 0.04, math.sin(math.tau * k / 20) * 0.0285) for k in range(20)], 0, 0.068, e=0.0195)
+        s.forma(cor("raio_rosa", (0.98, 0.36, 0.62)), [(0.016, 0.022), (-0.0145, -0.003), (-0.0015, -0.003), (-0.0085, -0.022), (0.015, 0.0045), (0.003, 0.0045)][::-1], 0, 0.068, e=0.0225)
+        for x in (-1, 1):
+            for xx, r in ((0.074, 0.018), (0.104, 0.013)):
+                s.forma(ouro, [(math.cos(math.tau * k / 12) * r * 0.75, math.sin(math.tau * k / 12) * r) for k in range(12)], xx * x, 0.066, e=0.0145)
+        # raio nas costas
+        s.forma(cor("ouro_fosco", OURO), [(0.03, 0.06), (-0.036, -0.008), (-0.004, -0.008), (-0.022, -0.062), (0.038, 0.012), (0.008, 0.012), (0.044, 0.06)], 0, 0.2, e=0.005, atras=True)
+    c.depois(f)
+
+
 def duck(c):   # Seu Lagoa: capa de chuva amarela aberta no peito, blusa listrada de marinheiro e presilhas de corda
     am, esc, az = cor("capa_am", (0.98, 0.78, 0.1)), cor("capa_esc", (0.82, 0.58, 0.05)), cor("marinho_p", (0.12, 0.2, 0.42))
     c.calca(az)
@@ -957,4 +1022,4 @@ def apple(c):   # Seu Maçã: crupiê de colete verde, camisa branca, elástico 
     c.depois(f)
 
 
-ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, horse, sloth, sheep, squirrel, snowleopard, chihuahua, monkey, dachshund, rabbit, duck, apple, wolf)}
+ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, horse, sloth, sheep, rat, panther, squirrel, snowleopard, chihuahua, monkey, dachshund, rabbit, duck, apple, wolf)}

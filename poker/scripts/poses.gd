@@ -9,7 +9,8 @@ const ANDAR := {
 	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
 	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
 	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03],
-	"coelho": [1.1, 2.8, 1.2, 0.05], "esquilo": [1.0, 2.7, 0.8, 0.14], "leopardo": [1.6, 0.8, 1.0, 0.04], "pato": [2.3, 0.8, 0.6, -0.1], "maca": [0.7, 0.6, 0.5, -0.04]}
+	"coelho": [1.1, 2.8, 1.2, 0.05], "esquilo": [1.0, 2.7, 0.8, 0.14], "leopardo": [1.6, 0.8, 1.0, 0.04], "pato": [2.3, 0.8, 0.6, -0.1], "maca": [0.7, 0.6, 0.5, -0.04],
+	"rato": [0.9, 1.7, 0.8, 0.2], "pantera": [1.7, 1.0, 1.25, -0.1]}
 
 
 ## Pose parada no instante t. peito = curva da coluna; hip/rot = quadril; head = cabeça;
@@ -238,6 +239,32 @@ static func parado(id: String, t: float) -> Dictionary:
 			peito = Vector3(0.05, 0.06 * v, 0)
 			head = Vector3(0.02 + 0.04 * absf(v), 0.3 * v, 0.06 * v)
 			fr = Vector3(0.01, 0.022 * maxf(0.0, sin(t * 15.0)) * smoothstep(0.55, 0.8, sin(t * 0.8)), 0)
+		"rato":   # enrola fio entre as duas mãos, encurvado, e de repente para, levanta o focinho e fareja
+			var c := fmod(t, 7.0)
+			var fareja := smoothstep(4.3, 4.6, c) * (1.0 - smoothstep(6.3, 6.6, c))
+			var g := t * 5.0
+			var roda := 1.0 - fareja
+			hip = Vector3(0.008 * sin(t * 1.2), -0.012, 0)
+			peito = Vector3(-0.2 + 0.16 * fareja, 0.1 * sin(t * 0.9) * roda, 0)
+			head = Vector3(-0.06 + 0.3 * fareja + 0.022 * sin(t * 22.0) * fareja, 0.45 * sin(t * 1.4) * fareja, 0.05 * sin(t * 0.8))
+			hl = Vector3(0.098 + 0.014 * cos(g) * roda, 0.235 + 0.02 * sin(g) * roda, -0.19)
+			hr = Vector3(0.098 - 0.014 * cos(g) * roda, 0.17 - 0.02 * sin(g) * roda, -0.2)
+			pl = Vector3(0.8, -0.8, 0.2)
+			pr = pl
+		"pantera":   # antes da luta: base aberta, mãos no cinturão, estala o pescoço para um lado e para o outro e solta os ombros
+			var c := fmod(t, 8.0)
+			var estala := smoothstep(2.0, 2.25, c) * (1.0 - smoothstep(3.0, 3.3, c)) - smoothstep(3.5, 3.75, c) * (1.0 - smoothstep(4.5, 4.9, c))
+			var solta := smoothstep(5.6, 5.9, c) * (1.0 - smoothstep(7.2, 7.6, c))
+			hip = Vector3(0.016 * sin(t * 1.3), -0.006 + 0.006 * absf(sin(t * 5.5)) * solta, 0)
+			rot = Vector3(0, 0, 0.03 * sin(t * 1.3))
+			peito = Vector3(0.09 + 0.015 * resp, 0.12 * sin(t * 5.5) * solta, -0.03 * sin(t * 1.3))
+			head = Vector3(0.02, 0.2 * sin(t * 0.5) * (1.0 - absf(estala)), 0.4 * estala)
+			hl = Vector3(0.172, 0.085, -0.03)
+			hr = Vector3(0.172, 0.085, -0.03)
+			pl = Vector3(1, 0.1, 0.45)
+			pr = pl
+			fl = Vector3(-0.03, 0, 0)
+			fr = Vector3(0.03, 0, 0)
 		"esquilo":   # patinhas juntas roendo um pinhão invisível, olha para os lados aos trancos e treme de café
 			var c := fmod(t, 5.0)
 			var lado := 0.45 * (float(c > 1.2 and c < 2.0) - float(c > 3.1 and c < 3.8))
@@ -316,7 +343,7 @@ static func parado(id: String, t: float) -> Dictionary:
 const SENTA := {"coruja": "reto", "tucano": "reto", "burro": "reto", "gata": "fino", "loba": "fino", "bruna": "fino", "galinha": "fino", "maca": "fino",
 	"jonento": "largado", "preguica": "largado", "ziriguidum": "largado", "guaxinim": "largado", "coaxo": "largado",
 	"jacare": "joelhos", "jubisco": "joelhos", "macaco": "joelhos", "cavalo": "joelhos", "porco": "joelhos", "buldogue": "joelhos", "caramelo": "joelhos",
-	"coelho": "timido", "chihuahua": "timido", "esquilo": "timido", "ovelha": "timido", "tartaruga": "timido", "leopardo": "apoio", "capivara": "apoio", "pato": "apoio"}
+	"coelho": "timido", "chihuahua": "timido", "esquilo": "timido", "ovelha": "timido", "tartaruga": "timido", "leopardo": "apoio", "capivara": "apoio", "pato": "apoio", "rato": "joelhos", "pantera": "largado"}
 
 
 ## Sentado, no instante t. coxa = [abre esq, abre dir]; canela = quanto o pé vai à frente do joelho; maos e polo no espaço do corpo (x para fora).

@@ -330,6 +330,14 @@ def rabos():
     esc = ("cor_pinta", (0.13, 0.12, 0.14))
     P, R = macio(RAIZ + [(0, -0.21, 0.03), (0.05, -0.29, 0.045), (0.13, -0.325, 0.14), (0.165, -0.31, 0.27), (0.16, -0.29, 0.39), (0.23, -0.3, 0.475), (0.31, -0.3, 0.46)], [0.054, 0.05, 0.055, 0.061, 0.065, 0.066, 0.065, 0.058, 0.038])
     rabo("snowleopard", "pele", P, R, [(a, a + 0.04, esc) for a in (0.17, 0.28, 0.39, 0.5, 0.61, 0.72)] + [(0.84, 2, esc)], voxel=0.0075, n=3)
+    # rato: rabo comprido e pelado, afinando sem parar até a ponta, com anéis de escama (só a raiz tem pelo)
+    P, R = macio(RAIZ + [(0, -0.2, 0.02), (0.02, -0.29, -0.03), (0.08, -0.385, -0.03), (0.16, -0.435, 0.04), (0.2, -0.43, 0.15), (0.17, -0.41, 0.25), (0.21, -0.42, 0.33)], [0.042, 0.032, 0.026, 0.023, 0.0205, 0.018, 0.015, 0.0115, 0.006])
+    pk, an = ("cor_rabo_rato", (0.92, 0.62, 0.6)), ("cor_anel_rato", (0.82, 0.5, 0.5))
+    rabo("rat", "pele", P, R, [(0.1, 2, pk)] + [(0.13 + k * 0.045, 0.142 + k * 0.045, an) for k in range(19)], voxel=0.0052, it=2, n=3)
+    # pantera: rabo comprido e grosso, igual do começo ao fim, com manchas fantasma e ponta escura
+    mf = ("cor_mancha_p", (0.83, 0.25, 0.5))
+    P, R = macio(RAIZ + [(0, -0.2, 0.022), (0.03, -0.285, 0.0), (0.095, -0.345, 0.07), (0.13, -0.335, 0.2), (0.115, -0.31, 0.33), (0.165, -0.315, 0.43), (0.25, -0.32, 0.445)], [0.046, 0.04, 0.037, 0.037, 0.037, 0.037, 0.036, 0.036, 0.026])
+    rabo("panther", "pele", P, R, [(a, a + 0.035, mf) for a in (0.24, 0.36, 0.48, 0.6, 0.72)] + [(0.86, 2, mf)], voxel=0.0068, n=3)
     clear()   # rabo do pato: penas curtas para cima e o cachinho do marreco
     for k in range(3):
         x = (k - 1) * 0.045

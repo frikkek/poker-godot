@@ -383,6 +383,27 @@ const LISTA := [
 		"Que coincidência! Eu também tô vendo!",
 		"O futuro é uma coisa linda, né, querido?",
 	]],
+	["rato", "gata", [
+		"Boa noite, Madame. Vim em paz. Vim pela parede.",
+		"Que coisa, querido. Eu vi um rato no seu futuro.",
+		"Um rato feliz? Vivo?",
+		"Depende. Você já consertou a minha bola de cristal?",
+		"Troquei a lâmpada, Madame! Agora ela tem três velocidades!",
+	]],
+	["pantera", "buldogue", [
+		"Ô, xerife! Esse braço aí é de academia ou de queijo?",
+		"De queijo, uai. Carregando peça de vinte quilo.",
+		"Então encosta o cotovelo na mesa.",
+		"Se eu ganhar da senhora, saio com o cinturão?",
+		"Sai com o braço no gesso, meu. Mas sai bonito.",
+	]],
+	["pantera", "rato", [
+		"Tião, a luz do ringue apagou no meio da minha entrada!",
+		"Foi efeito especial, chefia. Suspense.",
+		"Eu tropecei na corda na frente de duas mil pessoas.",
+		"E elas aplaudiram! De nada!",
+		"Você tem três segundos de vantagem.",
+	]],
 	["esquilo", "leopardo", [
 		"Duda, tu que é da neve, não tem frio nunca?",
 		"Frio? Mana, eu tô procurando frio desde que cheguei em Belém.",
