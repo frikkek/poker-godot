@@ -13,6 +13,8 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 - [ ] **Boca da Loba e do Jubisco ainda ruins: muito largas** (depois da 0.34.0). Estreitar a abertura e o focinho; olhar foto real de loba e de raposa com a boca aberta antes; comparar de frente e de lado.
 - [ ] **Sapatos no Personalizar** (29/12): uma aba de calçados (tênis, bota, chinelo, sapato social...) mais "descalço", servindo no pé de todos os bichos (pata, casco, pé de ave), com figurinha de cada um e aparecendo para os amigos no online.
 - [ ] **Loba ruiva** (29/12): cabelo ruivo no lugar do escuro (`cabelo` e `cabelo_luz` em `loba()`, `blender_cabecas.py`), pelo continua cinza; combinar a sobrancelha e conferir com a capa vermelha. Fazer junto com a boca dela e refazer retrato e figurinhas.
+- [ ] **Pantera (Rosa Choque) é HOMEM** (29/12): a voz está de mulher. Trocar por voz masculina em `gravar_falas.py`, regravar todas as falas (português e inglês), ajustar o tom em `fala.gd` e revisar textos no feminino (falas, banco, diálogos, manual).
+- [ ] **Boca da Pantera** (29/12): melhorar; olhar referência antes e fazer junto com as da Loba e do Jubisco.
 - (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
