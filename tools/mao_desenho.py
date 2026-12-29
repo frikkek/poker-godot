@@ -29,9 +29,20 @@ def raio(R, w):
     return [R[j][k] + (R[j + 1][k] - R[j][k]) * f for k in (0, 1)]
 
 
+def raio_braco(o, mx):
+    """Meia grossura do braço (costas-palma, lado a lado) no corte do pulso, no espaço da mão: a mão nasce com essa medida, sem degrau."""
+    inv = mx.inverted()
+    q = [inv @ v.co for v in o.data.vertices]
+    q = [c for c in q if abs(c.z - CORTE) < 0.007 and c.xy.length < 0.09]
+    if len(q) < 6:
+        return None
+    return tuple((max(c[k] for c in q) - min(c[k] for c in q)) / 2 for k in (0, 1))
+
+
 def corta(o, mx, n, ok):
     """Tira do corpo o toco do braço que entraria na mão, para as duas peças virarem uma pele só. Só vale com o pulso nu
-    (ok = materiais de pele). Devolve True se cortou."""
+    (ok = materiais de pele). Devolve True se cortou, "manga" se o braço está vestido (a mão entra nela, sem costura) ou
+    "punho" se o pano vai até a mão (aí ele ganha uma barra: ver punho())."""
     inv = mx.inverted()
     gi = {g.index for g in o.vertex_groups if g.name in ("ante_" + n, "mao_" + n) or (g.name[:3] in ("d0a", "d1a", "d2a", "d3a", "pol", "d0b", "d1b", "d2b", "d3b", "d0c", "d1c", "d2c", "d3c") and g.name.endswith("_" + n))}
     dele = {v.index for v in o.data.vertices if sum(g.weight for g in v.groups if g.group in gi) > 0.5 and (inv @ v.co).z < 0.11}
@@ -39,13 +50,27 @@ def corta(o, mx, n, ok):
     if not faixa:
         return False
     if any(o.data.materials[f.material_index] not in ok for f in faixa):   # de manga: só some o toco de pele que furava a mão
-        toco = {f.index for f in faixa if o.data.materials[f.material_index] in ok}
+        pele = {i for i, m in enumerate(o.data.materials) if m in ok or m.name == "pele"}
+        toco = {f.index for f in faixa if f.material_index in pele}
+        manga = sum(f.material_index not in pele and (inv @ f.center).z < 0.032 for f in faixa) > 12
         bm = bmesh.new()
         bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in toco], context="FACES")
+        if manga:   # manga pintada no braço (sem punho de pano): acaba num corte reto em volta do pulso, com a mão saindo de dentro
+            bm.verts.ensure_lookup_table()
+            fs = [f for f in bm.faces if all(v.index in dele for v in f.verts)]
+            geo = set(fs) | {v for f in fs for v in f.verts} | {e for f in fs for e in f.edges}
+            bmesh.ops.bisect_plane(bm, geom=list(geo), dist=1e-5, plane_co=mx @ Vector((0, 0, 0.036)), plane_no=-(mx.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True)
+            for v in bm.verts:   # a boca da manga abre um pouco: a mão dobra no pulso sem furar o pano
+                c = inv @ v.co
+                if 0.03 < c.z < 0.1 and c.xy.length < 0.06:
+                    t = min(1.0, (0.1 - c.z) / 0.04)
+                    e = 1.0 + 0.24 * t * t * (3 - 2 * t)
+                    v.co = mx @ Vector((c.x * e, c.y * e, c.z))
+        else:
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in toco], context="FACES")
         bm.to_mesh(o.data)
         bm.free()
-        return True
+        return "punho" if manga else "manga"
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bm.verts.ensure_lookup_table()
@@ -62,6 +87,43 @@ def corta(o, mx, n, ok):
 
 
 CORTE = 0.074
+LUVA = False   # True = a mão gorda de antes (28/12), guardada para virar luva de acessório
+
+
+def punho(o, mx, n):
+    """Punho de pano na boca da manga pintada: um anel gordinho que segue o antebraço. Devolve o objeto (ou None se o braço acaba nu)."""
+    inv = mx.inverted()
+    boca = [(inv @ f.center, f.material_index) for f in o.data.polygons]
+    boca = [(c, i) for c, i in boca if 0.03 < c.z < 0.075 and c.xy.length < 0.07]
+    print("boca da manga", n, len(boca))
+    if len(boca) < 8:
+        return None
+    qual = max({i for _c, i in boca}, key=[i for _c, i in boca].count)
+    cx, cy = (sum(c[k] for c, _i in boca) / len(boca) for k in (0, 1))
+    rx, ry = ((max(c[k] for c, _i in boca) - min(c[k] for c, _i in boca)) / 2 for k in (0, 1))
+    bm = bmesh.new()
+    perfil = ((-0.004, 0.027), (0.0022, 0.026), (0.005, 0.031), (0.0056, 0.042), (0.0046, 0.053), (0.0008, 0.058), (-0.005, 0.057))   # (para fora, altura)
+    S = 28
+    voltas = [[bm.verts.new(mx @ Vector((cx + math.cos(a) * (rx + f), cy + math.sin(a) * (ry + f), z))) for a in [math.tau * s / S for s in range(S)]] for f, z in perfil]
+    for a, b in zip(voltas, voltas[1:]):
+        for s in range(S):
+            bm.faces.new((a[s], a[(s + 1) % S], b[(s + 1) % S], b[s]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    eixo = mx @ Vector((cx, cy, 0.042))
+    bm.faces.ensure_lookup_table()
+    f = bm.faces[S * 3]
+    if f.normal.dot(f.calc_center_median() - eixo) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("Punho" + n)
+    bm.to_mesh(me)
+    bm.free()
+    p = bpy.data.objects.new("Punho" + n, me)
+    bpy.context.collection.objects.link(p)
+    me.materials.append(o.data.materials[qual])
+    p.vertex_groups.new(name="ante_" + n).add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    for f in me.polygons:
+        f.use_smooth = True
+    return p
 
 
 def costura(o, mx, pele):
@@ -94,7 +156,7 @@ def costura(o, mx, pele):
     bm.free()
 
 
-def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True):
+def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True, braco=None, manga=False):
     """dedos: o que blender_chibi.dedos() devolve. n = "E"/"D". Devolve o objeto com os grupos mao_/d0a_/... prontos."""
     k = 0.9 if kind == "ra" else 1.0
     bm = bmesh.new()
@@ -107,6 +169,14 @@ def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True):
     # --- palma: (z, costas, palma, meia largura, centro y)
     fatias = [(0.056, 0.0325, 0.0325, 0.0325, 0.0), (0.034, 0.0308, 0.0308, 0.0312, 0.0), (0.012, 0.0300, 0.0300, 0.0315, 0.0), (-0.004, 0.0290, 0.0310, 0.0375, 0.001),
               (-0.022, 0.0295, 0.0345, 0.0500, 0.0), (-0.046, 0.0290, 0.0315, 0.0600, -0.0005), (-0.070, 0.0255, 0.0260, 0.0625, -0.0005)]
+    if not LUVA:   # mão nua: pulso oval e fino, que alarga numa curva só até os nós; em cima nasce da grossura do braço
+        bx, by = braco or (0.0275, 0.0275)
+        bx, by = (min(max(q * 1.03 / k, 0.0215), 0.04) for q in (bx, by))
+        fatias = [(0.1 if manga else 0.056, bx, bx, by, 0.0), (0.034, bx * 0.4 + 0.0147, bx * 0.4 + 0.0147, by * 0.4 + 0.016, 0.0), (0.012, 0.0243, 0.0247, 0.0275, 0.0), (-0.006, 0.0252, 0.0275, 0.0345, 0.001),
+                  (-0.024, 0.0268, 0.0318, 0.0485, 0.0), (-0.046, 0.0268, 0.0295, 0.0590, -0.0005), (-0.070, 0.0236, 0.0240, 0.0615, -0.0005)]
+        if manga:   # dentro do pano o pulso é ainda mais fino: nenhuma lasca de pele fura a barra
+            fatias[1] = (0.042, 0.0208, 0.0208, 0.0222, 0.0)
+            fatias[2] = (0.015, 0.0236, 0.0240, 0.0262, 0.0)
     voltas = []
     for i, (z, cos_, pal, hy, yc) in enumerate(fatias):
         f = [y / 0.0605 * hy for y in YS]

@@ -201,9 +201,9 @@ def dedos(kind, p):
     else:
         g = {"garra": 0.082, "escama": 0.03}.get(kind)
         for k, y, a, l, r, e in ((0, 0.0465, 0.0505, 0.05, 0.003, 1.0), (1, 0.0155, 0.017, 0.058, 0.0, 1.03), (3, -0.0155, -0.017, 0.056, 0.001, 1.02), (2, -0.0465, -0.051, 0.044, 0.007, 0.94)):
-            out["d%d" % k] = ([(0, y, -0.077 + r), (0, y + (a - y) * 0.5, -0.09 + r - l * 0.45), (p * 0.004, a, -0.09 + r - l)], [0.0152 * e, 0.0158 * e, 0.0156 * e], 0.52, g)
-    r = 0.0145 if kind == "ra" else 0.0178
-    out["pol"] = ([(p * 0.006, 0.022, -0.013), (p * 0.014, 0.0605, -0.037), (p * 0.021, 0.0915, -0.064)], [r * 1.35, r * 0.98, 0.019 if kind == "ra" else r * 1.16], 0.5, 0.026 if kind == "escama" else None)
+            out["d%d" % k] = ([(0, y, -0.077 + r), (0, y + (a - y) * 0.5, -0.09 + r - l * 0.45), (p * 0.004, a, -0.09 + r - l)], [0.0152 * e, 0.0158 * e, 0.0156 * e] if mao_desenho.LUVA else [0.0146 * e, 0.0143 * e, 0.0133 * e], 0.52, g)
+    r = 0.0145 if kind == "ra" else 0.0178 if mao_desenho.LUVA else 0.0164
+    out["pol"] = ([(p * 0.006, 0.022, -0.013), (p * 0.014, 0.0605, -0.037), (p * 0.021, 0.0915, -0.064)], [r * 1.35, r * 0.98, 0.019 if kind == "ra" else r * (1.16 if mao_desenho.LUVA else 1.04)], 0.5, 0.026 if kind == "escama" else None)
     if kind in ("ra", "pena"):   # pontas largas: o polegar abre mais, para não encostar no indicador
         out["pol"] = ([(p * 0.007, 0.022, -0.02), (p * 0.015, 0.058, -0.04), (p * 0.02, 0.092, -0.058)],) + out["pol"][1:]
     return out
@@ -270,10 +270,11 @@ def pe(kind):
     """Pé no espaço do tornozelo; a sola fica em z = -0,075."""
     x = []
     if kind == "sapato":
-        return [((0, 0.0, -0.01), (0.055, 0.056, 0.05)), ((0, 0.03, -0.036), (0.062, 0.088, 0.044)), ((0, 0.075, -0.04), (0.058, 0.055, 0.038))], x
+        # boca justa no tornozelo, calcanhar, gáspea em rampa e biqueira redonda (não é bota de pantufa)
+        return [((0, -0.002, -0.004), (0.033, 0.031, 0.042)), ((0, -0.014, -0.042), (0.045, 0.04, 0.036)), ((0, 0.014, -0.036), (0.043, 0.046, 0.036)), ((0, 0.04, -0.048), (0.052, 0.062, 0.03)), ((0, 0.083, -0.046), (0.058, 0.046, 0.033))], x
     if kind in ("pata", "garra"):
         # tornozelo, calcanhar redondo, peito do pé em rampa, "almofada" larga na frente (entre o calcanhar e ela o pé afina: a cintura do arco)
-        p = [((0, -0.002, -0.006), (0.043, 0.044, 0.045)), ((0, -0.016, -0.043), (0.045, 0.043, 0.035)), ((0, 0.022, -0.036), (0.045, 0.058, 0.037)), ((0, 0.024, -0.052), (0.05, 0.066, 0.026)), ((0, 0.054, -0.047), (0.06, 0.044, 0.031))]
+        p = [((0, -0.003, -0.002), (0.0285, 0.0265, 0.042)), ((0, -0.017, -0.045), (0.042, 0.038, 0.034)), ((0, 0.012, -0.034), (0.037, 0.042, 0.034)), ((0, 0.03, -0.045), (0.043, 0.05, 0.029)), ((0, 0.024, -0.052), (0.05, 0.066, 0.026)), ((0, 0.054, -0.047), (0.06, 0.044, 0.031))]
         # dedos gordos em arco, os do meio na frente: quatro na pata, três nos de garra
         for k, y, rx in ((-0.053, 0.08, 0.0215), (-0.0185, 0.099, 0.0215), (0.0185, 0.099, 0.0215), (0.053, 0.08, 0.0215)) if kind == "pata" else ((-0.044, 0.09, 0.025), (0.0, 0.106, 0.026), (0.044, 0.09, 0.025)):
             p.append(((k, y, -0.0455), (rx, 0.0225, 0.029)))
@@ -283,7 +284,7 @@ def pe(kind):
     if kind == "casco":
         for k in (-0.03, 0.03):
             x.append(("cor_casco", CASCO, ch([(k * 0.85, 0.02, -0.04), (k, 0.055, -0.056)], [(0.031, 0.05, 0.022), (0.032, 0.053, 0.024)], 5)))
-        return [((0, 0, -0.005), (0.054, 0.054, 0.05)), ((0, 0.018, -0.024), (0.056, 0.064, 0.03))], x
+        return [((0, -0.002, -0.002), (0.034, 0.031, 0.046)), ((0, 0.004, -0.024), (0.045, 0.044, 0.026)), ((0, 0.02, -0.032), (0.054, 0.058, 0.024))], x
     if kind == "ave":
         q = [((0, 0, 0), 0.024), ((0, 0.01, -0.048), (0.033, 0.037, 0.026))]
         for k in (-0.064, 0.0, 0.064):
@@ -470,7 +471,7 @@ def corpo(nome, traje=False, roupa=False):
         # ombro escorrido do pescoço, braço afinando até o pulso
         md = min(1, kb * 1.05) * musc   # músculo do ombro: bola por fora do peito, afinando até o cotovelo; o antebraço volta a engrossar
         parts += [(I, tuple(c), r) for c, r in ch([(0.03 * s, 0, 0.318), tuple(om + Vector((-0.012 * s, 0, 0.004 - 0.01 * (musc - 1)))), tuple(om + d * 0.07), tuple(co), tuple(co + d * 0.05), tuple(pu)],
-                                                  [0.05 * fm, 0.04 * fm * md, 0.036 * fm * (1 + (md - 1) * 0.6), TB * fm, TB * fm * (1 + (musc - 1) * 0.3), max(TB * 0.97, 0.0262) * fm], 8)]
+                                                  [0.05 * fm, 0.04 * fm * md, 0.036 * fm * (1 + (md - 1) * 0.6), TB * fm, TB * fm * (1.04 + (musc - 1) * 0.3), max(TB * 0.93, 0.0255) * fm], 8)]
         mx = frame(pu, d) @ Matrix.Diagonal((1.06 * fat ** 0.5, 1.06 * fat ** 0.5, 1.06 * fat ** 0.35, 1))
         palma = mao(mk, -s)
         for dn, dd in dedos(mk, -s).items():
@@ -842,10 +843,18 @@ def corpo(nome, traje=False, roupa=False):
     costuras = []
     for n_, mx, _p, _b in finas:
         s = -1 if n_ == "D" else 1
+        grosso = mao_desenho.raio_braco(o, mx)
         nu = not pinta_mao and mao_desenho.corta(o, mx, n_, {pele_mao})
+        manga = nu in ("manga", "punho")
+        if manga:   # a mão cabe dentro dela
+            grosso = grosso and tuple(q * 0.8 for q in grosso)
+            pu_ = mao_desenho.punho(o, mx, n_) if nu == "punho" else None
+            nu = False
+            if pu_:
+                objs.append(pu_)
         if nu:
             costuras.append(mx)
-        e = mao_desenho.mao("Mao" + n_, pele_mao, mx, mk, s, dedos(mk, s), n_, tampa=not nu)
+        e = mao_desenho.mao("Mao" + n_, pele_mao, mx, mk, s, dedos(mk, s), n_, tampa=not nu, braco=grosso, manga=manga)
         if pinta_mao:
             for m, f in pinta_mao:
                 pintar(e, m, f)
