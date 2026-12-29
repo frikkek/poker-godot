@@ -8,7 +8,7 @@ const Pistola := preload("res://scripts/pistola.gd")
 const Dados := preload("res://scripts/arena/arena_armas.gd")
 const PAN := 0.95
 const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]
-const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "pocao": "arma_pocao", "caixa": "arma_caixa_municao"}
+const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "grampeador": "arma_grampeador", "batedeira": "arma_batedeira", "grampo": "arma_grampo", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "pocao": "arma_pocao", "caixa": "arma_caixa_municao"}
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
@@ -25,11 +25,19 @@ const POSE := {
 		"dpente": Vector3(0.022, -0.003, 0.012), "pega": [0.7, 0.95, 0.75, 1.1, 0.78, 1.15, 0.75, 0.55, -0.1], "olho": 0.0, "fora": Vector3(0.04, -0.14, -0.13)},
 	"torradeira": {"quadril": Vector3(0.14, -0.27, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
 		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "olho": 0.06, "fora": Vector3(0.06, -0.21, -0.23)},
+	"grampeador": {"quadril": Vector3(0.14, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+		"dmao": Vector3(0.0, -0.024, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(0.012, 0.035, 0.0), "olho": 0.05, "fora": Vector3(0.05, -0.15, -0.17)},
+	"batedeira": {"quadril": Vector3(0.14, -0.23, -0.3), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(-0.004, 0.0, -0.035), "pega": "segura", "olho": 0.05, "fora": Vector3(0.05, -0.17, -0.17)},
 	"frigideira": {"quadril": Vector3(0.24, -0.24, -0.46), "esc": 1.0, "cabo": Vector3(-0.0055, -0.004, 0.0294), "dedos": [1.33, 1.17, 1.4, 1.11, 1.18, 1.1, 0.77, 0.96, -0.24], "olho": 0.0, "fora": Vector3(0.05, -0.12, -0.3)}}
 ## Abacaxi na mão esquerda: onde fica o meio dele a partir da palma e os dedos em volta
 const ABACAXI := {"dab": Vector3(-0.0157, -0.0366, -0.0353), "pab": [1.2, 0.56, 0.45, 0.58, 0.85, 0.9, 0.67, 0.37, 0.38]}
 ## [som, tom, dB, até onde se ouve]
-const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "torradeira": ["tiro_torradeira", 1.0, 1.0, 10.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
+const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "torradeira": ["tiro_torradeira", 1.0, 1.0, 10.0], "grampeador": ["tiro_grampeador", 1.0, -2.0, 9.0], "batedeira": ["tiro_batedeira", 1.0, -4.0, 9.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
+## Armas de cozinha e escritório: por onde o "pente" sai e entra (na medida da arma) e os sons [sai, entra, fecha]
+const DA_CASA := ["torradeira", "grampeador", "batedeira"]   # gordas: ao correr vão menos atravessadas
+const ENTRA_POR := {"grampeador": Vector3(0, 0.085, 0.02), "batedeira": Vector3(0, 0, -0.1)}
+const SONS_REC := {"grampeador": ["abre_grampeador", "grampos_entram", "fecha_grampeador"], "batedeira": ["solta_batedor", "encaixa_batedor", "encaixa_batedor"]}
 const PASSOS := {"terra": ["passo_areia", 0.95, -3.0], "madeira": ["passo_madeira", 1.0, -2.0], "pedra": ["passo_pedra", 1.0, -3.0], "metal": ["passo_piso", 1.15, -2.0]}
 
 signal tranquinho(quando: float)      # cada pancada da recarga (abre, sai, entra, fecha): a câmera sente
@@ -118,7 +126,7 @@ func troca(qual: String) -> void:
 	modelo = Pistola.make(qual) if qual in ["pistola", "escopeta"] else faz(qual)
 	add_child(modelo)
 	_pecas.clear()
-	for n in ["Boca", "Mao", "Mira", "Janela", "Pente", "Ferrolho", "Gatilho", "Canos", "Cart0", "Cart1", "Tambor", "CaoE", "CaoD", "Cao", "Volante", "Carretel"]:
+	for n in ["Boca", "Mao", "Mira", "Janela", "Pente", "Ferrolho", "Gatilho", "Canos", "Cart0", "Cart1", "Tambor", "CaoE", "CaoD", "Cao", "Volante", "Carretel", "Tampa", "Par", "Botao"]:
 		var no := modelo.find_child(n, true, false) as Node3D
 		if no != null:
 			_pecas[n] = [no, no.position]
@@ -214,6 +222,10 @@ func dispara(resta := 1) -> void:
 			_alavanca = 0.0   # pula para cima com a mola
 		"olheiro":
 			_ferrolho_t = 0.0
+		"grampeador":
+			_tampa_t = 1.0
+		"batedeira":
+			_giro_v = 52.0
 		_:
 			_ferrolho_t = 0.0
 			_solta_capsula()
@@ -288,6 +300,8 @@ func cancela() -> void:
 			_pecas[n][0].position = _pecas[n][1]
 	if _pecas.has("Canos") and is_instance_valid(_pecas.Canos[0]):
 		_pecas.Canos[0].rotation.x = 0.0
+	if tipo in ENTRA_POR:
+		_utensilios(0.0)
 
 
 ## A mão esquerda some da arma, volta com o abacaxi e joga.
@@ -484,13 +498,15 @@ func passo(delta: float) -> void:
 	_anda_ferrolho(delta)
 	if tipo == "torradeira":
 		_torradas(delta)
+	elif tipo in ENTRA_POR:
+		_utensilios(delta)
 	_poe(delta)
 
 
 ## Correndo ninguém aponta: a arma longa vai atravessada no peito, cano para o lado; a curta, baixa, junto do quadril.
 ## Ela balança com os passos (um oito deitado), e as mãos vão junto. Devolve [quanto anda, quanto gira].
 func _corrida(meus_olhos: bool) -> Array:
-	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo) * (0.25 if tipo == "torradeira" and not meus_olhos else 1.0), meus_olhos)
+	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo) * (0.25 if tipo in DA_CASA and not meus_olhos else 1.0), meus_olhos)
 
 
 static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Array:
@@ -532,6 +548,12 @@ func _poe(delta := 0.0) -> void:
 		if tipo == "torradeira":   # boca para cima, tombada para o olho: aparecem as fendas
 			p += Vector3(-0.06, -0.1, -0.08) * inclina
 			r += Vector3(0.75, 0.0, -0.35) * inclina
+		elif tipo == "grampeador":   # de lado, no meio da tela: dá para ver a bandeja aberta e a tira entrando
+			p += Vector3(-0.05, -0.02, -0.1) * inclina
+			r += Vector3(-0.12, 0.85, -0.12) * inclina
+		elif tipo == "batedeira":   # focinho para a esquerda e para cima: os batedores soltam e encaixam à vista
+			p += Vector3(-0.03, -0.02, -0.1) * inclina
+			r += Vector3(0.05, 0.85, -0.3) * inclina
 		if correndo > 0.0:
 			var j := _corrida(true)
 			p += j[0]
@@ -653,6 +675,11 @@ func _maos(x: Transform3D) -> void:
 		rota = [[0.0, telha if tipo == "escopeta" else bolso], [0.22, telha if tipo == "escopeta" else pente], [0.4, bolso], [0.6, pente], [0.72, pente], [0.84, telha if tipo == "escopeta" else bolso], [1.0, telha if tipo == "escopeta" else bolso]]
 	else:
 		rota += [[0.92, telha], [1.0, telha]]
+		if tipo in ENTRA_POR:
+			var longe_: Vector3 = b * (ENTRA_POR[tipo] as Vector3) * e
+			var antes := [(pente[0] as Vector3) + longe_, pente[1], pente[2]]
+			var fecha := [x * modelo.transform * Vector3(-0.03, 0.17, -0.2), b * Vector3(0.5, 0, -1), b * Vector3(0.25, -1, 0)] if tipo == "grampeador" else pente
+			rota = [[0.0, telha], [0.16, antes if tipo == "grampeador" else pente], [0.2, pente], [0.3, antes], [0.46, bolso], [0.6, antes], [0.68, pente], [0.72, pente], [0.8, fecha], [0.85, fecha], [0.93, telha], [1.0, telha]]
 	for k in range(1, rota.size()):
 		if rec <= float(rota[k][0]) or k == rota.size() - 1:
 			var f := smoothstep(float(rota[k - 1][0]), float(rota[k][0]), rec)
@@ -850,14 +877,15 @@ func _recarga_rara(em: Vector3) -> void:
 		return
 	# pente que vem voando quando a mão chama
 	var no: Node3D = _pecas.Pente[0]
-	if _marca(0, 0.18): som("pente_sai", em, -3.0)
+	var sons: Array = SONS_REC.get(tipo, ["pente_sai", "pente_entra", "ferrolho"])
+	if _marca(0, 0.05 if tipo == "grampeador" else 0.18): som(sons[0], em, -3.0)
 	if _marca(1, 0.22):
 		_cai(no, no.global_transform, "lata")
 		no.visible = false
 	var no_ar := smoothstep(0.24, 0.4, rec)
 	var vai := smoothstep(0.62, 0.72, rec)
 	if rec > 0.24 and rec < 0.72:
-		var n := _peca_no_ar(0, no)
+		var n := _peca_no_ar(0, _voando[0] if not _voando.is_empty() and _voando[0] != null and is_instance_valid(_voando[0]) else _pente_solto())
 		var fim: Transform3D = modelo.global_transform * Transform3D(no.basis, _pecas.Pente[1])
 		var par := p * Vector3(-0.09, lerpf(-0.5, -0.05, no_ar) + sin(_t * 5.0) * 0.012, -0.46)
 		var gira := p.basis.orthonormalized() * Basis.from_euler(Vector3(sin(_t * 3.1) * 0.2, _t * 2.6 * (1.0 - vai), sin(_t * 2.3) * 0.25))
@@ -867,11 +895,11 @@ func _recarga_rara(em: Vector3) -> void:
 	if _marca(4, 0.72):
 		_guarda_no_ar(0)
 		no.visible = true
-		som("pente_entra", em, 0.0)
+		som(sons[1], em, 0.0)
 		_coice = 0.5
 	if _pecas.has("Ferrolho"):
 		(_pecas.Ferrolho[0] as Node3D).position = (_pecas.Ferrolho[1] as Vector3) + Vector3(0, 0, 0.045 * smoothstep(0.02, 0.08, rec) * (1.0 - smoothstep(0.86, 0.88, rec)))
-	if _marca(5, 0.86): som("ferrolho", em, -4.0)
+	if _marca(5, 0.86): som(sons[2], em, -4.0)
 
 
 ## Estrelinhas de mágica.
@@ -962,6 +990,53 @@ func _torradas(delta: float) -> void:
 				c.position = (_pecas["Cart%d" % k][1] as Vector3) - Vector3(0, 0, lerpf(0.1, 0.022 * (1.0 - _alavanca), u * u))
 
 
+var _tampa_t := 0.0               # grampeador: 1 = acabou de bater
+var _giro := 0.0                  # batedeira: quanto os batedores já giraram e a que velocidade
+var _giro_v := 0.0
+
+
+## Grampeador: a tampa bate a cada tiro e abre inteira na recarga. Batedeira: os dois batedores giram um contra o outro e demoram a parar.
+func _utensilios(delta: float) -> void:
+	if tipo == "grampeador":
+		if not _pecas.has("Tampa") or not is_instance_valid(_pecas.Tampa[0]):
+			return
+		_tampa_t = maxf(0.0, _tampa_t - delta * 11.0)
+		var abre := 0.0
+		if rec >= 0.0:
+			abre = smoothstep(0.03, 0.13, rec) * (1.0 - pow(clampf((rec - 0.79) / 0.06, 0.0, 1.0), 2.0))
+			abre += 0.05 * sin(clampf((rec - 0.13) / 0.08, 0.0, 1.0) * PI)   # passa do ponto e volta
+		(_pecas.Tampa[0] as Node3D).rotation.x = (1.75 if olhos else 0.95) * abre - 0.055 * _tampa_t
+		return
+	if not _pecas.has("Pente") or not _pecas.has("Par") or not is_instance_valid(_pecas.Pente[0]):
+		return
+	if rec >= 0.0:
+		_giro_v = 0.0
+	_giro += _giro_v * delta
+	_giro_v = move_toward(_giro_v, 0.0, delta * 60.0)
+	var a: Node3D = _pecas.Pente[0]
+	var b: Node3D = _pecas.Par[0]
+	a.rotation.z = _giro
+	b.rotation.z = -_giro
+	b.visible = a.visible
+	b.position = (_pecas.Par[1] as Vector3) + a.position - (_pecas.Pente[1] as Vector3)
+	if _pecas.has("Botao"):
+		(_pecas.Botao[0] as Node3D).position = (_pecas.Botao[1] as Vector3) - Vector3(0, 0.007 * _entra(0.14, 0.3) if rec >= 0.0 and rec < 0.3 else 0.0, 0)
+
+
+## Cópia do pente para cair ou vir na mão (na batedeira são dois batedores).
+func _pente_solto() -> Node3D:
+	var a: Node3D = _pecas.Pente[0]
+	var n := a.duplicate(0) as Node3D
+	n.visible = true
+	if _pecas.has("Par"):
+		var b: Node3D = _pecas.Par[0]
+		var c := b.duplicate(0) as Node3D
+		c.visible = true
+		c.transform = a.transform.affine_inverse() * b.transform
+		n.add_child(c)
+	return n
+
+
 func _em_cima_das_fendas() -> Vector3:   # as fendas olham para a frente da arma
 	return modelo.global_transform * Vector3(-0.05, 0.118, -0.33)
 
@@ -1007,27 +1082,28 @@ func _recarga() -> void:
 			_pecas.Tambor[0].rotation.z += 0.35
 		if _marca(3, 0.84): som("fecha_arma", em, -6.0, 1.4)
 		return
-	if _marca(0, 0.2): som("pente_sai", em, -3.0)
+	var sons: Array = SONS_REC.get(tipo, ["pente_sai", "pente_entra", "ferrolho"])
+	if _marca(0, 0.04 if tipo == "grampeador" else 0.2): som(sons[0], em, -3.0)
 	if _pecas.has("Pente"):
 		var no: Node3D = _pecas.Pente[0]
 		if rec > 0.2 and rec < 0.3:
-			no.position = (_pecas.Pente[1] as Vector3) + Vector3(0, -0.05 * smoothstep(0.2, 0.3, rec), 0)
+			no.position = (_pecas.Pente[1] as Vector3) + (ENTRA_POR.get(tipo, Vector3(0, -0.05, 0)) as Vector3) * smoothstep(0.2, 0.3, rec)
 		if _marca(1, 0.3):
 			no.visible = false
 			_cai(no, no.global_transform, "lata")
 			no.position = _pecas.Pente[1]
 		if _marca(2, 0.48):
-			_na_mao = no.duplicate() as Node3D
+			_na_mao = _pente_solto()
 			_na_mao.visible = true
 			add_child(_na_mao)
 			_na_mao.top_level = true
 		if _marca(3, 0.68):
 			_larga_da_mao()
 			no.visible = true
-			som("pente_entra", em, -3.0)
+			som(sons[1], em, -3.0)
 	if _pecas.has("Ferrolho"):
 		(_pecas.Ferrolho[0] as Node3D).position = (_pecas.Ferrolho[1] as Vector3) + Vector3(0, 0, 0.045 * smoothstep(0.02, 0.08, rec) * (1.0 - smoothstep(0.86, 0.88, rec)))   # fica aberto e bate quando o pente novo entra
-	if _marca(4, 0.86): som("ferrolho", em, -4.0)
+	if _marca(4, 0.85 if tipo == "grampeador" else 0.86): som(sons[2], em, -4.0)
 
 
 ## Passou deste ponto da recarga agora? (cada marco vale uma vez, na ordem)
@@ -1073,7 +1149,7 @@ func _solta_capsula(pra_baixo := false) -> void:
 func _cai(peca: Node3D, de: Transform3D, batida: String) -> void:
 	if not is_inside_tree() or (not olhos and _longe(global_position, 14.0)):
 		return
-	var c := peca.duplicate() as Node3D
+	var c := _pente_solto() if _pecas.has("Pente") and peca == _pecas.Pente[0] else peca.duplicate() as Node3D
 	c.visible = true
 	cai(_mundo(), c, de, Vector3(randf_range(-0.3, 0.3), 0.2, 0.2), batida)
 
@@ -1141,6 +1217,11 @@ static func tiro_fx(host: Node, tipo: String, de: Vector3, ate: Vector3, bate: D
 		if tipo == "torradeira":
 			_voa_torrada(host, de, ate, bate)
 			return
+		if tipo == "batedeira":
+			_respinga(host, de, ate, bate)
+			return
+		if tipo == "grampeador" and not bate.is_empty():
+			_espeta(host, ate, bate.normal)
 		Pistola.clarao(host, de, {"costureira": 0.26, "fuzil": 0.34, "escopeta": 0.7, "olheiro": 0.6}.get(tipo, 0.4) * (1.0 if meu else 1.4))
 		if not tipo in ["costureira", "fuzil"] or randf() < 0.3:
 			Pistola.fumaca(host, de, 0.03, Color(0.9, 0.9, 0.88, 0.35), Vector3(0, 0.3, 0), 0.6)
@@ -1173,6 +1254,77 @@ static func _voa_torrada(host: Node, de: Vector3, ate: Vector3, bate: Dictionary
 			faiscas(host, ate, n, 9, Color(0.66, 0.38, 0.14))
 			faiscas(host, ate, n, 5, Color(0.95, 0.78, 0.48))
 		c.queue_free())
+
+
+static var _espetados: Array = []
+
+
+## O grampo fica espetado onde bateu.
+static func _espeta(host: Node, em: Vector3, n: Vector3) -> void:
+	if longe(host, em, 20.0):
+		return
+	var g := faz("grampo")
+	host.add_child(g)
+	var b := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT) * Basis(Vector3.BACK, randf() * TAU) * Basis(Vector3.RIGHT, PI / 2.0)
+	g.global_transform = Transform3D(b.scaled(Vector3.ONE * 1.4), em + n * 0.012)
+	_espetados = _espetados.filter(func(f): return is_instance_valid(f))
+	_espetados.append(g)
+	if _espetados.size() > 40:
+		_espetados.pop_front().queue_free()
+
+
+static var _massa: SphereMesh
+
+
+## A massa voa em gotas e deixa uma mancha que escorre.
+static func _respinga(host: Node, de: Vector3, ate: Vector3, bate: Dictionary) -> void:
+	if _massa == null:
+		_massa = SphereMesh.new()
+		_massa.radius = 0.5
+		_massa.height = 1.0
+		_massa.radial_segments = 10
+		_massa.rings = 5
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.98, 0.9, 0.7)
+		m.roughness = 0.35
+		_massa.material = m
+	var gota := MeshInstance3D.new()
+	gota.mesh = _massa
+	gota.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(gota)
+	var d := (ate - de).normalized()
+	var base := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT)
+	var r := randf_range(0.035, 0.055)
+	var dura := clampf(de.distance_to(ate) / 70.0, 0.03, 0.4)
+	var tw := gota.create_tween()
+	tw.tween_method(func(u: float): gota.global_transform = Transform3D(base.scaled_local(Vector3(r, r, r * 2.6)), de.lerp(ate, u)), 0.0, 1.0, dura)
+	tw.tween_callback(func():
+		if longe(host, ate, 26.0):
+			gota.queue_free()
+			return
+		if randf() < 0.5:
+			toca(host, "splat", ate, -9.0, randf_range(0.9, 1.25), 4.0)
+		var n: Vector3 = bate.normal if not bate.is_empty() else -d
+		faiscas(host, ate, n, 4, Color(0.98, 0.9, 0.7))
+		if bate.is_empty():
+			gota.queue_free()
+			return
+		_espetados = _espetados.filter(func(f): return is_instance_valid(f))
+		_espetados.append(gota)
+		if _espetados.size() > 40:
+			_espetados.pop_front().queue_free()
+		var b := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
+		var l := randf_range(0.09, 0.15)
+		gota.global_transform = Transform3D(b.scaled_local(Vector3(l, l, 0.02)), ate + n * 0.004)
+		var fim := gota.create_tween()
+		if absf(n.y) < 0.5:   # na parede ela escorre
+			fim.tween_property(gota, "scale", Vector3(l * 0.8, l * 1.9, 0.016), 2.6)
+			fim.parallel().tween_property(gota, "global_position", gota.global_position - Vector3(0, l * 0.5, 0), 2.6)
+		else:
+			fim.tween_interval(2.6)
+		fim.tween_interval(3.0)
+		fim.tween_property(gota, "scale", Vector3.ONE * 0.001, 0.5)
+		fim.tween_callback(gota.queue_free))
 
 
 static var _mat_risco: StandardMaterial3D

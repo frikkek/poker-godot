@@ -6,13 +6,14 @@ _Última atualização: 2026-12-29_
 
 ## Situação agora
 - Versão publicada (Latest no GitHub): **0.31.1** (29/12; bonecos novos, juntou a 0.31.0 que não saiu). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
-- **RETOMAR AQUI (29/12).** A 0.31.1 (bonecos novos) está subindo no GitHub (`/tmp/sobe31.txt`; quando terminar vira Latest). **PROTOCOL já é 21** no código seguinte.
+- **RETOMAR AQUI (29/12).** A 0.31.1 está no ar (Latest). A **0.32.0** (armas e janelas) está pronta e em testes finais; notas em `build/notas32.md`, imagens em `prints/0.32/`. **PROTOCOL 21**.
   - **0.32, armas (em andamento):**
     - FEITO: recargas raras 1 em 25 (`sorteia_rara`, `_recarga_rara` em `arena_arma.gd`; o truque vai no evento "rec" e os outros veem): revólver some e volta (mágica) ou gira na palma com balas caindo no tambor; cartuchos caem do alto nos canos; pente vem voando quando a mão chama.
     - FEITO: Torradeira (cospe torrada, só no Caixão da sorte), sons próprios (`tools/gerar_sons_torradeira.py`), sorteio do Caixão passando as armas, tranquinho da vista nas batidas da recarga, armas longas fora da barriga ao mirar para baixo.
     - Fotos: `arena_shot -- --shot <png> raras [arma:truque,]`, `caixao_shot -- <png>`, `soco_teste`.
     - FEITO: poção bebida de verdade (`bebe()` em `arena_arma.gd`, modelo `arma_pocao`, foto `raras bebe:0..3`).
-    - FALTA: tábuas nas janelas (barreiras) com pancada e poeira, mais armas criativas, encostada leve em Jonento e Porco ao inclinar.
+    - FEITO: janelas com tábuas no Engenho (`arena_tabuas.gd`, `tabuas_teste`); Grampeador e Batedeira (só no Caixão).
+    - FALTA: encostada leve (3 a 5 cm) da arma em Jonento, Porco, Jacaré e Coaxo ao inclinar ou mirar muito alto; ouvir os sons novos com ele (feitos por código, eu não ouço); outras armas (pistola de cola, furadeira, secador, rolo de fita) se ele gostar destas.
   - **Depois, personagens:** pescoços e cabeça do cavalo, dentes por animal, olhos esbugalhados, espuma do Leopardo, boca de sino do Jacaré. Ver os PEDIDOS (29/12) abaixo.
   - O plano antigo, por blocos (o que não foi riscado continua valendo):
   - **B. 0.31.1, encaixe dos bichos:** arma na barriga (jonento, jacaré, coruja, burro); segurar copo, cartas, taco e instrumentos com a mão nova (`pegada_teste`, `encaixe_teste`, `pianista_teste`); Pavio com braço longe (`bracos_teste -- pavio`); quepe do tucano; barbas e cachimbo; roupa atravessando; polir os braços cruzados do jacaré.

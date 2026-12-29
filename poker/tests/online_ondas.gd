@@ -129,6 +129,7 @@ func _friend() -> void:
 		a.pede("z_prega", [1])
 		a.pede("z_prega", [55])
 		check(await until(func(): return a.mapa.tabuas.tem[1] == 1, 3.0), "preguei uma")
+		await _vai(a, a.mapa.tabuas.onde(1, Vector3(0, 0, 3.4)))   # longe da unhada
 	else:
 		check(a.mapa.portas_abertas() == [1, 2], "cheguei com as mesmas portas abertas")
 	check(await until(func(): return not recado.is_empty(), 60.0), "recado do host")

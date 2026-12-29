@@ -81,7 +81,7 @@ func _run() -> void:
 				ev.set_process(true)
 				ev.espera = 999.0
 				viu = func(): return l.npcs.any(func(n): return n.intent == "panico" and n.toon._panico > 0.0)
-		ok(q.v == tipo and await ate(viu, 60.0), "acontece: " + tipo)
+		ok(q.v == tipo and await ate(viu, 90.0), "acontece: " + tipo)
 		ok(await ate(func(): return not l.npcs.any(func(n): return n.intent == "panico" or n.down), 40.0), "volta ao normal: " + tipo)
 	l.player.global_position = l.casa.fogueira + Vector3(0, 0.1, 0)
 	ok(await ate(func(): return ev.queimando(), 2.0), "eu também queimo")

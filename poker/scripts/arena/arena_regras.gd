@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Dados := preload("res://scripts/arena/arena_armas.gd")
-const NOMES := ["pistola", "costureira", "escopeta", "fuzil", "olheiro", "frigideira", "torradeira"]   # o número da arma na rede
+const NOMES := ["pistola", "costureira", "escopeta", "fuzil", "olheiro", "frigideira", "torradeira", "grampeador", "batedeira"]   # o número da arma na rede
 const TIMES := ["Vermelho", "Azul", "Verde", "Amarelo"]
 const CORES := [Color(0.95, 0.25, 0.22), Color(0.25, 0.5, 1.0), Color(0.25, 0.8, 0.35), Color(1.0, 0.8, 0.2)]
 const LOTACAO := 12

@@ -753,13 +753,157 @@ def pocao():
     salva("pocao", 5000)
 
 
+def punho(p):
+    """O punho de madeira da Torradeira: as mãos já estão medidas para ele."""
+    w, k, l, a = p["mad"], p["preto"], p["latao"], p["aco"]
+    perfil(w, [(.03, .07), (.02, .03), (.012, -.012), (.008, -.045), (-.002, -.075), (-.046, -.067), (-.044, -.035), (-.052, -.006), (-.058, .025), (-.045, .075)], -.024, .024, .0125, .016)
+    for s in (-1, 1):
+        for j in range(6):
+            cano(p["mad2"], [(.0238 * s, -.038, .004 - j * .011), (.0243 * s, -.004, -.006 - j * .011)], [.001, .001], 5)
+        parafuso(l, k, .024 * s, -.03, .035, .0055)
+    for o in tem():
+        afina(o, .016, .8)
+    gatilho(l, .03, .05)
+    fita(a, [(0, .05, .05), (0, .046, .022), (0, .034, .006), (0, .02, .004), (0, .008, .012)], .0038, 1.8)
+
+
+def grampeador():
+    """Grampeador de mesa dos anos 50 com punho: base comprida, bandeja cromada com a tira de grampos, empurrador com mola e a tampa vermelha,
+    que gira na dobradiça de trás (na recarga ela abre inteira, como num grampeador de verdade)."""
+    p = paleta()
+    a, c, k, l = p["aco"], p["claro"], p["preto"], p["latao"]
+    ver, ver2, bor = liso("esmalte_vermelho", (.78, .08, .06), .25), liso("esmalte_escuro", (.4, .03, .03), .35), liso("borracha", (.05, .05, .06), .8)
+    punho(p)
+    perfil(ver2, [(-.062, .056), (.3, .056), (.312, .062), (.312, .068), (.3, .072), (-.062, .072)], -.0245, .0245, .004, .005)          # base
+    perfil(bor, [(.08, .056), (.2, .056), (.205, .046), (.195, .032), (.085, .032), (.075, .046)], -.027, .027, .009, .008)               # telha
+    for j in range(6):
+        caixa(k, (.0555, .003, .014), (0, .095 + j * .018, .043), .001, 1)
+    caixa(c, (.036, .034, .003), (0, .289, .073), .001, 2)                                                                              # bigorna com os dois sulcos
+    for s in (-1, 1):
+        caixa(k, (.009, .005, .0012), (.0075 * s, .289, .0745), .0005, 1)
+    # dobradiça e mola de trás
+    for s in (-1, 1):
+        perfil(c, [(-.062, .07), (-.018, .07), (-.024, .112), (-.036, .124), (-.052, .122), (-.06, .108)], *sorted((.0205 * s, .0232 * s)), .0008, .006)
+        parafuso(l, k, .0234 * s, -.044, .112, .0062)
+    # bandeja: fundo, duas paredes e o bico
+    caixa(a, (.03, .3, .003), (0, .135, .0815), .001, 1)
+    for s in (-1, 1):
+        caixa(c, (.0022, .3, .02), (.0145 * s, .135, .0915), .0008, 1)
+    perfil(c, [(.283, .079), (.291, .079), (.291, .101), (.283, .101)], -.0155, .0155, .001, .001)
+    caixa(k, (.021, .002, .0045), (0, .2915, .0835), .0005, 1)
+    # empurrador e a mola enrolada na vareta
+    caixa(bor, (.021, .018, .015), (0, .062, .0915), .002, 2)
+    cano(c, [(0, -.03, .0925), (0, .055, .0925)], [.0018, .0018], 8)
+    N = 150
+    cano(l, [(math.cos(TAU * i / 10) * .0055, -.024 + .076 * i / N, .0925 + math.sin(TAU * i / 10) * .0055) for i in range(N + 1)], [.0009] * (N + 1), 5)
+    # tira de grampos
+    antes = tem()
+    for j in range(34):
+        y = .0765 + j * .0061
+        m = c if j % 2 else p["risco"]
+        caixa(m, (.0225, .0054, .0022), (0, y, .0985), .0004, 1)
+        for s in (-1, 1):
+            caixa(m, (.0022, .0054, .0125), (.0101 * s, y, .0925), .0004, 1)
+    solta("Pente", antes, (0, .178, .0925))
+    # tampa
+    antes = tem()
+    perfil(ver, [(-.05, .106), (.292, .106), (.304, .114), (.304, .126), (.29, .137), (.2, .1445), (.08, .143), (-.02, .134), (-.052, .122)], -.0195, .0195, .0075, .014)
+    perfil(bor, [(.19, .143), (.285, .1375), (.297, .13), (.302, .134), (.292, .1445), (.2, .151)], -.0165, .0165, .003, .004)            # almofada do polegar
+    for s in (-1, 1):
+        perfil(c, [(.0, .117), (.25, .117), (.262, .1215), (.25, .126), (.0, .126), (-.012, .1215)], *sorted((.0185 * s, .0205 * s)), .0008, .004)
+        for j in range(3):
+            disco(l, (.0204 * s, .03 + j * .09, .1215), (s, 0, 0), [(.0026, -.001), (.0024, .001), (0, .0014)], 10)
+    caixa(a, (.019, .0025, .014), (0, .287, .1035), .0006, 1)                                                                           # lâmina que empurra o grampo
+    ring(l, (0, .245, .164), .0078, .0017, (90, 0, 0))      # mira em cima da almofada
+    ball(ver, (0, .245, .164), (.002, .002, .002), seg=8)
+    caixa(l, (.006, .012, .01), (0, .245, .1525), .0015, 2)
+    solta("Tampa", antes, (0, -.044, .112))
+    caixa(ver2, (.047, .1, .006), (0, -.01, .0745), .002, 2)      # chapa por cima do punho
+    riscos(p["risco"], [((-.0247, -.05, .07), (-.0247, .29, .07)), ((.0247, .05, .07), (.0247, .29, .07))])
+    vazio("Boca", (0, .305, .088)); vazio("Mao", (0, .14, .036)); vazio("Mira", (0, -.12, .164)); vazio("Janela", (.03, .23, .1))
+    salva("grampeador", 9500)
+
+
+def batedor(m, x, giro):
+    """Batedor de arame: haste, quatro alças em gota e a cruzeta, com uma arruela dentada no pé."""
+    Z = .102
+    cano(m, [(x, .18, Z), (x, .372, Z)], [.0031, .0031], 8)
+    roda(m, [(0, .206), (.0062, .206), (.0072, .21), (.0072, .215), (0, .217)], 0, x, Z, 12)
+    for q in range(4):
+        an = TAU * q / 4 + giro
+        pts = [(.0032, .238), (.013, .248), (.0235, .272), (.0262, .305), (.0225, .34), (.0125, .362), (.0, .37)]
+        g = cano(m, spline([(x + math.cos(an) * r, y, Z + math.sin(an) * r) for r, y in pts], 4), [.0021] * 25, 6)
+
+
+def batedeira():
+    """Batedeira de mão dos anos 60 virada para a frente: corpo de gota amarelo-manteiga, faixa cromada, alça, botão de soltar, disco de velocidades,
+    dois batedores que se cruzam e o fio com a tomada."""
+    p = paleta()
+    a, c, k, l, w = p["aco"], p["claro"], p["preto"], p["latao"], p["mad"]
+    cre, cor, massa = liso("esmalte_manteiga", (.96, .78, .38), .28), liso("esmalte_tomate", (.8, .16, .08), .3), liso("massa", (.98, .92, .76), .45)
+    punho(p)
+    Z = .102
+    corpo = roda(cre, [(0, -.088), (.02, -.0865), (.038, -.078), (.05, -.058), (.0565, -.025), (.0575, .03), (.055, .09), (.05, .14), (.043, .175), (.038, .186), (0, .188)], 0, 0, Z, 40)
+    roda(c, [(.0555, .076), (.0592, .079), (.0585, .097), (.0545, .1)], 0, 0, Z, 40)
+    roda(c, [(.036, .183), (.0415, .183), (.0425, .188), (.0395, .195), (0, .196)], 0, 0, Z, 32)
+    # respiros atrás
+    for s in (-1, 1):
+        for j in range(5):
+            y = -.05 + j * .0115
+            raio = .0508 + (.0565 - .0508) * (1 - ((-.022 - y) / .034) ** 2 if y < -.022 else 1)
+            caixa(k, (.003, .0042, .036 - abs(j - 2) * .005), ((raio - .0002) * s, y, Z), .0008, 1)
+    # soquetes dos batedores
+    for s in (-1, 1):
+        roda(a, [(0, .19), (.0095, .19), (.0095, .201), (.0078, .204), (.0042, .204), (.0042, .198), (0, .198)], 0, .0205 * s, Z, 20)
+    # telha de madeira por baixo
+    perfil(w, [(.08, .062), (.18, .062), (.19, .05), (.182, .033), (.088, .033), (.078, .048)], -.027, .027, .009, .008)
+    # alça em cima, com a mira na frente e o botão de soltar
+    cano(cor, spline([(0, -.055, Z + .046), (0, -.05, Z + .072), (0, -.02, Z + .084), (0, .05, Z + .086), (0, .11, Z + .082), (0, .135, Z + .068), (0, .14, Z + .04)], 6), [.0095] * 37, 12)
+    antes = tem()
+    roda(c, [(0, 0), (.0075, 0), (.0075, .008), (.006, .0105), (0, .011)], 0, 0, 0, 18).data.transform(Matrix.Translation((0, .158, Z + .044)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    solta("Botao", antes, (0, .158, Z + .044))
+    ring(l, (0, .118, Z + .1), .0078, .0017, (90, 0, 0))
+    ball(cor, (0, .118, Z + .1), (.002, .002, .002), seg=8)
+    caixa(l, (.004, .006, .008), (0, .118, Z + .089), .001, 1)
+    # disco de velocidades dos dois lados
+    for s in (-1, 1):
+        disco(k, (.0572 * s, .035, Z), (s, 0, 0), [(.0205, -.004), (.0205, .002), (.0185, .003), (0, .003)], 28)
+        disco(cor, (.06 * s, .035, Z), (s, 0, 0), [(.0125, 0), (.0125, .005), (.0105, .0075), (0, .0075)], 22)
+        caixa(massa, (.0015, .003, .011), (.0675 * s, .035, Z + .005), .0005, 1)
+        for j in range(5):
+            q = math.radians(-60 + j * 30 + 90)
+            ball(l if j < 4 else cor, (.0603 * s, .035 + math.cos(q) * .0165, Z + math.sin(q) * .0165), (.0009, .0016, .0016), seg=8)
+    # massa respingada na frente
+    for x, z, q in ((-.018, .031, .006), (.026, .024, .0045), (.031, -.018, .0055), (-.03, -.02, .004), (.004, .036, .0035), (-.006, -.034, .005)):
+        ball(massa, (x, .186, Z + z), (q, q * .55, q * 1.15), seg=10)
+    for n, x, g in (("Pente", -.0205, 0), ("Par", .0205, math.pi / 4)):
+        antes = tem()
+        batedor(c, x, g)
+        solta(n, antes, (x, .2, Z))
+    cano(k, spline([(0, -.055, .06), (.004, -.09, .05), (.012, -.115, .0), (.008, -.1, -.06), (.0, -.088, -.1)], 8), [.0036] * 33, 8)
+    roda(k, [(0, -.004), (.006, -.004), (.0105, .006), (.0105, .02), (0, .02)], 0, 0, 0, 16).data.transform(Matrix.Translation((0, -.088, -.1)) @ Matrix.Rotation(-math.pi / 2, 4, "X"))
+    for s in (-1, 1):
+        cano(l, [(.005 * s, -.088, -.119), (.005 * s, -.088, -.134)], [.0018, .0016], 8)
+    vazio("Boca", (0, .372, Z)); vazio("Mao", (0, .14, .036)); vazio("Mira", (0, -.12, Z + .1)); vazio("Janela", (.03, .2, Z))
+    salva("batedeira", 12500)
+
+
+def grampo():
+    """Grampo solto, para cair e ficar espetado: 3 cm, exagerado para se ver."""
+    c = paleta()["claro"]
+    caixa(c, (.03, .0035, .0035), (0, 0, 0), .0008, 1)
+    for s in (-1, 1):
+        caixa(c, (.0035, .022, .0035), (.0132 * s, .0095, 0), .0008, 1)
+    salva("grampo")
+
+
 def parafuso_y(m, c, s, r=.0085):
     disco(m, c, (0, s, 0), [(r, -.002), (r, .002), (r * .6, .0035), (0, .004)], 10)
 
 
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (costureira, fuzil, torradeira, olheiro, frigideira, abacaxi, capsula, caixa_municao, pocao):
+    for f in (costureira, fuzil, torradeira, olheiro, frigideira, abacaxi, capsula, caixa_municao, pocao, grampeador, batedeira, grampo):
         if not quais or f.__name__ in quais:
             clear()
             random.seed(7)

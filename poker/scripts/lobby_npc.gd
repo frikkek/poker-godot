@@ -72,6 +72,7 @@ var bounds := Vector2(8, 6)
 var pois := {}                   # {"tables": [Vector3 centro], "bar": Vector3} (no mundo)
 var others: Array = []           # os outros bichos (para conversar)
 var intent := "passear"
+var _quase := 0.0        # segundos colado no destino sem conseguir pisar nele
 var partner: Node3D = null
 var face_to := Vector3.INF       # para onde olhar quando parado
 var _stay := 0.0                 # quanto tempo fica fazendo a intenção depois de chegar
@@ -794,7 +795,9 @@ func _physics_process(delta: float) -> void:
 	var to := target - global_position
 	to.y = 0
 	if not _arrived:
-		if to.length() < 0.25:
+		_quase = _quase + delta if to.length() < 0.6 and not intent in ["seguir", "panico", "foge"] else 0.0
+		if to.length() < 0.25 or _quase > 3.0:   # tem alguém no lugar exato: ali do lado serve
+			_quase = 0.0
 			_arrived = true
 			if intent == "sentar":
 				_sit_down()
@@ -848,7 +851,7 @@ func _physics_process(delta: float) -> void:
 						_arrived = true
 					elif intent == "conversa":
 						_arrived = true   # conversa de onde parou mesmo
-					elif _mandado:   # pediram: dá um passo por cima do que está no caminho em vez de desistir
+					elif _mandado or intent == "fogo":   # pediram: dá um passo por cima do que está no caminho em vez de desistir
 						var ate: Vector3 = target if _rota.is_empty() else _rota[0]
 						global_position = pois.casa.solto(global_position.move_toward(Vector3(ate.x, global_position.y, ate.z), 0.6))
 						_rota_de = Vector3.INF

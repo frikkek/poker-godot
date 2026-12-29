@@ -425,7 +425,7 @@ func load_settings() -> void:
 ## Foto ou teste automático: nunca mexe nas configurações, no rosto nem nas fichas de quem joga.
 static func teste() -> bool:
 	var a := OS.get_cmdline_user_args()
-	return a.has("--shot") or a.has("--teste") or "res://tests" in " ".join(OS.get_cmdline_args())
+	return a.has("--shot") or "--teste" in OS.get_cmdline_args() or a.has("--teste") or "res://tests" in " ".join(OS.get_cmdline_args())
 
 
 func save_settings() -> void:

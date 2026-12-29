@@ -18,7 +18,7 @@ func _ready() -> void:
 	sol.light_energy = 1.6
 	sol.shadow_enabled = true
 	add_child(sol)
-	var nomes := a.slice(1)
+	var nomes: Array = Array(a.slice(1)).filter(func(n): return not str(n).begins_with("--"))
 	var col := ceili(sqrt(nomes.size() * 1.75))
 	for i in nomes.size():
 		var g := Node3D.new()
