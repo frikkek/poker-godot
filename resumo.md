@@ -5,7 +5,7 @@ _Última atualização: 2026-12-28_
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
-- Versão publicada (Latest no GitHub): **0.30.1** (28/12). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
+- Versão publicada (Latest no GitHub): **0.31.1** (29/12; bonecos novos, juntou a 0.31.0 que não saiu). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
 - **RETOMAR AQUI: plano de volta (28/12, uso em 80%; o limite volta em 03/01/2027 01:00 UTC).** Um passo por vez, publicar ao fim de cada bloco, uma foto por conferência. Riscar o que terminar.
   - **A. Fechar a 0.31.0** (notas em `build/notas31.md`)
     1. Modelos dos 26 bichos gerados → `--import` → `corpo_todo_shot` e `pescoco_shot` de todos: golas, corpo e mãos.
@@ -807,4 +807,5 @@ Mira que gruda (`pavio/mira.gd`), algema por pulso (`algema.gd`), regras da part
 - **Caixa misteriosa:** tampa abre com luz de dentro e névoa, armas trocando no ar cada vez mais devagar, a escolhida gira; volta para dentro se ninguém pega.
 - **Barreiras:** tábua sai do chão, voa, encaixa torta com pancada e poeira; 6 tábuas, uma por vez, segurando a tecla.
 - **Bebida:** garrafa aparece na esquerda, polegar arranca a tampa (estalo), vira de uma vez com a câmera inclinando, joga fora.
+- **Buckshot (partida de 4):** três câmeras fixas e só. Na sua vez, vista de cima da mesa inteira; na vez dos outros, a câmera vira para a pessoa e fecha nela; na contagem de cartuchos, chega de perto num suporte de argolas em cima da arma, inclinado, com os cartuchos em fila (depois some). Tiro: tudo apaga e só o clarão ilumina. O item escolhido flutua perto do olho antes de ser usado. Vida é um visor com raios na mesa, na frente de cada um; nome em cima da cabeça. Itens saem de uma caixa, um por vez, e cada um tem o seu quadrado na mesa.
 - Michael's Zombies: braço inteiro atravessa a tela, movimento curto e rápido com parada seca.
