@@ -84,7 +84,7 @@ func _roda() -> void:
 
 	# balanço
 	var b: Dictionary = casa.balancos.lista[0]
-	player.position = b.seat.pos + Vector3(0.9, 0.05, 0)
+	player.position = b.seat.pos + Vector3(0.4, 0.05, 0)
 	yaw = b.seat.yaw
 	_toggle_sit()
 	await espera(0.3)

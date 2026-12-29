@@ -12,7 +12,7 @@ const TECIDO := {
 ## corte: até onde dá a volta (rad, 0 = costas), altura de cima e da barra, colunas, linhas, quanto abre embaixo, linha em que começa a fenda (99 = não tem)
 const CORTE := {
 	"manto": [1.5, 0.35, -0.3, 9, 9, 0.13, 99], "capa": [1.35, 0.35, -0.2, 9, 8, 0.09, 99],
-	"vestido": [3.1416, 0.092, -0.3, 16, 8, 0.075, 1], "tunica": [3.1416, 0.092, -0.12, 14, 5, 0.05, 1], "sobretudo": [2.98, 0.092, -0.185, 14, 6, 0.055, 2], "jaleco": [2.9, 0.092, -0.14, 14, 5, 0.04, 1], "paleto": [2.75, 0.092, -0.035, 12, 4, 0.02, 1]}
+	"vestido": [3.1416, 0.092, -0.3, 17, 8, 0.075, 99], "vidente": [3.1416, 0.092, -0.3, 17, 8, 0.07, 99], "vidente_cima": [3.1416, 0.098, -0.1, 17, 6, 0.082, 99], "xale": [1.5, 0.35, 0.1, 11, 6, 0.06, 99], "tunica": [3.1416, 0.092, -0.12, 14, 5, 0.05, 1], "sobretudo": [2.98, 0.092, -0.185, 14, 6, 0.055, 2], "jaleco": [2.9, 0.092, -0.14, 14, 5, 0.04, 1], "paleto": [2.75, 0.092, -0.035, 12, 4, 0.02, 1]}
 const Roupas := preload("res://scripts/roupas.gd")
 const Rabo := preload("res://scripts/rabo.gd")
 const Pernas := preload("res://scripts/pernas.gd")
@@ -41,16 +41,28 @@ var _rel := 0.0
 var _pula := 0
 var _saia: Array = []              # corte do casaco que está por baixo da capa
 var _pe := [-1, -1]
+var _desenho: Texture2D = null
+var _solto_do_rabo := false
+var _por_cima := false
+var _rumo := PackedVector2Array()     # saia: para que lado cada coluna olha
+var _alca := PackedFloat32Array()     # saia: em cada altura e lado, até onde as duas pernas juntas chegam
+var _de_baixo: Node3D = null          # o pano que está por baixo deste (vestido da capa, saia da sobressaia)
+const FAIXAS := 14
+const FAIXA := 0.034                  # altura de cada faixa da alça
+const CHAO := -0.36
 
 
-func monta(boneco: Node3D, corte: String, tecido: String, especie: String, escala: Vector3, cor: Color, forro: Color, barra: Variant = null) -> void:
+func monta(boneco: Node3D, corte: String, tecido: String, especie: String, escala: Vector3, cor: Color, forro: Color, barra: Variant = null, desenho: Texture2D = null) -> void:
+	_desenho = desenho
+	_por_cima = corte == "vidente_cima"
+	_solto_do_rabo = corte == "xale"
 	dono = boneco
 	_c = CORTE[corte].duplicate()
 	_t = TECIDO[tecido]
 	_especie = especie
 	_escala = escala
 	_no_peito = float(_c[1]) > 0.2
-	_fecha = corte == "vestido"
+	_fecha = corte in ["vestido", "vidente", "vidente_cima"]
 	if _no_peito and CORTE.has(Roupas.peca(dono.look, "casaco")):
 		_saia = CORTE[Roupas.peca(dono.look, "casaco")]
 	if _no_peito and not dono.standing:   # sentado na mesa: a capa fica entre as costas e o encosto
@@ -71,6 +83,16 @@ func monta(boneco: Node3D, corte: String, tecido: String, especie: String, escal
 	_ant = _base.duplicate()
 	for k in _base.size():
 		_bb.append(_vira(k, _base))
+	if not _no_peito:
+		for i in _nu:
+			var a := lerpf(-float(_c[0]), float(_c[0]), _u(i))
+			_rumo.append(Vector2(sin(a), cos(a)))
+		_alca.resize(FAIXAS * _nu)
+	if _no_peito or _por_cima:
+		for q in dono.panos:
+			if is_instance_valid(q) and not q._no_peito:
+				_de_baixo = q
+				break
 	_malha(cor, forro, barra)
 	_rel = randf() * 10.0
 	if _no_peito:
@@ -125,9 +147,12 @@ func _malha(cor: Color, forro: Color, barra: Variant) -> void:
 		pos.append(linha)
 	var malha := ArrayMesh.new()
 	var mats: Array = [dono._mat(cor), dono._mat(forro)]
+	if _desenho != null:
+		mats[0].albedo_texture = _desenho
+		mats[0].texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if barra != null:
 		var mb: StandardMaterial3D = dono._mat(barra)
-		if _no_peito:
+		if _no_peito and _desenho == null:
 			mb.albedo_texture = _arminho()
 		mats.append(mb)
 	var liso: StandardMaterial3D = mats[0].duplicate()   # primeiras fileiras sem contorno: emenda com o casaco
@@ -143,7 +168,7 @@ func _malha(cor: Color, forro: Color, barra: Variant) -> void:
 		for a in fu - 1:
 			if _meio >= 0 and int(us[a]) == _meio and us[a + 1] - us[a] > 0.9:   # é a fenda: sem pano no meio
 				continue
-			var borda: bool = barra != null and (b >= fv - (4 if _no_peito else 3) or a < 2 or a >= fu - 3)
+			var borda: bool = barra != null and (b >= fv - (4 if _no_peito else 3) or not _fecha and (a < 2 or a >= fu - 3))
 			for lado: float in [1.0, -1.0]:
 				var st: SurfaceTool = sts[2] if borda and (b > 1 or _no_peito) else sts[-1 if b < 2 and not _no_peito else (0 if lado > 0.0 else 1)]
 				var ord: Array = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b], [a + 1, b + 1], [a, b + 1]]
@@ -170,6 +195,8 @@ func _uf(q: float) -> float:
 func _ponto(st: SurfaceTool, pos: Array, us: Array[float], a: int, b: int, lado: float) -> void:
 	var p: Vector3 = pos[b][a]
 	var du: Vector3 = pos[b][mini(a + 1, us.size() - 1)] - pos[b][maxi(a - 1, 0)]
+	if _fecha and (a == 0 or a == us.size() - 1):   # costura fechada: as duas pontas olham para o mesmo lado
+		du = pos[b][1] - pos[b][us.size() - 2]
 	var dv: Vector3 = pos[mini(b + 1, pos.size() - 1)][a] - pos[maxi(b - 1, 0)][a]
 	var n := dv.cross(du).normalized()
 	if n.dot(Vector3(p.x, 0, p.z)) < 0.0:   # para fora
@@ -184,6 +211,34 @@ func _ponto(st: SurfaceTool, pos: Array, us: Array[float], a: int, b: int, lado:
 	st.set_bones(PackedInt32Array([j * _nu + i, j * _nu + i + 1, (j + 1) * _nu + i, (j + 1) * _nu + i + 1]))
 	st.set_weights(PackedFloat32Array([(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g]))
 	st.add_vertex(p + n * lado * 0.004)
+
+
+static var _ceu := {}
+
+## Noite estrelada bordada a ouro: estrelas de quatro pontas, pontinhos e uma lua, espalhados sem parecer grade.
+static func estrelas(fundo: Color) -> ImageTexture:
+	if not _ceu.has(fundo):
+		var im := Image.create(256, 256, true, Image.FORMAT_RGB8)
+		im.fill(fundo)
+		var ouro := Color(1.0, 0.8, 0.3)
+		var pinta := func(c: Vector2, r: float, forma: int) -> void:
+			for y in range(int(c.y - r), int(c.y + r) + 1):
+				for x in range(int(c.x - r), int(c.x + r) + 1):
+					var d := (Vector2(x, y) - c) / r
+					var dentro := d.length() < 1.0
+					if forma == 1:
+						dentro = pow(absf(d.x), 0.55) + pow(absf(d.y), 0.55) < 1.0
+					elif forma == 2:
+						dentro = dentro and (d - Vector2(0.42, -0.1)).length() > 0.82
+					if dentro:
+						im.set_pixel(posmod(x, 256), posmod(y, 256), ouro)
+		for e in [[40, 46, 22, 1], [150, 30, 14, 1], [214, 92, 20, 1], [96, 112, 24, 2], [30, 160, 15, 1], [168, 160, 22, 1], [110, 214, 18, 1], [226, 218, 20, 2]]:
+			pinta.call(Vector2(e[0], e[1]), float(e[2]), e[3])
+		for e in [[92, 30], [196, 40], [12, 100], [150, 96], [66, 196], [206, 150], [160, 236], [20, 226], [128, 150], [246, 20], [70, 80]]:
+			pinta.call(Vector2(e[0], e[1]), 3.6, 0)
+		im.generate_mipmaps()
+		_ceu[fundo] = ImageTexture.create_from_image(im)
+	return _ceu[fundo]
 
 
 static var _pelo: ImageTexture
@@ -268,6 +323,8 @@ func _simula() -> void:
 			var brisa := sin(_rel * 1.3 + i * 0.7 - j * 0.8) * 0.00003 * j
 			_p[k] += v + cai + (m * _base[k] - _p[k]) * firme + Vector3(brisa, 0, brisa)
 	var pecas := _corpo()
+	if not _no_peito:
+		_mede_alca(pecas)
 	var era := _ant.duplicate()
 	for _vez in 2:
 		for j in range(1, _nv):
@@ -295,20 +352,8 @@ func _simula() -> void:
 				var a := j * _nu
 				_p[a] = (_p[a] + _p[a + _nu - 1]) * 0.5
 				_p[a + _nu - 1] = _p[a]
-		if not _no_peito:   # o meio de cada quadrado também bate na perna e no pé: joelho e dedão não passam entre os nós
-			for j in range(1, _nv - 1):
-				for i in _nu - 1:
-					if i == _meio and j >= int(_c[6]):
-						continue
-					var k := j * _nu + i
-					var meio := (_p[k] + _p[k + 1] + _p[k + _nu] + _p[k + _nu + 1]) * 0.25
-					var d := (_das_pernas(meio, pecas) - meio) * 0.6
-					if d.length_squared() > 1e-8:
-						for q: int in [k, k + 1, k + _nu, k + _nu + 1]:
-							_p[q] += d
-							_ant[q] += d * 0.8
 		for k in range(_nu, _p.size()):
-			var f := _do_rabo(_fora(_p[k], pecas))
+			var f := _do_rabo(_fora(_p[k], pecas, k))
 			_ant[k] += (f - _p[k]) * 0.8
 			_p[k] = f
 	for k in range(_nu, _p.size()):   # tremidinha presa entre duas peças do corpo: anda só uma parte e assenta
@@ -319,6 +364,8 @@ func _simula() -> void:
 
 ## Pernas, braços (só para a capa) e rabo: [a, b, raio]. O pano passa por cima de tudo.
 func _corpo(folga := 0.008) -> Array:
+	if _por_cima:   # sobressaia: folga para a saia de baixo caber entre ela e a perna
+		folga += 0.02
 	var o: Array = []
 	var g := 0.05 if _no_peito and Roupas.peca(dono.look, "casaco") != "" else 0.0   # capa por cima do casaco
 	var m: Array = Pernas.T.get(_especie, Pernas.T["raccoon"])
@@ -359,7 +406,7 @@ func _por_tras(p: Vector3, a: Vector3, b: Vector3, raio: float) -> Vector3:
 
 ## Rabo: a capa passa por trás dele. No casaco o pano fica no lugar e o rabo sai por um furo justo (é ele mesmo que tapa o furo).
 func _do_rabo(p: Vector3) -> Vector3:
-	if dono.rabo == null or not _no_peito:
+	if dono.rabo == null or not _no_peito or _solto_do_rabo:
 		return p
 	var r: Node3D = dono.rabo
 	for k: int in r.ult:
@@ -370,6 +417,8 @@ func _do_rabo(p: Vector3) -> Vector3:
 ## Perna afinando do quadril ao tornozelo, pé e braço.
 func _das_pernas(p: Vector3, pecas: Array) -> Vector3:
 	for c: Array in pecas:
+		if not _no_peito and not c[0] is Transform3D:   # saia: a perna já foi resolvida pela alça
+			continue
 		if c[0] is Transform3D:   # pé: bloco arredondado
 			var x: Transform3D = c[0]
 			var h: Vector3 = c[1]
@@ -395,29 +444,90 @@ func _das_pernas(p: Vector3, pecas: Array) -> Vector3:
 		var n := a + ab * f
 		var d := p - n
 		if d.length_squared() < raio * raio:
+			if _no_peito and d.z < 0.0:   # capa sempre por trás da perna, mesmo girando depressa
+				d.z *= -0.6
 			d += Vector3(n.x, 0, n.z + 0.03) * 0.4 if _no_peito else Vector3(n.x, 0, n.z) * 0.25   # para longe do meio do corpo
 			p = n + (d.normalized() if d.length() > 0.001 else Vector3.BACK) * raio
 	return p
 
 
-func _fora(p: Vector3, pecas: Array) -> Vector3:
+## Saia: ela abraça as DUAS pernas juntas, como tecido esticado em volta delas (nunca entra no vão do meio, que é onde virava do avesso).
+## Para cada altura e cada lado guarda até onde a perna mais saliente chega; o ponto daquela coluna nunca fica para dentro disso.
+func _mede_alca(pecas: Array) -> void:
+	_alca.fill(-1.0)
+	for c: Array in pecas:
+		if c[0] is Transform3D:
+			continue
+		for q in 4:
+			var f := (q + 0.5) / 4.0
+			var o: Vector3 = (c[0] as Vector3).lerp(c[1], f)
+			var raio := lerpf(c[2], c[3], f)
+			for b in range(maxi(0, int((o.y - raio - CHAO) / FAIXA)), mini(FAIXAS - 1, int((o.y + raio - CHAO) / FAIXA) + 1) + 1):
+				var dy := maxf(0.0, absf(CHAO + (b + 0.5) * FAIXA - o.y) - FAIXA * 0.5)
+				if dy >= raio:
+					continue
+				var rr := sqrt(raio * raio - dy * dy)
+				var x := Vector2(o.x, o.z)
+				for i in _nu:
+					_alca[b * _nu + i] = maxf(_alca[b * _nu + i], x.dot(_rumo[i]) + rr)
+
+
+func _na_alca(i: int, y: float) -> float:
+	var g := clampf((y - CHAO) / FAIXA - 0.5, 0.0, FAIXAS - 1.001)
+	var b := int(g)
+	return lerpf(_alca[b * _nu + i], _alca[(b + 1) * _nu + i], g - b)
+
+
+## Para o pano de cima: a que distância do meio este pano está, no rumo e na altura do ponto (-1 = não chega lá).
+func raio_em(p: Vector3) -> float:
+	var u := (atan2(p.x, p.z) + float(_c[0])) / (2.0 * float(_c[0])) * (_nu - 1)
+	if u < 0.0 or u > _nu - 1:
+		return -1.0
+	var i := mini(int(u), _nu - 2)
+	var f := u - i
+	var antes := _p[i].lerp(_p[i + 1], f)
+	if p.y > antes.y:
+		return -1.0
+	for j in range(1, _nv):
+		var q := _p[j * _nu + i].lerp(_p[j * _nu + i + 1], f)
+		if p.y >= q.y:
+			q = antes.lerp(q, (antes.y - p.y) / maxf(antes.y - q.y, 0.0001))
+			return Vector2(q.x, q.z).length()
+		antes = q
+	return -1.0
+
+
+func _fora(p: Vector3, pecas: Array, k := -1) -> Vector3:
 	var x := (dono.chest as Node3D).transform * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
 	var q := x.affine_inverse() * p
 	var y := q.y / _escala.y
 	if y > -0.06 and y < 0.34:
 		var m := Silhueta.em(_especie, clampf(y, 0.0, 0.3))
 		var e := Vector2(m.x * _escala.x, (m.y if q.z < 0.0 else m.z) * _escala.z)
+		if _no_peito:
+			e += Vector2(0.012, 0.012)
 		var d := Vector2(q.x, q.z) / e
 		if d.length() < 1.0 and d.length() > 0.01:
 			d = d.normalized()
 			p = x * Vector3(d.x * e.x, q.y, d.y * e.y)
-	if _saia.size() > 0 and y < 0.09:   # capa por cima do casaco: não entra na saia dele
+	if _de_baixo != null:   # em cima de outro pano: por fora dele, onde ele estiver agora
+		var fora: float = _de_baixo.raio_em(p) + (0.016 if _no_peito else 0.011)
+		var x2 := Vector2(p.x, p.z)
+		if fora > 0.1 and x2.length() < fora:
+			x2 = x2.normalized() * fora
+			p = Vector3(x2.x, p.y, x2.y)
+	elif _saia.size() > 0 and y < 0.09:   # capa por cima do casaco: não entra na saia dele
 		var v := clampf((float(_saia[1]) - y) / (float(_saia[1]) - float(_saia[2])), 0.0, 1.15)
 		var m := Silhueta.em(_especie, 0.05)
 		var e := Vector2((maxf(m.x, 0.125 * v) + float(_saia[5]) * v + 0.03) * _escala.x, (m.z + float(_saia[5]) * v + 0.03) * _escala.z)
 		var d := Vector2(p.x, p.z) / e
 		if d.length() < 1.0:
 			p.z = maxf(p.z, e.y * sqrt(maxf(0.0, 1.0 - d.x * d.x)))
+	if k >= 0 and not _no_peito:
+		var n := _rumo[k % _nu]
+		var falta := _na_alca(k % _nu, p.y) - (p.x * n.x + p.z * n.y)
+		if falta > 0.0:
+			p += Vector3(n.x, 0, n.y) * falta
 	p = _das_pernas(p, pecas)
 	var b: Transform3D = (dono.body as Node3D).transform   # chão ou assento
 	var w := b * p
@@ -432,6 +542,8 @@ func _fora(p: Vector3, pecas: Array) -> Vector3:
 func dentro() -> float:
 	var pior := 0.0
 	var pecas := _corpo(0.0)
+	if not _no_peito:
+		_mede_alca(pecas)
 	for k in range(_nu, _p.size()):
-		pior = maxf(pior, _p[k].distance_to(_do_rabo(_fora(_p[k], pecas))))
+		pior = maxf(pior, _p[k].distance_to(_do_rabo(_fora(_p[k], pecas, k))))
 	return pior

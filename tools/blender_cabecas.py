@@ -629,6 +629,32 @@ def fios(cab, nome):
     return link("Fios", bm, mat("fio_claro", (0.96, 0.95, 0.93)) if claro else mat("fio_escuro", (0.13, 0.09, 0.09)))
 
 
+def alisa_normais(o, vezes=6):
+    """O corte da pintura deixa triângulos finíssimos com a direção torta e o contorno preto fura ali. A direção de cada
+    ponto vira a média da vizinhança (por área), só entre vizinhos que olham para o mesmo lado: dobra de verdade continua."""
+    me = o.data
+    n = [Vector((0, 0, 0)) for _ in me.vertices]
+    viz = [set() for _ in me.vertices]
+    for f in me.polygons:
+        vs = f.vertices
+        for i, v in enumerate(vs):
+            n[v] += f.normal * f.area
+            viz[v].add(vs[i - 1])
+            viz[vs[i - 1]].add(v)
+    n = [q.normalized() if q.length > 0 else Vector((0, 0, 1)) for q in n]
+    for _ in range(vezes):
+        novo = []
+        for i, q in enumerate(n):
+            soma = q.copy()
+            for j in viz[i]:
+                d = q.dot(n[j])
+                if d > 0.2:
+                    soma += n[j] * d
+            novo.append(soma.normalized())
+        n = novo
+    me.normals_split_custom_set([n[l.vertex_index] if f.use_smooth else f.normal for f in me.polygons for l in (me.loops[k] for k in f.loop_indices)])
+
+
 def finish(name, solid, esc=1.0, sobe=0.0):
     risos = [o for o in solid if o.get("riso")]
     if risos:
@@ -643,6 +669,9 @@ def finish(name, solid, esc=1.0, sobe=0.0):
                 for li in p.loop_indices:
                     c = q.data.vertices[q.data.loops[li].vertex_index].co
                     uv.data[li].uv = [(c.y, c.z), (c.x, c.z), (c.x, c.y)][e][0] / 0.06, [(c.y, c.z), (c.x, c.z), (c.x, c.y)][e][1] / 0.06
+    for q in bpy.context.scene.objects:   # luz lisa: sem isto a massinha aparece em manchas quadradas
+        if q.type == "MESH" and not q.name.startswith(("Olho", "Pupila")):
+            alisa_normais(q, 10)
     if name in FIOS:
         fios(o, name)
     mole = {}
@@ -952,15 +981,40 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo es
         eye(s, (0.076 * s, 0.106, 0.232), 0.068, iris=mat("iris", (1.0, 0.62, 0.08)), lid=mat("sombra", (0.27, 0.18, 0.3)), lid_c=0.27, sc=(1.05, 0.75, 1.05), lash=True, pupil=0.42)
         brow(s, (0.088 * s, 0.143, 0.324), 0.04, 0.011, dk, -10)
         S.append(ball(mat("perola", (0.98, 0.96, 0.93)), (0.175 * s, 0.035, 0.088), 0.0165))   # brinco
-    # cabelo escuro curto (chanel até o queixo), com franja jogada de lado
-    C = [((0, -0.045, 0.275), (0.158, 0.118, 0.112)), ((0, -0.005, 0.345), (0.112, 0.1, 0.042))]
-    for x, y, z in ((-0.15, -0.055, 0.06), (-0.085, -0.115, 0.025), (0.0, -0.135, 0.01), (0.085, -0.115, 0.025), (0.15, -0.055, 0.06)):   # pontas soltas que afinam e viram para fora
-        C += chain([(x * 0.55, y * 0.6 - 0.01, 0.33), (x * 0.95, y - 0.02, 0.23), (x * 1.0, y - 0.01, 0.13), (x * 0.98, y, z + 0.045), (x * 1.14, y * 1.2 - 0.015, z)], [0.05, 0.05, 0.042, 0.03, 0.005], 8)
-    for x0, x1, z1, r in ((0.05, -0.135, 0.285, 0.034), (0.055, -0.1, 0.318, 0.032), (0.06, 0.135, 0.305, 0.028)):
-        C += chain([(x0, 0.085, 0.372), ((x0 + x1) / 2, 0.13, 0.368), (x1, 0.095, z1 + 0.012), (x1 * 1.22, 0.075, z1 - 0.045)], [r * 0.8, r, r * 0.8, 0.006], 7)
-    for s in (-1, 1):
-        C += chain([(0.15 * s, 0.055, 0.28), (0.178 * s, 0.05, 0.2), (0.165 * s, 0.055, 0.12), (0.185 * s, 0.05, 0.055)], [0.018, 0.026, 0.024, 0.006], 7)
-    S.append(blob("cab", cab, C, voxel=0.007, it=4, keep=0.5))
+    # cabelo de cantora de cabaré: massa grande por baixo e, por cima, mechas largas em S, em camadas, repartidas de lado
+    cab2 = mat("cabelo_luz", (0.27, 0.13, 0.21))
+
+    def mecha(m, pts, rs):   # curva macia pelos pontos; rs = (largura, grossura) deitada na cabeça
+        P = [Vector(q) for q in pts]
+        P = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+        out = []
+        for i in range(1, len(P) - 2):
+            p0, p1, p2, p3 = P[i - 1:i + 3]
+            for k in range(9 if i < len(P) - 3 else 10):
+                t = k / 9
+                q = (p1 * 2 + (p2 - p0) * t + (p0 * 2 - p1 * 5 + p2 * 4 - p3) * t * t + (p1 * 3 - p0 - p2 * 3 + p3) * t ** 3) / 2
+                w, g = [rs[i - 1][j] + (rs[i][j] - rs[i - 1][j]) * t for j in (0, 1)]
+                n = Vector((q.x / 0.17 ** 2, (q.y + 0.01) / 0.155 ** 2, max(0.0, q.z - 0.22) / 0.165 ** 2)).normalized()   # para fora da cabeça: fina nesse rumo
+                out.append((tuple(q), tuple(math.sqrt(w * w * (1 - n[j] ** 2) + g * g * n[j] ** 2) for j in range(3))))
+        return blob("cab", m, out, voxel=0.0055, it=4, keep=0.45)
+
+    S.append(blob("cab", cab, [((0, -0.03, 0.262), (0.166, 0.138, 0.138)), ((0.0, -0.01, 0.34), (0.125, 0.118, 0.062)), ((0, -0.085, 0.16), (0.14, 0.09, 0.1))], it=5))
+    volta = lambda az, z, k: (0.17 * k * math.sin(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))), 0.155 * k * math.cos(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))) - 0.015, z)
+    for j, gr in enumerate((98, 127, 154, 180, 206, 233, 262)):   # atrás: chanel ondulado, cada mecha vira a ponta
+        az = math.radians(gr)
+        lado = 1 if gr > 180 else -1
+        par = j % 2
+        baixo = 0.02 if 120 < gr < 240 else 0.045
+        S.append(mecha(cab2 if gr in (127, 233) else cab, [volta(az, 0.405, 0.95), volta(az, 0.33, 1.09 + 0.03 * par), volta(az - 0.05 * lado, 0.23, 1.17 + 0.04 * par), volta(az + 0.03 * lado, 0.13, 1.09 + 0.03 * par),
+                                volta(az - 0.02 * lado, baixo + 0.035, 1.12), volta(az - 0.12 * lado, baixo - 0.012 * par, 1.3)],
+                       [(0.028, 0.014), (0.045, 0.026), (0.051, 0.03), (0.045, 0.027), (0.031, 0.02), (0.005, 0.005)]))
+    # frente: onda grande jogada para um lado (por cima do olho sem tapar), a outra presa atrás da bochecha
+    S.append(mecha(cab, [(0.06, 0.03, 0.402), (-0.04, 0.085, 0.408), (-0.125, 0.075, 0.345), (-0.178, 0.035, 0.25), (-0.172, 0.04, 0.15), (-0.19, 0.035, 0.085), (-0.232, 0.03, 0.055)],
+                   [(0.02, 0.012), (0.036, 0.022), (0.04, 0.025), (0.036, 0.023), (0.032, 0.022), (0.022, 0.016), (0.004, 0.004)]))
+    S.append(mecha(cab2, [(0.058, 0.055, 0.395), (0.0, 0.112, 0.392), (-0.075, 0.13, 0.352), (-0.142, 0.1, 0.285), (-0.165, 0.078, 0.2), (-0.152, 0.082, 0.125), (-0.178, 0.078, 0.07)],
+                   [(0.016, 0.011), (0.029, 0.018), (0.031, 0.02), (0.028, 0.018), (0.024, 0.017), (0.018, 0.013), (0.004, 0.004)]))
+    S.append(mecha(cab, [(0.055, 0.05, 0.398), (0.105, 0.085, 0.365), (0.156, 0.062, 0.295), (0.18, 0.035, 0.21), (0.17, 0.042, 0.13), (0.192, 0.035, 0.075), (0.23, 0.03, 0.05)],
+                   [(0.016, 0.012), (0.03, 0.02), (0.034, 0.022), (0.032, 0.021), (0.028, 0.02), (0.02, 0.015), (0.004, 0.004)]))
     S = mandibula(S, 0.06, 0.128, incl=-0.15, yf=0.21, corta=S[:2], lingua=(0.15, 0.025, 0.05), ang=28)
     mouth((0, 0.205, 0.125), 0.9)
     finish("loba", S)

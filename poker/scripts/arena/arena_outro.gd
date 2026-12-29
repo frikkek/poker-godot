@@ -183,9 +183,10 @@ static func arrasta(host: Node, em: Vector3) -> void:
 ## Cor do time: contorno do boneco e nome. Time -1 = sem time (contorno escuro de sempre).
 func pinta(time: int, amigo: bool) -> void:
 	var c: Color = Regras.CORES[time] if time >= 0 else Color(0.05, 0.03, 0.04)
-	toon._outline.albedo_color = c.darkened(0.12) if time >= 0 else c
+	var tinta: Color = c.darkened(0.12) if time >= 0 else c
+	toon._outline.set_shader_parameter("cor", tinta)
 	for o in toon._contornos:
-		o.albedo_color = toon._outline.albedo_color
+		o.set_shader_parameter("cor", tinta)
 	rotulo.modulate = Regras.CORES[time].lightened(0.35) if time >= 0 else Color(0.95, 0.92, 0.85)
 	rotulo.no_depth_test = amigo      # o amigo a gente acha até atrás da parede
 	rotulo.set_meta("amigo", amigo)

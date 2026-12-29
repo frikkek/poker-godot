@@ -1695,5 +1695,7 @@ Jaleco => Lab coat
 Paletó => Suit jacket
 Túnica real => Royal tunic
 Vestido longo => Long gown
+Vestido de vidente => Fortune teller dress
+Manto de estrelas => Starry mantle
 Manto de rei => King's mantle
 """

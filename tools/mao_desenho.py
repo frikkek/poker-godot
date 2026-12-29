@@ -213,7 +213,28 @@ def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True):
     return o
 
 
-def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
+GOMOS = ((-0.5, -0.36, 0.44), (0.0, -0.5, 0.42), (0.5, -0.36, 0.44), (0.0, 0.3, 0.56), (0.0, -0.1, 0.62))   # (x, y, raio): os três gomos de baixo e a ponta larga
+
+
+def _gomos(x, y):
+    """Distância até a beira da almofada grande (negativa dentro): bolas juntas com emenda macia."""
+    d = 9.0
+    for cx, cy, r in GOMOS:
+        e = math.hypot(x - cx, y - cy) - r
+        h = max(0.16 - abs(d - e), 0.0) / 0.16
+        d = min(d, e) - h * h * 0.16 / 4
+    return d
+
+
+def _beira(an):
+    a, b = 0.0, 1.6
+    for _ in range(22):
+        m = (a + b) / 2
+        a, b = (m, b) if _gomos(math.cos(an) * m, math.sin(an) * m) < 0 else (a, m)
+    return a
+
+
+def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0045):
     """Almofadinhas de pata: gomos macios assentados na pele de "alvo". manchas: [(centro, raio a, raio b, giro, forma)] no plano que olha para
     "eixo" (o lado da palma ou a sola); forma "coxim" = almofada grande de três gomos. Cada ponto herda os pesos da pele embaixo dele."""
     from mathutils.bvhtree import BVHTree
@@ -232,7 +253,7 @@ def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
     V = Vector((0, 0, -1)) if abs(E.x) > 0.5 else Vector((0, 1, 0))   # para a ponta dos dedos
     bm = bmesh.new()
     pesos = []
-    AN, SEG = (0.0, 0.3, 0.55, 0.76, 0.9, 1.0, 1.05), 24
+    AN, SEG = (0.0, 0.2, 0.4, 0.58, 0.73, 0.85, 0.94, 1.0, 1.04), 40
     for (cu, cv), a, b, giro, forma, fundo in manchas:
         voltas = []
         for k, q in enumerate(AN):
@@ -240,8 +261,10 @@ def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
             for s in range(1 if k == 0 else SEG):
                 an = 2 * math.pi * s / SEG
                 r = 1.0
-                if forma == "coxim":   # largo e redondo, com três gomos do lado do pulso e a ponta arredondada para os dedos
-                    r = 1.0 + 0.07 * math.cos(3 * (an - math.pi / 2)) + (0.05 * math.cos(6 * (an + math.pi / 2)) if math.sin(an) < 0 else 0.0)
+                fofo = (1 - q ** 2.6) ** 0.5 if q < 1 else 0
+                if forma == "coxim":   # pata de gato: triângulo macio, três gomos do lado do pulso e a ponta estreita para os dedos
+                    r = _beira(an)
+                    fofo *= 1.75 * (0.3 + 0.7 * min(1.0, -_gomos(math.cos(an) * q * r, math.sin(an) * q * r) / 0.42)) if q < 1 else 0
                 x, y = math.cos(an) * a * q * r, math.sin(an) * b * q * r
                 x, y = x * math.cos(giro) - y * math.sin(giro), x * math.sin(giro) + y * math.cos(giro)
                 o = U * (cu + x) + V * (cv + y)
@@ -250,7 +273,7 @@ def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
                     h = t.find_nearest(o + E * 0.01)
                 p, n = h[0], h[1]
                 n = (n if n.dot(E) > 0 else -n).lerp(E, 0.35).normalized()
-                sobe = alto * (1 - q ** 3.2) ** 0.55 if q < 1 else -0.0012 if q > 1 else 0.0001
+                sobe = 0.0012 + alto * fofo if q < 1 else -0.0015 if q > 1 else 0.0009
                 w = {}
                 for _c, i, d in kd.find_n(p, 4):
                     for g in me.vertices[i].groups:
@@ -289,10 +312,10 @@ def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
 
 def patinha(alvo, nome, m, mx, p, ds):
     """Palma: coxim grande no meio e uma bolinha na ponta de cada dedo."""
-    l = [((0.001, 0.036), 0.032, 0.0255, 0.0, "coxim", 0.09)]
+    l = [((0.0, 0.042), 0.04, 0.031, 0.0, "coxim", 0.09)]
     for dn in QUAIS + ("pol",):
         c, d = curva([Vector(q) for q in ds[dn][0]], 0.9), rumo([Vector(q) for q in ds[dn][0]], 0.9)
         r = ds[dn][1][2]
         r = r[1] if isinstance(r, tuple) else r
-        l.append(((c.y, -c.z), r * 0.7, r * 0.86, math.atan2(-d.y, -d.z), "", 0.09))
+        l.append(((c.y, -c.z), r * 0.76, r * 0.98, math.atan2(-d.y, -d.z), "", 0.09))
     return almofadas(alvo, nome, m, mx, l, (p, 0, 0))

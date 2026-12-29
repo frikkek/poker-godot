@@ -18,14 +18,14 @@ const PESCOCOS := {
 	"lenco": "Bandana", "havaiano": "Colar de flores", "guizo": "Guizo", "babador": "Babador"}
 const COSTAS := {
 	"": "Do personagem", "nada": "Nada", "manto": "Manto de rei", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
-	"violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
-const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo"}
+	"xale": "Manto de estrelas", "violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
+const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo", "vidente": "Vestido de vidente"}
 ## O que cada personagem já traz (dá para tirar com "nada" ou trocar por outro).
-const TRAZ := {"ziriguidum": {"costas": "manto", "casaco": "tunica"}, "jubisco": {"casaco": "sobretudo"}, "burro": {"casaco": "jaleco"}, "loba": {"costas": "capa", "casaco": "vestido"}}
+const TRAZ := {"ziriguidum": {"costas": "manto", "casaco": "tunica"}, "jubisco": {"casaco": "sobretudo"}, "burro": {"casaco": "jaleco"}, "loba": {"costas": "capa", "casaco": "vestido"}, "gata": {"costas": "xale", "casaco": "vidente"}}
 ## O que aparece por baixo quando a pessoa tira o casaco que o personagem traz.
 const POR_BAIXO := {"jubisco": {"roupa": "longa", "camisa": "f2f2f0", "calca": "33384d", "pescoco": "gravata"}, "burro": {"roupa": "camiseta", "camisa": "74c9a0", "calca": "2f6b57"}}
 ## casaco: [tecido, cor, forro]
-const CASACO := {"sobretudo": ["sarja", "b88f5c", "8f6940"], "jaleco": ["algodao", "f4f5f7", "dfe5ea"], "paleto": ["la", "", ""], "tunica": ["veludo", "800d21", "540819"], "vestido": ["cetim", "261a30", "5c0a1c"]}
+const CASACO := {"sobretudo": ["sarja", "b88f5c", "8f6940"], "jaleco": ["algodao", "f4f5f7", "dfe5ea"], "paleto": ["la", "", ""], "tunica": ["veludo", "800d21", "540819"], "vestido": ["cetim", "261a30", "5c0a1c"], "vidente": ["cetim", "6b2f86", "3a1650"]}
 const Pano := preload("res://scripts/pano.gd")
 const ROUPAS := {
 	"": "Do personagem", "camiseta": "Camiseta", "regata": "Regata", "longa": "Manga longa", "macacao": "Macacão", "saia": "Saia", "terno": "Terno", "mafia": "Terno de mafioso", "farda": "Farda de general", "sem": "Sem camisa", "nu": "Ao natural"}
@@ -90,9 +90,20 @@ static func panos(t: Node3D, corpo_: Node3D, atras: Node3D) -> void:
 		var forro := Color.html(CASACO[c][2]) if proprio else tinta.darkened(0.3)
 		var s: Node3D = Pano.new()
 		corpo_.add_child(s)
-		s.monta(t, c, CASACO[c][0], esp, t._grosso, tinta, forro, Color(0.8, 0.54, 0.1) if c == "tunica" else null)
+		s.monta(t, c, CASACO[c][0], esp, t._grosso, tinta, forro, Color(0.8, 0.54, 0.1) if c in ["tunica", "vidente"] else null)
 		t.panos.append(s)
+		if c == "vidente":   # sobressaia de céu estrelado por cima, com barra de ouro
+			var s2: Node3D = Pano.new()
+			corpo_.add_child(s2)
+			s2.monta(t, "vidente_cima", "algodao", esp, t._grosso, Color.WHITE if proprio else tinta.lightened(0.25), forro, Color(0.95, 0.7, 0.2), Pano.estrelas(Color(0.05, 0.42, 0.45)) if proprio else null)
+			t.panos.append(s2)
 	var k := peca(look, "costas")
+	if k == "xale":   # manto curto de noite estrelada: para acima do rabo
+		var x: Node3D = Pano.new()
+		atras.add_child(x)
+		var tem := look.has("cor_costas")
+		x.monta(t, k, "veludo", esp, t._grosso, cor(str(look.cor_costas)) if tem else Color.WHITE, Color(0.45, 0.16, 0.5), Color(0.95, 0.7, 0.2), null if tem else Pano.estrelas(Color(0.11, 0.09, 0.3)))
+		t.panos.append(x)
 	if k in ["manto", "capa"]:
 		var rei := k == "manto"
 		var tinta: Color = cor(str(look.cor_costas)) if look.has("cor_costas") else (Color(0.62, 0.06, 0.12) if rei else Color(0.85, 0.1, 0.14))
@@ -793,6 +804,11 @@ static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 	const N := 32
 	const M := 12
 	var borda: Array[Vector3] = []
+	var peso: Array[float] = []
+	var sk: Skeleton3D = preload("res://scripts/mole_peca.gd").new()
+	p.add_child(sk)
+	sk.monta(Vector3(0, 0.39, 0.2))
+	t.moles.append(sk)
 	for forro: bool in [false, true]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -812,7 +828,11 @@ static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 				x.y += sin(b) * fundo * (1.0 if not forro else -0.45) + 0.022 * atras
 				if not forro and j == 0:
 					borda.append(x)
+					peso.append(smoothstep(0.1, 0.95, atras * atras) * smoothstep(0.0, 0.7, fim))
+				var w := smoothstep(0.1, 0.95, atras * atras) * smoothstep(0.0, 0.7, fim) * (1.0 - smoothstep(0.75, 1.0, q))   # onde encosta no corpo não mexe
 				st.set_smooth_group(0)
+				st.set_bones(PackedInt32Array([0, 1, 0, 0]))
+				st.set_weights(PackedFloat32Array([1.0 - w, w, 0, 0]))
 				st.add_vertex(x)
 		for i in N:
 			for j in M:
@@ -830,9 +850,11 @@ static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 			mt.next_pass = null
 		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mi.material_override = mt
-		p.add_child(mi)
+		sk.add_child(mi)
+		mi.skin = sk.create_skin_from_rest_transforms()
+		mi.skeleton = NodePath("..")
 	for k in range(1, N):   # renda
-		t._ball(p, 0.0115, Color(0.98, 0.95, 0.92), borda[k], Vector3.ONE, false)
+		sk.prende(t._ball(p, 0.0115, Color(0.98, 0.95, 0.92), borda[k], Vector3.ONE, false), peso[k])
 
 
 static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: Color) -> void:
@@ -901,6 +923,11 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 				_capuz_baixo(t, p, Color(0.8, 0.05, 0.1))
 			for q in [-1.0, 1.0]:   # o pano é do pano.gd: aqui só o fecho
 				t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
+		"xale":   # broche de lua e a corrente que fecha o manto
+			for q in [-1.0, 1.0]:
+				t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
+			for q in range(-3, 4):
+				t._ball(p, 0.0085, ouro, Vector3(0.02 * q, 0.452 + 0.0022 * q * q, -0.108 + 0.0024 * q * q), Vector3.ONE, false)
 		"manto":   # gola de arminho deitada nos ombros e a corrente de ouro
 			for q in 17:
 				var a := lerpf(-2.3, 2.3, q / 16.0)

@@ -97,9 +97,9 @@ CORPO = {
     "apple": ([0.082, 0.096, 0.1, 0.102, 0.108, 0.11, 0.097, 0.071, 0.052, 0.044], 0.88, 0.85, 1.0, 0.95, 1.0, 0.92),
     "toucan": ([0.076, 0.096, 0.108, 0.114, 0.122, 0.122, 0.104, 0.075, 0.054, 0.044], 0.88, 0.88, 1.0, 1.0, 0.98, 0.9),   # peito para a frente
 }
-# almofadinha das patas (a Gata está congelada; casco, garra, pena, rã e tartaruga não têm; hipopótamo tem sola lisa)
+# almofadinha das patas (casco, garra, pena, rã e tartaruga não têm; hipopótamo tem sola lisa)
 ROSA, ESCURA = (0.95, 0.56, 0.6), (0.27, 0.19, 0.2)
-ALMOFADA = {"raccoon": ESCURA, "bulldog": (0.4, 0.27, 0.27), "lion": (0.46, 0.25, 0.18), "critter": ESCURA, "wolf": (0.26, 0.21, 0.27), "capybara": (0.3, 0.19, 0.14),
+ALMOFADA = {"cat": (0.93, 0.55, 0.72), "raccoon": ESCURA, "bulldog": (0.4, 0.27, 0.27), "lion": (0.46, 0.25, 0.18), "critter": ESCURA, "wolf": (0.26, 0.21, 0.27), "capybara": (0.3, 0.19, 0.14),
             "dog": (0.36, 0.22, 0.19), "chihuahua": (0.93, 0.6, 0.58), "dachshund": (0.3, 0.19, 0.17), "monkey": (0.93, 0.7, 0.58), "rabbit": ROSA, "squirrel": (0.9, 0.55, 0.5), "snowleopard": ROSA}
 BASE = list(zip(Zs, CORPO["dog"][0]))
 TB, TP, PEZAO, PELARGO = 0.029, 0.032, 1.5, 1.24   # raio do braço, raio da perna, tamanho do pé
@@ -183,6 +183,8 @@ def dedos(kind, p):
     if kind == "casco":   # as duas metades do casco pinçam
         for k, y in ((0, 0.0225), (2, -0.0225)):
             out["d%d" % k] = ([(0, y, -0.062), (0, y * 1.05, -0.09), (0, y * 1.1, -0.126)], [(0.03, 0.0205), (0.033, 0.0215), (0.034, 0.0215)], 0.5, None)
+        # polegar: uma unha menor, que nasce do lado e fecha contra as outras duas
+        out["pol"] = ([(p * 0.008, 0.024, -0.022), (p * 0.017, 0.058, -0.05), (p * 0.023, 0.073, -0.082)], [(0.0205, 0.019), (0.0205, 0.0185), (0.0225, 0.0195)], 0.5, None)
         return out
     # quatro dedos mais o polegar (28/12): quase paralelos, encostados e da mesma grossura; a palma é mais comprida que eles.
     # d3 = anelar. O jogo dobra o d3 pela média do médio e do mindinho.
@@ -266,10 +268,11 @@ def pe(kind):
     if kind == "sapato":
         return [((0, 0.0, -0.01), (0.055, 0.056, 0.05)), ((0, 0.03, -0.036), (0.062, 0.088, 0.044)), ((0, 0.075, -0.04), (0.058, 0.055, 0.038))], x
     if kind in ("pata", "garra"):
-        p = [((0, 0, -0.005), (0.053, 0.053, 0.05)), ((0, 0.03, -0.036), (0.064, 0.085, 0.043))]
-        for k in (-0.042, 0.0, 0.042):
-            y = 0.1 + (0.012 if k == 0 else 0)
-            p.append(((k, y, -0.047), (0.027, 0.032, 0.027)))
+        # tornozelo, calcanhar redondo, peito do pé em rampa, "almofada" larga na frente (entre o calcanhar e ela o pé afina: a cintura do arco)
+        p = [((0, -0.002, -0.006), (0.043, 0.044, 0.045)), ((0, -0.016, -0.043), (0.045, 0.043, 0.035)), ((0, 0.022, -0.036), (0.045, 0.058, 0.037)), ((0, 0.024, -0.052), (0.05, 0.066, 0.026)), ((0, 0.054, -0.047), (0.06, 0.044, 0.031))]
+        # dedos gordos em arco, os do meio na frente: quatro na pata, três nos de garra
+        for k, y, rx in ((-0.053, 0.08, 0.0215), (-0.0185, 0.099, 0.0215), (0.0185, 0.099, 0.0215), (0.053, 0.08, 0.0215)) if kind == "pata" else ((-0.044, 0.09, 0.025), (0.0, 0.106, 0.026), (0.044, 0.09, 0.025)):
+            p.append(((k, y, -0.0455), (rx, 0.0225, 0.029)))
             if kind == "garra":
                 x.append(("cor_garra", GARRA, ch([(k, y + 0.024, -0.045), (k * 1.05, y + 0.064, -0.065)], [0.0125, 0.003], 7)))
         return p, x
@@ -427,30 +430,7 @@ def alisa_pesos(o, pesos, onde, vezes=14):
             pesos[i] = w
 
 
-def alisa_normais(o, vezes=6):
-    """O corte da pintura deixa triângulos finíssimos com a direção torta e o contorno preto fura ali. A direção de cada
-    ponto vira a média da vizinhança (por área), só entre vizinhos que olham para o mesmo lado: dobra de verdade continua."""
-    me = o.data
-    n = [Vector((0, 0, 0)) for _ in me.vertices]
-    viz = [set() for _ in me.vertices]
-    for f in me.polygons:
-        vs = f.vertices
-        for i, v in enumerate(vs):
-            n[v] += f.normal * f.area
-            viz[v].add(vs[i - 1])
-            viz[vs[i - 1]].add(v)
-    n = [q.normalized() if q.length > 0 else Vector((0, 0, 1)) for q in n]
-    for _ in range(vezes):
-        novo = []
-        for i, q in enumerate(n):
-            soma = q.copy()
-            for j in viz[i]:
-                d = q.dot(n[j])
-                if d > 0.2:
-                    soma += n[j] * d
-            novo.append(soma.normalized())
-        n = novo
-    me.normals_split_custom_set([n[l.vertex_index] if f.use_smooth else f.normal for f in me.polygons for l in (me.loops[k] for k in f.loop_indices)])
+alisa_normais = C.alisa_normais
 
 
 def corpo(nome, traje=False, roupa=False):
@@ -474,6 +454,7 @@ def corpo(nome, traje=False, roupa=False):
         f, b = 0.86 * r * lerp_tab(frente, z), 0.86 * r * lerp_tab(tras, z)
         parts.append((I, (0, (f - b) / 2, z), (r * lerp_tab(larg, z), (f + b) / 2, 0.04 if z < 0.33 else 0.025)))
     J, extras, maos, finas = {}, [], [], []
+    solas = []
     hipx = 0.085 * (1 + (omb / kom - 1) * 0.75) * kq
     for s, n in ((-1, "E"), (1, "D")):
         om = Vector((0.125 * omb * s, 0, 0.301))
@@ -513,6 +494,7 @@ def corpo(nome, traje=False, roupa=False):
         if s > 0:
             print("pe", nome, "angulo %.2f" % ang, "falta %.3f" % falta)
         parts += [(mf, c, r) for c, r in pp]
+        solas.append((n, mf))
         extras += [("pe_" + n, m, cor, mf, ps) for m, cor, ps in pxt]
     # corpo e mãos numa malha só: fechada o bastante para os dedos não grudarem; o corpo alisa mais que os dedos
     invs = [mx.inverted() for _n, mx, _p, _b in finas]
@@ -866,6 +848,10 @@ def corpo(nome, traje=False, roupa=False):
         objs.append(e)
         if mk == "pata" and nome in ALMOFADA and not pinta_mao:
             objs.append(mao_desenho.patinha(e, "Coxim" + n_, mat("cor_almofada", ALMOFADA[nome]), mx, s, dedos(mk, s)))
+    if pk == "pata" and nome in ALMOFADA:   # a sola também tem almofadinhas
+        for n_, mf in solas:
+            l = [((0, 0.048), 0.037, 0.024, 0.0, "coxim", 0.1)] + [((k * 0.98, y + 0.002), 0.0135, 0.013, 0.0, "", 0.1) for k, y in ((-0.053, 0.08), (-0.0185, 0.099), (0.0185, 0.099), (0.053, 0.08))]
+            objs.append(mao_desenho.almofadas(o, "Sola" + n_, mat("cor_almofada", ALMOFADA[nome]), mf, l, (0, 0, -1), 0.003))
     for dn, n, mx, pts, ra, meio, garra in maos:
         if mk != "casco":
             u = []

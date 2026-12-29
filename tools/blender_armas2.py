@@ -1,6 +1,6 @@
 """Armas da arena (mata-mata): desenho nosso, de cartum, peça por peça. O cano aponta para +Y (no Godot, -Z). Origem = mão direita no punho.
   "G:/SteamLibrary/steamapps/common/Blender/blender.exe" -b --factory-startup -P tools/blender_armas2.py -- [nomes]
-Nomes: costureira fuzil olheiro frigideira abacaxi capsula caixa_municao. Saída: poker/assets/models/arma_<nome>.glb
+Nomes: costureira fuzil torradeira olheiro frigideira abacaxi capsula caixa_municao. Saída: poker/assets/models/arma_<nome>.glb
 Nós vazios: Boca, Mao, Mira, Janela. Peças que mexem (origem no eixo delas): Pente, Ferrolho; Volante e Carretel (costureira giram);
 Lente e LenteFrente (olheiro); Pino e Alavanca (abacaxi).
 """
@@ -357,6 +357,89 @@ def fuzil():
     salva("fuzil")
 
 
+# ---------------------------------------------------------------- Torradeira
+def fatia(m, casca, x, y0, y1, larg=.082, esp=.0125, z=.118):
+    """Fatia de pão de forma de pé dentro da fenda: miolo claro, casca em volta e as duas orelhas em cima (para +Y)."""
+    h, w = y1 - y0, larg / 2
+    pts = [(-w * .86, 0), (w * .86, 0), (w * .9, h * .62), (w * 1.02, h * .74), (w * 1.0, h * .9), (w * .72, h), (w * .2, h * .95), (-w * .2, h * .95), (-w * .72, h), (-w * 1.0, h * .9), (-w * 1.02, h * .74), (-w * .9, h * .62)]
+    a = [(y0 + v, z + u) for u, v in pts]
+    perfil(casca, a, x - esp / 2, x + esp / 2, .0025, .006)
+    c = (y0 + h * .5, z)
+    perfil(m, [(c[0] + (p - c[0]) * .86, c[1] + (q - c[1]) * .86) for p, q in a], x - esp / 2 - .0012, x + esp / 2 + .0012, .001, .005)
+
+
+def torradeira():
+    """Torradeira dos anos 50 virada para a frente: esmalte turquesa, miolo cromado, duas fendas acesas, alavanca, botão de tostar e o fio com a tomada."""
+    p = paleta()
+    a, c, k, l, w = p["aco"], p["claro"], p["preto"], p["latao"], p["mad"]
+    tur, tur2 = liso("esmalte", (.1, .55, .55), .28), liso("esmalte_escuro", (.05, .33, .35), .35)
+    brasa, pao, casca = liso("brasa", (1, .35, .06), .5), liso("pao", (.93, .68, .34), .85), liso("casca_pao", (.52, .27, .1), .85)
+    perfil(w, [(.03, .07), (.02, .03), (.012, -.012), (.008, -.045), (-.002, -.075), (-.046, -.067), (-.044, -.035), (-.052, -.006), (-.058, .025), (-.045, .075)], -.024, .024, .0125, .016)
+    for s in (-1, 1):
+        for j in range(6):
+            cano(p["mad2"], [(.0238 * s, -.038, .004 - j * .011), (.0243 * s, -.004, -.006 - j * .011)], [.001, .001], 5)
+        parafuso(l, k, .024 * s, -.03, .035, .0055)
+    for o in tem():
+        afina(o, .016, .8)
+    # corpo: fundo arredondado como pão, miolo cromado entre duas cascas de esmalte
+    def lado(g):
+        return [(.03 - g, .058 - g), (.215 + g, .058 - g), (.226 + g, .075), (.226 + g, .165), (.212 + g, .18 + g), (.06, .18 + g), (.012 - g, .165), (-.004 - g, .12), (.004 - g, .08)]
+    chapa_ = perfil(c, lado(0), -.05, .05, .004, .02)
+    tira(chapa_, [caixa(k, (.0205, .17, .098), (.024 * s, .16, .118), 0) for s in (-1, 1)])
+    for s in (-1, 1):
+        perfil(tur, lado(.003), *sorted((.0485 * s, .068 * s)), .011, .022)
+        perfil(tur2, [(.045, .1), (.19, .1), (.2, .118), (.19, .136), (.045, .136), (.035, .118)], *sorted((.0665 * s, .0692 * s)), .001, .008)
+        for j in range(3):   # frisos cromados
+            caixa(c, (.0022, .13 - j * .012, .0032), (.0688 * s, .118, .153 + j * .0075), .001, 2)
+        for q in (-.0085, .0085):   # resistências acesas dentro da fenda
+            for j in range(4):
+                cano(brasa, [(.024 * s + q, .2, .083 + j * .023), (.024 * s + q, .1, .083 + j * .023)], [.0011, .0011], 5)
+        for y in (.05, .19):   # pezinhos
+            roda(k, [(0, y - .008), (.009, y - .008), (.009, y + .008), (0, y + .008)], 0, .045 * s, .056, 14)
+    # moldura cromada das fendas
+    for s in (-1, 1):
+        for q in (-1, 1):
+            caixa(a, (.0026, .006, .104), (.024 * s + .0116 * q, .227, .118), .001, 1)
+        for z in (.068, .168):
+            caixa(a, (.026, .006, .0026), (.024 * s, .227, z), .001, 1)
+    # telha de madeira por baixo, para a mão da frente
+    perfil(w, [(.08, .056), (.2, .056), (.205, .046), (.195, .032), (.085, .032), (.075, .046)], -.027, .027, .009, .008)
+    for y in (.1, .18):
+        parafuso(l, k, .0275, y, .044, .004); parafuso(l, k, -.0275, y, .044, .004)
+    # alavanca (esquerda) com trilho
+    caixa(k, (.002, .125, .007), (-.0698, .118, .118), .001, 1)
+    antes = tem()
+    caixa(c, (.016, .012, .006), (-.078, .165, .118), .002, 2)
+    ball(k, (-.09, .165, .118), (.0125, .0105, .0085), seg=18)
+    solta("Ferrolho", antes, (-.0698, .165, .118))
+    # botão de tostar (direita) com marquinha
+    disco(k, (.0692, .118, .118), (1, 0, 0), [(.0165, 0), (.0165, .004), (.013, .012), (.011, .0135), (0, .0135)], 26)
+    caixa(l, (.0015, .003, .011), (.0828, .118, .124), .0005, 1)
+    for j in range(5):
+        q = math.radians(-60 + j * 30)
+        ball(l if j < 3 else brasa, (.0692, .118 + math.sin(q) * .0215, .118 + math.cos(q) * .0215), (.0012, .0018, .0018), seg=8)
+    # mira: argola na frente, entalhe atrás
+    ring(l, (0, .19, .194), .0085, .0018, (90, 0, 0))
+    ball(brasa, (0, .19, .194), (.002, .002, .002), seg=8)
+    caixa(a, (.006, .008, .01), (0, .19, .183), .0015, 1)
+    for s in (-1, 1):
+        caixa(a, (.007, .006, .018), (.0085 * s, .075, .186), .0015, 2)
+    # torradas, cada uma na sua fenda
+    for j, s in enumerate((-1, 1)):
+        antes = tem()
+        fatia(pao, casca, .024 * s, .145, .253)
+        solta("Cart%d" % j, antes, (.024 * s, .128, .118))
+    gatilho(l, .03, .05)
+    fita(a, [(0, .05, .05), (0, .046, .022), (0, .034, .006), (0, .02, .004), (0, .008, .012)], .0038, 1.8)
+    # fio pendurado com a tomada
+    cano(k, spline([(0, -.055, .06), (.004, -.09, .05), (.012, -.115, .0), (.008, -.1, -.06), (.0, -.088, -.1)], 8), [.0036] * 33, 8)
+    roda(k, [(0, -.004), (.006, -.004), (.0105, .006), (.0105, .02), (0, .02)], 0, 0, 0, 16).data.transform(Matrix.Translation((0, -.088, -.1)) @ Matrix.Rotation(-math.pi / 2, 4, "X"))
+    for s in (-1, 1):
+        cano(l, [(.005 * s, -.088, -.119), (.005 * s, -.088, -.134)], [.0018, .0016], 8)
+    vazio("Boca", (0, .235, .118)); vazio("Mao", (0, .14, .036)); vazio("Mira", (0, -.12, .194)); vazio("Janela", (.03, .23, .118))
+    salva("torradeira")
+
+
 # ---------------------------------------------------------------- Olheiro
 def olheiro():
     """Rifle comprido de caçador de sinos: cano oitavado, luneta de latão de três gomos, ferrolho de bola e chapa com olhos de coruja."""
@@ -650,7 +733,7 @@ def parafuso_y(m, c, s, r=.0085):
 
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (costureira, fuzil, olheiro, frigideira, abacaxi, capsula, caixa_municao):
+    for f in (costureira, fuzil, torradeira, olheiro, frigideira, abacaxi, capsula, caixa_municao):
         if not quais or f.__name__ in quais:
             clear()
             random.seed(7)

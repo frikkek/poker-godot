@@ -1,4 +1,4 @@
-## Mede tremedeira: quanto a mão salta de um quadro para o outro (cm) em cada animação. Uso: headless res://tests/treme_teste.tscn
+## Mede tremedeira: quanto a mão salta de um quadro para o outro (cm) em cada animação. Uso: headless res://tests/treme_teste.tscn [-- parte de] (ex.: 0 6 = primeira de seis partes)
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -6,7 +6,11 @@ const Chars := preload("res://scripts/characters.gd")
 
 func _ready() -> void:
 	var ruins := {}
-	for c in Chars.LIST:
+	var arg := Array(OS.get_cmdline_user_args()).filter(func(q): return str(q).is_valid_int())
+	for k in Chars.LIST.size():
+		if arg.size() == 2 and k % int(arg[1]) != int(arg[0]):
+			continue
+		var c: Dictionary = Chars.LIST[k]
 		for em in ["", "andar", "pensar", "chorar"] + Toon.DANCES:
 			var t := Toon.new()
 			t.standing = true

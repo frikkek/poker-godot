@@ -20,6 +20,9 @@ def save(name, ossos=False):
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if not ossos:
         join(name, objs)
+    for q in bpy.context.scene.objects:
+        if q.type == "MESH":
+            C.alisa_normais(q, 8)
     for vez in range(12):   # o Windows às vezes segura o arquivo por um instante
         try:
             bpy.ops.export_scene.gltf(filepath=os.path.join(C.OUT, "corpo_%s.glb" % name), export_format="GLB", export_apply=not ossos, export_animations=False)
@@ -181,6 +184,9 @@ def rabo(name, base, pts, rad, faixa=None, voxel=0.008, it=3, extra=None, n=9):
     if SO and name not in SO:
         return
     clear()
+    if n == 9 and len(pts) > 2:   # nunca ligar os pontos com retas: o rabo fica com quina
+        pts, rad = macio(pts, rad)
+        n = 3
     ch = chain(pts, rad, n)
     o = blob("p", mat(base, GREY), ch, voxel=voxel, it=it)
     if True:   # t contínuo ao longo do rabo: a borda de cada listra sai lisa
@@ -274,7 +280,18 @@ def rabos():
 
     # cavalo: rabo de crina, cheio, que sai alto e cai solto até o meio da canela
     P, R = macio([(0, -0.1, 0.11), (0.01, -0.17, 0.12), (0.02, -0.225, 0.06), (0.03, -0.245, -0.05), (0.045, -0.24, -0.15), (0.06, -0.225, -0.21)], [0.026, 0.034, 0.045, 0.05, 0.036, 0.008])
-    rabo("horse", "pele", P, R, [(0.1, 2, ("cor_crina", (0.8, 0.38, 0.15)))], n=3)
+    def crina():   # mechas compridas por cima da massa, cada uma acabando numa altura: parece pelo caindo, não salsicha
+        for k in range(9):
+            a = k * 2 * math.pi / 9 + 0.3
+            fim = len(P) - 1 - (k * 5) % 4
+            q = []
+            for i in range(3, fim + 1, 2):
+                u = i / (len(P) - 1)
+                f = 0.026 + 0.03 * math.sin(math.pi * min(1, u * 1.05)) + 0.02 * max(0, u - 0.8)
+                q.append((P[i][0] + math.cos(a) * f, P[i][1] + math.sin(a) * f * (0.8 if u > 0.4 else 0.3), P[i][2] + (math.sin(a) * f if u < 0.4 else 0) - 0.05 * max(0, u - 0.9)))
+            m = len(q)
+            blob("p", mat("cor_crina2", (0.62, 0.27, 0.1)) if k % 3 == 0 else mat("cor_crina", (0.8, 0.38, 0.15)), chain(q, [0.004 + 0.0165 * math.sin(math.pi * min(1, 0.12 + 0.88 * j / (m - 1))) ** 0.7 for j in range(m)], 5), voxel=0.0055, it=2)
+    rabo("horse", "pele", P, R, [(0.1, 2, ("cor_crina", (0.8, 0.38, 0.15)))], n=3, extra=crina)
 
     # jacaré: a raiz é quase da largura do quadril, continua a linha das costas, desce até o chão e deita a ponta (referência: jacarés em pé)
     PJ, RJ = macio([(0, -0.08, 0.08), (0.0, -0.18, 0.02), (0.02, -0.29, -0.1), (0.07, -0.41, -0.21), (0.15, -0.54, -0.275), (0.24, -0.64, -0.3), (0.31, -0.68, -0.312)],

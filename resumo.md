@@ -799,3 +799,12 @@ Mira que gruda (`pavio/mira.gd`), algema por pulso (`algema.gd`), regras da part
 - Gata vidente: agora ele PEDIU mexer na roupa: um tipo de manto e vestido (o corpo dela continua igual).
 - Cel-shading: melhorar, tem cantos mal feitos.
 - ARMAS: 4 vídeos em `referencias/videos armas recarregando` (Battlefield Hardline com recargas raras, compilações, sons; mais caixa/barreiras do CoD Zombies e Michael Zombies, e partida do Buckshot Roulette, se estiverem na pasta): estudar quadro a quadro, fazer armas criativas próprias, animações e sons; recarga RARA também, mas menos rara que no Battlefield.
+
+### Estudo dos vídeos de recarga (29/12) — o que virou regra
+- **Battlefield Hardline (raras):** revólver gira solto na palma aberta enquanto o polegar da outra mão dá petelecos nos cartuchos, que sobem e caem no tambor; pistola é truque de mágica (palmas juntas, some, mostra as duas mãos vazias, reaparece carregada); fuzil: o carregador flutua do lado e entra sozinho quando a mão chama. No jogo: **1 em cada 25 recargas**, mesma duração da normal (não dá vantagem).
+- **Recarga gostosa (4K):** a arma sobe e vem para o meio da tela, de pé; 4 batidas claras (abre, sai, entra, fecha), cada uma com som seco e um tranquinho da arma; a mão some da tela para buscar a munição.
+- **Objetos como arma (Super Compilation):** torradeira (pão nas fendas, abaixa a alavanca, dispara torrada), pistola de cola/silicone, furadeira, grampeador, secador, rolo de fita, batedeira. Usar como **armas criativas** nossas: primeiro a Torradeira.
+- **Caixa misteriosa:** tampa abre com luz de dentro e névoa, armas trocando no ar cada vez mais devagar, a escolhida gira; volta para dentro se ninguém pega.
+- **Barreiras:** tábua sai do chão, voa, encaixa torta com pancada e poeira; 6 tábuas, uma por vez, segurando a tecla.
+- **Bebida:** garrafa aparece na esquerda, polegar arranca a tampa (estalo), vira de uma vez com a câmera inclinando, joga fora.
+- Michael's Zombies: braço inteiro atravessa a tela, movimento curto e rápido com parada seca.

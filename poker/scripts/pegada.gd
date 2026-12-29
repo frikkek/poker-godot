@@ -121,7 +121,8 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 	if p.has("pose"):
 		em.x += lado * float(p.get("folga", 0.0))
 		return {"pose": p.pose, "x": Transform3D(rel.scaled(Vector3.ONE * ESCALA), em * e), "formas": f}
-	var casco := not j.has("pola")
+	var casco := not j.has("d1a")
+	var gp := 0.0195 if casco else DEDO   # polegar
 	var gr := CASCO if casco else DEDO
 	for q in 3:
 		var na := "d%da" % q
@@ -140,7 +141,7 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 			mb += 0.03
 		pose[q * 2] = ma
 		pose[q * 2 + 1] = mb
-	if not casco:   # polegar: de todas as posições livres, a que encosta mais
+	if j.has("pola"):   # polegar: de todas as posições livres, a que encosta mais
 		var a0: Vector3 = j.pola
 		var l1: Vector3 = (j.polb as Vector3) - a0
 		var l2 := l1.normalized() * 0.032
@@ -149,13 +150,13 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 			for y in range(-4, 9):
 				var ba := Basis(Vector3.UP, -x * 0.1 * lado) * Basis(Vector3.RIGHT, y * 0.12)
 				var c := a0 + ba * l1
-				if not _livre(f, a0.lerp(c, 0.3), c, DEDO * 1.05, 0.0):
+				if not _livre(f, a0.lerp(c, 0.3), c, gp * 1.05, 0.0):
 					continue
 				for z in range(0, 6):
 					var t := c + ba * Basis(Vector3.UP, -z * 0.1 * lado) * l2
-					if not _livre(f, c, t, DEDO, 0.0):
+					if not _livre(f, c, t, gp, 0.0):
 						continue
-					var nota := _dist(f, t) - DEDO + 0.35 * maxf(0.0, _dist(f, c) - DEDO) + absf(y) * 0.0004
+					var nota := _dist(f, t) - gp + 0.35 * maxf(0.0, _dist(f, c) - gp) + absf(y) * 0.0004
 					if nota < melhor:
 						melhor = nota
 						pose[6] = x * 0.1

@@ -50,7 +50,7 @@ func _ready() -> void:
 			ok(g.players[gi].hand.size() == 1 and g.vulnerable != gi, "ficou com 1 carta e ninguém pode pegar")
 	var btn: Button = null
 	for x in sc.find_children("*", "Button", true, false):
-		if x.mouse_entered.get_connections().size() > 0 and x.tooltip_text == "" and x.icon != null and x.is_visible_in_tree() and x.global_position.y < 60:
+		if x.icon == preload("res://scripts/ui/ui_theme.gd").icone("info"):
 			for l in x.mouse_exited.get_connections():
 				if "hud.gd" in str(l.callable.get_object()) or l.callable.is_custom():
 					btn = x

@@ -67,7 +67,7 @@ func _ready() -> void:
 		a.others = [a, b]
 		b.others = [a, b]
 		var foi: bool = a._start_chat()
-		for _k in 20:   # ele pode estar no meio de uma frase
+		for _k in 60:   # ele pode estar no meio de uma frase
 			if not foi:
 				await get_tree().create_timer(0.2).timeout
 				foi = a._start_chat()

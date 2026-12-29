@@ -13,7 +13,7 @@ func ok(c: bool, n: String) -> void:
 
 
 func _ready() -> void:
-	var foto := OS.get_cmdline_user_args()
+	var foto := Array(OS.get_cmdline_user_args()).filter(func(q): return not str(q).begins_with("--"))
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_COLOR
@@ -64,7 +64,7 @@ func _ready() -> void:
 	for k in ts.size():
 		ts[k].amolece(Vector3(randf_range(-1.5, 1.5), 2.0, -3.0 if k % 2 == 0 else 2.0))
 	var img: Image = null
-	for f in 170:
+	for f in 210:
 		for t in ts: t._process(1.0 / 60.0)
 		if foto.size() > 0 and f in [14, 45, 160]:
 			for _i in 3: await get_tree().process_frame

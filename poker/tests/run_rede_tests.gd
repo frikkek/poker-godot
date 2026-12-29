@@ -23,9 +23,9 @@ func near(a: float, b: float, e := 0.01) -> bool:
 func _init() -> void:
 	var st := [3.21, 0.05, -7.4, 2.5, 5.0, 2, 4, "sapateado", true, "pistola"]
 	var back: Array = Salao.unpack_player(Salao.pack_player(st))
-	check(back.size() == 13, "estado do jogador volta com os 13 campos")
+	check(back.size() == 14, "estado do jogador volta com os 14 campos")
 	var cheio: Array = Salao.unpack_player(Salao.pack_player([1.0, 0.0, 2.0, 0.5, 1.0, 0, 0, "", false, "garrafa_3", 0.6, Vector3(0.3, 0.9, -0.4), null]))
-	check(cheio.size() == 13 and near(cheio[10], 0.6, 0.02) and cheio[11] is Vector3 and near(cheio[11].y, 0.9, 0.02) and cheio[12] == null, "bêbado e mãos soltas viajam pela rede")
+	check(cheio.size() == 14 and near(cheio[10], 0.6, 0.02) and cheio[11] is Vector3 and near(cheio[11].y, 0.9, 0.02) and cheio[12] == null, "bêbado e mãos soltas viajam pela rede")
 	check(near(back[0], 3.21) and near(back[1], 0.05) and near(back[2], -7.4), "posição")
 	check(near(back[3], 2.5) and near(back[4], 5.0, 0.05), "giro e passo")
 	check(back[5] == 2 and back[6] == 4, "poses dos dois braços")

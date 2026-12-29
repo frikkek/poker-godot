@@ -91,7 +91,7 @@ func _jeito(i: int) -> Vector2:
 	match str(_tipo[6]):
 		"abana":   # cachorro: abana pela raiz, em rajadas; a ponta só vai atrás
 			var forca := 1.0 if alegre else smoothstep(0.0, 0.5, sin(_t * 0.55)) * 0.8
-			return Vector2(sin(_t * 10.0) * (0.42 if i == 0 else 0.06) * forca + sin(_t * 1.6) * 0.04, 0)
+			return Vector2(sin(_t * 10.0) * ((0.3 if _r[1] > 0.045 else 0.42) if i == 0 else 0.06) * forca + sin(_t * 1.6) * 0.04, 0)
 		"felino":   # gato: raiz quieta, a ponta desenha um S devagar e às vezes dá um estalo
 			var estalo := pow(maxf(0.0, sin(_t * 0.7)), 30.0) * sin(_t * 16.0)
 			return Vector2(sin(_t * 1.5 - f * 3.2) * (0.03 + 0.2 * f) + estalo * 0.35 * f, sin(_t * 0.9 - f * 2.0) * 0.07 * f)

@@ -162,6 +162,7 @@ var _rabo_v := Vector3.ZERO
 var _rabo_antes: Variant = null
 var rabo: Rabo = null
 var panos: Array = []            # capa e saia do casaco (pano.gd)
+var moles: Array = []            # capuz (mole_peca.gd)
 var _susto_boca := 0.0         # segundos de queixo caído
 var _fala_env := PackedByteArray()   # volume da fala gravada, 25 vezes por segundo
 var _fala_t0 := 0.0
@@ -244,7 +245,7 @@ var _salto_t := 0.0
 var _busy := false
 var _popping := false
 var _talk_until := 0.0
-var _outline: StandardMaterial3D
+var _outline: ShaderMaterial
 var _contornos: Array = []           # cópias do contorno (camisa desenhada)
 var cartas: Variant = null           # leque na mão esquerda: Transform3D no mundo (origem = pé do leque, y = cima, z = lado do rosto)
 var armado := false                  # com arma na mão: o braço livre fica solto ao lado do corpo
@@ -268,12 +269,8 @@ func setup(l: Dictionary, lyr: int) -> void:
 	add_to_group("boneco")
 	_phase = randf() * TAU
 	_blink = randf_range(1.0, 4.0)
-	_outline = StandardMaterial3D.new()
-	_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_outline.albedo_color = Color(0.05, 0.03, 0.04)
-	_outline.cull_mode = BaseMaterial3D.CULL_FRONT
-	_outline.grow = true
-	_outline.grow_amount = 0.007
+	_outline = ShaderMaterial.new()
+	_outline.shader = preload("res://shaders/contorno.gdshader")
 	body = Node3D.new()
 	body_y = (0.338 + SOBE if _chibi() != null else 0.3) if standing else 0.45
 	body.position = Vector3(0, body_y, 0)
@@ -396,6 +393,8 @@ func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 		var sm := mi.mesh.surface_get_material(i) as BaseMaterial3D
 		var key := sm.resource_name if sm != null else "pele"
 		var pm := _mat(sm.albedo_color if key.begins_with("cor_") or key.begins_with("fita_") or key == "ouro" else cols.get(key, cols.pele))
+		if key == "ouro":
+			pm.specular_mode = BaseMaterial3D.SPECULAR_TOON
 		if key.begins_with("tec_"):   # tecido estampado (tools/tecidos.py)
 			pm.albedo_color = Color.WHITE
 			pm.albedo_texture = load("res://assets/roupas/%s.png" % key.substr(4))
@@ -407,7 +406,7 @@ func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 		if key in ["camisa", "barriga"] and look.has("desenho"):
 			if _tinta == null:
 				desenhar(Roupas.ler_desenho(look.desenho))
-			var con := _outline.duplicate() as StandardMaterial3D
+			var con := _outline.duplicate() as ShaderMaterial
 			con.next_pass = _tinta
 			_contornos.append(con)
 			pm.next_pass = con
@@ -826,7 +825,7 @@ func _gesto_mao() -> void:
 	var entra := smoothstep(0.0, 0.22, t)
 	var g := x.basis.orthonormalized()
 	var fora := g.x * lado
-	var casco: bool = not (_juntas[i] as Dictionary).has("pola")   # duas unhas e nenhum polegar: uma fica em pé, a outra dobra
+	var casco: bool = not (_juntas[i] as Dictionary).has("d1a")   # duas unhas e nenhum polegar: uma fica em pé, a outra dobra
 	var bicudo := 0.055 if queixo != null else 0.0                 # focinho grande: a mão vai mais para o lado
 	match gesture:
 		"joinha":
@@ -1467,10 +1466,11 @@ func _mat(c: Color, outline := true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	m.roughness = 0.55
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # brilho só no que brilha: na pele clara virava mancha branca
+	m.roughness = 0.6   # passagem da luz para a sombra: curta o bastante para parecer desenho, sem achatar mãos e rosto
+	m.metallic_specular = 0.35
 	m.rim_enabled = true
-	m.rim = 0.35
+	m.rim = 0.25
 	if outline:
 		m.next_pass = _outline
 	return m
@@ -1591,7 +1591,7 @@ func olhos(sim: bool) -> void:
 		return
 	nos_olhos = sim
 	for c in [_outline] + _contornos:
-		c.grow_amount = 0.0022 if sim else 0.007
+		c.set_shader_parameter("grosso", 0.0045 if sim else 0.0068)
 	if not sim:
 		_apply_layer(self)
 		return
@@ -2304,6 +2304,8 @@ func _process(delta: float) -> void:
 		else:
 			_balanca_rabo(delta)
 	for q in panos:
+		q.passo(delta)
+	for q in moles:
 		q.passo(delta)
 	if not _busy:
 		var b := 1.0 + sin(_t * 2.4 + _phase) * 0.025
@@ -3442,7 +3444,7 @@ func _emote_mao() -> void:
 		var fora := g.x * (-1.0 if i == 0 else 1.0)
 		var lado := -1.0 if i == 0 else 1.0
 		var o: Vector3 = arm_pivots[i].position
-		var casco: bool = not (_juntas[i] as Dictionary).has("pola")
+		var casco: bool = not (_juntas[i] as Dictionary).has("d1a")
 		var bicudo := 0.055 if queixo != null else 0.0
 		match emote:
 			"acenar":

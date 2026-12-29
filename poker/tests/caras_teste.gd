@@ -18,7 +18,7 @@ func ok(c: bool, o: String) -> void:
 func _ready() -> void:
 	var a: Array = Array(OS.get_cmdline_user_args()).filter(func(q): return not str(q).begins_with("--"))
 	if a.is_empty():
-		_conta()
+		await _conta()
 	else:
 		await _fotos(a)
 	get_tree().quit(ruins)
@@ -55,7 +55,9 @@ func _conta() -> void:
 		t._humor = ""
 		for f in 80:
 			t._anda_cara(1.0 / 30)
-		ok(com and t._globos.all(func(o): return not o.tampas[0].visible and o.pupila == 1.0), "%s liga e volta ao normal" % c.id)
+		if not com or not t._globos.all(func(o): return (o.fixa[0] or not o.tampas[0].visible) and o.pupila == 1.0):
+			print("   globos ", t._globos.size(), " fechou ", com, " pisca ", t._pisca_t, " ", t._pisca_k, " cara ", t._cara_agora, " ", t._globos.map(func(o): return [o.tampas[0].visible, o.pupila]))
+		ok(com and t._globos.all(func(o): return (o.fixa[0] or not o.tampas[0].visible) and o.pupila == 1.0), "%s liga e volta ao normal" % c.id)
 		t.queue_free()
 	var roda := Roda.new()
 	add_child(roda)
