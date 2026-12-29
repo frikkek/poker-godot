@@ -59,6 +59,17 @@ var _esp_cam: Camera3D
 var _tv_mat: ShaderMaterial
 var _aguas := {}
 var _luzes := {}
+var _noite := 1.0
+var _cor_sol := Color.WHITE
+var ceu: Node3D                   # ceu.gd: o dia passando
+var _lampadas := {}           # sala → {sonda, teto, vidros, tecla...}: o que muda quando o interruptor é apertado
+const AMBIENTE := 0.5         # luz geral com a lâmpada acesa (o resto vem dela)
+const BREU := 0.075            # e apagada: dá para achar a porta, e só
+const LUAR := Color(0.55, 0.64, 1.0)
+## Interruptores: sala → [onde (x, z), para onde a frente olha]. Do lado da maçaneta, na altura do peito dos bonecos.
+const INTERRUPTOR := {
+	"musica": [Vector2(12.2, 4.6), PI / 2], "corredor": [Vector2(20.0, -0.12), PI], "quarto1": [Vector2(15.3, -2.12), PI], "quarto2": [Vector2(20.3, -2.12), PI],
+	"banheiro": [Vector2(25.3, -2.12), PI], "cozinha": [Vector2(24.95, 0.12), 0.0], "fundos": [Vector2(8.45, 9.0), 0.0], "deposito": [Vector2(17.12, -15.85), PI / 2]}
 var _gel: Node3D
 var _mats := {}
 ## Alçapão no chão do depósito e a escada até o porão. Nenhum outro cômodo fica em cima do porão: cada (x, z) tem um só chão,
@@ -125,12 +136,18 @@ func setup(l: Node3D) -> void:
 	_cozinha()
 	_faroeste()
 	_fundos()
+	_por_do_sol()
+	Luz.sonda(self, Vector3(0, 2.2, 0), Vector3(24.1, 4.9, 17.7), Color(1.0, 0.89, 0.8), 0.66)   # o salão: quem ilumina são os lustres e as luminárias das mesas
+	ceu = preload("res://scripts/ceu.gd").new()
+	ceu.ao_mudar.append(_hora)
+	ceu.liga = _quanto_sol
 	salas_jogos = preload("res://scripts/casa_jogos.gd").new()
 	add_child(salas_jogos)
 	salas_jogos.monta(self)
 	discoteca = preload("res://scripts/discoteca.gd").new()
 	salas["disco"].add_child(discoteca)
 	discoteca.monta(self)
+	add_child(ceu)
 	Net.after(self, 0.4, _mapa)
 
 
@@ -228,27 +245,52 @@ func _casca(s: String) -> void:
 	for q: Rect2 in pisos:
 		var grosso := 0.2 if q.size.x > 1.5 or s != "deposito" or q.position.y > -15.0 else 0.08   # fino em cima da escada: ninguém bate a cabeça
 		caixa(pai, Vector3(q.size.x, grosso, q.size.y), Vector3(q.get_center().x, -grosso / 2, q.get_center().y), _papel(d[2], d[3], 0.5 if not d[2] in ["areia", "grama", "carpete"] else 1.0), true)
-	var teto := _claro() if not s in ["fundos", "deposito"] else _cor(Color(0.16, 0.1, 0.08))
+	var teto: StandardMaterial3D = _claro().duplicate() if not s in ["fundos", "deposito"] else _cor(Color(0.16, 0.1, 0.08))
 	if s == "faroeste":   # céu
 		teto = StandardMaterial3D.new()
 		teto.albedo_color = Color(0.21, 0.15, 0.42)
 		teto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if not s in ["quintal", "jogos"]:
 		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto).layers = 1 << (Luz.TETO - 1)
+	var plafons: Array = []
 	if not s in ["quintal", "faroeste", "deposito", "jogos"]:   # plafons de vidro
 		var n := maxi(1, int(maxf(r.size.x, r.size.y) / 6.5))
 		for i in n:
 			var k := (i + 0.5) / n
-			_peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "corredor" else 0.75)
+			var pf := _peca(pai, "casa_plafon", Vector3(r.position.x + r.size.x * k if r.size.x > r.size.y else c.x, h, c.y if r.size.x > r.size.y else r.position.y + r.size.y * k), 0.0, 1.0 if s != "corredor" else 0.75)
+			plafons.append(pf)
 	var luz := OmniLight3D.new()
-	luz.position = Vector3(c.x, h - 1.0, c.y)
 	luz.light_color = (d[6] as Color).lerp(Color.WHITE, 0.08)
-	luz.light_energy = d[7] * 1.35
-	luz.omni_range = maxf(r.size.x, r.size.y) * 0.9 + 2.5
-	luz.omni_attenuation = 0.6
-	Luz.macia(luz, 0.08)
 	luz.light_volumetric_fog_energy = 0.0
-	luz.shadow_enabled = s in ["musica", "fundos"]
+	if INTERRUPTOR.has(s):   # a lâmpada carrega a sala: forte perto dela, canto na penumbra, e a parede segura a luz
+		luz.position = Vector3(c.x, h - 0.75, c.y)
+		luz.light_energy = d[7] * 1.75
+		luz.omni_range = Vector2(r.size.x, r.size.y).length() * 0.5 + 4.0
+		luz.omni_attenuation = 0.95
+		luz.light_size = 0.12
+		luz.shadow_enabled = true
+		luz.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		luz.shadow_opacity = 0.8
+		luz.shadow_blur = 1.6
+		Luz.macia(luz, 0.25)
+		var sonda := Luz.sonda(pai, Vector3(c.x, h / 2.0 - 0.05, c.y), Vector3(r.size.x + 0.1, h + 0.4, r.size.y + 0.1), (d[6] as Color).lerp(Color(0.8, 0.82, 1.0), 0.35), AMBIENTE)
+		_lampadas[s] = {"sonda": sonda, "teto": teto, "brilho": teto.emission_energy_multiplier, "cor": sonda.ambient_color, "vidros": [], "janelas": []}
+		for pf: Node3D in plafons:
+			for mi: MeshInstance3D in pf.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				for k in mi.mesh.get_surface_count():
+					var mt := mi.get_active_material(k) as BaseMaterial3D
+					if mt != null and mt.emission_enabled:
+						mt = mt.duplicate()
+						mi.set_surface_override_material(k, mt)
+						_lampadas[s].vidros.append([mt, mt.emission_energy_multiplier])
+		_interruptor(s)
+	else:
+		luz.position = Vector3(c.x, h - 1.0, c.y)
+		luz.light_energy = d[7] * 1.35
+		luz.omni_range = maxf(r.size.x, r.size.y) * 0.9 + 2.5
+		luz.omni_attenuation = 0.6
+		Luz.macia(luz, 0.08)
 	pai.add_child(luz)
 	_luzes[s] = luz
 	if s in ["quintal", "jogos"]:   # ao ar livre: o casa_jogos.gd faz a cerca e o céu
@@ -425,6 +467,9 @@ func _process(delta: float) -> void:
 	_reflexo(cam)
 	if lobby.ambiente != null:   # o porão é escuro; a casa não
 		var e: Environment = lobby.ambiente
+		var la: bool = cam.y < -0.6 and s in ["pavio", "deposito"]
+		Luz.so_de_antes(e, la)
+		Settings.sem_filtro(la)
 		e.ambient_light_energy = move_toward(e.ambient_light_energy, lerpf(1.0, 0.4, clampf(-cam.y / 2.0, 0.0, 1.0)), delta * 1.5)
 
 
@@ -529,6 +574,73 @@ func _luzinha(pai: Node3D, em: Vector3, c: Color, forca: float, alcance: float) 
 	return l
 
 
+func _interruptor(s: String) -> void:
+	var q: Array = INTERRUPTOR[s]
+	var em := Vector3(q[0].x, 0.92, q[0].y)
+	var g := _peca(salas[s], "casa_interruptor", em, q[1])
+	_lampadas[s].tecla = g.find_child("tecla", true, false)
+	var nome := "luz_" + s
+	ponto(s, em, 0.8, func() -> String: return "[F] Acender a luz" if estado.get(nome, 1) == 0 else "[F] Apagar a luz",
+		func(): muda(nome, 1 - int(estado.get(nome, 1))))
+	_acende(s, true, true)
+
+
+## Lâmpada do teto: a luz, o vidro, o teto e a luz geral da sala acendem e apagam juntos. Apagada, sobra o luar da janela.
+func _acende(s: String, on: bool, na_hora := false) -> void:
+	var l: Dictionary = _lampadas[s]
+	if l.get("tecla") != null:
+		(l.tecla as Node3D).rotation.x = -0.16 if on else 0.16
+	var sonda: ReflectionProbe = l.sonda
+	var teto: StandardMaterial3D = l.teto
+	var luz: OmniLight3D = _luzes[s] if _luzes.has(s) else null
+	if luz != null and not luz.has_meta("f"):
+		luz.set_meta("f", luz.light_energy)
+	var poe := func(k: float):   # 0 = apagada, 1 = acesa
+		l.k = k
+		_claridade(l)
+		teto.emission_energy_multiplier = float(l.brilho) * k
+		for v in l.vidros:
+			v[0].emission_energy_multiplier = lerpf(0.0, float(v[1]), k)
+		if luz != null:
+			luz.light_energy = float(luz.get_meta("f")) * k
+			luz.visible = k > 0.01
+	if na_hora:
+		poe.call(1.0 if on else 0.0)
+		sonda.max_distance += 0.01 if on else -0.01
+		return
+	var tw := create_tween()   # a lâmpada esquenta e esfria: não é um corte seco
+	tw.tween_method(poe, 0.0 if on else 1.0, 1.0 if on else 0.0, 0.14 if on else 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): sonda.max_distance += 0.01 if on else -0.01)   # tira outra foto para o reflexo
+
+
+## Luz geral de uma sala: a da lâmpada, a que entra pela janela (de dia muito, de noite só o luar) ou quase nada.
+func _claridade(l: Dictionary) -> void:
+	var k: float = l.get("k", 1.0)
+	var dia: float = 1.0 - _noite if not l.janelas.is_empty() else 0.0
+	l.sonda.ambient_color = LUAR.lerp(Color(0.95, 0.95, 1.0), dia).lerp(l.cor, k * (1.0 - 0.4 * dia))
+	l.sonda.ambient_color_energy = maxf(lerpf(BREU, AMBIENTE, k), 0.34 * dia * (1.0 + 0.5 * k))
+	for j: Light3D in l.janelas:
+		j.light_color = LUAR.lerp(_cor_sol, dia)
+		j.light_energy = lerpf(lerpf(9.0, 0.8, k), lerpf(13.0, 7.0, k), dia)
+
+
+## Lá fora o sol vale inteiro; de dentro do salão ele só clareia a praça quando se chega perto do arco (a sombra dele custa na placa).
+func _quanto_sol() -> float:
+	if not (salas["jogos"].visible or salas["quintal"].visible) or lobby.camera == null:
+		return 0.0
+	var cam: Vector3 = lobby.get_viewport().get_camera_3d().global_position
+	return 1.0 if cam.z < -8.8 or cam.x < -18.0 else smoothstep(11.0, 5.0, Vector2(cam.x, cam.z + 8.8).length())
+
+
+## A hora mudou (ceu.gd).
+func _hora(p: Dictionary) -> void:
+	_noite = p.noite
+	_cor_sol = p.cor
+	for s in _lampadas:
+		if not _lampadas[s].janelas.is_empty():
+			_claridade(_lampadas[s])
+
+
 func _abajur(sala: String, nome: String, em: Vector3) -> void:
 	movel(sala, "casa_abajur", em, 0.0, 1.0, false)
 	_luzes[nome] = _luzinha(salas[sala], em + Vector3(0, 0.3, 0), Color(1, 0.78, 0.5), 0.9, 3.2)
@@ -595,6 +707,23 @@ func _janela(sala: String, em: Vector3, giro: float, acesa := false) -> void:
 	caixa(g, Vector3(1.34, 0.04, 0.17), Vector3(0, -0.61, 0.085), branco)
 	if acesa:
 		return
+	if _lampadas.has(sala):   # o luar passa pelos vidros e desenha a janela no chão
+		var lua := SpotLight3D.new()
+		lua.position = Vector3(0, 0.75, 0.16)
+		lua.rotation = Vector3(-0.72, PI, 0)
+		lua.light_color = LUAR
+		lua.light_projector = _grade_luz()
+		lua.spot_angle = 34.0
+		lua.spot_angle_attenuation = 0.4
+		lua.spot_range = 6.0
+		lua.spot_attenuation = 0.5
+		lua.light_specular = 0.2
+		lua.light_volumetric_fog_energy = 0.0
+		lua.light_energy = 0.8
+		lua.shadow_enabled = true      # sem sombra o desenho do projetor não aparece
+		lua.shadow_blur = 1.5
+		g.add_child(lua)
+		_lampadas[sala].janelas.append(lua)
 	var pano := StandardMaterial3D.new()
 	pano.albedo_color = {"quarto2": Color(0.93, 0.62, 0.72), "cozinha": Color(0.95, 0.86, 0.66)}.get(sala, Color(0.7, 0.24, 0.2))
 	pano.roughness = 1.0
@@ -628,6 +757,26 @@ func _janela(sala: String, em: Vector3, giro: float, acesa := false) -> void:
 		bola.position = Vector3(0.87 * s, 0.71, 0.1)
 		g.add_child(bola)
 		caixa(g, Vector3(0.02, 0.02, 0.1), Vector3(0.82 * s, 0.71, 0.05), metal)
+
+
+static var _grade_t: ImageTexture
+
+
+## Sombra dos caixilhos para o projetor do luar: seis vidros de borda macia.
+static func _grade_luz() -> Texture2D:
+	if _grade_t == null:
+		var im := Image.create(128, 128, false, Image.FORMAT_RGB8)
+		for y in 128:
+			for x in 128:
+				var u := Vector2(x + 0.5, y + 0.5) / 128.0
+				var f := 0.0
+				for v: Rect2 in [Rect2(0.22, 0.16, 0.25, 0.24), Rect2(0.53, 0.16, 0.25, 0.24), Rect2(0.22, 0.45, 0.25, 0.39), Rect2(0.53, 0.45, 0.25, 0.39)]:
+					var d := minf(minf(u.x - v.position.x, v.end.x - u.x), minf(u.y - v.position.y, v.end.y - u.y))
+					f = maxf(f, smoothstep(-0.012, 0.02, d))
+				im.set_pixel(x, y, Color(f, f, f))
+		im.generate_mipmaps()
+		_grade_t = ImageTexture.create_from_image(im)
+	return _grade_t
 
 
 static var _pano_malha: ArrayMesh
@@ -669,11 +818,12 @@ func _musica() -> void:
 	ponto(s, Vector3(15.4, 0, 1.0), 1.5, func(): return tv_clipes.dica_tv(), func(): tv_clipes.usa(true))
 	ponto(s, Vector3(17.25, 0, 0.75), 1.15, func(): return tv_clipes.dica(), func(): tv_clipes.usa())
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
-	for x in [-0.49, 0.0, 0.49]:
+	for x in [-0.58, 0.0, 0.58]:
 		assento(Vector3(15.6 + x, 0, 3.0), PI, Medidas.ASSENTO, {}, "sofa")
-	movel(s, "casa_criado_mudo", Vector3(16.95, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
-	movel(s, "controle_tv", Vector3(17.03, Medidas.sobre("casa_criado_mudo", 0.47, 0.45), 3.02), 2.9, 1.25, false)
-	ponto(s, Vector3(16.95, 0, 3.05), 1.15, "[F] Trocar de canal", func(): tv_clipes.controle())
+	movel(s, "casa_criado_mudo", Vector3(17.05, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
+	_controle_mesa = movel(s, "controle_tv", Vector3(17.13, Medidas.sobre("casa_criado_mudo", 0.47, 0.45), 3.02), 2.9, 1.25, false)
+	controle.setup(lobby, self, _controle_mesa)
+	ponto(s, Vector3(17.05, 0, 3.05), 1.15, func(): return controle.dica_mesa(), func(): controle.usa_mesa())
 	movel(s, "casa_criado_mudo", Vector3(12.45, 0, 5.6), PI / 2)
 	movel(s, "casa_radio", Vector3(12.45, Medidas.sobre("casa_criado_mudo", 0.5, 0.5), 5.6), PI / 2, 1.15, false)
 	ponto(s, Vector3(12.9, 0, 5.6), 1.2, "[F] Rádio", func(): lobby.juke_tela.abre())
@@ -817,8 +967,12 @@ void fragment() {
 	tv_canais = preload("res://scripts/tv_canais.gd").new()
 	add_child(tv_canais)
 	tv_canais.setup(lobby, self, Vector3(15.2, 1.0, 0.7))
+	controle = preload("res://scripts/controle.gd").new()
+	add_child(controle)
 
 
+var controle: Node                   # o controle remoto na mão (controle.gd)
+var _controle_mesa: Node3D
 var tv_clipes: Node
 var tv_canais: Node                  # os canais de filme (estado "tv" 5, 6 e 7)
 var balancos: Node
@@ -1054,6 +1208,27 @@ func _faroeste() -> void:
 	assento(Vector3(-3.4, 0, 9.5), 0.05, 0.45, {}, "casa_feno")
 
 
+## O estande de faroeste no fim da tarde: sol baixo e laranja entrando de lado, sombra comprida na areia e penumbra arroxeada.
+func _por_do_sol() -> void:
+	var r: Rect2 = SALAS.faroeste[0]
+	Luz.sonda(salas.faroeste, Vector3(r.get_center().x, 2.5, r.get_center().y), Vector3(r.size.x + 0.1, 5.4, r.size.y + 0.1), Color(0.86, 0.62, 0.78), 0.75)
+	_luzes.faroeste.light_energy *= 0.5
+	var sol := SpotLight3D.new()
+	sol.light_color = Color(1.0, 0.62, 0.3)
+	sol.light_energy = 7.5
+	sol.spot_range = 24.0
+	sol.spot_attenuation = 0.15
+	sol.spot_angle = 52.0
+	sol.spot_angle_attenuation = 0.5
+	sol.light_specular = 0.2
+	sol.light_size = 0.15
+	sol.light_volumetric_fog_energy = 0.0
+	sol.shadow_enabled = true
+	sol.shadow_blur = 1.2
+	salas.faroeste.add_child(sol)
+	sol.look_at_from_position(Vector3(-11.6, 4.7, 9.4), Vector3(-3.6, 0.0, 17.0))
+
+
 func _fundos() -> void:
 	var s := "fundos"
 	for c in [[Vector3(1.7, 0, 16.3), 0.2], [Vector3(2.4, 0, 16.5), -0.1], [Vector3(1.9, 0.58, 16.4), 0.5], [Vector3(10.3, 0, 9.6), 0.3]]:
@@ -1128,7 +1303,15 @@ func _aplica(nome: String, v: int, calado := false) -> void:
 		if not tv_clipes.ocupada():
 			clipe_na_tv(false)
 		if not calado:
-			lobby._play_at(Sfx.get_sound("tv"), Vector3(15.2, 1.0, 0.7), 0.0, -8.0)
+			lobby._play_at(Sfx.get_sound("tv"), Vector3(15.2, 1.0, 0.7), 0.0, -13.0)
+			controle.avisa({0: "", 1: "CANAL 5", 4: "CANAL 6", 5: "CANAL 2", 6: "CANAL 3", 7: "CANAL 4"}.get(v, ""))
+	elif nome == "tv_v" and controle != null:
+		controle.volume(v, calado)
+	elif nome.begins_with("luz_") and _lampadas.has(nome.substr(4)):
+		var sl := nome.substr(4)
+		_acende(sl, v == 1, calado)
+		if not calado:
+			lobby._play_at(Sfx.get_sound("clique"), Vector3(INTERRUPTOR[sl][0].x, 0.92, INTERRUPTOR[sl][0].y), 0.0, -4.0)
 	elif nome.begins_with("abajur") and _luzes.has(nome):
 		_luzes[nome].visible = v == 1
 		if not calado:

@@ -185,19 +185,26 @@ func _ready() -> void:
 	up_row.add_child(lin_btn)
 	var up_btn := UITheme.botao("Procurar atualização", "arrow-clockwise", Color(0.2, 0.19, 0.23), 14)
 	up_row.add_child(up_btn)
-	updater = Updater.new()
-	add_child(updater)
+	Updater.remove_old()
+	updater = Updater.do_jogo(get_tree())   # vive fora do menu: o download continua dentro dos mundos
+	updater.no_menu = true
+	tree_exiting.connect(func(): updater.no_menu = false)
 	updater.status_changed.connect(func(s): status.text = s)
-	updater.update_available.connect(func(v):
+	var mostra_nova := func(v: String) -> void:
 		up_btn.text = "Atualizar para %s" % v
 		up_btn.icon = UITheme.icone("download-simple")
-		up_btn.add_theme_stylebox_override("normal", UITheme._box(UITheme.GREEN, UITheme.GREEN.darkened(0.5))))
+		up_btn.add_theme_stylebox_override("normal", UITheme._box(UITheme.GREEN, UITheme.GREEN.darkened(0.5)))
+	updater.update_available.connect(mostra_nova)
+	if updater._novo != "":   # baixou enquanto a pessoa jogava
+		mostra_nova.call(updater.latest)
+		up_btn.text = "Instalar a %s" % updater.latest
+	elif updater.latest != "":
+		mostra_nova.call(updater.latest)
 	up_btn.pressed.connect(func():
-		if updater.latest != "":
+		if updater.latest != "" or updater._novo != "":
 			updater.install()
 		else:
 			updater.check(false))
-	Updater.remove_old()
 	updater.check.call_deferred(true)
 
 	status = Label.new()

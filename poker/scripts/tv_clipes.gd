@@ -82,7 +82,7 @@ func setup(l: Node3D, c: Node3D, tela: MeshInstance3D, em: Vector3, rack: Node3D
 	_rebob = AudioStreamPlayer3D.new()
 	_rebob.bus = "SFX"
 	_rebob.stream = Sfx.get_loop("rebobina")
-	_rebob.volume_db = -13.0
+	_rebob.volume_db = -20.0
 	_rebob.max_distance = 14.0
 	rack.add_child(_rebob)
 	_rebob.position = BOCA
@@ -111,6 +111,8 @@ func dica() -> String:
 
 
 func dica_tv() -> String:
+	if lobby.item == "controle":
+		return ""
 	return "[F] Colocar a fita" if lobby.item == "fita" else "[F] Televisão"
 
 
@@ -137,14 +139,10 @@ func usa(tv := false) -> void:
 		abre()
 
 
-## O controle remoto: cada aperto, o próximo canal (se está passando uma fita, tira a fita).
-func controle() -> void:
-	lobby._play_at(Sfx.get_sound("clique"), Vector3(16.92, 0.5, 3.0), 0.0, -8.0)
-	if fase != "":
-		Net.lobby_event_send("tv", ["para", chave])
-		_apaga()
-		return
-	casa.muda("tv", preload("res://scripts/tv_canais.gd").seguinte(int(casa.estado.get("tv", 0))))
+## Tira a fita que está passando (para todos).
+func para() -> void:
+	Net.lobby_event_send("tv", ["para", chave])
+	_apaga()
 
 
 func _some_fita() -> void:
@@ -170,7 +168,7 @@ func _engole(de: Vector3, a := "") -> void:
 	_tw.tween_property(_fita, "position", BOCA + Vector3(0, 0, 0.07), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_tw.parallel().tween_property(_fita, "rotation", deitada, 0.4)
 	_tw.parallel().tween_property(_tampa, "rotation:x", 1.35, 0.16).set_delay(0.38)
-	_tw.tween_callback(func(): lobby._play_at(Sfx.get_sound("fita_entra", 1.02), maquina.to_global(BOCA), 0.0, -3.0))
+	_tw.tween_callback(func(): lobby._play_at(Sfx.get_sound("fita_entra", 1.02), maquina.to_global(BOCA), 0.0, -9.0))
 	_tw.tween_property(_fita, "position", BOCA + Vector3(0, 0, 0.022), 0.28)
 	_tw.tween_interval(0.12)
 	_tw.tween_property(_fita, "position", BOCA + Vector3(0, -0.004, -0.06), 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -182,7 +180,7 @@ func _cospe() -> void:
 	_dentro = false
 	if _tw != null:
 		_tw.kill()
-	lobby._play_at(Sfx.get_sound("fita_sai", 1.02), maquina.to_global(BOCA), 0.0, -4.0)
+	lobby._play_at(Sfx.get_sound("fita_sai", 1.02), maquina.to_global(BOCA), 0.0, -10.0)
 	_tw = create_tween()
 	_tw.tween_interval(0.22)
 	_tw.tween_property(_tampa, "rotation:x", 1.35, 0.1)

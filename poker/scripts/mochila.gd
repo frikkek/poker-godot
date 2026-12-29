@@ -12,7 +12,7 @@ const COURO := Color(0.74, 0.36, 0.17)
 const ESCURO := Color(0.2, 0.09, 0.06)
 const LINHA := Color(1.0, 0.82, 0.5, 0.75)
 
-const SOLTOS := ["fita", "livro"]   # só entram quando você pega um
+const SOLTOS := ["fita", "livro", "controle"]   # só entram quando você pega um
 
 signal pegou(id: String)
 signal arrumou

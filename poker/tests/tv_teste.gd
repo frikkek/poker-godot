@@ -21,8 +21,22 @@ func _ready() -> void:
 	add_child(c)
 	c.make_current()
 	l.camera.global_position = Vector3(15.6, 1.3, 3.6)
+	l.camera.look_at(Vector3(15.4, 1.0, 0.75))
+	var ct = l.casa.controle
+	ve(ct.dica_mesa() == "[F] Pegar o controle", "o controle está no criado-mudo")
+	ct.usa_mesa()
+	ve(l.item == "controle" and ct.vista != null, "peguei o controle")
+	for _i in 3:
+		await get_tree().process_frame
+	ve(not ct.na_mesa.visible, "sumiu da mesinha")
+	l.camera.look_at_from_position(Vector3(15.6, 1.3, 3.6), Vector3(15.4, 1.0, 0.75))
+	var ap: bool = ct.apontando()
+	ve(ap, "apontando para a TV")
+	ct.aperta(MOUSE_BUTTON_WHEEL_DOWN)
+	ve(int(l.casa.estado.get("tv_v", 7)) == 6 and tv.som.volume_db < -7.0, "rodinha abaixa o volume")
+	ct.aperta(MOUSE_BUTTON_WHEEL_UP)
 	for canal in [5, 6, 7]:
-		l.casa.tv_clipes.controle()
+		l.casa.controle.aperta(MOUSE_BUTTON_LEFT)
 		ve(int(l.casa.estado.tv) == canal and tv.canal == canal, "controle vai para o canal %d" % canal)
 		var filmes: Array = tv.CANAIS[canal][3]
 		for f in filmes:
@@ -50,8 +64,7 @@ func _ready() -> void:
 		for _i in 4:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(a[0] + "controle.png")
-	l.casa.tv_clipes.controle()
-	l.casa.tv_clipes.controle()
+	l.casa.controle.aperta(MOUSE_BUTTON_RIGHT)
 	ve(int(l.casa.estado.tv) == 0 and tv.canal == 0 and not tv.som.playing, "chiado e desliga")
 	print("tv: %d falhas" % falhas)
 	get_tree().quit(falhas)

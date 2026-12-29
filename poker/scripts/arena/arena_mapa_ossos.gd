@@ -122,7 +122,7 @@ func luz() -> void:
 		"ceu": {"alto": Color(0.03, 0.05, 0.13), "meio": Color(0.08, 0.17, 0.27), "baixo": Color(0.20, 0.38, 0.42), "sol": Color(0.85, 0.95, 1.0), "sol_em": Vector3(-0.46, 0.67, 0.58),
 			"morro": Color(0.07, 0.13, 0.18), "morro2": Color(0.04, 0.07, 0.11), "nuvem": Color(0.10, 0.18, 0.26), "nuvem2": Color(0.34, 0.52, 0.58), "estrelas": 1.0, "mesa": 0.0}})
 	for l: Array in MOVEIS.arena_lampiao:
-		_lamp(Vector3(l[0], 2.2, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0.42, 0, 0), Color(1.0, 0.66, 0.30), 2.6, 7.5)
+		_lamp(Vector3(l[0], 2.2, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0.42, 0, 0), Color(1.0, 0.66, 0.30), 2.6, 7.5, true)
 	for p: Vector3 in [Vector3(-4, 3.4, -1), Vector3(4, 3.4, -1), Vector3(12, 3.2, 10), Vector3(19, 3.2, 8.4), Vector3(21, 4.2, 16), Vector3(20.4, 1.9, 15), Vector3(18.6, 2.5, -11.4)]:
 		_lamp(p, Color(1.0, 0.70, 0.38), 2.2, 9.0)
 	for p: Vector3 in [Vector3(-20, 2.4, -11.4), Vector3(-15.6, 2.4, -12.6), Vector3(-20.4, 1.2, 16)]:   # o verde dos mortos

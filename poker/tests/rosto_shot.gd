@@ -40,6 +40,8 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image()
 			im.convert(Image.FORMAT_RGB8)
+			var q := mini(im.get_width(), im.get_height())   # a janela pode não ficar quadrada: corta em vez de espremer
+			im = im.get_region(Rect2i((im.get_width() - q) / 2, (im.get_height() - q) / 2, q, q))
 			im.resize(L, L)
 			folha.blit_rect(im, Rect2i(0, 0, L, L), Vector2i(v * L, r * L))
 		t.queue_free()

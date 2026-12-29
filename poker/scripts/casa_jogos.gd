@@ -4,6 +4,7 @@
 extends Node3D
 
 const Mat := preload("res://scripts/materiais.gd")
+const Luz := preload("res://scripts/luz.gd")
 const JOGOS := ["poker", "domino", "blackjack", "roulette", "cartada", "sinuca", "donos", "pavio", "arena"]
 const PORAO := Vector3(21, -3.2, -21.7)   # o meio do porão, no chão
 ## Cada casinha: [ângulo em volta do chafariz (0 = a entrada, que vem do salão), chão, metros, papel de parede, cor de fora, cor do neon]
@@ -53,6 +54,9 @@ static func giro(jogo: String) -> float:
 
 func monta(c: Node3D) -> void:
 	casa = c
+	for q in [["jogos", Color(0.62, 0.56, 1.0), 0.5], ["quintal", Color(0.5, 0.6, 1.0), 0.36]]:   # noite: a luz vem dos postes, do neon e um pouco do céu
+		var rq: Rect2 = casa.SALAS[q[0]][0]
+		casa.ceu.sondas.append(Luz.sonda(casa.salas[q[0]], Vector3(rq.get_center().x, 6.0, rq.get_center().y), Vector3(rq.size.x, 13.0, rq.size.y), q[1], q[2]))
 	_praca()
 	for j in JOGOS:
 		if CASINHAS.has(j):
@@ -134,7 +138,7 @@ func _praca() -> void:
 		var a := PI / 4 + k * PI / 2
 		var u := Vector3(sin(a), 0, cos(a))
 		casa.movel("jogos", "casa_banco_praca", f + u * 3.1, a)
-		for lx in [-0.32, 0.32]:
+		for lx in [-0.38, 0.38]:
 			casa.assento(f + u * 3.1 + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H, {}, "casa_banco_praca")
 	casa.programa("jogos", f + Vector3(2.9, 0, 0.3), f, "olhar")
 	casa.programa("jogos", f + Vector3(-2.9, 0, -0.3), f, "olhar")
@@ -147,7 +151,8 @@ func _praca() -> void:
 		else:
 			casa._peca(pai, "casa_poste", p, 0.0, 1.15)
 			casa.parede_fis(pai, Vector3(0.24, 2.8, 0.24), p + Vector3(0, 1.4, 0))
-			casa._luzinha(pai, p + Vector3(0, 2.95, 0), Color(1, 0.82, 0.55), 1.3, 7.0)
+			casa.ceu.postes.append([casa._luzinha(pai, p + Vector3(0, 2.95, 0), Color(1, 0.78, 0.48), 3.2, 8.5), 3.2])
+			casa.ceu.postes.append([Luz.halo(pai, p + Vector3(0, 2.75, 0), Color(1, 0.74, 0.4), 2.2), 1.0])
 	var tij: Material = casa._papel("tijolo", 1.8)
 	# paredes de fora, com as passagens
 	_muro(pai, true, r.position.x + 0.1, [-18.95, -17.45], r.position.y, r.end.y, casa.PORTA_H, 3.4, tij, ouro)
@@ -159,11 +164,9 @@ func _praca() -> void:
 	# céu e a cidade
 	var ceu := ShaderMaterial.new()
 	ceu.shader = preload("res://shaders/ceu.gdshader")
-	var cid := StandardMaterial3D.new()
-	cid.albedo_texture = load("res://assets/casa/cidade.png")
-	cid.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cid.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	cid.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var cid := ShaderMaterial.new()
+	cid.shader = preload("res://shaders/cidade.gdshader")
+	cid.set_shader_parameter("tex", load("res://assets/casa/cidade.png"))
 	var alto := 11.0
 	for q in [[r.size.x, Vector3(c.x, 0, r.position.y + 0.04), 0.0, 0.0], [r.size.x, Vector3(c.x, 0, r.end.y - 0.06), PI, 4.2],
 			[r.size.y, Vector3(r.position.x + 0.06, 0, c.y), PI / 2, 3.4], [r.size.y, Vector3(r.end.x - 0.06, 0, c.y), -PI / 2, 3.4]]:
@@ -263,7 +266,8 @@ func _casinha(j: String) -> void:
 	casa.caixa(g, Vector3(LARG - 0.3, 0.05, 0.06), Vector3(0, 0.92, -FUNDO + 0.22), ouro)
 	casa.parede_fis(g, Vector3(LARG, h, 0.24), Vector3(0, h / 2, -FUNDO + 0.12))
 	casa.caixa(g, Vector3(LARG, 0.12, FUNDO), Vector3(0, h + 0.06, -FUNDO / 2 - 0.02), casa._cor(Color(0.2, 0.12, 0.09))).layers = 1 << 18
-	casa._luzinha(g, Vector3(0, 2.7, -4.6), Color(1, 0.84, 0.66), 1.2, 7.0)
+	casa._luzinha(g, Vector3(0, 2.7, -4.6), Color(1, 0.84, 0.66), 1.6, 7.0)
+	Luz.sonda(g, Vector3(0, h / 2, -FUNDO / 2 - 0.1), Vector3(LARG - 0.1, h + 0.1, FUNDO), (c[5] as Color).lerp(Color(1, 0.86, 0.72), 0.7), 0.5)
 	# a placa de neon, pendurada na entrada
 	for x in [-0.3, 0.3]:
 		casa.caixa(g, Vector3(0.05, 0.06, 2.1), Vector3(x, 4.32, 0.3), ouro)
@@ -321,7 +325,7 @@ func _assistir(j: String, nome: String, onde: Array) -> void:
 		var e := 1.0 if nome == "casa_banco_praca" else 0.8
 		casa.movel("jogos", nome, p, a, e)
 		if nome == "casa_banco_praca":
-			for lx in [-0.32, 0.32]:
+			for lx in [-0.38, 0.38]:
 				casa.assento(p + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H, {}, "casa_banco_praca")
 		else:
 			casa.lobby._seat(p / 0.8, a, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.poltrona / 0.8) if nome == "poltrona" else Vector3(0, Medidas.BANQUETA / 0.8, 0))
@@ -464,7 +468,7 @@ func _quintal() -> void:
 		var p := fog + Vector3(cos(a), 0, sin(a)) * 1.75
 		var g := atan2(-cos(a), -sin(a))
 		casa.movel(s, "casa_tronco_banco", p, g)
-		for lx in [-0.32, 0.32]:
+		for lx in [-0.38, 0.38]:
 			casa.assento(p + Basis(Vector3.UP, g) * Vector3(lx, 0, 0), g, BANCO_H)
 	casa.programa(s, fog + Vector3(0, 0, 1.3), fog, "fogo")
 	casa.programa(s, fog + Vector3(1.3, 0, 0), fog, "fogo")
@@ -511,13 +515,14 @@ func _quintal() -> void:
 	# bancos, postes, árvores e arbustos
 	for q in [[Vector3(-22.0, 0, -5.2), PI], [Vector3(-26.5, 0, 0.6), PI], [Vector3(-36.6, 0, -9.6), PI / 2]]:
 		casa.movel(s, "casa_banco_praca", q[0], q[1])
-		for lx in [-0.32, 0.32]:
+		for lx in [-0.38, 0.38]:
 			casa.assento(q[0] + Basis(Vector3.UP, q[1]) * Vector3(lx, 0, 0), q[1], BANCO_H, {}, "casa_banco_praca")
 	var postes: Array = [Vector3(-23.0, 0, -8.6), Vector3(-31.5, 0, -10.5), Vector3(-25.8, 0, -2.4), Vector3(-26.2, 0, -14.2)]
 	for p in postes:
 		casa._peca(pai, "casa_poste", p, 0.0, 1.1)
 		casa.parede_fis(pai, Vector3(0.24, 2.6, 0.24), p + Vector3(0, 1.3, 0))
-		casa._luzinha(pai, p + Vector3(0, 2.85, 0), Color(1, 0.82, 0.55), 1.5, 6.5)
+		casa.ceu.postes.append([casa._luzinha(pai, p + Vector3(0, 2.85, 0), Color(1, 0.78, 0.48), 3.2, 8.0), 3.2])
+		casa.ceu.postes.append([Luz.halo(pai, p + Vector3(0, 2.65, 0), Color(1, 0.74, 0.4), 2.2), 1.0])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for p in [Vector3(-36.0, 0, -18.0), Vector3(-19.6, 0, 0.2), Vector3(-36.2, 0, 0.0), Vector3(-30.5, 0, -0.6), Vector3(-32.8, 0, -18.4), Vector3(-19.4, 0, -13.2)]:
@@ -578,7 +583,8 @@ func _varal(postes: Array, pai: Node3D) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
-	m.albedo_color = Color(1.7, 1.7, 1.7)
+	m.albedo_color = Color(1.5, 1.5, 1.5)
+	casa.ceu.ao_mudar.append(func(p: Dictionary): m.albedo_color = Color.WHITE * lerpf(0.75, 1.5, p.noite))   # de dia, lâmpada apagada
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = m
@@ -673,13 +679,13 @@ func _conversa() -> void:
 			casa._peca(pai, "rest_mesa", c, c.x + c.z)
 			casa._luzinha(pai, c + Vector3(0, 0.95, 0), Color(1, 0.62, 0.3), 0.55, 1.9)
 			for l in 2:
-				casa.parede_fis(pai, Vector3(0.88, 0.45, 0.5), c + Vector3(0, 0.225, 0), l * PI / 2)
+				casa.parede_fis(pai, Vector3(0.98, 0.5, 0.56), c + Vector3(0, 0.225, 0), l * PI / 2)
 			for k in 4:
 				var a: float = k * PI / 2 + PI / 4
-				var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 0.88
+				var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 0.98
 				var g := atan2(-cos(a), -sin(a))
 				casa._peca(pai, "rest_cadeira", p, g)
-				casa.parede_fis(pai, Vector3(0.36, 0.52, 0.36), p + Vector3(0, 0.26, 0), g)
+				casa.parede_fis(pai, Vector3(0.48, 0.6, 0.44), p + Vector3(0, 0.3, 0), g)
 				casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.rest_cadeira / 0.8), true)
 			continue
 		casa._peca(pai, "mesinha", c, 0.0, 0.8)
@@ -689,7 +695,7 @@ func _conversa() -> void:
 			var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 1.3
 			var g := atan2(-cos(a), -sin(a))
 			casa._peca(pai, "poltrona", p, g, 0.8)
-			casa.parede_fis(pai, Vector3(0.7, 0.5, 0.7), p + Vector3(0, 0.25, 0), g)
+			casa.parede_fis(pai, Vector3(0.86, 0.6, 0.74), p + Vector3(0, 0.25, 0), g)
 			casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.poltrona / 0.8))
 	# vasos ao lado da passadeira
 	for x in [-1.75, 1.75]:

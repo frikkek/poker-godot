@@ -7,27 +7,27 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Pistola := preload("res://scripts/pistola.gd")
 const Dados := preload("res://scripts/arena/arena_armas.gd")
 const PAN := 0.95
-const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]
+const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.1, 0.1, -0.9]   # polegar deitado na lateral: em pé ele tapava a mira
 const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheiro": "arma_olheiro", "torradeira": "arma_torradeira", "grampeador": "arma_grampeador", "batedeira": "arma_batedeira", "grampo": "arma_grampo", "frigideira": "arma_frigideira", "abacaxi": "arma_abacaxi", "capsula": "arma_capsula", "pocao": "arma_pocao", "caixa": "arma_caixa_municao"}
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
 	"pistola": {"quadril": Vector3(0.17, -0.19, -0.5), "esc": 1.12, "gat": Vector3(0, -0.047, 0.029), "lado": 0.031, "mira": Vector3(0, 0.083, 0), "olho": 0.4, "fora": Vector3(0, -0.01, -0.38)},
 	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.042, 0.041), "lado": 0.047, "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
-	"costureira": {"quadril": Vector3(0.14, -0.2, -0.36), "esc": 1.0, "gat": Vector3(0, 0.0292, -0.0447), "lado": 0.0495, "cai": -0.48, "dedos": [0.0, 1.5, 1.19, 1.5, 0.97, 1.27, -0.25, 0.17, 0.12],
+	"costureira": {"quadril": Vector3(0.14, -0.2, -0.36), "esc": 1.0, "gat": Vector3(0, 0.0292, -0.0447), "lado": 0.0495, "cai": -0.48, "dedos": [0.0, 1.5, 1.19, 1.5, 0.97, 1.27, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.005, 0.002, 0.029), "telha": [1.28, 0.68, 1.03, 0.68, 1.3, 0.75, 0.35, 0.53, -0.19],
 		"dpente": Vector3(0.0215, -0.0088, 0.0044), "pega": [0.81, 0.46, 0.47, 1.02, 0.6, 1.08, 0.6, 0.84, -0.22], "olho": 0.0, "fora": Vector3(0.055, -0.13, -0.19)},
-	"fuzil": {"quadril": Vector3(0.13, -0.2, -0.33), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+	"fuzil": {"quadril": Vector3(0.13, -0.2, -0.33), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.013, 0.029, 0.044), "telha": [1.05, 0.85, 1.15, 0.85, 1.19, 1.1, 0.05, 0.45, 0.24],
 		"dpente": Vector3(0.018, 0.0162, 0.017), "pega": [0.45, 1.1, 0.7, 1.2, 0.6, 1.0, 0.7, 0.74, -0.26], "olho": 0.0, "fora": Vector3(0.04, -0.14, -0.13)},
-	"olheiro": {"quadril": Vector3(0.13, -0.21, -0.32), "esc": 1.0, "gat": Vector3(0, 0.0133, -0.0399), "lado": 0.0447, "cai": -0.57, "dedos": [0.0, 1.5, 1.08, 0.97, 0.9, 1.3, -0.3, -0.13, 0.44],
+	"olheiro": {"quadril": Vector3(0.13, -0.21, -0.32), "esc": 1.0, "gat": Vector3(0, 0.0133, -0.0399), "lado": 0.0447, "cai": -0.57, "dedos": [0.0, 1.5, 1.08, 0.97, 0.9, 1.3, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.0135, 0.041, -0.01), "telha": [0.53, 1.0, 1.2, 0.65, 1.4, 0.93, -0.05, 0.54, 0.15],
 		"dpente": Vector3(0.022, -0.003, 0.012), "pega": [0.7, 0.95, 0.75, 1.1, 0.78, 1.15, 0.75, 0.55, -0.1], "olho": 0.0, "fora": Vector3(0.04, -0.14, -0.13)},
-	"torradeira": {"quadril": Vector3(0.14, -0.27, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+	"torradeira": {"quadril": Vector3(0.14, -0.27, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "olho": 0.06, "fora": Vector3(0.06, -0.21, -0.23)},
-	"grampeador": {"quadril": Vector3(0.14, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+	"grampeador": {"quadril": Vector3(0.14, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.0, -0.024, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(0.012, 0.035, 0.0), "olho": 0.05, "fora": Vector3(0.05, -0.15, -0.17)},
-	"batedeira": {"quadril": Vector3(0.14, -0.23, -0.3), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.27, 0.1, 0.16],
+	"batedeira": {"quadril": Vector3(0.14, -0.23, -0.3), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(-0.004, 0.0, -0.035), "pega": "segura", "olho": 0.05, "fora": Vector3(0.05, -0.17, -0.17)},
 	"frigideira": {"quadril": Vector3(0.24, -0.24, -0.46), "esc": 1.0, "cabo": Vector3(-0.0055, -0.004, 0.0294), "dedos": [1.33, 1.17, 1.4, 1.11, 1.18, 1.1, 0.77, 0.96, -0.24], "olho": 0.0, "fora": Vector3(0.05, -0.12, -0.3)}}
 ## Abacaxi na mão esquerda: onde fica o meio dele a partir da palma e os dedos em volta

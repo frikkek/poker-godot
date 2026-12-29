@@ -5,6 +5,7 @@ extends PanelContainer
 signal closed
 
 const Toon := preload("res://scripts/toon.gd")
+const Miniaturas := preload("res://scripts/ui/miniaturas.gd")   # figuras prontas: nada de boneco 3D em cada quadradinho
 const Chars := preload("res://scripts/characters.gd")
 const FaceEditor := preload("res://scripts/ui/face_editor.gd")
 const CardArt := preload("res://scripts/poker/card_art.gd")
@@ -153,10 +154,6 @@ func _open_tab(name: String) -> void:
 		tab_buttons[k].button_pressed = k == name
 	for c in page.get_children():
 		c.queue_free()
-	for vp in _thumbs:
-		if is_instance_valid(vp):
-			vp.queue_free()
-	_thumbs.clear()
 	char_buttons.clear()
 	part_buttons.clear()
 	card_preview = null
@@ -175,7 +172,11 @@ func _page_chars() -> void:
 	grid.columns = 5
 	page.add_child(grid)
 	for c in [Chars.HUMAN] + Chars.LIST:
-		var b := _tile("Você" if c.id == "human" else str(c.name), _thumb(str(c.id), "cabeca"), 118)
+		var pronta := "res://assets/icons/bicho_%s.png" % c.id
+		var b := _tile("Você" if c.id == "human" else str(c.name), load(pronta) if ResourceLoader.exists(pronta) else null, 118)
+		b.expand_icon = true
+		if b.icon == null:
+			Miniaturas.poe(b, str(c.id), "rosto", "")
 		var id: String = c.id
 		b.pressed.connect(func():
 			Settings.character = id
@@ -291,11 +292,8 @@ func _page_part(campo: String) -> void:
 	page.add_child(grid)
 	part_buttons[campo] = {}
 	for v in opts:
-		var d := Settings.visual.duplicate()
-		d["id"] = Settings.character
-		d["hat"] = Settings.hat if campo not in ["rosto", "boca"] else "nada"
-		d[campo] = v
-		var b := _tile(str(opts[v]), _thumb(Chars.key_of(d), "cabeca" if campo in ["hat", "rosto", "boca"] else ("costas" if campo == "costas" else "corpo")), 118)
+		var b := _tile(str(opts[v]), null, 118)
+		Miniaturas.poe(b, Settings.character, campo, str(v))
 		var val: String = v
 		b.pressed.connect(func(): _set_part(campo, val))
 		grid.add_child(b)
@@ -369,44 +367,6 @@ func _random_look() -> void:
 				Settings.visual[campo] = v
 	_changed()
 	_open_tab(_tab)
-
-
-var _thumbs: Array = []
-
-
-## Miniatura: desenha o boneco uma vez num SubViewport pequeno e congela.
-func _thumb(key: String, view: String) -> Texture2D:
-	var vp := SubViewport.new()
-	vp.size = Vector2i(92, 92)
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
-	_thumbs.append(vp)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color(0.8, 0.74, 0.63)
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
-	vp.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-30, 160, 0)
-	vp.add_child(sun)
-	var t := Toon.new()
-	t.standing = true
-	t.setup(Chars.by_id(key), 1)
-	vp.add_child(t)
-	t.rotation.y = PI + 0.4 if view == "costas" else -0.3
-	_draw_face(t)
-	var cam := Camera3D.new()
-	vp.add_child(cam)
-	var y: float = {"cabeca": 0.95, "corpo": 0.52, "costas": 0.62}[view]
-	cam.fov = 30
-	cam.position = Vector3(0, y + 0.03, {"cabeca": -1.45, "corpo": -1.35, "costas": -1.7}[view])
-	cam.look_at(Vector3(0, y, 0))
-	Net.after(vp, 0.3, func(): vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
-	return vp.get_texture()
 
 
 func _draw_face(t: Node3D) -> void:

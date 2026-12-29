@@ -20,8 +20,10 @@ CORTE = {
     "mesa_cartada": (0.84, 0.22, 0.9), "donos_mesa": (0.75, 0.13, 1), "pavio_mesa": (0.76, 0.08, 1), "rest_mesa": (0.69, 0.06, 1),
     "casa_mesa_jantar": (0.60, 0.08, 1), "casa_mesa_russa": (0.60, 0.16, 1)}
 # estofados: só baixar deixava largo, fundo e com encosto na cintura. (largura, fundo, até onde vai o braço acima do assento, quanto o encosto cresce dali para cima)
-PROPOR = {"sofa": (0.9, 0.84, 0.16, 1.45), "poltrona": (0.84, 0.84, 0.17, 1.35), "disco_sofa": (1, 1, 0.1, 1.25), "cadeira": (0.94, 0.9, 0.05, 1.0), "casa_cadeira": (1, 1, 0.05, 1.0),
-          "casa_espreguicadeira": (0.94, 0.9, 0.05, 1.1), "mesinha": (0.88, 0.88, 1, 1)}
+# (29/12: tudo maior. Regra: assento 1,25x a largura do quadril, encosto no ombro, uns 58 cm de sofá por pessoa)
+PROPOR = {"sofa": (1.2, 0.98, 0.18, 1.85), "poltrona": (1.06, 1.02, 0.19, 1.8), "disco_sofa": (1.12, 1.1, 0.1, 1.75), "cadeira": (1.2, 1.04, 0.05, 1.3), "pavio_cadeira": (1.22, 1.12, 0.05, 1.3),
+          "casa_cadeira": (1.26, 1.14, 0.05, 1.4), "rest_cadeira": (1.3, 1.16, 0.05, 1.4), "casa_espreguicadeira": (1.08, 1.02, 0.05, 1.25), "mesinha": (1.06, 1.06, 1, 1),
+          "banqueta": (1.32, 1.32, 1, 1), "casa_banco_piano": (1.12, 1.2, 1, 1), "rest_mesa": (1.12, 1.12, 1, 1), "casa_mesa_jantar": (1.08, 1.08, 1, 1), "casa_mesa_russa": (1.06, 1.06, 1, 1)}
 FATOR = {k: float(v) for k, v in re.findall(r'"(\w+)": ([\d.]+)', open(os.path.join(RAIZ, "poker", "scripts", "medidas.gd"), encoding="utf8").read().split("const ALTURA")[1].split("}")[0])}
 
 

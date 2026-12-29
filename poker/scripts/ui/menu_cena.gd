@@ -18,6 +18,7 @@ var _soltas: Array = []   # cartas e fichas voando devagar
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stretch = true
+	Settings.pontilha(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
 	vp.own_world_3d = true

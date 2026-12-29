@@ -39,3 +39,74 @@ static func ambiente(env: Environment, cima: Color, lado: Color, baixo: Color, f
 static func macia(l: Light3D, brilho := 0.15) -> void:
 	l.light_cull_mask &= ~(1 << (TETO - 1))
 	l.light_specular = brilho
+
+
+## A luz ambiente de um cômodo só: dentro da caixa vale esta cor, e não a do resto do mapa. É o que deixa uma sala escura do lado de uma acesa.
+## De quebra, metal e chão encerado passam a refletir a sala de verdade. A foto do reflexo é tirada uma vez, na placa de vídeo.
+static func sonda(pai: Node3D, em: Vector3, tam: Vector3, cor: Color, forca: float) -> ReflectionProbe:
+	var p := ReflectionProbe.new()
+	p.position = em
+	p.size = tam
+	p.interior = true
+	p.box_projection = true
+	p.blend_distance = 0.0
+	p.intensity = 1.0            # menos que isso deixa passar a luz geral do mapa
+	p.max_distance = tam.length() * 1.2
+	p.update_mode = ReflectionProbe.UPDATE_ONCE
+	p.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	p.ambient_color = cor
+	p.ambient_color_energy = forca
+	pai.add_child(p)
+	return p
+
+
+## O porão do Pavio Curto fica com a luz de sempre (pedido dele): lá embaixo os acabamentos novos desligam.
+static func so_de_antes(env: Environment, antigo: bool) -> void:
+	if env.get_meta("antigo", false) == antigo:
+		return
+	env.set_meta("antigo", antigo)
+	env.ssao_radius = 1.0 if antigo else 0.9
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.5 if antigo else 1.6
+	env.ssao_light_affect = 0.0 if antigo else 0.12
+	env.ssil_intensity = 0.0 if antigo else 1.0
+	env.glow_intensity = 0.45 if antigo else 0.5
+	env.glow_hdr_threshold = 1.7 if antigo else 1.45
+
+
+## Canto, dobra e pé de móvel escurecem de leve, e a cor de uma parede passa um pouco para a outra (só na qualidade alta).
+static func cantos(env: Environment, forca := 2.0) -> void:
+	env.ssao_enabled = true
+	env.ssao_radius = 0.9
+	env.ssao_intensity = forca
+	env.ssao_power = 1.6
+	env.ssao_light_affect = 0.12
+	env.ssil_enabled = true
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 1.0
+	env.glow_intensity = 0.5
+	env.glow_hdr_threshold = 1.45
+
+
+static var _halos := {}
+
+
+## O brilho no ar em volta de uma lâmpada (tam = diâmetro em metros).
+static func halo(pai: Node3D, em: Vector3, cor: Color, tam := 1.6, forca := 0.32) -> MeshInstance3D:
+	var k := "%s%.2f" % [cor.to_html(), forca]
+	if not _halos.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/halo.gdshader")
+		m.set_shader_parameter("cor", cor)
+		m.set_shader_parameter("forca", forca)
+		_halos[k] = m
+	var q := QuadMesh.new()
+	q.size = Vector2(tam, tam)
+	q.material = _halos[k]
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.position = em
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 45.0
+	pai.add_child(mi)
+	return mi

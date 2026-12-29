@@ -12,26 +12,50 @@ const FALAS := {
 	"blackjack": ["Blackjack. Paga três por dois. Impressionante.", "Vinte e um de primeira. Olha só."],
 	"natural": ["Blackjack da casa. Eu nem precisei me mexer."],
 	"idle": ["Eu tenho a noite toda. Eu não tenho cama.", "Uma por dia, dizem. Ninguém nunca voltou para a segunda.", "Não encosta no cabinho."]}
+## Casca da foto: vinho riscado de vermelho, pintinhas claras espalhadas, roxo embaixo e no lado, amarelinho no fundo do cabo e um brilho pintado.
 const PELE := """shader_type spatial;
+render_mode diffuse_toon, specular_disabled;
 varying vec3 p;
 uniform vec3 desl = vec3(0.0);
+uniform float tam = 1.0;     // tamanho e altura do modelo: a pintura é feita na medida do dealer
+uniform float sobe = 0.0;
+uniform vec3 cor : source_color = vec3(0.6, 0.05, 0.1);
 float h(vec2 v) { return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 v) { vec2 i = floor(v), f = fract(v); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-void vertex() { p = VERTEX + desl; }
+void vertex() { p = (VERTEX + desl - vec3(0.0, sobe, 0.0)) / tam; }
 void fragment() {
-	float a = atan(p.x, p.z), r = length(p.xz);
+	float a = atan(p.x, -p.z), r = length(p.xz);
 	vec2 u = vec2(cos(a), sin(a)) * 9.0;
-	float risco = n(vec2(a * 34.0, p.y * 2.5)) * 0.6 + n(vec2(a * 80.0, p.y * 5.0 + 7.0)) * 0.4;
-	vec3 c = mix(vec3(0.22, 0.006, 0.02), vec3(0.52, 0.02, 0.04), risco);
-	c = mix(c, vec3(0.66, 0.1, 0.07), 0.28 * smoothstep(0.55, 0.85, n(u * 0.35 + 3.0) * 0.7 + risco * 0.35));
-	c = mix(c, vec3(0.24, 0.02, 0.1), 0.55 * smoothstep(0.2, -0.04, p.y));
-	c = mix(c, vec3(0.86, 0.62, 0.22), smoothstep(0.1, 0.02, r) * step(0.35, p.y));
-	vec2 g = vec2(a * 16.0, p.y * 60.0), k = floor(g);
-	vec2 o = vec2(h(k), h(k + 9.0)) * 0.6 + 0.2;
-	c = mix(c, vec3(0.9, 0.55, 0.4), 0.6 * step(0.55, h(k + 3.0)) * smoothstep(0.13, 0.05, length(fract(g) - o)) * step(0.1, r));
-	ALBEDO = c; ROUGHNESS = 0.32; SPECULAR = 0.6; RIM = 0.25; RIM_TINT = 0.6;
+	float risco = n(vec2(a * 26.0, p.y * 2.5)) * 0.6 + n(vec2(a * 64.0, p.y * 5.0 + 7.0)) * 0.4;
+	vec3 c = mix(cor * 0.52, cor * 1.12, risco);
+	c = mix(c, cor * vec3(1.45, 1.9, 1.5), 0.5 * smoothstep(0.5, 0.85, n(u * 0.35 + 3.0) * 0.7 + risco * 0.35) * smoothstep(0.1, 0.35, p.y));
+	c = mix(c, vec3(cor.r * 0.38, cor.g * 0.5, cor.b * 1.05), 0.6 * smoothstep(0.16, -0.05, p.y));
+	c = mix(c, vec3(0.8, 0.6, 0.2), smoothstep(0.075, 0.012, r) * step(0.35, p.y));
+	for (int k = 0; k < 2; k++) {   // pintinhas de dois tamanhos
+		vec2 g = vec2(a * (k == 0 ? 11.0 : 19.0), p.y * (k == 0 ? 42.0 : 74.0) + float(k) * 5.0), q = floor(g);
+		vec2 o = vec2(h(q), h(q + 9.0)) * 0.6 + 0.2;
+		c = mix(c, mix(cor, vec3(1.0, 0.86, 0.74), 0.72), (k == 0 ? 0.8 : 0.6) * step(0.66, h(q + 3.0)) * smoothstep(0.12, 0.07, length(fract(g) - o)) * smoothstep(0.13, 0.2, r + max(0.0, 0.4 - p.y)));
+	}
+	vec2 b = vec2((a - 0.12) * 0.26, p.y - 0.318);   // brilho de janela na testa
+	c = mix(c, vec3(0.98, 0.72, 0.82), 0.6 * smoothstep(1.0, 0.35, length(b / vec2(0.042, 0.03)) + 0.25 * (n(p.xy * 60.0) - 0.5)));
+	ALBEDO = c; ROUGHNESS = 0.95; RIM = 0.25; RIM_TINT = 0.6;
 }"""
 
+static var _sh: Shader
+
+## A casca pintada, para o dealer (tam 1) e para o personagem (0,8 e 5,5 cm mais alto, como em blender_cabecas.maca).
+static func casca(cor: Color, tam := 1.0, sobe := 0.0) -> ShaderMaterial:
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = PELE
+	var m := ShaderMaterial.new()
+	m.shader = _sh
+	m.set_shader_parameter("cor", cor)
+	m.set_shader_parameter("tam", tam)
+	m.set_shader_parameter("sobe", sobe)
+	return m
+
+const COR := Color(0.6, 0.06, 0.12)
 const ESC := 1.16
 const ALTO := 1.07          # altura da maçã (as mãos ficam logo embaixo, acima da mesa)
 const PISO := 0.5           # em cima do caixote
@@ -75,10 +99,7 @@ func _ready() -> void:
 	cab.scale = Vector3.ONE * ESC
 	cab.position.y = ALTO
 	add_child(cab)
-	var sh := Shader.new()
-	sh.code = PELE
-	var pele := ShaderMaterial.new()
-	pele.shader = sh
+	var pele := casca(COR)
 	for mi: MeshInstance3D in cab.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)

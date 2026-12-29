@@ -117,6 +117,12 @@ var _mandado := false             # cumprindo um pedido: não para para acenar n
 var quer_ser := ""                # outro personagem, quando um jogador entra com o meu
 
 
+## O nome fica acima do chapéu e das orelhas de quem está ali.
+func _poe_nome() -> void:
+	if _tag != null:
+		_tag.position = Vector3(0, clampf(toon.topo() + 0.1, 1.45, 2.2), 0)
+
+
 func _corpo(look_id: String) -> void:
 	var antes := toon
 	toon = Toon.new()
@@ -126,6 +132,7 @@ func _corpo(look_id: String) -> void:
 	add_child(toon)
 	toon.para_ao_andar = true
 	Passos.liga(toon, Casa.piso_em, func(): return not toon.sitting, -5.0)
+	_poe_nome()
 	if antes != null:
 		toon.transform = antes.transform
 		remove_child(antes)
@@ -160,7 +167,7 @@ func setup(look_id: String, area: Vector2) -> void:
 	_tag.pixel_size = 0.0027
 	_tag.outline_size = 8
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag.position = Vector3(0, 1.45, 0)
+	_poe_nome()
 	_tag.add_to_group("rotulo")
 	_tag.add_to_group("nomes")
 	add_child(_tag)
@@ -188,12 +195,15 @@ func say(text: String, secs: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.global_position.distance_to(global_position) > 5.0 or Settings.talk_level == 0:
 		return
-	_say.text = text
-	_say.visible = true
-	var my := text
-	Net.after(self, maxf(secs, 2.5), func():
-		if _say.text == my:
-			_say.visible = false)
+	if Settings.fala_no_chat:
+		preload("res://scripts/ui/papo.gd").diz(get_tree().current_scene, look, text, true)
+	else:
+		_say.text = text
+		_say.visible = true
+		var my := text
+		Net.after(self, maxf(secs, 2.5), func():
+			if _say.text == my:
+				_say.visible = false)
 	Fala.speak(self, text, float(Chars.by_id(look).get("pitch", 1.0)), secs, look, self)
 
 

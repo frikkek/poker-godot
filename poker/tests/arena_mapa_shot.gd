@@ -13,6 +13,8 @@ var mapa: Node3D
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
+	if a.has("--hora"):   # `--hora 18` no fim: a hora do céu (ceu.gd)
+		a = a.slice(0, a.find("--hora"))
 	if a.has("teste"):
 		var ruins := 0
 		for m: String in Mapa.MAPAS:

@@ -155,7 +155,7 @@ func luz() -> void:
 		"ceu": {"alto": Color(0.13, 0.11, 0.29), "meio": Color(0.44, 0.24, 0.42), "baixo": Color(0.80, 0.42, 0.38), "sol": Color(1.0, 0.5, 0.25), "sol_em": Vector3(-0.80, 0.14, 0.42),
 			"morro": Color(0.30, 0.18, 0.33), "morro2": Color(0.15, 0.11, 0.20), "nuvem": Color(0.32, 0.19, 0.36), "nuvem2": Color(0.95, 0.5, 0.4), "estrelas": 0.8, "mesa": 0.0}})
 	for l: Array in MOVEIS.arena_lampiao:
-		_lamp(Vector3(l[0], 2.2, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0.42, 0, 0), Color(1.0, 0.68, 0.32), 2.6, 7.5)
+		_lamp(Vector3(l[0], 2.2, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0.42, 0, 0), Color(1.0, 0.68, 0.32), 2.6, 7.5, true)
 	for p: Vector3 in [Vector3(-11, 3.6, -15.2), Vector3(15, 2.3, 9.4), Vector3(11, 4.8, 13), Vector3(19, 4.8, 13), Vector3(-19, 3.4, 12.6), Vector3(-8, 2.5, 12.8), Vector3(24.6, 2.5, -1), Vector3(14, 2.8, -13), Vector3(19, 2.2, 13)]:
 		_lamp(p, Color(1.0, 0.7, 0.38), 2.0, 8.0)
 	_lamp(Vector3(-25, 1.6, -17.4), Color(0.4, 1.0, 0.6), 1.3, 7.0)   # luz esverdeada do cemitério

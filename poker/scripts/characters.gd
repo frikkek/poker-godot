@@ -644,7 +644,7 @@ const LIST := [
 	},
 	{
 		"id": "maca", "name": "Seu Maçã", "species": "apple", "classico": false,
-		"skin": Color(0.78, 0.08, 0.1), "shirt": Color(0.06, 0.3, 0.17), "pata": Color(0.97, 0.97, 0.95),
+		"skin": Color(0.6, 0.06, 0.12), "shirt": Color(0.06, 0.3, 0.17), "pata": Color(0.97, 0.97, 0.95),
 		"pitch": 0.9, "item": "o baralho que sobrou do expediente",
 		"style": {"skill": 0.68, "tight": 0.07, "aggr": 0.34, "bluff": 0.3, "loose": -0.03},
 		"lines": {

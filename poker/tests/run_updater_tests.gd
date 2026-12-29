@@ -20,6 +20,9 @@ func _um(caminho: String, parado: float) -> Dictionary:
 	root.add_child(u)
 	u.latest = "9.9.9"
 	u.limite_parado = parado
+	u.pausa = 0.3
+	if caminho == "/parado":
+		u.tentativas = 1
 	var textos: Array = []
 	u.status_changed.connect(func(t): textos.append(t))
 	var arq := OS.get_temp_dir().path_join("porcaria_teste%s.bin" % caminho.replace("/", "_"))
@@ -43,7 +46,8 @@ func _initialize() -> void:
 	faz.call("/parado", 4.0)
 	faz.call("/404", 5.0)
 	faz.call("/grande", 5.0)
-	while res.size() < 4:
+	faz.call("/cai", 5.0)
+	while res.size() < 5:
 		await create_timer(0.2).timeout
 	print(res)
 	_check(res["/lento"].r[0] == HTTPRequest.RESULT_SUCCESS and res["/lento"].r[1] == 200, "download lento termina")
@@ -53,6 +57,7 @@ func _initialize() -> void:
 	_check(res["/parado"].r[0] == HTTPRequest.RESULT_TIMEOUT, "conexão parada: desiste")
 	_check(res["/parado"].seg < 12.0, "desiste logo depois do limite")
 	_check(res["/404"].r[1] == 404, "arquivo que não existe: código 404")
+	_check(res["/cai"].r[0] == HTTPRequest.RESULT_SUCCESS and res["/cai"].tam == 120000000, "conexão caiu duas vezes: continuou de onde parou, tamanho certo")
 	for n in res:
 		_check(res[n].ultimo == "AVISO", "a porcentagem não cobre o aviso final (%s)" % n)
 	print("%d ok, %d falhas" % [ok, falhas])

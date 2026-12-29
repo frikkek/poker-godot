@@ -1,0 +1,163 @@
+# Tudo que foi pedido e ainda não está pronto (29/12/2026)
+Feito relendo todas as mensagens de 14/12 a 29/12 e conferindo no código. Riscar ao publicar. Pedido novo entra aqui na hora.
+(conferir) = já mexi, mas falta você aprovar ou achei sobra.
+
+## 0. Feito na 0.34.0 (29/12)
+Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat, atualizador, móveis, mãos nas armas, câmeras, TV e controle, personalizar leve, dithering; do bloco 1: itens 1, 1b, 2 e 5.
+
+## 0.1 PRÓXIMA VERSÃO, ordem dele (29/12): otimização, bugs e conexão
+Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
+
+**Relatos dele**
+- (esperando: ele disse "vou relatar aqui")
+
+**Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
+- Medir de novo o salão, a praça e as mesas com a luz e o céu da 0.34.0 (`peso_teste`, `peso_luz`, `fps_teste`) e cortar o que pesar mais.
+- Animação dos bonecos (`toon.gd`): é o que mais pesa no processador; menos conta em quem está longe ou fora da tela.
+- Opção de qualidade da luz (baixa, média, alta) para PC fraco.
+- Tempo de abrir o jogo e de trocar de sala.
+
+**Correção de bugs** (já conhecidos)
+- `tombo_teste`: a cabeça para mais longe do que devia na queda.
+- Capa do Ziriguidum e rabo do Jubisco entram no corpo no pulo.
+- 6 poses de arma encostam 3 cm no corpo (costureira e fuzil).
+- Pavio Curto: mão fica longe do item no meio da mesa.
+- Conferir os sons das 3 armas novas.
+- Susto do queixo no chão (Porco e Buldogue com mancha preta).
+
+**Conexão entre jogadores**
+- Medir atraso, perda e tamanho das mensagens com 3 e 5 cópias e internet ruim simulada.
+- Movimento dos amigos mais liso (guardar um pouquinho e completar o que faltou).
+- Reconectar sozinho quando cai, voltando para o mesmo lugar e as mesmas fichas.
+- Mensagem clara quando não conecta (versão diferente, porta fechada, endereço errado) e aviso de conexão ruim na tela.
+- Voz: menos corte e atraso.
+
+## 1. Personagens: corpo e rosto
+[FEITO 0.34.0] 1. Maçã: rosto como a foto (olhos estreitos e verdes, SEM pálpebras, boca torta de lábio grosso, casca com pintinhas e brilho; `referencias/privado/maca_rosto.png`). Sapato melhor.
+[FEITO 0.34.0] 1b. Boca da Loba e do Jubisco melhores. Jubisco parado: tirar os braços para trás; mão no bolso ou parecido.
+[FEITO 0.34.0] 2. Cavalo: cabeça molenga e maluca, pescoço menor. Pescoço do pato, da galinha e de quem mais tiver longo demais.
+3. Bocas por tipo de animal, por dentro como Muppet; clipagem do pescoço com a boca muito aberta.
+4. Línguas de cada animal, sem parecer chiclete; a do sapo presa na frente. (conferir)
+[FEITO 0.34.0] 5. Dentes: melhorar SÓ os de quem já tinha (29/12: "tira esses dentes dos bichos, era só pra melhorar aqueles que já tinham").
+6. Orelhas de cada animal estudadas e refeitas. Bigodes finos com mini física em todos. (conferir)
+7. Olhos: pupilas olhando para as pessoas, pálpebras e piscada em todos. (conferir)
+8. Olhos esbugalhados: o queixo ainda não cai até o chão.
+9. Ombro e cotovelo: nenhuma textura esticando, nenhum cotovelo torto, pose por pose.
+10. Almofadas das patas nas mãos e nos pés, bem desenhadas; pés mais bonitos. (conferir)
+11. Corpos diferentes: Buldogue, Jonento, peito largo, gordos. Rosto e juba do Leão. Cabelo da Loba. (conferir)
+12. Sombra de desenho (cel-shading): cantos mal feitos. Textura leve de tecido nos bonecos.
+13. Arquétipo, pose e paleta de cores de cada um.
+
+## 2. Personagens: roupas e acessórios
+14. Tecidos, blusas, texturas, gravatas e capuz de todos; roupas atravessando o corpo.
+15. Sobretudo, jaleco e paletó com aba solta. Calça do Jubisco e o furo do rabo dela. Barra da calça como o pulso.
+16. Jacaré: calça boca de sino de pano, com volume. Leopardo: espuminha do pescoço.
+17. Leão: roupa de rei de verdade, coroa e capa sem entrar no corpo. Manto e vestido da Gata (feito; ela não muda mais).
+18. Loba: capa, vestido e manguito transparente sem atravessar; capuz mole.
+19. Chapéu que encaixa em qualquer cabeça, com furo para as orelhas (Tucano, Ovelha; estilhaço no peito da Ovelha; Macaco com capa).
+20. Tudo removível: capa, coroa, casaco, capuz. Luvas novas (a mão antiga). Jeitos diferentes de barba; bigode, cachimbo e charuto na boca certa de cada um.
+21. Salvar personagens editados com nome e trocar num clique. Tirar os bonecos clássicos.
+
+## 3. Animação, encaixe e desempenho
+22. Animação dos bonecos mais leve; pano e rabo na placa de vídeo; nada rodando longe ou em outra sala; menos memória.
+23. Andar próprio de cada bicho (Gata desfilando, mão na cintura); corrida melhor; mais poses paradas.
+24. Poses uma por uma: sentar, levantar, inclinar, braços cruzados, cumprimento sem mão dura.
+25. A mão certa em cada coisa de todos os jogos: cartas, dominó, taco, copo, celular, livro, instrumentos, armas. Seis poses de arma ainda encostam no corpo.
+26. Rabo do Jubisco no pulo; rabo e capa sem se atravessar.
+27. Joinha e todos os gestos bonitos. (conferir)
+
+## 4. Oficina (só no seu PC)
+28. Ver e ligar/desligar cada área de acerto, apontar e ver nome e som, trocar o som, mexer no item da mão, marcar defeito com foto para eu ler.
+
+## 5. Ajustes rápidos: sinuca, mesas e salão
+29. Sinuca: câmera livre depois da tacada; bolas glitchando; colisões; ícones 3D das bolas; altura do taco com efeito (puxar, seguir, girar); mão da mesa parada; segurar o taco enquanto anda; arma de costas; altura da mesa. (parte feita na 0.31, conferir)
+30. Levantar da cadeira melhor; dono da sala encerra a partida; câmera na altura certa em todos os jogos.
+31. Ver a minha própria boca mexendo.
+32. Braços do Q e E firmes, como no Big Walk.
+33. Pular fácil em cima das coisas (cadeiras de praia); derrapar também no salão.
+34. Itens do quintal todos de pegar; comer levando à boca; casca de banana mais bem feita.
+35. Balanço: mãos nas correntes e corpo solto.
+36. Quem leva tiro continua empurrável e a voz sai de onde o corpo está. Queda da cadeira no Pavio.
+37. Armas e itens também em pé nas salas de jogo.
+38. Chat no canto, para digitar, com as abas Mundo e Players; nada de balão na cabeça.
+39. Colisões do mapa e dos móveis revistas, sem travar em quininha.
+
+## 6. Visual, som e telas
+40. Luz natural, noite que pareça noite, céu melhor, nuvens.
+41. Texturas de chão e parede: nem lisas, nem pesadas.
+42. Água com física: fonte, pia que enche e transborda, respingos. Fogo que espalha e apaga.
+43. Telas de todos os jogos simples, com ícones e pouco texto (PEAK, R.E.P.O.); vida e munição no estilo poker; fonte nova.
+44. Configurações refeitas; volume de cada som; ajuda de tecla.
+45. Som: lista para você trocar, sons melhores, mixagem, sons das 3 armas novas conferidos com os vídeos.
+46. Microfone: filtro forte (RNNoise) e fraco (Speex), aba no jeito do Discord, menos atraso, grito junto com o tiro.
+47. Músicas dentro do jogo e uma pasta só, "PorCaria Mídias" (Fotos e Vídeos). A música do cassino é protegida: num jogo público precisa de uma livre parecida.
+48. Jogo menor para baixar (hoje 1,2 GB).
+
+## 7. TV, livros e música
+49. Som certo dos filmes da TV; trocar o canal girando o botão da própria TV.
+50. Sala só para TV e livros; piano de cauda num palquinho no bar; piano de armário no faroeste.
+51. Livros completos, curtos (até 30 minutos), nas duas línguas; conferir se algum está cortado; estante menor; mangá e gibi livres; conversor de PDF; Ursinho Pooh a partir de 01/01/2027.
+52. Partitura no piano e no teclado, mostrando as teclas do computador.
+53. Filmadora: vídeo com som, tocando certo na TV e bem comprimido.
+
+## 8. Cenário e mapa novo
+54. Começar numa praça maior, com árvores e vento; cada coisa no seu prédio.
+55. Cassino separado da casa, com lustre, teto alto, cara de rico, mais máquinas, área de comida; máquinas melhores e funcionando (garra, bolinhas).
+56. Discoteca do tamanho do salão, palco e mesa maiores; equipamento do sapo refeito.
+57. Casa organizada com o quintal atrás; quarto de cada pessoa; paisagem fora da cerca.
+58. Quintal: cooler com bebidas, marshmallow na fogueira.
+59. Faroeste: areia, cavalos passando, bar com porta de saloon, tiro ao alvo dentro. Dardos em outro canto.
+60. Tudo que é pequeno dá para pegar (panela, louça). Texturas piscando nas casinhas. Prédios ao fundo mais bonitos.
+61. Roleta russa com casa própria; mata-mata com entrada própria; depósito com lugar certo.
+62. Modelos fracos refeitos no Blender; altura de tudo na medida; estudar casas, cassinos, praças e depósitos antes.
+63. Garçons: guardados, voltam com o bar-restaurante.
+64. Mapa da tecla M atualizado com tudo isso.
+
+## 9. Bichos: conversa e voz
+65. Conversas de verdade, com assunto, usando o seu diário de conversas; falas naturais, por região.
+66. Vozes em inglês com sotaque por personagem.
+67. Mais eventos aleatórios e variados.
+
+## 10. Pavio Curto
+68. Oito lugares marcados na mesa; itens chegam numa maleta; clicar no item e a mão pega (a mão tem que alcançar).
+69. A arma aparece no meio, a câmera chega perto, mostra os cartuchos, fecha e começa.
+70. Até 6 de vida, com painel analógico na mesa.
+71. A cadeira se desmonta no tiro e volta.
+72. Mão mexida por você, tipo Hand Simulator.
+73. Tela estudada do Buckshot (câmeras fixas, escuro no tiro, item perto do olho).
+74. Modos de blefe do Liar's Bar: cartas, dados e pôquer do mentiroso.
+
+## 11. Dinheiro e fliperama
+75. Minijogos pagam fichas; dono da sala dá fichas; enviar e emprestar pelo celular; loja de personalização.
+76. Fliperama: blocos, cobrinha, Pong para 2, luta simples e um mini beat'em up com os bichos.
+
+## 12. Noite dos Ossos
+77. Casa gigante para defender, 3 ou 4 andares, partes pagas, cemitério ao longe; esqueletos sempre vêm de longe.
+78. Tábuas em todos os mapas, dinheiro com barulhinho (hoje só no Engenho). Mapas fechados e mais sombrios.
+79. Classes com ícone e descrição; itens iniciais; várias pistolas; mais armas; arma de manivela; arma suprema rara; todos os prêmios.
+80. Tipos misturados, chefe melhor, tênis e chapéu em poucos; ondas equilibradas; vida baixa no começo.
+81. Escopeta em cone que desmonta o esqueleto; terceira pessoa; recargas variadas.
+82. Alt para deitar; botão de inspecionar a arma. (vale também no mata-mata)
+83. Ideias de CRUEL e Mullet MadJack; ler as wikis inteiras antes.
+84. Armas novas: pistola de cola, furadeira, secador, rolo de fita.
+
+## 13. Esconde-esconde e modos novos
+85. Definir quem procura; quem morre fica em câmera livre.
+86. Celular, instrumentos e emotes dentro de todos os modos; instrumento invisível para quem procura.
+87. Assassino secreto (assassino, detetive, tarefas, tarefas em dupla).
+88. Misturado com os NPCs, com tarefas.
+89. Arena de itens aleatórios (Item Asylum).
+
+## 14. Mata-mata (por último, como você pediu)
+90. Vida 100 e dano ajustado; áreas de acerto; animação de dano; mira da pistola.
+91. Bala atravessa garrafa e madeira conforme o material; barril que jorra; piano que toca e estoura; comida no mapa.
+92. Mapas mais estratégicos; mesas mais baixas.
+
+## 15. Bem no fim
+93. Área de fora gigante com kart. 94. Trello (falta você conectar a conta). 95. Skate.
+
+## Não entra
+Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundCloud por link.
+
+## Deixado para depois (29/12)
+- Susto do queixo caindo até o chão: pronto pela metade (`olhoes.gd` jeito "queixo", forma "chao" das cabeças, `queixo.gdshader`), fora da roda de emotes. Falta: Porco e Buldogue (mancha preta), sem degrau, reto e com textura boa.

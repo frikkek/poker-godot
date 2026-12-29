@@ -283,8 +283,16 @@ def pe(kind):
     """Pé no espaço do tornozelo; a sola fica em z = -0,075."""
     x = []
     if kind == "sapato":
-        # boca justa no tornozelo, calcanhar, gáspea em rampa e biqueira redonda (não é bota de pantufa)
-        return [((0, -0.002, -0.004), (0.033, 0.031, 0.042)), ((0, -0.014, -0.042), (0.045, 0.04, 0.036)), ((0, 0.014, -0.036), (0.043, 0.046, 0.036)), ((0, 0.04, -0.048), (0.052, 0.062, 0.03)), ((0, 0.083, -0.046), (0.058, 0.046, 0.033))], x
+        # sapato de cadarço: cano justo no tornozelo, contraforte, gáspea em rampa, cintura fina e biqueira redonda mais baixa que o peito do pé
+        ca = (0.93, 0.87, 0.74)
+        for k in range(3):   # cadarço cruzado no peito do pé
+            y, z = 0.03 + k * 0.0155, 0.0045 - k * 0.0095
+            x.append(("cor_cadarco", ca, ch([(-0.027, y - 0.003, z - 0.0125), (0, y, z), (0.027, y + 0.003, z - 0.0125)], [0.0048, 0.0052, 0.0048], 6)))
+        for k in (-1, 1):   # laço
+            x.append(("cor_cadarco", ca, ch([(0, 0.026, 0.008), (0.022 * k, 0.03, 0.019), (0.036 * k, 0.037, 0.007), (0.016 * k, 0.032, 0.005)], [0.0048, 0.0046, 0.0046, 0.0044], 6)))
+        x.append(("sola", (0.5, 0.5, 0.5), [((0, -0.024, -0.069), (0.041, 0.034, 0.0095)), ((0, -0.012, -0.069), (0.039, 0.03, 0.0095))]))   # salto
+        return [((0, -0.004, -0.002), (0.034, 0.032, 0.042)), ((0, -0.02, -0.043), (0.0415, 0.037, 0.033)), ((0, 0.016, -0.03), (0.0385, 0.044, 0.034)), ((0, 0.036, -0.044), (0.042, 0.054, 0.029)),
+                ((0, 0.066, -0.05), (0.049, 0.05, 0.0255)), ((0, 0.092, -0.05), (0.05, 0.04, 0.0265))], x
     if kind in ("pata", "garra"):
         # tornozelo, calcanhar redondo, peito do pé em rampa, "almofada" larga na frente (entre o calcanhar e ela o pé afina: a cintura do arco)
         p = [((0, -0.003, -0.002), (0.0285, 0.0265, 0.042)), ((0, -0.017, -0.045), (0.042, 0.038, 0.034)), ((0, 0.012, -0.034), (0.037, 0.042, 0.034)), ((0, 0.03, -0.045), (0.043, 0.05, 0.029)), ((0, 0.024, -0.052), (0.05, 0.066, 0.026)), ((0, 0.054, -0.047), (0.06, 0.044, 0.031))]
@@ -609,7 +617,7 @@ def corpo(nome, traje=False, roupa=False):
         pintar(o, escura, pintas)
         pinta_mao.append((escura, pintas))
     # --- tecido com espessura: camisa, manga, calça e gola saltam um pouco da pele
-    grosso = {"camisa": 0.0065, "barriga": 0.0065, "manga": 0.0065, "calca": 0.003, "perna": 0.005, "gola": 0.0095, "sapato": 0.004, "sola": 0.007}
+    grosso = {"camisa": 0.0065, "barriga": 0.0065, "manga": 0.0065, "calca": 0.003, "perna": 0.005, "gola": 0.0095, "sapato": 0.004, "sola": 0.0085}
     if traje:
         grosso.update({"camisa": 0.009, "manga": 0.009, "braco": 0.0045, "lapela": 0.0135, "social": 0.003, "gravata": 0.0085, "gola": 0.0075, "calca": 0.003})
     if roupa:
@@ -892,9 +900,9 @@ def corpo(nome, traje=False, roupa=False):
             e.vertex_groups.new(name=dn + ("b_" if dn == "pol" else "c_") + n).add(list(range(len(e.data.vertices))), 1.0, "REPLACE")
             objs.append(e)
     for osso, m, cor, mx, ps in extras:
-        e = fundir("p", mat(m, cor), [(mx, c, r) for c, r in ps], 0.0045, 1, 0.4)
+        e = fundir("p", mat(m, cor), [(mx, c, r) for c, r in ps], 0.0024 if m == "cor_cadarco" else 0.0045, 1, 0.4)
         frente = {"mao": "dedos", "pe": "ponta"}[osso[:-2]] + osso[-2:]
-        gp = e.vertex_groups.new(name=osso if (osso.startswith("pe") and pk == "casco") else frente)
+        gp = e.vertex_groups.new(name=osso if (osso.startswith("pe") and pk in ("casco", "sapato")) else frente)
         gp.add(list(range(len(e.data.vertices))), 1.0, "REPLACE")
         if osso.startswith("pe"):
             for v in e.data.vertices:

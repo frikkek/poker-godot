@@ -15,6 +15,7 @@ const CORES := ["ffcf6b", "8fd3ff", "ffa28f", "b6e88a", "d9b0ff", "ffb7dc", "9fe
 
 var linhas: Array = []        # [nome, texto já na língua da tela]
 var novas := 0
+var _ultimas: Array = []       # [linha, quando]: as que ainda estão à mostra
 var _botao: Button
 var _conta: Label
 var _painel: PanelContainer
@@ -26,15 +27,16 @@ var _preso := false
 
 
 ## Guarda uma fala no chat da cena (cria o chat na primeira vez).
-static func diz(cena: Node, look: String, texto: String) -> void:
-	if texto == "" or not cena.is_inside_tree():
+## vivo = as últimas falas ficam à mostra um tempo, sem precisar abrir (salão com "Nomes e falas: no chat").
+static func diz(cena: Node, look: String, texto: String, vivo := false) -> void:
+	if texto == "" or cena == null or not cena.is_inside_tree():
 		return
 	var p: CanvasLayer = cena.get_node_or_null("Papo")
 	if p == null:
 		p = new()
 		p.name = "Papo"
 		cena.add_child(p)
-	p.entra(look, texto)
+	p.entra(look, texto, vivo)
 
 
 func _init() -> void:
@@ -118,21 +120,25 @@ func _linha(l: Array) -> String:
 	return "[color=#%s]%s[/color]  %s" % [CORES[absi(hash(l[0])) % CORES.size()], l[0], str(l[1]).replace("[", "[lb]")]
 
 
-func entra(look: String, texto: String) -> void:
+func entra(look: String, texto: String, vivo := false) -> void:
 	var nome := "Maçã" if look == "maca" else str(Chars.by_id(look).get("name", look))
 	linhas.append([Idioma.t(nome), Idioma.t(texto)])
 	if linhas.size() > MAX:
 		linhas.pop_front()
 	if not _painel.visible:
 		novas += 1
-		if Idioma.ligado() or Fala.recorded(look, texto) == null:
+		if vivo:
+			_ultimas.append([linhas[-1], Time.get_ticks_msec()])
+			_ultimas = _ultimas.filter(func(u): return Time.get_ticks_msec() - u[1] < 9000).slice(-4)
+			_mostra_uma(linhas[-1], _ultimas.map(func(u): return u[0]))
+		elif Idioma.ligado() or Fala.recorded(look, texto) == null:
 			_mostra_uma(linhas[-1])
 	_atualiza()
 
 
 ## Legenda de um instante, do lado do ícone.
-func _mostra_uma(l: Array) -> void:
-	_espia_texto.text = _linha(l)
+func _mostra_uma(l: Array, varias: Array = []) -> void:
+	_espia_texto.text = _linha(l) if varias.is_empty() else "\n".join(varias.map(_linha))
 	_espia.visible = true
 	_espia.reset_size()
 	_espia.modulate.a = 1.0

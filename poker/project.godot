@@ -13,7 +13,7 @@ config_version=5
 config/name="POR-CARIA"
 config/icon="res://icone.png"
 config/windows_native_icon="res://icone.ico"
-config/version="0.33.2"
+config/version="0.34.0"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8")
 
@@ -38,4 +38,52 @@ window/stretch/aspect="expand"
 
 wav={
 "compress/mode": 2
+}
+
+[rendering]
+
+environment/ssao/quality=1
+environment/ssil/quality=0
+
+[shader_globals]
+
+ceu_alto={
+"type": "vec3",
+"value": Vector3(0.002, 0.003, 0.012)
+}
+ceu_meio={
+"type": "vec3",
+"value": Vector3(0.005, 0.007, 0.05)
+}
+ceu_baixo={
+"type": "vec3",
+"value": Vector3(0.02, 0.02, 0.1)
+}
+ceu_sol_cor={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ceu_nuvem0={
+"type": "vec3",
+"value": Vector3(0.004, 0.005, 0.02)
+}
+ceu_nuvem1={
+"type": "vec3",
+"value": Vector3(0.05, 0.06, 0.18)
+}
+ceu_sol={
+"type": "vec3",
+"value": Vector3(0, -1, 0)
+}
+ceu_lua={
+"type": "vec3",
+"value": Vector3(-0.6, 0.6, -0.5)
+}
+ceu_noite={
+"type": "float",
+"value": 1.0
+}
+ceu_ruido={
+"type": "sampler2D",
+"value": "res://assets/casa/nuvens.png"
 }

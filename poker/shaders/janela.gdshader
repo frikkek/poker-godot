@@ -2,6 +2,7 @@
 // cada um na sua distância. Quando a gente anda, o que está perto passa mais depressa que o que está longe.
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, ambient_light_disabled;
+#include "res://shaders/ceu.gdshaderinc"
 uniform vec2 meio = vec2(0.52, 0.5);     // metade da abertura (m)
 uniform float fundo = 0.16;              // grossura da parede
 uniform float alto = 1.42;               // altura do meio da janela até o chão lá fora
@@ -9,12 +10,14 @@ uniform float casa_acesa = 0.0;          // 1 = vista de fora para dentro de um 
 uniform float semente = 0.0;
 varying vec3 olho;
 varying vec3 aqui;
+varying mat3 gira;
 
 float h1(float n) { return fract(sin(n * 127.1 + semente) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void vertex() {
 	aqui = VERTEX;
+	gira = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
 	olho = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 }
 
@@ -45,32 +48,25 @@ void fragment() {
 		c = mix(c, vec3(0.3, 0.16, 0.1), quadro);
 		c = mix(c, vec3(0.42, 0.22, 0.1), step(p.y, -0.55));
 	} else {
-		// céu da noite, como o da praça
+		// o mesmo céu da praça e do quintal, com a hora
 		float a = atan(d.x, z);
-		c = mix(vec3(0.36, 0.22, 0.38), vec3(0.10, 0.10, 0.29), smoothstep(-0.05, 0.3, d.y));
-		c = mix(c, vec3(0.03, 0.035, 0.13), smoothstep(0.2, 0.8, d.y));
-		vec2 g = vec2(a * 34.0, d.y * 40.0);
-		vec2 q = floor(g);
-		float s = h2(q + semente);
-		c += smoothstep(0.13, 0.02, length(fract(g) - vec2(h2(q + 3.1), h2(q + 7.7)) * 0.6 - 0.2)) * step(0.86, s) * smoothstep(0.02, 0.2, d.y) * (0.55 + 0.35 * sin(TIME * (1.0 + s) + s * 40.0));
-		vec3 lua = normalize(vec3(0.34, 0.27, -1.0));
-		float l = dot(d, lua);
-		c += vec3(0.4, 0.38, 0.5) * pow(max(l, 0.0), 90.0) * 0.45;
-		c = mix(c, vec3(1.0, 0.95, 0.82), smoothstep(0.9980, 0.9985, l));
+		c = ceu_agora(normalize(gira * d), TIME);
+		float cl = mix(3.6, 1.0, ceu_noite);      // de dia, tudo lá fora clareia
 		// morros, com casinhas acesas
 		float m = 0.075 + 0.045 * sin(a * 3.1 + 1.0 + semente) + 0.02 * sin(a * 8.0);
-		c = mix(c, vec3(0.13, 0.12, 0.25), smoothstep(0.004, -0.004, d.y - m));
+		c = mix(c, mix(mix(vec3(0.07, 0.16, 0.15), ceu_baixo, 0.32), vec3(0.035, 0.03, 0.085), ceu_noite), smoothstep(0.004, -0.004, d.y - m));
 		float m2 = 0.015 + 0.03 * sin(a * 4.3 + 2.0 + semente);
-		c = mix(c, vec3(0.08, 0.10, 0.18), smoothstep(0.004, -0.004, d.y - m2));
+		c = mix(c, mix(vec3(0.05, 0.14, 0.07), vec3(0.02, 0.03, 0.05), ceu_noite), smoothstep(0.004, -0.004, d.y - m2));
 		vec2 cs = vec2(a * 26.0, (d.y - m2 + 0.05) * 46.0);
-		c += vec3(1.0, 0.68, 0.3) * step(0.72, h2(floor(cs) + 11.0)) * smoothstep(0.17, 0.09, max(abs(fract(cs.x) - 0.5), abs(fract(cs.y) - 0.5))) * step(0.0, cs.y) * step(cs.y, 2.0);
+		c += vec3(1.0, 0.68, 0.3) * ceu_noite * step(0.72, h2(floor(cs) + 11.0)) * smoothstep(0.17, 0.09, max(abs(fract(cs.x) - 0.5), abs(fract(cs.y) - 0.5))) * step(0.0, cs.y) * step(cs.y, 2.0);
 		// gramado
 		if (d.y < 0.0) {
 			float t = (alto + aqui.y) / -d.y;
 			vec2 ch = vec2(aqui.x + d.x * t, z * t);
 			vec3 gr = mix(vec3(0.075, 0.17, 0.10), vec3(0.09, 0.12, 0.17), smoothstep(3.0, 26.0, ch.y));
 			gr *= 0.85 + 0.3 * h2(floor(ch * 9.0)) * smoothstep(9.0, 2.0, ch.y);
-			gr += vec3(0.30, 0.19, 0.09) * exp(-dot(ch - vec2(0.0, 1.0), ch - vec2(0.0, 1.0)) * 0.32);   // a luz da casa cai no gramado
+			gr *= cl * 0.8;
+			gr += vec3(0.30, 0.19, 0.09) * ceu_noite * exp(-dot(ch - vec2(0.0, 1.0), ch - vec2(0.0, 1.0)) * 0.32);   // a luz da casa cai no gramado
 			c = mix(c, gr, smoothstep(-0.0, -0.012, d.y - min(m2, 0.0)));
 		}
 		// árvores em duas distâncias
@@ -88,7 +84,7 @@ void fragment() {
 			float tronco = step(abs(e.x), 0.07) * step(0.0, e.y) * step(e.y, 0.5) * tem;
 			vec3 v = k == 0 ? vec3(0.07, 0.12, 0.17) : vec3(0.05, 0.13, 0.10);
 			c = mix(c, vec3(0.10, 0.07, 0.07), tronco);
-			c = mix(c, v * (0.75 + 0.6 * smoothstep(-0.4, 0.5, e.x)), copa);
+			c = mix(c, v * cl * 0.75 * (0.75 + 0.6 * smoothstep(-0.4, 0.5, e.x)), copa);
 		}
 		// cerca branca de ripas
 		vec2 f = aqui.xy + d.xy / z * 4.2;
@@ -96,7 +92,7 @@ void fragment() {
 		float rx = fract(f.x / 0.21) - 0.5;
 		float ripa = step(abs(rx), 0.31) * step(f.y, 0.74 - abs(rx) * 0.2) * step(0.0, f.y);
 		float trave = step(abs(f.y - 0.52), 0.03) + step(abs(f.y - 0.22), 0.03);
-		vec3 br = vec3(0.50, 0.48, 0.55) * (0.72 + 0.28 * smoothstep(0.0, 0.7, f.y));
+		vec3 br = mix(vec3(0.95), vec3(0.50, 0.48, 0.55), ceu_noite) * (0.72 + 0.28 * smoothstep(0.0, 0.7, f.y));
 		c = mix(c, br * 0.72, clamp(trave, 0.0, 1.0));
 		c = mix(c, br, ripa);
 	}

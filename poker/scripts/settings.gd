@@ -67,10 +67,14 @@ signal nome_mudou             # trocou o nick (salão avisa os amigos)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
 var character := "human"   # seu boneco: "human" ou um bicho do clube (characters.gd)
 var idioma := "pt" if OS.get_locale_language() == "pt" else "en"   # língua dos textos (idioma.gd)
+var fala_no_chat := false # nada em cima da cabeça: a fala vai para o chat do canto e o nome aparece embaixo, para quem se olha
 var mostra_nomes := true  # nome em cima da cabeça de cada um (tecla N)
 var talk_level := 1        # quanto os bichos do clube falam
 var bot_voice := 1         # 0 resmungo; 1 falada (TTS); 2 bichês (sílabas sintetizadas); 3 falada esquisita
 var mira := {}             # a mira do centro da tela (mira_desenho.gd)
+const FILTROS := ["Nenhum", "Cinema", "TV antiga", "Quadrinho", "Noir"]
+var filtro_imagem := 1   # shader por cima do 3D (índice em FILTROS)
+var pontilhado := 1   # dithering na imagem: 0 desligado, 1 leve, 2 forte
 var filtro_pavio := true   # imagem escura e granulada no Pavio Curto
 var palavroes := true      # bichos falam palavrão quando perdem, levam tiro...
 # torneio contra o clube: vitórias, troféus (itens ganhos dos bichos) e mesas desbloqueadas
@@ -298,7 +302,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	get_tree().node_added.connect(func(n: Node):
 		if n is Label3D and n.is_in_group("nomes"):
-			n.layers = int(mostra_nomes))
+			n.layers = int(mostra_nomes and not fala_no_chat))
 	fotos = preload("res://scripts/fotos.gd").new()
 	add_child(fotos)
 	for bus in ["Music", "SFX", "Voice", "Bichos"]:
@@ -383,10 +387,13 @@ func load_settings() -> void:
 	invert_y = cfg.get_value("controls", "invert_y", invert_y)
 	mic_mouth = cfg.get_value("controls", "mic_mouth", mic_mouth)
 	talk_level = cfg.get_value("game", "talk_level", talk_level)
+	fala_no_chat = bool(cfg.get_value("game", "fala_no_chat", fala_no_chat))
 	mostra_nomes = bool(cfg.get_value("game", "mostra_nomes", mostra_nomes))
 	preload("res://scripts/teclas.gd").le(cfg)
 	idioma = "en" if str(cfg.get_value("game", "idioma", idioma)) == "en" else "pt"
 	bot_voice = cfg.get_value("game", "bot_voice3", bot_voice)
+	filtro_imagem = clampi(int(cfg.get_value("video", "filtro_imagem", filtro_imagem)), 0, FILTROS.size() - 1)
+	pontilhado = clampi(int(cfg.get_value("video", "pontilhado", pontilhado)), 0, 2)
 	filtro_pavio = cfg.get_value("video", "filtro_pavio", filtro_pavio)
 	mira = preload("res://scripts/mira_desenho.gd").arruma(cfg.get_value("video", "mira", {}))
 	palavroes = cfg.get_value("game", "palavroes", palavroes)
@@ -455,10 +462,13 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_y", invert_y)
 	cfg.set_value("controls", "mic_mouth", mic_mouth)
 	cfg.set_value("game", "talk_level", talk_level)
+	cfg.set_value("game", "fala_no_chat", fala_no_chat)
 	cfg.set_value("game", "mostra_nomes", mostra_nomes)
 	cfg.set_value("game", "idioma", idioma)
 	preload("res://scripts/teclas.gd").grava(cfg)
 	cfg.set_value("game", "bot_voice3", bot_voice)
+	cfg.set_value("video", "filtro_imagem", filtro_imagem)
+	cfg.set_value("video", "pontilhado", pontilhado)
 	cfg.set_value("video", "filtro_pavio", filtro_pavio)
 	cfg.set_value("video", "mira", mira)
 	cfg.set_value("game", "palavroes", palavroes)
@@ -518,6 +528,7 @@ func apply() -> void:
 			_applied_res = resolution
 			_set_window(wm)
 	_apply_quality_all()
+	_aplica_pontilhado()
 	_aplica_fps()
 	save_settings()
 	changed.emit()
@@ -558,6 +569,56 @@ func _set_window(wm: int) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 
 
+## Dithering: um retângulo entre o 3D e a interface, em todas as telas.
+var _ponto: ColorRect
+var _sem_filtro := false
+
+
+## No Pavio Curto a imagem é a de sempre: nem filtro, nem pontilhado.
+func sem_filtro(on: bool) -> void:
+	if on != _sem_filtro:
+		_sem_filtro = on
+		if _ponto != null:
+			_ponto.visible = not on and pontilhado + filtro_imagem > 0
+
+## Imagem 3D que vem de um SubViewportContainer (mesa de poker, menu): o filtro da tela não passa por ela, então vai nela mesma.
+func pontilha(v: SubViewportContainer) -> void:
+	v.add_to_group("vista3d")
+	if pontilhado + filtro_imagem == 0 or DisplayServer.get_name() == "headless":
+		v.material = null
+		return
+	if v.material == null:
+		v.material = ShaderMaterial.new()
+		v.material.shader = load("res://shaders/retro_janela.gdshader")
+	_tons(v.material)
+
+
+func _tons(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("tons", [0.0, 26.0, 12.0][pontilhado])
+	m.set_shader_parameter("filtro", filtro_imagem)
+	m.set_shader_parameter("forca", 1.0 if pontilhado == 2 else 0.0)
+
+
+func _aplica_pontilhado() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for v in get_tree().get_nodes_in_group("vista3d"):
+		pontilha(v)
+	if _ponto == null and pontilhado + filtro_imagem > 0:
+		var camada := CanvasLayer.new()
+		camada.layer = -100
+		add_child(camada)
+		_ponto = ColorRect.new()
+		_ponto.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_ponto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ponto.material = ShaderMaterial.new()
+		_ponto.material.shader = load("res://shaders/retro.gdshader")
+		camada.add_child(_ponto)
+	if _ponto != null:
+		_ponto.visible = not _sem_filtro and pontilhado + filtro_imagem > 0
+		_tons(_ponto.material)
+
+
 ## Qualidade gráfica: ajusta luzes e efeitos de toda cena que aparece.
 func _apply_quality_all() -> void:
 	var root := get_tree().root
@@ -587,9 +648,11 @@ func _quality_node(n: Node) -> void:
 			e.set_meta("q_fog", e.volumetric_fog_enabled)
 			e.set_meta("q_ssao", e.ssao_enabled)
 			e.set_meta("q_glow", e.glow_enabled)
+			e.set_meta("q_ssil", e.ssil_enabled)
 		e.volumetric_fog_enabled = bool(e.get_meta("q_fog")) and quality == 2
 		e.ssao_enabled = bool(e.get_meta("q_ssao")) and quality >= 1
 		e.glow_enabled = bool(e.get_meta("q_glow")) and quality >= 1
+		e.ssil_enabled = bool(e.get_meta("q_ssil")) and quality == 2
 	elif n is Light3D:
 		var l: Light3D = n
 		if not l.has_meta("q_shadow"):
@@ -818,7 +881,13 @@ func apply_devices() -> void:
 func nomes(on: bool) -> void:
 	mostra_nomes = on
 	for l in get_tree().get_nodes_in_group("nomes"):
-		l.layers = int(on)
+		l.layers = int(on and not fala_no_chat)
+
+
+## Nome e fala em cima da cabeça, ou no chat do canto e embaixo da tela.
+func onde_fala(no_chat: bool) -> void:
+	fala_no_chat = no_chat
+	nomes(mostra_nomes)
 
 
 func _teclas_mic() -> int:

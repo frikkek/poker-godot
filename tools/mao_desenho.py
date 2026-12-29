@@ -55,23 +55,35 @@ def corta(o, mx, n, ok):
         pele = {i for i, m in enumerate(o.data.materials) if m in ok or m.name == "pele"}
         toco = {f.index for f in faixa if f.material_index in pele}
         manga = sum(f.material_index not in pele and (inv @ f.center).z < 0.032 for f in faixa) > 12
+        corte = 0.036
+        if not manga:   # a manga acaba antes do pulso: a barra é o ponto mais alto da boca, em volta (a pintura deixava ela rasgada)
+            setor = [9.0] * 12
+            for f in faixa:
+                if f.material_index not in pele:
+                    c = inv @ f.center
+                    a = int((math.atan2(c.y, c.x) / math.tau + 0.5) * 12) % 12
+                    setor[a] = min(setor[a], c.z)
+            print("barra", n, [round(q, 3) for q in setor])
+            if max(setor) < 0.093:
+                manga, corte = True, max(setor) + 0.002
         bm = bmesh.new()
         bm.from_mesh(o.data)
         if manga:   # manga pintada no braço (sem punho de pano): acaba num corte reto em volta do pulso, com a mão saindo de dentro
             bm.verts.ensure_lookup_table()
             fs = [f for f in bm.faces if all(v.index in dele for v in f.verts)]
             geo = set(fs) | {v for f in fs for v in f.verts} | {e for f in fs for e in f.edges}
-            bmesh.ops.bisect_plane(bm, geom=list(geo), dist=1e-5, plane_co=mx @ Vector((0, 0, 0.036)), plane_no=-(mx.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True)
+            bmesh.ops.bisect_plane(bm, geom=list(geo), dist=1e-5, plane_co=mx @ Vector((0, 0, corte)), plane_no=-(mx.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True)
             for v in bm.verts:   # a boca da manga abre um pouco: a mão dobra no pulso sem furar o pano
                 c = inv @ v.co
-                if 0.03 < c.z < 0.1 and c.xy.length < 0.06:
-                    t = min(1.0, (0.1 - c.z) / 0.04)
-                    e = 1.0 + 0.24 * t * t * (3 - 2 * t)
+                if corte - 0.006 < c.z < corte + 0.064 and c.xy.length < 0.06:
+                    t = min(1.0, (corte + 0.064 - c.z) / 0.04)
+                    e = 1.0 + (0.24 if corte == 0.036 else 0.05) * t * t * (3 - 2 * t)
                     v.co = mx @ Vector((c.x * e, c.y * e, c.z))
         else:
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in toco], context="FACES")
         bm.to_mesh(o.data)
         bm.free()
+        ALTURA_PUNHO[n] = corte - 0.036
         return "punho" if manga else "manga"
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -89,6 +101,7 @@ def corta(o, mx, n, ok):
 
 
 CORTE = 0.074
+ALTURA_PUNHO = {}   # quanto a boca da manga fica acima do lugar de sempre
 LUVA = False   # True = a mão gorda de antes (28/12), guardada para virar luva de acessório
 
 
@@ -96,22 +109,27 @@ def punho(o, mx, n):
     """Punho de pano na boca da manga pintada: um anel gordinho que segue o antebraço. Devolve o objeto (ou None se o braço acaba nu)."""
     inv = mx.inverted()
     boca = [(inv @ f.center, f.material_index) for f in o.data.polygons]
-    boca = [(c, i) for c, i in boca if 0.03 < c.z < 0.075 and c.xy.length < 0.07]
+    sobe = ALTURA_PUNHO.get(n, 0.0)
+    boca = [(c, i) for c, i in boca if 0.03 + sobe < c.z < 0.075 + sobe and c.xy.length < 0.07]
     print("boca da manga", n, len(boca))
     if len(boca) < 8:
         return None
     qual = max({i for _c, i in boca}, key=[i for _c, i in boca].count)
+    if sobe:   # manga que acaba antes: a cor é a da beirada, e a medida também
+        beira = [(c, i) for c, i in boca if c.z < 0.05 + sobe]
+        boca = beira if len(beira) >= 8 else boca
+        qual = max({i for _c, i in boca}, key=[i for _c, i in boca].count)
     cx, cy = (sum(c[k] for c, _i in boca) / len(boca) for k in (0, 1))
     rx, ry = ((max(c[k] for c, _i in boca) - min(c[k] for c, _i in boca)) / 2 for k in (0, 1))
     bm = bmesh.new()
     perfil = ((-0.004, 0.027), (0.0022, 0.026), (0.005, 0.031), (0.0056, 0.042), (0.0046, 0.053), (0.0008, 0.058), (-0.005, 0.057))   # (para fora, altura)
     S = 28
-    voltas = [[bm.verts.new(mx @ Vector((cx + math.cos(a) * (rx + f), cy + math.sin(a) * (ry + f), z))) for a in [math.tau * s / S for s in range(S)]] for f, z in perfil]
+    voltas = [[bm.verts.new(mx @ Vector((cx + math.cos(a) * (rx + f - (0.0025 if sobe else 0)), cy + math.sin(a) * (ry + f - (0.0025 if sobe else 0)), z + sobe))) for a in [math.tau * s / S for s in range(S)]] for f, z in perfil]
     for a, b in zip(voltas, voltas[1:]):
         for s in range(S):
             bm.faces.new((a[s], a[(s + 1) % S], b[(s + 1) % S], b[s]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    eixo = mx @ Vector((cx, cy, 0.042))
+    eixo = mx @ Vector((cx, cy, 0.042 + sobe))
     bm.faces.ensure_lookup_table()
     f = bm.faces[S * 3]
     if f.normal.dot(f.calc_center_median() - eixo) < 0:
@@ -192,8 +210,8 @@ def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True, braco=None, manga=
         nos = i == len(fatias) - 1
         perfil = ((0.72, 1.0, 0.86, 1.05, 0.86, 1.0, 0.72) if nos else (0.72, 0.98, 1.07, 1.1, 1.07, 0.98, 0.72)) if tres else (0.72, 1.0, 0.88, 1.03, 0.88, 1.03, 0.88, 1.0, 0.72) if nos else (0.72, 0.96, 1.05, 1.09, 1.1, 1.09, 1.05, 0.96, 0.72)
         dz = lambda j: pega((0.0, -0.003, 0.0, -0.005, 0.0, -0.004, 0.0, -0.001, 0.002))[j] if nos else 0.0
-        a = (0.9, 0.62, 0.26, 0.06)[i] if i < 4 else 0.0   # pulso macio: a pele passa aos poucos do antebraço para a mão
-        w = {"mao": 1.0 - a, "ante": a} if a else {"mao": 1.0}
+        a = ((1.0, 0.95, 0.4, 0.08) if manga else (0.9, 0.62, 0.26, 0.06))[i] if i < 4 else 0.0   # pulso macio: a pele passa aos poucos do antebraço para a mão
+        w = {"mao": 1.0 - a, "ante": a} if 0 < a < 1 else {"ante": 1.0} if a else {"mao": 1.0}
         arco = lambda j: ((0.003, 0.0, -0.002, -0.004, -0.001, 0.003, 0.007) if tres else (0.003, 0.001, -0.001, -0.003, -0.003, -0.002, 0.0, 0.004, 0.007))[j] * (0.0, 0.0, 0.0, 0.0, 0.15, 0.5, 1.0)[i]   # nós em arco: o do meio à frente, o mindinho atrás
         costas = [v(((-p * cos_ * perfil[j]) * k, (f[j] + yc) * k, z + dz(j) + arco(j)), w) for j in range(nc)]
         lo = v((0, (-hy * 1.06 * lado + yc) * k, z + (0.0, 0.0, 0.0, 0.0, 0.001, 0.004, 0.009)[i]), w)

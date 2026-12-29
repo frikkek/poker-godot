@@ -139,7 +139,7 @@ func _enfeites() -> void:
 
 
 func luz() -> void:
-	_clima({"cima": Color(0.52, 0.66, 0.90), "lado": Color(0.96, 0.78, 0.58), "baixo": Color(0.62, 0.42, 0.28), "forca": 0.8, "nevoa": [Color(0.96, 0.72, 0.50), 0.0035],
+	_clima({"ciclo": true, "lampioes": MOVEIS.arena_lampiao, "cima": Color(0.52, 0.66, 0.90), "lado": Color(0.96, 0.78, 0.58), "baixo": Color(0.62, 0.42, 0.28), "forca": 0.8, "nevoa": [Color(0.96, 0.72, 0.50), 0.0035],
 		"sol": {"giro": Vector3(-34, -58, 0), "cor": Color(1.0, 0.83, 0.58), "forca": 1.75},
 		"ceu": {"alto": Color(0.22, 0.45, 0.78), "meio": Color(0.62, 0.74, 0.82), "baixo": Color(1.0, 0.78, 0.50), "sol": Color(1.0, 0.75, 0.4), "sol_em": Vector3(-0.76, 0.42, 0.48),
 			"morro": Color(0.72, 0.38, 0.25), "morro2": Color(0.62, 0.42, 0.26), "nuvem": Color(0.98, 0.86, 0.76), "nuvem2": Color(1.0, 0.94, 0.8), "estrelas": 0.0, "mesa": 1.0}})

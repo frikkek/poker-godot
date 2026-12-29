@@ -154,9 +154,9 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
-	preload("res://scripts/luz.gd").ambiente(env, Color(0.95, 0.86, 0.77), Color(0.52, 0.44, 0.4), Color(0.42, 0.33, 0.28), 0.8)
-	env.ssao_enabled = true
-	env.ssao_intensity = 1.6
+	preload("res://scripts/luz.gd").ambiente(env, Color(0.95, 0.86, 0.77), Color(0.52, 0.44, 0.4), Color(0.42, 0.33, 0.28), 0.62)   # a lâmpada em cima da mesa é que manda; as paredes ficam na penumbra
+	preload("res://scripts/luz.gd").cantos(env, 2.2)
+	env.glow_hdr_threshold = 1.7   # de perto, manga clara embaixo da lâmpada não pode estourar
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
@@ -192,6 +192,7 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 		ol.omni_range = 4.2
 		ol.light_specular = 0.2
 		root.add_child(ol)
+		preload("res://scripts/luz.gd").halo(root, Vector3(0, 0.12, 0.17), accent, 1.1, 0.26)
 	# luminária(s) da mesa
 	var xs: Array = cfg.get("lampadas", [0.0])
 	var ty: float = cfg.get("mesa_y", 0.76)
@@ -208,7 +209,7 @@ static func _light(world: Node3D, cfg: Dictionary, size: Vector2) -> void:
 		spot.position = Vector3(x, 2.38, 0)
 		spot.rotation_degrees = Vector3(-90, 0, 0)
 		spot.light_color = Color(1.0, 0.9, 0.72)
-		spot.light_energy = 2.3 if xs.size() == 1 else 1.7
+		spot.light_energy = 2.9 if xs.size() == 1 else 2.1
 		spot.spot_range = 5.0
 		spot.spot_angle = 62.0
 		spot.spot_angle_attenuation = 1.6

@@ -13,9 +13,10 @@ func _ready() -> void:
 	var c: Control = load("res://scenes/%s.tscn" % a[0]).instantiate()
 	add_child(c)
 	await get_tree().create_timer(0.4).timeout
-	for k in 5:
-		c._add_bot()
-	(c._start_match if c.has_method("_start_match") else c._start_solo).call()
+	if c.has_method("_start_match") or c.has_method("_start_solo"):   # o poker já começa sozinho
+		for k in 5:
+			c._add_bot()
+		(c._start_match if c.has_method("_start_match") else c._start_solo).call()
 	await get_tree().create_timer(2.0).timeout
 	var ruim := 0
 	var b := _botao(c, "Sair da mesa")

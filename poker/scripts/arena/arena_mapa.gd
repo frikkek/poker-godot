@@ -915,22 +915,33 @@ func luz() -> void:
 ## d: cima, lado, baixo, forca (ambiente); nevoa [cor, densidade]; sol {giro, cor, forca}; ceu {alto, meio, baixo, sol, sol_em, morro, morro2, estrelas, nuvem, nuvem2, luar}
 func _clima(d: Dictionary) -> void:
 	var env := Environment.new()
-	preload("res://scripts/luz.gd").ambiente(env, d.cima, d.lado, d.baixo, d.forca)
+	preload("res://scripts/luz.gd").ambiente(env, d.cima, d.lado, d.baixo, d.forca * (0.74 if d.has("sol") else 0.9))   # menos luz geral: a sombra do sol fica de verdade
+	preload("res://scripts/luz.gd").cantos(env, 2.4)
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = d.ceu.baixo
 	env.fog_enabled = d.nevoa[1] > 0.0
 	env.fog_light_color = d.nevoa[0]
 	env.fog_density = d.nevoa[1]
 	env.fog_sky_affect = 0.0
+	env.fog_sun_scatter = 0.35       # contra o sol, a poeira do ar brilha
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	if d.has("sol"):
+	if d.get("ciclo", false):   # o dia passa neste mapa: sol, lua, neblina e luz geral saem do ceu.gd
+		var dia := preload("res://scripts/ceu.gd").new()
+		dia.env = env
+		dia.forca = 1.25
+		for l: Array in d.get("lampioes", []):   # acendem quando escurece
+			var em := Vector3(l[0], 2.2, l[2]) + Basis(Vector3.UP, deg_to_rad(l[3])) * Vector3(0.42, 0, 0)
+			dia.postes.append([_lamp(em, Color(1.0, 0.7, 0.36), 2.6, 8.0), 3.2])
+			dia.postes.append([preload("res://scripts/luz.gd").halo(self, em, Color(1.0, 0.7, 0.36), 2.4, 0.3), 1.0])
+		add_child(dia)
+	elif d.has("sol"):
 		var sol := DirectionalLight3D.new()
 		sol.name = "Sol"
 		sol.rotation_degrees = d.sol.giro
 		sol.light_color = d.sol.cor
-		sol.light_energy = d.sol.forca
+		sol.light_energy = d.sol.forca * 1.3
 		sol.shadow_enabled = true
 		sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sol.directional_shadow_max_distance = 48.0
@@ -941,41 +952,34 @@ func _clima(d: Dictionary) -> void:
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, ambient_light_disabled;
-uniform sampler2D ruido : repeat_enable, filter_linear_mipmap;
+#include "res://shaders/ceu.gdshaderinc"
 uniform vec3 alto : source_color; uniform vec3 meio : source_color; uniform vec3 baixo : source_color; uniform vec3 sol : source_color;
 uniform vec3 morro : source_color; uniform vec3 morro2 : source_color; uniform vec3 nuvem : source_color; uniform vec3 nuvem2 : source_color;
-uniform vec3 sol_em; uniform float estrelas; uniform float mesa;
+uniform vec3 sol_em; uniform float estrelas; uniform float mesa; uniform float ciclo; uniform float tem_lua;
 varying vec3 mundo;
 void vertex() { mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 d = normalize(mundo - CAMERA_POSITION_WORLD);
 	float a = atan(d.x, d.z);
-	float s = max(dot(d, normalize(sol_em)), 0.0);
-	vec3 c = mix(baixo, meio, smoothstep(0.0, 0.24, d.y));
-	c = mix(c, alto, smoothstep(0.14, 0.75, d.y));
-	c += sol * (pow(s, 7.0) * 0.22 + pow(s, 90.0) * 0.5);
-	c = mix(c, mix(sol, vec3(1.0), 0.5) * 1.4, smoothstep(0.9966, 0.9976, s));
-	vec2 u = d.xz / (max(d.y, 0.02) + 0.25);
-	float n = texture(ruido, u * vec2(0.05, 0.16) + TIME * 0.0006).r * 0.65 + texture(ruido, u * vec2(0.16, 0.42) - TIME * 0.0004).r * 0.35;
-	c = mix(c, mix(nuvem, nuvem2, pow(s, 2.0)), smoothstep(0.86, 1.0, n) * smoothstep(0.03, 0.2, d.y) * 0.75);
-	vec2 g = vec2(a * 34.0, d.y * 42.0), q = floor(g);
-	float h = fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
-	c += smoothstep(0.1, 0.0, length(fract(g) - 0.5)) * step(0.9, h) * smoothstep(0.2, 0.6, d.y) * estrelas;
+	vec3 em = normalize(sol_em), baixo_ = vec3(0.0, -1.0, 0.0);
+	vec3 c = ciclo > 0.5 ? ceu_agora(d, TIME) : ceu_pinta(d, alto, meio, baixo, tem_lua > 0.5 ? baixo_ : em, tem_lua > 0.5 ? vec3(0.0) : sol, tem_lua > 0.5 ? em : baixo_, estrelas, nuvem, nuvem2, TIME);
+	vec3 esc = mix(vec3(1.0), vec3(0.05, 0.07, 0.16), ciclo * ceu_noite);
 	float m1 = 0.075 + 0.045 * sin(a * 3.0 + 1.0) + 0.02 * sin(a * 7.0);
 	float m2 = 0.035 + 0.02 * sin(a * 5.0) + 0.012 * abs(sin(a * 40.0));
 	float chapada = 0.03 + 0.11 * smoothstep(0.30, 0.36, sin(a * 4.0 + 0.7)) + 0.05 * smoothstep(0.55, 0.6, sin(a * 7.0)) + 0.006 * sin(a * 31.0);
 	float chapada2 = 0.022 + 0.05 * smoothstep(0.5, 0.58, sin(a * 5.0 + 2.0)) + 0.005 * sin(a * 23.0);
 	m1 = mix(m1, chapada, mesa); m2 = mix(m2, chapada2, mesa);
-	vec3 mo = mix(morro, morro * 0.82, mesa * step(0.5, fract(d.y * 60.0 + 0.3 * sin(a * 20.0))));
-	c = mix(c, mo, smoothstep(m1 + 0.003, m1 - 0.003, d.y));
-	c = mix(c, morro2, smoothstep(m2 + 0.003, m2 - 0.003, d.y));
+	vec3 mo = mix(mix(morro, ceu_baixo, 0.25 * ciclo), morro * 0.82, mesa * step(0.5, fract(d.y * 60.0 + 0.3 * sin(a * 20.0))));
+	c = mix(c, mo * esc, smoothstep(m1 + 0.003, m1 - 0.003, d.y));
+	c = mix(c, morro2 * esc, smoothstep(m2 + 0.003, m2 - 0.003, d.y));
 	ALBEDO = c;
 }"""
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	for k: String in d.ceu:
 		m.set_shader_parameter(k, d.ceu[k])
-	m.set_shader_parameter("ruido", _ruido("reboco", false))
+	m.set_shader_parameter("ciclo", 1.0 if d.get("ciclo", false) else 0.0)
+	m.set_shader_parameter("tem_lua", 1.0 if nome in ["vegas", "ossos"] else 0.0)
 	var sp := SphereMesh.new()
 	sp.radius = 180
 	sp.height = 360
@@ -988,17 +992,19 @@ void fragment() {
 
 
 ## Lâmpada sem sombra, que some de longe.
-func _lamp(em: Vector3, cor: Color, forca: float, raio: float) -> OmniLight3D:
+func _lamp(em: Vector3, cor: Color, forca: float, raio: float, halo := false) -> OmniLight3D:
 	var o := OmniLight3D.new()
 	o.position = em
 	o.light_color = cor
-	o.light_energy = forca
+	o.light_energy = forca * 1.25
 	o.omni_range = raio
 	o.light_specular = 0.2
 	o.distance_fade_enabled = true
 	o.distance_fade_begin = 34.0
 	o.distance_fade_length = 8.0
 	add_child(o)
+	if halo:   # só onde existe um lampião de verdade
+		preload("res://scripts/luz.gd").halo(self, em, cor, clampf(raio * 0.3, 1.0, 2.4), 0.26)
 	return o
 
 

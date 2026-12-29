@@ -72,6 +72,7 @@ var hint: Label
 var status: Label
 var options: PanelContainer
 var ambiente: Environment
+var nome_baixo: Label
 var pause_panel: PanelContainer
 var npcs: Array = []
 var held: Node3D = null            # garrafa/copo (meta "tipo", "goles") ou dardo (tipo -1) na mão direita
@@ -416,7 +417,7 @@ func _environment() -> void:
 	env.volumetric_fog_density = 0.025
 	env.volumetric_fog_albedo = Color(1, 0.92, 0.8)
 	env.volumetric_fog_length = 24.0
-	env.ssao_enabled = true
+	Luz.cantos(env)
 	we.environment = env
 	ambiente = env
 	add_child(we)
@@ -480,7 +481,13 @@ func _ball(r: float, pos: Vector3, m: Material, sc := Vector3.ONE) -> MeshInstan
 	return mi
 
 
-func _collider(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
+## Cortina com uma barreira que só a câmera de fora sente (camada 16): sem ela a câmera entrava no pano e a tela ficava vermelha.
+func _cortina(onde: Vector3, giro: float, esc: Vector3) -> void:
+	_model("cortina", onde, giro).scale = esc
+	_collider(Vector3(4.0 * esc.x, 4.2 * SUBIU, 0.5) if giro != PI / 2 else Vector3(0.5, 4.2 * SUBIU, 4.0 * esc.x), onde + Vector3(0, 2.1 * SUBIU, 0)).collision_layer = 16
+
+
+func _collider(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
@@ -490,6 +497,7 @@ func _collider(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> void:
 	body.position = pos
 	body.rotation_degrees = rot
 	add_child(body)
+	return body
 
 
 ## Piso de tacos em chevron (desenhado por código).
@@ -560,16 +568,16 @@ func _room() -> void:
 	for k in nx:   # parede do fundo e da frente
 		var x := -ROOM.x / 2 + ROOM.x / nx * (k + 0.5)
 		if absf(x) > 3.0:   # no meio fica a passagem para a praça
-			_model("cortina", Vector3(x, 0, -ROOM.y / 2 + 0.2), PI).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1)
+			_cortina(Vector3(x, 0, -ROOM.y / 2 + 0.2), PI, Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1))
 		if k in [1, nx - 2]:   # aqui ficam as portas
 			continue
-		_model("cortina", Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0).scale = Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1)
+		_cortina(Vector3(x, 0, ROOM.y / 2 - 0.2), 0.0, Vector3(ROOM.x / nx / 4.0 * 1.06, SUBIU, 1))
 	var nz := int(ROOM.y / 4.0)
 	for k in nz:   # parede da direita
 		var z := -ROOM.y / 2 + ROOM.y / nz * (k + 0.5)
 		if k == 3:
 			continue
-		_model("cortina", Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2).scale = Vector3(ROOM.y / nz / 4.0 * 1.06, SUBIU, 1)
+		_cortina(Vector3(ROOM.x / 2 - 0.2, 0, z), PI / 2, Vector3(ROOM.y / nz / 4.0 * 1.06, SUBIU, 1))
 	# parede do bar (esquerda): lambri de madeira com filete de latão, em vez de cortina
 	var panel := Mat.wood(Color(0.26, 0.11, 0.05))
 	_box(Vector3(0.08, 1.2, ROOM.y), Vector3(-ROOM.x / 2 + 0.14, 0.6, 0), panel)
@@ -787,7 +795,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		var cr := atan2(cos(a), sin(a)) + PI
 		cp += Vector3(cos(a), 0, sin(a)) * {"domino": 0.38, "cartada": 0.28}.get(game, 0.15)   # cadeira um pouco afastada: o joelho não entra na mesa
 		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr)
-		_collider(Vector3(0.42, 0.65, 0.42), cp + Vector3(0, 0.325, 0))
+		_collider(Vector3(0.52, 0.65, 0.46), cp + Vector3(0, 0.325, 0))
 		_seat(cp, cr, Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.cadeira / SET), true)
 	if game == "pavio":   # a luz e o resto são do porão (pavio/porao.gd)
 		tables.append({"pos": pos, "game": game, "name": title})
@@ -897,13 +905,14 @@ func _decor() -> void:
 		var chand := OmniLight3D.new()
 		chand.position = lp - Vector3(0, 0.2, 0)
 		chand.light_color = Color(1, 0.82, 0.6)
-		chand.light_energy = 2.3 if lp.x == 0 else 1.75
+		chand.light_energy = 3.2 if lp.x == 0 else 2.5
 		chand.omni_range = 10.5
 		chand.omni_attenuation = 0.8
 		Luz.macia(chand)
 		chand.shadow_enabled = lp.x == 0
 		chand.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # 2 passadas em vez de 6
 		add_child(chand)
+		Luz.halo(self, chand.position, Color(1, 0.72, 0.42), 3.4, 0.22)
 	# colunas de mármore com capitel dourado
 	for cp in [Vector3(-10.5, 0, -6.5), Vector3(10.5, 0, -6.5), Vector3(-10.5, 0, 7.0), Vector3(10.5, 0, 7.0), Vector3(-3.2, 0, 2.4), Vector3(3.2, 0, 2.4)]:
 		_model("coluna", cp).scale.y = SUBIU
@@ -912,14 +921,14 @@ func _decor() -> void:
 	var lounge := Vector3(ROOM.x / 2 - 2.6, 0, 0.5)
 	_rug(lounge + Vector3(-0.6, 0, 0), 2.4)
 	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
-	_collider(Vector3(0.78, 0.7, 2.0), lounge + Vector3(1.2, 0.35, 0))
-	for sx in [-0.6, 0.0, 0.6]:
+	_collider(Vector3(0.86, 0.7, 2.75), lounge + Vector3(1.2, 0.35, 0))
+	for sx in [-0.72, 0.0, 0.72]:
 		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, Medidas.FRENTE.sofa / SET))
 	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
 	_collider(Vector3(1.0, 0.38, 1.0), lounge + Vector3(-0.4, 0.19, 0))
 	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
-		_collider(Vector3(0.76, 0.7, 0.76), p[0] + Vector3(0, 0.35, 0))
+		_collider(Vector3(1.0, 0.7, 0.86), p[0] + Vector3(0, 0.35, 0))
 		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.poltrona / SET))
 	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
 	for lp in lamps:
@@ -976,6 +985,7 @@ func _player() -> void:
 	spring = SpringArm3D.new()   # 3ª pessoa: a câmera não atravessa parede
 	spring.spring_length = 0.0
 	spring.margin = 0.2
+	spring.collision_mask = 1 | 16
 	spring.add_excluded_object(player.get_rid())
 	cam_pivot.add_child(spring)
 	camera = Camera3D.new()
@@ -1051,11 +1061,25 @@ func _mirar(delta: float) -> void:
 		arma.mirando = k if not third else 0.0
 	if third:
 		spring.spring_length = lerpf(spring.spring_length, lerpf(_longe, 1.6, k), clampf(delta * 14.0, 0.0, 1.0))
-		spring.position = spring.position.lerp(_ombro(), clampf(delta * 14.0, 0.0, 1.0))
+		_sem_espaco()
+		if _colada:
+			spring.spring_length = 0.0
+		if not _colada:
+			spring.position = spring.position.lerp(_ombro(), clampf(delta * 14.0, 0.0, 1.0))
 	if mirando > 0.0 and third:
 		toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
 	_abre_mira = move_toward(_abre_mira, 0.0, delta * 3.0)
 	cruz.queue_redraw()
+
+
+## De costas para uma parede (ou sentado encostado nela) a câmera não tem para onde ir: vejo pelos olhos
+## até abrir espaço, em vez de ver o boné por dentro.
+var _colada := false
+func _sem_espaco() -> void:
+	var de := cam_pivot.global_transform * _ombro()
+	var q := PhysicsRayQueryParameters3D.create(de, de + cam_pivot.global_basis.orthonormalized().z * 1.2, 1 | 16, [player.get_rid()])
+	var bateu := get_world_3d().direct_space_state.intersect_ray(q)
+	_colada = not bateu.is_empty() and de.distance_to(bateu.position) < (0.95 if _colada else 0.7)
 
 
 ## A mira fica no centro exato da tela, no mesmo ponto de onde sai o tiro.
@@ -1119,6 +1143,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if casa.tv_clipes.aberto():
 		if event is InputEventKey and event.pressed and Teclas.de(event) in [KEY_F, KEY_ESCAPE]:
 			casa.tv_clipes.fecha()
+		return
+	if held == null and toys.holding < 0 and casa.controle.entrada(event):
 		return
 	if held == null and toys.holding < 0 and filma.entrada(event):
 		return
@@ -1193,7 +1219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## boneco se inclina: dá para ver a barriga e os pés. O corpo acompanha o olhar.
 func _olhos(delta: float) -> void:
 	_mirar(delta)
-	if third:
+	if third and not _colada:
 		return
 	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
 	if not my_seat.is_empty():
@@ -1272,6 +1298,7 @@ func _physics_process(delta: float) -> void:
 	_hands(delta)
 	_gun_cd -= delta
 	_anim_gun(delta)
+	_nome_embaixo()
 	# uma dica curta de cada vez
 	var op := _option()
 	hint.text = Teclas.dica(str(op.get("hint", "")))
@@ -1279,6 +1306,20 @@ func _physics_process(delta: float) -> void:
 		hint.text = Teclas.dica(_held_hint())
 	if not _free_seat().is_empty() and held == null:
 		hint.text += ("   " if hint.text != "" else "") + Teclas.dica("[C] Sentar")
+
+
+## Com "Nomes e falas: no chat", o nome de quem está na sua frente aparece embaixo, em cima das opções.
+func _nome_embaixo() -> void:
+	var nome := ""
+	if Settings.fala_no_chat and Settings.mostra_nomes and not ordens.visible:
+		var q := _na_mira(6.0)
+		if q in npcs:
+			nome = str(Chars.by_id(q.look).get("name", ""))
+		elif q != null:
+			for id in remotes:
+				if remotes[id].node == q:
+					nome = str(remotes[id].name)
+	nome_baixo.text = nome
 
 
 func _held_hint() -> String:
@@ -1291,6 +1332,8 @@ func _held_hint() -> String:
 		return "[W] e [S] Pegar embalo   [C] Descer"
 	if item == "filmadora":
 		return filma.dica()
+	if item == "controle":
+		return casa.controle.dica()
 	if item == "livro":
 		return "Clique: ler"
 	if held == null:
@@ -1316,7 +1359,7 @@ func _option() -> Dictionary:
 		return pq
 	var quem := _na_mira(2.3)   # olhando bem para um bicho: conversa com ele
 	if quem in npcs and not quem.down:
-		return {"hint": "[F] Falar com %s" % str(Chars.by_id(quem.look).get("name", "")), "act": func(): ordens.abre(quem)}
+		return {"hint": "[F] Conversar" if Settings.fala_no_chat and Settings.mostra_nomes else "[F] Falar com %s" % str(Chars.by_id(quem.look).get("name", "")), "act": func(): ordens.abre(quem)}
 	var lv: Dictionary = livro.opcao()
 	if not lv.is_empty():
 		return lv
@@ -1390,7 +1433,7 @@ func _hands(delta: float) -> void:
 	var keys := [KEY_Q, KEY_E]
 	var busy: bool = stunned or (pause_panel != null and (pause_panel.visible or options.visible))
 	for i in 2:
-		if item in ["celular", "livro"] or item in ["filmadora", "fita"] and i == 1:
+		if item in ["celular", "livro"] or item in ["filmadora", "fita", "controle"] and i == 1:
 			toon.arm_pose[i] = 0
 			if not third and my_seat.is_empty():
 				toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
@@ -1942,14 +1985,15 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	tag.outline_size = 8
 	tag.modulate = Color(0.6, 1.0, 0.7)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position = Vector3(0, 1.45, 0)
+	var alto := clampf(t.topo() + 0.1, 1.45, 2.2)
+	tag.position = Vector3(0, alto, 0)
 	tag.add_to_group("rotulo")
 	tag.add_to_group("nomes")
 	body.add_child(tag)
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
 	body.add_child(vo)
-	return {"node": body, "toon": t, "voice": vo, "tag": tag, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
+	return {"node": body, "toon": t, "voice": vo, "tag": tag, "alto": alto, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
 
 
 func _on_states(states: Dictionary) -> void:
@@ -1977,6 +2021,7 @@ func _on_states(states: Dictionary) -> void:
 			cel.recebe_item(id, it)
 			filma.recebe_item(id, it)
 			fita.recebe_item(id, it)
+			casa.controle.recebe_item(id, it)
 			livro.recebe_item(id, it)
 			if r.toon.carry != null and is_instance_valid(r.toon.carry):
 				r.toon.carry.queue_free()
@@ -2042,7 +2087,7 @@ func _mic_tick(delta: float) -> void:
 	mic_icone.modulate = Color(1, 0.45, 0.38, 0.85) if mudo else (Color(0.5, 1, 0.6) if Settings.talking else Color(1, 1, 1, 0.5))
 	for r in remotes.values():   # boca do amigo mexe com a voz dele
 		if r.get("tag") != null:   # o nome acompanha a cabeça de quem saiu voando
-			r.tag.global_position = r.toon.head.global_position + Vector3(0, 0.55, 0) if r.toon.mole != null else r.node.global_position + Vector3(0, 1.45, 0)
+			r.tag.global_position = r.toon.head.global_position + Vector3(0, 0.55, 0) if r.toon.mole != null else r.node.global_position + Vector3(0, r.alto, 0)
 		r.toon.mic_level = r.voice.level
 	if cel.em_ligacao() and remotes.has(cel._peer(cel.chamada.com)):
 		var am: Dictionary = remotes[cel._peer(cel.chamada.com)]
@@ -2598,6 +2643,7 @@ func _build_inventory(layer: CanvasLayer) -> void:
 	for q in RodaInstr.LISTA:
 		cat[q[0]] = [q[1], "Toca de verdade com o teclado do computador.", _icon("item_" + str(q[0]))]
 	cat["fita"] = ["Fita", "O vídeo que você tirou da filmadora. Coloque no videocassete da sala de música.", _icon("item_fita")]
+	cat["controle"] = ["Controle da TV", "Aponte para a televisão da sala de música: clique troca o canal, direito liga e desliga, rodinha muda o volume.", _icon("item_controle")]
 	cat["livro"] = ["Livro", "Da estante da sala de música. Clique para abrir e ler onde quiser.", _icon("item_livro")]
 	inv_panel = preload("res://scripts/mochila.gd").new()
 	layer.add_child(inv_panel)
@@ -2634,6 +2680,7 @@ func _equip(id: String) -> void:
 	cel.mostra(id == "celular")
 	filma.mostra(id == "filmadora")
 	fita.mostra(id == "fita")
+	casa.controle.mostra(id == "controle")
 	livro.mostra(id == "livro")
 	if arma != null:
 		arma.queue_free()
@@ -2675,7 +2722,9 @@ func _anim_gun(delta: float) -> void:
 			_pitch_mandei = pitch
 			Net.lobby_event_send("olhar", [pitch])
 	toon.pose_idle = third
-	toon.olhos(not third)
+	toon.olhos(not third or _colada)
+	if third:
+		camera.cull_mask = 0xFFFFF & ~2 if _colada else 0xFFFFF
 	toon.olho = camera
 	if arma == null:
 		return
@@ -2962,6 +3011,12 @@ func _hud() -> void:
 	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
 	hint.add_theme_constant_override("outline_size", 4)
 	layer.add_child(hint)
+	nome_baixo = hint.duplicate()
+	nome_baixo.position.y = -122
+	nome_baixo.add_theme_font_size_override("font_size", 21)
+	nome_baixo.add_theme_color_override("font_color", Color(1.0, 0.84, 0.5))
+	nome_baixo.add_theme_constant_override("outline_size", 6)
+	layer.add_child(nome_baixo)
 	status = Label.new()
 	status.position = Vector2(16, 40)
 	status.add_theme_color_override("font_color", Color(1, 0.5, 0.4))

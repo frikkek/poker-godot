@@ -447,9 +447,9 @@ func _camarotes() -> void:
 			var a := deg_to_rad(15.0 + 150.0 * (k + 0.5) / 5.0)
 			var fora := Basis(Vector3.UP, giro) * Vector3(cos(a), 0, -sin(a))
 			var g := atan2(-fora.x, -fora.z)
-			casa.parede_fis(self, Vector3(0.66, 0.26, 0.56), em + fora * 1.15 + Vector3(0, 0.13, 0), g)
-			casa.parede_fis(self, Vector3(0.76, 0.56, 0.12), em + fora * 1.42 + Vector3(0, 0.28, 0), g)
-			casa.assento(em + fora * 1.06 + Vector3(0, casa.FUNDO, 0), g, casa.Medidas.ASSENTO)
+			casa.parede_fis(self, Vector3(0.72, 0.26, 0.6), em + fora * 1.26 + Vector3(0, 0.13, 0), g)
+			casa.parede_fis(self, Vector3(0.84, 0.7, 0.12), em + fora * 1.56 + Vector3(0, 0.35, 0), g)
+			casa.assento(em + fora * 1.17 + Vector3(0, casa.FUNDO, 0), g, casa.Medidas.ASSENTO)
 			var s: Dictionary = casa.lobby.seats[-1]   # sai pela boca do sofá, sem atravessar a mesinha
 			var saida := em + Basis(Vector3.UP, giro) * Vector3(cos(a) * 1.0, 0, 0.62)
 			s.out = Vector3(saida.x, casa.FUNDO + 0.05, saida.z)

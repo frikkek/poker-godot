@@ -25,6 +25,8 @@ func _ready() -> void:
 	cam.fov = 30
 	add_child(cam)
 	var jeitos := ["olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_amor"]
+	if a.size() > 4:   # só um jeito, de corpo inteiro
+		jeitos = [a[4]]
 	var folha := Image.create(L * jeitos.size(), L * ids.size(), false, Image.FORMAT_RGB8)
 	for r in ids.size():
 		for c in jeitos.size():
@@ -37,6 +39,8 @@ func _ready() -> void:
 			t.play_emote(jeitos[c])
 			await get_tree().create_timer(quando).timeout
 			var o: Vector3 = t.head_fx.global_position + Vector3(0, 0.05, -0.2)
+			if a.size() > 4:
+				o = t.global_position + Vector3(0, 0.55, -0.1)
 			cam.look_at_from_position(o + Vector3(sin(giro) * 2.6, 0.25, -cos(giro) * 2.6), o)
 			await RenderingServer.frame_post_draw
 			var im := get_viewport().get_texture().get_image()

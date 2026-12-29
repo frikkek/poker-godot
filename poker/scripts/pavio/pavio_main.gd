@@ -118,6 +118,8 @@ var sfx: AudioStreamPlayer
 
 
 func _ready() -> void:
+	Settings.sem_filtro(true)
+	tree_exiting.connect(func(): Settings.sem_filtro(false))
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	font = UITheme.body_font()

@@ -112,16 +112,16 @@ static func parado(id: String, t: float) -> Dictionary:
 			hl = Vector3(0.28, 0.03, -0.05)
 			fl = Vector3(-0.02, 0, 0)
 			fr = Vector3(0.02, 0, 0)
-		"jubisco":   # na boa: mãos atrás da cabeça
-			hip = Vector3(-0.022, 0, -0.022)
-			rot = Vector3(0, 0, -0.06)
-			peito = Vector3(0.17 + resp * 0.02, 0, 0.12)
-			head = Vector3(0.1, sin(t * 0.4) * 0.3, -0.05)
-			hl = Vector3(0.1, 0.5, 0.15)
-			hr = Vector3(0.1, 0.5, 0.15)
-			pl = Vector3(0.35, 0.1, -1)
+		"jubisco":   # detetive na esquina: mãos nos bolsos do sobretudo, ombros caídos e o peso ora numa perna, ora na outra
+			hip = Vector3(0.018 * troca, 0, -0.012)
+			rot = Vector3(0, 0, 0.045 * troca)
+			peito = Vector3(-0.05 + resp * 0.015, 0, -0.07 * troca)
+			head = Vector3(0.06, sin(t * 0.4) * 0.3, 0.04 * troca)
+			hl = Vector3(0.1, 0.02, -0.04)
+			hr = hl
+			pl = Vector3(1, 0.0, 0.7)
 			pr = pl
-			fr = Vector3(0.02, 0, -0.05)
+			fr = Vector3(0.02, 0, -0.03)
 		"coaxo":   # DJ: mão no fone, balançando na batida
 			var b := absf(sin(t * 3.6))
 			hip = Vector3(0, -0.035 * b, 0)

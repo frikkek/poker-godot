@@ -149,6 +149,7 @@ var sem_mortal := false        # jogo sério (Pavio Curto): ganhar é só um pul
 var _grito := 0.0              # microfone estourado: a boca abre um absurdo
 var _abre := 0.0               # quanto a boca está aberta (0..1)
 var _forma_lingua := -1
+var _forma_chao := -1
 var _lingua := Vector2.ZERO    # língua mole: (lado, frente)
 var _lingua_v := Vector2.ZERO
 var _lingua_antes: Variant = null
@@ -533,6 +534,22 @@ func tira_do_corpo(x: Transform3D, pontos: PackedVector3Array, antes: Vector3) -
 	return bx.basis * soma.limit_length(0.22)
 
 
+## Altura do alto da cabeça com chapéu e orelhas (na medida do pai): o nome fica acima disso.
+func topo() -> float:
+	if head == null:
+		return 1.4 * scale.y
+	var alto := 0.0
+	for v: Node in head.find_children("*", "MeshInstance3D", true, false):
+		var x := Transform3D.IDENTITY
+		var n: Node = v
+		while n != self and n is Node3D:
+			x = (n as Node3D).transform * x
+			n = n.get_parent()
+		if (v as MeshInstance3D).mesh != null and (v as MeshInstance3D).visible:
+			alto = maxf(alto, (x * (v as MeshInstance3D).get_aabb()).end.y)
+	return alto * scale.y
+
+
 ## Ombro no mundo, já com a coluna dobrada: é nele que a coronha encosta.
 func ombro_mundo(i: int) -> Vector3:
 	if esq == null:
@@ -572,6 +589,11 @@ func _poe_ombros() -> void:
 		var ob := base + cb * ((_shoulder[i] as Vector3) + om - rest)
 		if nos_olhos and _agarra[i] != null and olho != null and is_instance_valid(olho):
 			ob = _ombro_do_olhar(ob)
+		if nos_olhos and armado and hold[i] != null and _agarra[i] != null:   # nos meus olhos o ombro não aparece: ele adianta o que faltar para a mão chegar na arma
+			var ate: Vector3 = body.global_transform.affine_inverse() * (hold[i] as Vector3) - ob
+			var pode: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 1.12
+			if ate.length() > pode:
+				ob += ate.normalized() * minf(ate.length() - pode, 0.24)
 		(arm_pivots[i] as Node3D).position = ob
 
 
@@ -627,7 +649,7 @@ func _ossos() -> void:
 		if sem_braco and i == 1:
 			thin = Vector3.ONE * 0.001
 		elif nos_olhos and hold[i] != null:   # perto dos olhos o braço de desenho fica largo demais
-			thin *= Vector3(0.74, 1, 0.74)
+			thin *= Vector3(0.9, 1, 0.9)
 		var a: Vector3 = m.elbow
 		var b: Vector3 = m.hand
 		var eb: Basis = ap.basis * elbow_pivots[i].basis
@@ -648,7 +670,7 @@ func _ossos() -> void:
 		_osso("mao_" + n, Transform3D(mb, mp), Vector3.ONE * me)
 		_mao_x[i] = Transform3D(mb, mp)
 		_mao_e[i] = me
-		_poe_dedos(i, n, mb, mp, me)
+		_poe_dedos(i, n, mb, mp, me * (0.3 if hold[i] != null and _agarra[i] != null and _agarra[i].get("bolso", false) else 1.0))   # no bolso ninguém vê os dedos: recolhidos, não furam o pano
 		var pes: Transform3D
 		if standing:
 			var lp: Node3D = leg_pivots[i]
@@ -1186,15 +1208,15 @@ const FOCINHO := {
 	"tartaruga": [Vector3(0, 0.14, -0.12), Vector3(0.1, 0.08, 0.1)], "guaxinim": [Vector3(0, 0.13, -0.17), Vector3(0.065, 0.055, 0.105)],
 	"coruja": [Vector3(0, 0.15, -0.17), Vector3(0.04, 0.06, 0.09)], "buldogue": [Vector3(0, 0.11, -0.13), Vector3(0.13, 0.09, 0.11)],
 	"gata": [Vector3(0, 0.11, -0.12), Vector3(0.08, 0.06, 0.09)], "ziriguidum": [Vector3(0, 0.12, -0.12), Vector3(0.11, 0.08, 0.1)],
-	"jonento": [Vector3(0, 0.11, -0.13), Vector3(0.16, 0.13, 0.15)], "jubisco": [Vector3(0, 0.14, -0.17), Vector3(0.07, 0.06, 0.13)], "cavalo": [Vector3(0, 0.18, -0.22), Vector3(0.07, 0.07, 0.14)], "loba": [Vector3(0, 0.14, -0.15), Vector3(0.065, 0.06, 0.12)],
+	"jonento": [Vector3(0, 0.11, -0.13), Vector3(0.16, 0.13, 0.15)], "jubisco": [Vector3(0, 0.14, -0.17), Vector3(0.07, 0.06, 0.13)], "cavalo": [Vector3(0, 0.13, -0.22), Vector3(0.07, 0.07, 0.14)], "loba": [Vector3(0, 0.14, -0.15), Vector3(0.065, 0.06, 0.12)],
 	"coaxo": [Vector3(0, 0.1, -0.1), Vector3(0.15, 0.1, 0.12)], "porco": [Vector3(0, 0.17, -0.15), Vector3(0.09, 0.075, 0.105)],
-	"galinha": [Vector3(0, 0.2, -0.17), Vector3(0.045, 0.04, 0.09)], "jacare": [Vector3(0, 0.14, -0.2), Vector3(0.12, 0.09, 0.185)],
+	"galinha": [Vector3(0, 0.15, -0.17), Vector3(0.045, 0.04, 0.09)], "jacare": [Vector3(0, 0.14, -0.2), Vector3(0.12, 0.09, 0.185)],
 	"capivara": [Vector3(0, 0.14, -0.13), Vector3(0.125, 0.11, 0.12)], "caramelo": [Vector3(0, 0.15, -0.17), Vector3(0.075, 0.08, 0.105)],
 	"burro": [Vector3(0, 0.11, -0.14), Vector3(0.115, 0.1, 0.125)], "preguica": [Vector3(0, 0.14, -0.11), Vector3(0.09, 0.08, 0.1)],
 	"tucano": [Vector3(0, 0.19, -0.24), Vector3(0.055, 0.085, 0.19)], "ovelha": [Vector3(0, 0.13, -0.12), Vector3(0.085, 0.07, 0.09)],
 	"chihuahua": [Vector3(0, 0.15, -0.15), Vector3(0.06, 0.05, 0.095)], "macaco": [Vector3(0, 0.12, -0.12), Vector3(0.13, 0.09, 0.11)], "bruna": [Vector3(0, 0.13, -0.16), Vector3(0.1, 0.075, 0.11)],
 	"esquilo": [Vector3(0, 0.14, -0.13), Vector3(0.1, 0.07, 0.09)], "leopardo": [Vector3(0, 0.14, -0.13), Vector3(0.1, 0.075, 0.095)],
-	"coelho": [Vector3(0, 0.14, -0.12), Vector3(0.09, 0.07, 0.085)], "rato": [Vector3(0, 0.145, -0.2), Vector3(0.06, 0.055, 0.12)], "pantera": [Vector3(0, 0.14, -0.13), Vector3(0.1, 0.08, 0.105)], "pato": [Vector3(0, 0.185, -0.19), Vector3(0.078, 0.045, 0.11)], "maca": [Vector3(0, 0.18, 0), Vector3(0.21, 0.18, 0.205)]}
+	"coelho": [Vector3(0, 0.14, -0.12), Vector3(0.09, 0.07, 0.085)], "rato": [Vector3(0, 0.145, -0.2), Vector3(0.06, 0.055, 0.12)], "pantera": [Vector3(0, 0.14, -0.13), Vector3(0.1, 0.08, 0.105)], "pato": [Vector3(0, 0.151, -0.19), Vector3(0.078, 0.045, 0.11)], "maca": [Vector3(0, 0.18, 0), Vector3(0.21, 0.18, 0.205)]}
 
 
 ## Tira o ponto (com raio r) de dentro do tronco, da cabeça e do focinho. Espaço do corpo.
@@ -1358,9 +1380,9 @@ func _mola(delta: float) -> void:
 ## Topo da cabeça e largura de cada um: para o chapéu escolhido encaixar.
 const HEAD_FIT := {
 	"tartaruga": [0.4, 0.95], "guaxinim": [0.385, 1.0], "coruja": [0.385, 1.08], "buldogue": [0.365, 1.02], "gata": [0.385, 1.0],
-	"ziriguidum": [0.375, 1.0], "jonento": [0.4, 0.85], "jubisco": [0.385, 0.95], "cavalo": [0.405, 0.88], "loba": [0.385, 1.0], "coaxo": [0.45, 0.85, 0.02], "porco": [0.385, 1.05],
-	"galinha": [0.385, 0.82], "jacare": [0.44, 0.8, 0.05], "capivara": [0.37, 0.85], "caramelo": [0.39, 0.95], "burro": [0.4, 0.8],
-	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0], "coelho": [0.39, 1.0], "esquilo": [0.395, 0.95], "leopardo": [0.4, 1.1], "rato": [0.375, 0.92], "pantera": [0.4, 1.0], "pato": [0.395, 0.95], "maca": [0.4, 1.1]}
+	"ziriguidum": [0.375, 1.0], "jonento": [0.4, 0.85], "jubisco": [0.385, 0.95], "cavalo": [0.355, 0.88], "loba": [0.385, 1.0], "coaxo": [0.45, 0.85, 0.02], "porco": [0.385, 1.05],
+	"galinha": [0.335, 0.82], "jacare": [0.44, 0.8, 0.05], "capivara": [0.37, 0.85], "caramelo": [0.39, 0.95], "burro": [0.4, 0.8],
+	"preguica": [0.395, 1.0], "tucano": [0.37, 0.85], "ovelha": [0.44, 1.05], "chihuahua": [0.405, 1.0], "macaco": [0.39, 1.0], "bruna": [0.4, 1.0], "coelho": [0.39, 1.0], "esquilo": [0.395, 0.95], "leopardo": [0.4, 1.1], "rato": [0.375, 0.92], "pantera": [0.4, 1.0], "pato": [0.361, 0.95], "maca": [0.4, 1.1]}
 
 
 static func _head_scene(id: String) -> PackedScene:
@@ -1406,20 +1428,19 @@ func _head_model() -> bool:
 			var hc := sm.albedo_color if sm != null else Color.WHITE
 			if (key.begins_with("pele") or key == "maca") and look.has("pele"):   # outra cor de pele/pelo: os tons acompanham
 				hc = Color.from_hsv((look.skin as Color).h, (look.skin as Color).s, clampf((look.skin as Color).v * hc.v / maxf((look.skin0 as Color).v, 0.1), 0.0, 1.0))
-			if key == "maca":
-				hc = look.skin
-			elif key == "pele_labio":
+			if key == "pele_labio":
 				hc = (look.skin as Color).darkened(0.42)
+			if key == "maca":   # casca pintada (a cor continua sendo a da pele: dá para fazer maçã verde)
+				var ca := preload("res://scripts/maca.gd").casca(look.skin, 0.8, 0.055)
+				ca.next_pass = _outline
+				ca.set_meta("olho", false)
+				mi.set_surface_override_material(i, ca)
+				continue
 			var mt := _mat(hc, not small and key not in ["preto", "olho"])
 			if na_boca != "" and species() == "critter" and key in ["filtro", "papel", "brasa"]:   # trocou o cigarro por outra coisa
 				mt = StandardMaterial3D.new()
 				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				mt.albedo_color.a = 0.0
-			if key == "maca":   # casca riscada (a cor continua sendo a da pele: dá para fazer maçã verde)
-				mt.albedo_texture = _casca()
-				mt.uv1_triplanar = true
-				mt.uv1_scale = Vector3.ONE * 2.2
-				mt.roughness = 0.35
 			mt.set_meta("olho", small or key in ["olho", "preto"])
 			if key in ["ouro", "joia", "joia2"]:
 				mt.metallic = 0.4
@@ -1452,11 +1473,13 @@ func _head_model() -> bool:
 				n.set_meta("rot", n.rotation)
 				pair[1].append(n)
 	var b := root.find_child("Boca", true, false) as Node3D
+	_boca_no = b
 	mouth_wide = b.scale.x
 	_hide_mouth = true
 	_mouth(b.position + Vector3(0, 0, 0.012))
 	queixo = root.find_child("Cabeca", true, false) as MeshInstance3D
 	_forma_boca = queixo.find_blend_shape_by_name("abre") if queixo != null else -1
+	_forma_chao = queixo.find_blend_shape_by_name("chao") if queixo != null else -1
 	_forma_lingua = queixo.find_blend_shape_by_name("lingua_lado") if queixo != null else -1
 	if _forma_boca < 0:
 		queixo = null
@@ -1479,26 +1502,6 @@ func _head_model() -> bool:
 	Roupas.rosto(self, str(look.get("rosto", "")), [eyes[0].position, eyes[1].position], er, b.position, fit[1], root.find_child("Cabeca", true, false) as MeshInstance3D)
 	Roupas.na_boca(self, na_boca, root.find_child("Cabeca", true, false) as MeshInstance3D, b.position, _meia_boca(b))
 	return true
-
-
-static var _riscos: ImageTexture
-
-## Riscos claros e escuros da casca da maçã.
-static func _casca() -> ImageTexture:
-	if _riscos == null:
-		var n := FastNoiseLite.new()
-		n.seed = 7
-		n.frequency = 0.05
-		var im := Image.create(128, 128, true, Image.FORMAT_RGB8)
-		for y in 128:
-			for x in 128:
-				var a := minf(x, 128 - x) / 14.0   # emenda sem marca
-				var v := lerpf(0.0, n.get_noise_2d(x * 5.0, y * 0.45) + 0.6 * n.get_noise_2d(x * 11.0 + 300.0, y * 0.9), clampf(a, 0.0, 1.0))
-				var k := clampf(0.9 + v * 0.4, 0.6, 1.0)
-				im.set_pixel(x, y, Color(k, k, k))
-		im.generate_mipmaps()
-		_riscos = ImageTexture.create_from_image(im)
-	return _riscos
 
 
 ## Metade da largura do sorriso (ou da boca, se o bicho não tem um desenhado).
@@ -1713,7 +1716,7 @@ func _build_body() -> void:
 	# corpo modelado no Blender (tools/blender_corpo.py): cada material recebe a cor do personagem
 	var pants := shirt.darkened(0.5) if kind != "sem" else Color(0.2, 0.28, 0.5)
 	var bird: bool = sp in ["chicken", "toucan", "duck"]
-	var shoe := Color(1.0, 0.45, 0.1) if sp == "frog" or bird else Color(0.12, 0.08, 0.06)
+	var shoe := Color(1.0, 0.45, 0.1) if sp == "frog" or bird else Color(0.42, 0.17, 0.06) if sp == "apple" else Color(0.12, 0.08, 0.06)   # o do Seu Maçã é o mesmo de quando ele trabalha
 	if look.has("calca"):
 		pants = Roupas.cor(look.calca)
 	if look.has("sapato"):
@@ -3211,8 +3214,11 @@ func _aplica_boca() -> void:
 	var solta := 0.42 if id == "cavalo" else 0.0   # máscara: a boca nunca fecha de todo
 	var q := lerpf(solta, 1.0, maxf(_abre, _bote_boca)) * (1.0 + _grito * 0.28)
 	var lim: float = Bocas.LIMITE.get(id, 9.0)
+	var chao: float = _olhao.queixo if _olhao != null and is_instance_valid(_olhao) else 0.0   # susto: o queixo cai até o chão
 	queixo.set_blend_shape_value(_forma_boca, minf(q, lim))
-	var sobe := minf(_quanto_sobe() + maxf(0.0, q - lim) * 0.5, 0.8)
+	if _forma_chao >= 0:
+		queixo.set_blend_shape_value(_forma_chao, chao)
+	var sobe := minf(_quanto_sobe() + maxf(0.0, q - lim) * 0.5, 0.8) * (1.0 - 0.8 * clampf(chao * 3.0, 0.0, 1.0))
 	_cabeca.rotation.x = sobe
 	_cabeca.position = _cabeca_pos + DOBRA - Basis(Vector3.RIGHT, sobe) * DOBRA
 
@@ -3282,8 +3288,8 @@ func _balanca_lingua(delta: float) -> void:
 	var dt := minf(delta, 0.03)
 	if str(look.get("id", "")) == "cavalo":   # cabeça de borracha: o focinho inteiro é a mola, mais lerda e com mais sobra
 		alvo = Vector2(-(cai.x * 0.9 - v.x * 1.6), clampf(-cai.z, -0.5, 1.0) * 0.7 - v.y * 0.9 + maxf(0.0, v.z) * 0.4 + _abre * 0.25 * sin(_t * 13.0))
-		_lingua_v += ((alvo - _lingua) * 95.0 - _lingua_v * 3.6) * dt
-		_lingua = (_lingua + _lingua_v * dt).clamp(Vector2(-1.3, -0.9), Vector2(1.3, 1.3))
+		_lingua_v += ((alvo - _lingua) * 72.0 - _lingua_v * 2.4) * dt
+		_lingua = (_lingua + _lingua_v * dt).clamp(Vector2(-1.35, -0.8), Vector2(1.35, 1.25))
 	else:
 		_lingua_v += ((alvo - _lingua) * 150.0 - _lingua_v * 7.5) * dt
 		_lingua = (_lingua + _lingua_v * dt).clamp(Vector2(-1.1, -0.06), Vector2(1.1, 1.2))
@@ -3354,9 +3360,9 @@ func _maos_juntas(tipo: String, maos: Array) -> void:
 
 
 ## Quem fica parado com a mão encostada no próprio corpo: [esquerda, direita]. cintura = punho no quadril, dedos para a frente;
-## costas = dorso da mão na lombar; queixo = dedos dobrados embaixo do queixo; lapela = palma no peito.
+## costas = dorso da mão na lombar; queixo = dedos dobrados embaixo do queixo; bolso = mão dentro do bolso; lapela = palma no peito.
 const MAOS_POUSADAS := {"loba": ["cintura", ""], "coruja": ["costas", "queixo"], "porco": ["costas", "lapela"], "burro": ["costas", ""], "galinha": ["cintura", "cintura"],
-	"pato": ["cintura", "cintura"], "tucano": ["cintura", "cintura"], "macaco": ["", "barriga"], "jonento": ["", "barriga"]}
+	"pato": ["cintura", "cintura"], "tucano": ["cintura", "cintura"], "macaco": ["", "barriga"], "jonento": ["", "barriga"], "jubisco": ["bolso", "bolso"]}
 
 
 func _mao_pousada(i: int, tipo: String, h: Vector3) -> void:
@@ -3384,6 +3390,12 @@ func _mao_pousada(i: int, tipo: String, h: Vector3) -> void:
 			dedos = Vector3(-lado, 0.25, 0.05)
 			palma = Vector3(0, 0, 1)
 			polo = Vector3(lado, -0.5, 0.3)
+		"bolso":   # a mão some dentro do pano, de lado e esticada (dobrada, os dedos apareciam na abertura da frente); fica de fora só o punho da manga
+			ponto = Vector3(lado * 0.064, -0.03, 0.012)
+			dedos = Vector3(-lado * 0.06, -1, 0.12)
+			palma = Vector3(-lado, 0, 0.25)
+			polo = Vector3(lado, 0.05, 0.75)
+			dobra = [0.1, 0.12, 0.1, 0.12, 0.1, 0.12, 0.15, 0.1, 0.0]
 		"queixo":
 			ponto = fora_do_corpo(Vector3(lado * 0.03, 0.27, -0.12), 0.03) + Vector3(0, 0, 0.012)
 			dedos = Vector3(-lado * 0.45, 1, 0.1)
@@ -3404,6 +3416,7 @@ func _mao_pousada(i: int, tipo: String, h: Vector3) -> void:
 	var b := g.basis.orthonormalized()
 	agarra(i, g * ponto, b * dedos, b * palma, dobra)
 	_agarra[i].quem = "pousada"
+	_agarra[i].bolso = tipo == "bolso"
 	_agarra[i].polo = polo
 	_agarra[i].estica = 1.1
 
@@ -3672,7 +3685,7 @@ func _emote_mao() -> void:
 				agarra(i, x * (o + Vector3((0.02 + bicudo) * lado, -0.02 + 0.12 * _chega(t), -0.28)), g.y - g.z * 0.3 if casco else -g.z * 0.82 - fora * 0.57, -fora if casco else -fora * 0.82 + g.z * 0.57, MAO_CASCO if casco else (MAO.punho if t < 0.12 else MAO.joinha))
 			"olho_amor":   # uma mão em cima da outra no coração, dedos para dentro
 				agarra(i, x * Vector3(0.03 * lado, o.y - 0.085 - 0.03 * i, -0.17 * _fundo(Vector3(0, o.y - 0.13, -0.2)) - 0.035 - 0.035 * i + sin(t * 7.0) * 0.008), -fora + g.y * 0.35, g.z, MAO.solta)
-			"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # susto de desenho: cotovelo dobrado, palma para a frente, dedos abertos para cima
+			"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # susto de desenho: cotovelo dobrado, palma para a frente, dedos abertos para cima
 				var sobe := _chega(t) * (1.0 - smoothstep(1.9, 2.15, t))
 				if t > 2.1:
 					continue
@@ -3718,7 +3731,7 @@ func _emote_arm(i: int, side: float, cur: Vector3) -> Vector3:
 			return Vector3(-0.3, 0, side * 1.2)
 		"olho_amor":   # mãos no coração
 			return Vector3(-0.75, side * 0.62, 0)
-		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # braços jogados para o alto, tremendo
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # braços jogados para o alto, tremendo
 			var sobe := smoothstep(0.04, 0.2, t) * (1.0 - smoothstep(1.9, 2.15, t))
 			return Vector3(-0.3 * sobe + sin(t * 44.0 + i) * 0.05, 0, side * lerpf(0.1, 2.05, sobe))
 		"mortal":   # agacha com braços para trás, abraça os joelhos no ar, pousa com ta-dá
@@ -3753,12 +3766,12 @@ func _emote_body() -> void:
 		"olho_amor":   # derretido: balança de um lado para o outro
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 3.6) * 0.16
-		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # encolhe e espicha no estalo
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # encolhe e espicha no estalo
 			var e := smoothstep(0.08, 0.16, t) * (1.0 - smoothstep(1.9, 2.15, t))
 			var c := sin(PI * clampf(t / 0.12, 0.0, 1.0)) * 0.1
 			body.scale = Vector3(1.0 + c - 0.05 * e, 1.0 - c + 0.07 * e, 1.0 + c - 0.05 * e)
 			if head_fx != null:
-				head_fx.rotation.x = 0.12 * e
+				head_fx.rotation.x = 0.0 if emote == "olho_queixo" else 0.12 * e   # queixo no chão: cabeça no prumo
 		"comemorar":
 			body.position.y = body_y + absf(sin(t * 7.0)) * 0.18
 		"chorar":
@@ -4044,6 +4057,7 @@ func _nod(amount: float) -> void:
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.2)
 
 
+var _boca_no: Node3D = null     # meio da boca, no espaço da cabeça
 var _olhao: Node3D = null       # esbugalhado de desenho antigo em cena (olhoes.gd)
 
 
@@ -4051,6 +4065,8 @@ var _olhao: Node3D = null       # esbugalhado de desenho antigo em cena (olhoes.
 func esbugalha(jeito: String) -> void:
 	if eyes.size() < 2 or mole != null:
 		return
+	if jeito == "queixo" and (_boca_no == null or species() in ["apple"]):   # sem boca de abrir não tem queixo para cair
+		jeito = "cone"
 	if _olhao != null and is_instance_valid(_olhao):
 		_olhao.acaba()
 	_olhao = Olhoes.new()

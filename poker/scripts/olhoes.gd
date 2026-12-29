@@ -2,7 +2,7 @@
 ## Peças feitas aqui mesmo, já no tamanho certo (o contorno do boneco depende disso). Um nó por susto, filho da cabeça.
 extends Node3D
 
-const JEITOS := ["funil", "cone", "fila", "amor", "soltos"]
+const JEITOS := ["funil", "cone", "fila", "amor", "soltos", "queixo"]
 const DURA := 2.2
 
 var t := 0.0
@@ -56,10 +56,46 @@ func monta(b: Node3D, qual: String) -> void:
 					var olho := _poe(_ovo(Vector3(_r.x, _r.y * 1.1, _r.x) * c), branco, "solto", i, k)
 					_filho(olho, _ovo(Vector3(_r.x * 0.52 * c, _r.y * 0.62 * c, 0.008)), iris, Vector3(0, 0, -_r.x * c * 0.93))
 					_filho(olho, _ovo(Vector3(_r.x * 0.22 * c, _r.y * 0.36 * c, 0.008)), preto, Vector3(0, 0, -_r.x * c * 0.93 - 0.007))
-	if jeito != "fila":
+		"queixo":   # o queixo despenca até o chão, bate, quica e volta como persiana
+			_mede_queixo()
+	if not jeito in ["fila", "queixo"]:
 		for e in b.eyes:
 			(e as Node3D).visible = false
 	passo(0.0)
+
+
+var queixo := 0.0       # quanto o queixo de verdade desce além da boca aberta (o toon lê e estica a forma "abre")
+var _cai := 1.0
+var _dentro: Array = []     # os materiais de dentro da boca
+var _antes := {}       # material de cada parte da cabeça antes do susto
+
+
+## Quanto da forma "chao" (meio metro de cabeça) leva o queixo deste bicho até o chão.
+func _mede_queixo() -> void:
+	# esticada, a textura virava riscos: enquanto o queixo cai ela é projetada no lugar em vez de colada na malha
+	var q := boneco.queixo as MeshInstance3D
+	for i in q.mesh.get_surface_count():
+		var m := q.get_active_material(i) as StandardMaterial3D
+		if m != null and m.albedo_texture != null:
+			_antes[i] = q.get_surface_override_material(i)
+			var novo := m.duplicate() as StandardMaterial3D
+			novo.uv1_triplanar = true
+			novo.uv1_scale = m.uv1_scale / 0.06
+			var nome := q.mesh.surface_get_material(i).resource_name if q.mesh.surface_get_material(i) != null else ""
+			if nome in ["boca", "boca_ceu", "goela", "lingua"]:
+				var d := ShaderMaterial.new()
+				d.shader = preload("res://shaders/queixo.gdshader")
+				d.set_shader_parameter("cor", {"boca": Color(0.46, 0.06, 0.1), "goela": Color(0.46, 0.06, 0.1), "boca_ceu": Color(0.26, 0.02, 0.05), "lingua": Color(0.9, 0.33, 0.4)}[nome])
+				d.set_shader_parameter("lingua", 1.0 if nome == "lingua" else 0.0)
+				d.set_shader_parameter("pano", m.albedo_texture)
+				d.set_shader_parameter("topo", q.to_local((boneco._boca_no as Node3D).global_position).y)
+				_dentro.append(d)
+				q.set_surface_override_material(i, d)
+				continue
+			q.set_surface_override_material(i, novo)
+	var boca := (boneco._boca_no as Node3D).global_position
+	var alto: float = (boca.y - boneco.global_position.y) / (boneco.queixo as Node3D).global_basis.get_scale().y
+	_cai = clampf((alto - 0.05) / 0.5, 0.3, 1.8) if boneco.standing and not boneco.sitting else 0.45
 
 
 ## Um passo. Devolve false quando acabou.
@@ -74,6 +110,14 @@ func passo(dt: float) -> bool:
 	var volta := smoothstep(DURA - 0.22, DURA - 0.02, t)
 	var k := maxf(0.02, sai * (1.0 - volta))
 	var treme := sin(t * 46.0) * 0.006 * (1.0 - volta)
+	if jeito == "queixo":
+		for i in 2:
+			(boneco.eyes[i] as Node3D).scale = Vector3.ONE * lerpf(1.0, 1.4, k)
+		var b := clampf((t - 0.1) / 0.32, 0.0, 1.0)   # despenca acelerando, bate e quica
+		var d := b * b if b < 1.0 else 1.0 - 0.14 * absf(sin((t - 0.42) * 12.0)) * exp(-(t - 0.42) * 6.0)
+		queixo = d * (1.0 - pow(smoothstep(DURA - 0.3, DURA - 0.04, t), 2.0)) * _cai
+		for m: ShaderMaterial in _dentro:
+			m.set_shader_parameter("desce", queixo * 0.5)
 	lingua = k if jeito in ["soltos", "funil", "cone"] else 0.0
 	var meio: Vector3 = (_pos[0] + _pos[1]) / 2.0
 	for p in _pecas:
@@ -121,6 +165,11 @@ func acaba() -> void:
 	if is_instance_valid(boneco):
 		for e in boneco.eyes:
 			(e as Node3D).visible = true
+			if jeito == "queixo":
+				(e as Node3D).scale = Vector3.ONE
+		for i in _antes:
+			(boneco.queixo as MeshInstance3D).set_surface_override_material(i, _antes[i])
+		_antes = {}
 	queue_free()
 
 
