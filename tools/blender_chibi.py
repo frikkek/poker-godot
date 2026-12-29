@@ -104,7 +104,7 @@ CORPO = {
 # almofadinha das patas (casco, garra, pena, rã e tartaruga não têm; hipopótamo tem sola lisa)
 ROSA, ESCURA = (0.95, 0.56, 0.6), (0.27, 0.19, 0.2)
 ALMOFADA = {"cat": (0.93, 0.55, 0.72), "raccoon": ESCURA, "bulldog": (0.4, 0.27, 0.27), "lion": (0.46, 0.25, 0.18), "critter": ESCURA, "wolf": (0.26, 0.21, 0.27), "capybara": (0.3, 0.19, 0.14),
-            "dog": (0.36, 0.22, 0.19), "chihuahua": (0.93, 0.6, 0.58), "dachshund": (0.3, 0.19, 0.17), "monkey": (0.93, 0.7, 0.58), "rabbit": ROSA, "squirrel": (0.9, 0.55, 0.5), "snowleopard": ROSA, "rat": (0.8, 0.42, 0.44), "panther": (0.5, 0.12, 0.3)}
+            "dog": (0.36, 0.22, 0.19), "chihuahua": (0.93, 0.6, 0.58), "dachshund": (0.3, 0.19, 0.17), "monkey": (0.93, 0.7, 0.58), "rabbit": ROSA, "squirrel": (0.9, 0.55, 0.5), "snowleopard": (0.2, 0.17, 0.21), "rat": (0.8, 0.42, 0.44), "panther": (0.5, 0.12, 0.3)}
 BASE = list(zip(Zs, CORPO["dog"][0]))
 TB, TP, PEZAO, PELARGO = 0.029, 0.032, 1.5, 1.24   # raio do braço, raio da perna, tamanho do pé
 
@@ -171,7 +171,7 @@ def ch(pts, rad, n=7):
 def mao(kind, p):
     """Palma no espaço do pulso (dedos em -Z, polegar em +Y, palma em X*p): [(centro, raio)]. Larga nos nós, estreita no pulso, com a almofada do polegar."""
     if kind == "casco":
-        return [((0, 0, 0.0), 0.034), ((0, 0, -0.034), (0.036, 0.043, 0.042)), ((0, 0, -0.058), (0.033, 0.042, 0.032))]
+        return [((0, 0, 0.0), 0.034), ((0, 0, -0.03), (0.034, 0.043, 0.04)), ((0, 0.018, -0.054), (0.0285, 0.04, 0.03)), ((0, -0.018, -0.052), (0.0285, 0.038, 0.03))]
     k = 0.88 if kind == "ra" else 1.0
     # luva de desenho: pulso fino, palma larga e fofa, do comprimento dos dedos
     out = [((0, 0, 0.012), 0.0315 * k), ((0, 0, -0.002), 0.0295 * k), ((0, 0.0, -0.024), (0.0275 * k, 0.038 * k, 0.03)), ((0, -0.001, -0.046), (0.0275 * k, 0.045 * k, 0.034))]
@@ -180,24 +180,37 @@ def mao(kind, p):
     return out
 
 
+CINCO = False   # só a maçã e o humano têm cinco dedos; o resto tem três e o polegar (29/12)
+
+
 def dedos(kind, p):
     """Os dedos: {nome: (pontos, raios, junta do meio 0..1, garra)}. d0 = indicador ... d2 = mindinho, pol = polegar. p = lado da palma (+1/-1 em X).
     Quatro dedos de desenho: abertos em leque, cada um de um tamanho, afinando de leve até a ponta redonda."""
     out = {}
-    if kind == "casco":   # as duas metades do casco pinçam
-        for k, y in ((0, 0.0225), (2, -0.0225)):
-            out["d%d" % k] = ([(0, y, -0.062), (0, y * 1.05, -0.09), (0, y * 1.1, -0.126)], [(0.03, 0.0205), (0.033, 0.0215), (0.034, 0.0215)], 0.5, None)
+    if kind == "casco":   # três dedos de casco, gordos, e o polegar
+        for k, y, z in ((0, 0.0375, 0.004), (1, 0.0, 0.0), (2, -0.0375, 0.008)):
+            out["d%d" % k] = ([(0, y, -0.062 + z), (0, y * 1.07, -0.092 + z), (0, y * 1.15, -0.128 + z)], [(0.0235, 0.0182), (0.025, 0.0192), (0.0255, 0.0195)], 0.5, None)
         # polegar: uma unha menor, que nasce do lado e fecha contra as outras duas
-        out["pol"] = ([(p * 0.008, 0.024, -0.022), (p * 0.017, 0.058, -0.05), (p * 0.023, 0.073, -0.082)], [(0.0205, 0.019), (0.0205, 0.0185), (0.0225, 0.0195)], 0.5, None)
+        out["pol"] = ([(p * 0.008, 0.028, -0.018), (p * 0.018, 0.066, -0.04), (p * 0.026, 0.088, -0.068)], [(0.0205, 0.019), (0.0205, 0.0185), (0.0225, 0.0195)], 0.5, None)
+        return out
+    if kind == "unha":   # três dedos gordos e o polegar; a ponta alarga um tico, feito casquinho
+        for k, y, a, l, r, e in ((0, 0.0405, 0.0445, 0.05, 0.003, 1.0), (1, 0.0, 0.0, 0.058, 0.0, 1.03), (2, -0.0405, -0.0445, 0.045, 0.006, 0.96)):
+            out["d%d" % k] = ([(0, y, -0.077 + r), (0, y + (a - y) * 0.5, -0.09 + r - l * 0.45), (p * 0.004, a, -0.09 + r - l)], [(0.0172 * e, 0.0192 * e), (0.017 * e, 0.0185 * e), (0.0178 * e, 0.0195 * e)], 0.5, None)
+        out["pol"] = ([(p * 0.006, 0.022, -0.013), (p * 0.014, 0.0605, -0.037), (p * 0.021, 0.0915, -0.064)], [0.0225, 0.0172, 0.0188], 0.5, None)
         return out
     # quatro dedos mais o polegar (28/12): quase paralelos, encostados e da mesma grossura; a palma é mais comprida que eles.
     # d3 = anelar. O jogo dobra o d3 pela média do médio e do mindinho.
     if kind == "pena":   # penas largas, de ponta fina
-        for k, y, a, l in ((0, 0.0465, 0.07, 0.05), (1, 0.0155, 0.022, 0.062), (3, -0.0155, -0.025, 0.059), (2, -0.0465, -0.07, 0.046)):
-            out["d%d" % k] = ([(0, y, -0.077), (0, y + (a - y) * 0.52, -0.088 - l * 0.45), (p * 0.002, a, -0.088 - l)], [(0.0165, 0.0155), (0.0145, 0.016), (0.0105, 0.0115)], 0.5, None)
+        for k, y, a, l in ((0, 0.0405, 0.062, 0.05), (1, 0.0, 0.0, 0.064), (2, -0.0405, -0.062, 0.047)):
+            out["d%d" % k] = ([(0, y, -0.077), (0, y + (a - y) * 0.52, -0.088 - l * 0.45), (p * 0.002, a, -0.088 - l)], [(0.0175, 0.0195), (0.0155, 0.02), (0.0115, 0.0135)], 0.5, None)
     elif kind == "ra":   # dedos finos com ventosa
-        for k, y, a, l in ((0, 0.0415, 0.066, 0.048), (1, 0.0138, 0.022, 0.056), (3, -0.0138, -0.023, 0.054), (2, -0.0415, -0.066, 0.044)):
-            out["d%d" % k] = ([(0, y, -0.07), (0, y + (a - y) * 0.55, -0.08 - l * 0.45), (p * 0.002, a, -0.08 - l)], [0.0138, 0.0118, 0.0172], 0.5, None)
+        for k, y, a, l in ((0, 0.0365, 0.06, 0.048), (1, 0.0, 0.0, 0.058), (2, -0.0365, -0.06, 0.045)):
+            out["d%d" % k] = ([(0, y, -0.07), (0, y + (a - y) * 0.55, -0.08 - l * 0.45), (p * 0.002, a, -0.08 - l)], [0.0162, 0.0132, 0.0196], 0.5, None)
+    elif not CINCO:   # a mão de quatro dedos aprovada: três gordos e o polegar
+        for k, y, a, l, r, e in ((0, 0.0405, 0.0445, 0.05, 0.003, 1.0), (1, 0.0, 0.0, 0.058, 0.0, 1.03), (2, -0.0405, -0.0445, 0.045, 0.006, 0.96)):
+            out["d%d" % k] = ([(0, y, -0.077 + r), (0, y + (a - y) * 0.5, -0.09 + r - l * 0.45), (p * 0.004, a, -0.09 + r - l)], [(0.0172 * e, 0.0192 * e), (0.017 * e, 0.0185 * e), (0.0166 * e, 0.0178 * e)], 0.5, {"garra": 0.082, "escama": 0.03}.get(kind))
+        out["pol"] = ([(p * 0.006, 0.022, -0.013), (p * 0.014, 0.0605, -0.037), (p * 0.021, 0.0915, -0.064)], [0.0225, 0.0172, 0.0176], 0.5, 0.026 if kind == "escama" else None)
+        return out
     else:
         g = {"garra": 0.082, "escama": 0.03}.get(kind)
         for k, y, a, l, r, e in ((0, 0.0465, 0.0505, 0.05, 0.003, 1.0), (1, 0.0155, 0.017, 0.058, 0.0, 1.03), (3, -0.0155, -0.017, 0.056, 0.001, 1.02), (2, -0.0465, -0.051, 0.044, 0.007, 0.94)):
@@ -447,6 +460,8 @@ def corpo(nome, traje=False, roupa=False):
     BASE = list(zip(Zs, raios))
     TB, TP, PEZAO, PELARGO = 0.029 * kb, 0.032 * kp, 1.5 * ppc, 1.24 * ppl
     larg, frente, tras, omb, fat, mk, pk = FORMAS[nome]
+    global CINCO
+    CINCO = nome in ("apple", "human")
     omb *= kom
     esc = alfaiate.ESC = max(0.74, min(1.06, lerp_tab(BASE, 0.3) / 0.081))
     ave = pk == "ave"
@@ -575,21 +590,8 @@ def corpo(nome, traje=False, roupa=False):
     pinta_mao = []
     if nome == "frog":   # mãos e pés laranja, como luvas da natureza
         pintar(o, mat("cor_ra", (1.0, 0.45, 0.1)), lambda p: max(-0.236 - p.z, min(desce(p) - (L1 + L2 - 0.012), dtorso(p) - dbraco(p)) if p.z > -0.16 and abs(p.x) > 0.2 else -1))
-    if nome == "snowleopard":   # almofadas pretas na palma e pintas nas patas
-        def almofada(p):
-            m = -1.0
-            for n_, mx, _p, _b in finas:
-                q = mx.inverted() @ p
-                l = -1 if n_ == "D" else 1   # lado da palma
-                if abs(q.x) > 0.06 or abs(q.y) > 0.12 or q.z < -0.18 or q.z > 0.03 or q.x * l < 0.002:
-                    continue
-                m = max(m, 1 - math.hypot(q.y / 0.026, (q.z + 0.03) / 0.017))
-                for dn, dd in dedos("pata", l).items():
-                    a = Vector(dd[0][2])
-                    m = max(m, 1 - math.hypot((q.y - a.y) / 0.0095, (q.z - a.z - 0.004) / 0.0125))
-            return m
+    if nome == "snowleopard":   # pintas nas patas (as almofadas são as de todos: patinha)
         escura = mat("cor_pinta", (0.13, 0.12, 0.14))
-        pinta_mao.append((escura, almofada))
         def pintas(p):
             m = -1.0
             if p.z < fimcalca + 0.01:   # peito do pé, visto de cima
@@ -717,7 +719,7 @@ def corpo(nome, traje=False, roupa=False):
                     a, b, _r = J["braco_" + n]
                     d = (b - a).normalized()
                     q, y = (c - a) - d * (c - a).dot(d), Vector((0, 1, 0))
-                    ang, N_, v = math.atan2(q.dot(d.cross(y)), q.dot(y)), 5, (c - a).dot(d)
+                    ang, N_, v = math.atan2(q.dot(d.cross(y)), q.dot(y)), 5, (c - a).dot(d) * 1.13   # o jogo estica o braço 13% (BRACO_K): o xadrez fica quadrado
                 elif m.z < 0.0:
                     ang, N_, v = math.atan2(c.x - hipx * (-1 if m.x < 0 else 1), c.y), 7, c.z
                 else:
@@ -855,11 +857,14 @@ def corpo(nome, traje=False, roupa=False):
         if nu:
             costuras.append(mx)
         e = mao_desenho.mao("Mao" + n_, pele_mao, mx, mk, s, dedos(mk, s), n_, tampa=not nu, braco=grosso, manga=manga)
+        if mk == "unha":
+            pontas = [(mx @ Vector(d[0][2]), (mx @ Vector(d[0][2]) - mx @ Vector(d[0][1])).normalized()) for d in dedos(mk, s).values()]
+            pintar(e, mat("cor_casco", CASCO), lambda q, pt=pontas: max(min((q - c).dot(d) + 0.015, 0.034 - (q - c).length) for c, d in pt))
         if pinta_mao:
             for m, f in pinta_mao:
                 pintar(e, m, f)
         objs.append(e)
-        if mk == "pata" and nome in ALMOFADA and not pinta_mao:
+        if mk == "pata" and nome in ALMOFADA:
             objs.append(mao_desenho.patinha(e, "Coxim" + n_, mat("cor_almofada", ALMOFADA[nome]), mx, s, dedos(mk, s)))
     if pk == "pata" and nome in ALMOFADA:   # a sola também tem almofadinhas
         for n_, mf in solas:

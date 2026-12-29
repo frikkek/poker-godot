@@ -11,6 +11,8 @@ Q = 0.785    # canto e meio do anel de 8 pontos: a subdivisão encolhe até o ra
 M = 1.11
 YS = (0.0605, 0.0465, 0.031, 0.0155, 0.0, -0.0155, -0.031, -0.0465, -0.0605)
 QUAIS = ("d0", "d1", "d3", "d2")   # na ordem do polegar para fora
+YS3 = (0.0605, 0.0405, 0.0202, 0.0, -0.0202, -0.0405, -0.0605)   # mão de quatro dedos (três e o polegar): cada dedo é mais gordo
+QUAIS3 = ("d0", "d1", "d2")
 
 
 def curva(P, w):
@@ -159,6 +161,11 @@ def costura(o, mx, pele):
 def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True, braco=None, manga=False):
     """dedos: o que blender_chibi.dedos() devolve. n = "E"/"D". Devolve o objeto com os grupos mao_/d0a_/... prontos."""
     k = 0.9 if kind == "ra" else 1.0
+    tres = "d3" not in dedos
+    ys, quais = (YS3, QUAIS3) if tres else (YS, QUAIS)
+    nc = len(ys)          # colunas da palma; o anel tem nc * 2 + 2 pontos
+    volta = nc * 2 + 2
+    pega = (lambda l: [l[j] for j in (0, 1, 2, 5, 6, 7, 8)]) if tres else list
     bm = bmesh.new()
     peso = {}
 
@@ -179,28 +186,28 @@ def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True, braco=None, manga=
             fatias[2] = (0.015, 0.0236, 0.0240, 0.0262, 0.0)
     voltas = []
     for i, (z, cos_, pal, hy, yc) in enumerate(fatias):
-        f = [y / 0.0605 * hy for y in YS]
+        f = [y / 0.0605 * hy for y in ys]
         lado = (1.0, 1.0, 1.0, 0.99, 0.98, 0.97, 0.96)[i]   # do lado do mindinho a palma desce reta até o dedo, sem degrau
-        f[8] *= lado
+        f[-1] *= lado
         nos = i == len(fatias) - 1
-        perfil = (0.72, 1.0, 0.88, 1.03, 0.88, 1.03, 0.88, 1.0, 0.72) if nos else (0.72, 0.96, 1.05, 1.09, 1.1, 1.09, 1.05, 0.96, 0.72)
-        dz = lambda j: (0.0, -0.003, 0.0, -0.005, 0.0, -0.004, 0.0, -0.001, 0.002)[j] if nos else 0.0
+        perfil = ((0.72, 1.0, 0.86, 1.05, 0.86, 1.0, 0.72) if nos else (0.72, 0.98, 1.07, 1.1, 1.07, 0.98, 0.72)) if tres else (0.72, 1.0, 0.88, 1.03, 0.88, 1.03, 0.88, 1.0, 0.72) if nos else (0.72, 0.96, 1.05, 1.09, 1.1, 1.09, 1.05, 0.96, 0.72)
+        dz = lambda j: pega((0.0, -0.003, 0.0, -0.005, 0.0, -0.004, 0.0, -0.001, 0.002))[j] if nos else 0.0
         a = (0.9, 0.62, 0.26, 0.06)[i] if i < 4 else 0.0   # pulso macio: a pele passa aos poucos do antebraço para a mão
         w = {"mao": 1.0 - a, "ante": a} if a else {"mao": 1.0}
-        arco = lambda j: (0.003, 0.001, -0.001, -0.003, -0.003, -0.002, 0.0, 0.004, 0.007)[j] * (0.0, 0.0, 0.0, 0.0, 0.15, 0.5, 1.0)[i]   # nós em arco: o do meio à frente, o mindinho atrás
-        costas = [v(((-p * cos_ * perfil[j]) * k, (f[j] + yc) * k, z + dz(j) + arco(j)), w) for j in range(9)]
+        arco = lambda j: ((0.003, 0.0, -0.002, -0.004, -0.001, 0.003, 0.007) if tres else (0.003, 0.001, -0.001, -0.003, -0.003, -0.002, 0.0, 0.004, 0.007))[j] * (0.0, 0.0, 0.0, 0.0, 0.15, 0.5, 1.0)[i]   # nós em arco: o do meio à frente, o mindinho atrás
+        costas = [v(((-p * cos_ * perfil[j]) * k, (f[j] + yc) * k, z + dz(j) + arco(j)), w) for j in range(nc)]
         lo = v((0, (-hy * 1.06 * lado + yc) * k, z + (0.0, 0.0, 0.0, 0.0, 0.001, 0.004, 0.009)[i]), w)
-        frente = [v(((p * pal * perfil[j] * (1.1 if j < 2 and i in (4, 5) else 1.0)) * k, (f[j] + yc) * k, z + (0.004 if nos else 0) + arco(j)), w) for j in range(9)]
+        frente = [v(((p * pal * perfil[j] * (1.1 if j < 2 and i in (4, 5) else 1.0)) * k, (f[j] + yc) * k, z + (0.004 if nos else 0) + arco(j)), w) for j in range(nc)]
         hi = v((0, (hy * 1.06 + yc) * k, z), w)
         voltas.append((costas, lo, frente, hi))
     aro = lambda t: t[0] + [t[1]] + t[2][::-1] + [t[3]]   # 20 pontos em volta
     FURO = (3, 5)
     for i in range(len(voltas) - 1):
         a, b = aro(voltas[i]), aro(voltas[i + 1])
-        for s in range(20):
-            if FURO[0] <= i < FURO[1] and s in (18, 19):   # daqui sai o polegar
+        for s in range(volta):
+            if FURO[0] <= i < FURO[1] and s in (volta - 2, volta - 1):   # daqui sai o polegar
                 continue
-            t = (s + 1) % 20
+            t = (s + 1) % volta
             bm.faces.new((a[s], a[t], b[t], b[s]))
     if tampa:
         bm.faces.new(aro(voltas[0])[::-1])
@@ -236,10 +243,10 @@ def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True, braco=None, manga=
         for s in (0, 2, 4, 6):
             bm.faces.new((ant[s - 1], ant[s], ant[(s + 1) % 8], meio))
     co, lo, fr, hi = voltas[-1]
-    teias = [hi] + [v((0, YS[j] * k, -0.0745 + (0.004 if j == 6 else 0.0)), {"mao": 1.0}) for j in (2, 4, 6)] + [lo]
-    for q in range(4):
+    teias = [hi] + [v((0, ys[j] * k, -0.0745 + (0.004 if j == nc - 3 else 0.0)), {"mao": 1.0}) for j in range(2, nc - 1, 2)] + [lo]
+    for q in range(len(quais)):
         j = q * 2
-        dn = QUAIS[q]
+        dn = quais[q]
         base = [co[j], co[j + 1], co[j + 2], teias[q + 1], fr[j + 2], fr[j + 1], fr[j], teias[q]]
         for b in (co[j + 1], fr[j + 1]):   # o nó acompanha metade do dedo
             peso[b] = {"mao": 0.62, dn + "a": 0.38}
@@ -383,7 +390,7 @@ def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0045):
 def patinha(alvo, nome, m, mx, p, ds):
     """Palma: coxim grande no meio e uma bolinha na ponta de cada dedo."""
     l = [((0.0, 0.042), 0.04, 0.031, 0.0, "coxim", 0.09)]
-    for dn in QUAIS + ("pol",):
+    for dn in [q for q in QUAIS if q in ds] + ["pol"]:
         c, d = curva([Vector(q) for q in ds[dn][0]], 0.9), rumo([Vector(q) for q in ds[dn][0]], 0.9)
         r = ds[dn][1][2]
         r = r[1] if isinstance(r, tuple) else r

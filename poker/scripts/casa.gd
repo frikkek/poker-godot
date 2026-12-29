@@ -477,7 +477,7 @@ func _peca(pai: Node3D, nome: String, em: Vector3, giro := 0.0, escala := 1.0) -
 	Mat.apply_to(n)
 	n.position = em
 	n.rotation.y = giro
-	n.scale = Vector3(escala, escala * Medidas.estica(nome), escala)
+	n.scale = Medidas.escala(nome, escala)
 	pai.add_child(n)
 	return n
 
@@ -669,7 +669,7 @@ func _musica() -> void:
 	ponto(s, Vector3(15.4, 0, 1.0), 1.5, func(): return tv_clipes.dica_tv(), func(): tv_clipes.usa(true))
 	ponto(s, Vector3(17.25, 0, 0.75), 1.15, func(): return tv_clipes.dica(), func(): tv_clipes.usa())
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
-	for x in [-0.54, 0.0, 0.54]:
+	for x in [-0.49, 0.0, 0.49]:
 		assento(Vector3(15.6 + x, 0, 3.0), PI, Medidas.ASSENTO, {}, "sofa")
 	movel(s, "casa_criado_mudo", Vector3(16.95, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
 	movel(s, "controle_tv", Vector3(17.03, Medidas.sobre("casa_criado_mudo", 0.47, 0.45), 3.02), 2.9, 1.25, false)

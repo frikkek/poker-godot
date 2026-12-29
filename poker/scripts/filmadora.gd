@@ -22,6 +22,25 @@ var visor: SubViewport       # telinha: imagem + REC
 var tela: Control
 var selfie := false
 var zoom := 1.0
+var _zoom_quer := 1.0       # onde o dedo mandou parar: o motor da lente vai até lá
+const OTICO := 5.0          # até aqui é a lente: imagem nítida. Daqui em diante é zoom digital: recorta o meio do sensor e amplia (perde pontos)
+const ZOOM_MAX := 15.0
+const ABERTO := 58.0        # ângulo da lente em 1x
+
+
+## Ângulo da câmera para ampliar "z" vezes. Quem encolhe é a janela (a tangente), não o ângulo: 58/z ampliava errado.
+static func angulo(em_1x: float, z: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(em_1x * 0.5)) / z))
+
+
+## O sensor recortado: a imagem é feita com menos pontos e esticada, em degraus (mudar isto custa caro à placa).
+static func recorta(v: Viewport, digital: float) -> void:
+	var e := clampf(snappedf(1.0 / digital, 0.1), 0.3, 1.0)
+	if absf(v.scaling_3d_scale - e) > 0.05:
+		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		v.scaling_3d_scale = e
+
+
 var gravador: RefCounted     # Clipe.Gravador
 var arquivo := ""
 var tempo := 0.0             # segundos gravados
@@ -76,6 +95,7 @@ func mostra(on: bool) -> void:
 		lobby.toon.reto = false
 		return
 	zoom = 1.0
+	_zoom_quer = 1.0
 	vp = _lente(Clipe.TAM, SOMBRAS, SubViewport.UPDATE_DISABLED)
 	cam = vp.get_child(0)
 	olho = _lente(VISOR, 0, SubViewport.UPDATE_ALWAYS)
@@ -227,10 +247,10 @@ func entrada(e: InputEvent) -> bool:
 					grava()
 				return true
 			MOUSE_BUTTON_WHEEL_UP:
-				zoom = minf(zoom * 1.12, 6.0)
+				_zoom_quer = minf(_zoom_quer * 1.25, ZOOM_MAX)
 				return true
 			MOUSE_BUTTON_WHEEL_DOWN:
-				zoom = maxf(zoom / 1.12, 0.8)
+				_zoom_quer = maxf(_zoom_quer / 1.25, 1.0)
 				return true
 	elif e is InputEventKey and e.pressed and not e.echo and preload("res://scripts/teclas.gd").de(e) == KEY_R:
 		selfie = not selfie
@@ -371,9 +391,19 @@ func _poe(delta: float) -> void:
 	else:
 		var frente := Basis.from_euler(Vector3(lobby.pitch, lobby.yaw, 0))
 		var de: Vector3 = lobby.player.global_position + Vector3(0, lobby.EYE, 0) if lobby.third else lobby.camera.global_position
-		var bal: Vector3 = lobby.balanco() * 0.5   # mão de gente: balança um pouquinho
+		var bal: Vector3 = lobby.balanco() * 0.5 / sqrt(zoom)   # mão de gente: balança um pouquinho (o estabilizador segura parte do zoom)
 		cam.global_transform = Transform3D(frente * Basis.from_euler(Vector3(bal.y * 0.6, bal.x * 0.6, 0)), de - frente.z * 0.4 + frente * bal)
-	cam.fov = clampf(58.0 / zoom, 8.0, 74.0)
+	# motor da lente: anda sempre o mesmo tanto de VEZES por segundo e freia no fim
+	var falta := log(_zoom_quer / zoom)
+	zoom *= exp(clampf(falta * 7.0, -1.5, 1.5) * delta)
+	if absf(falta) < 0.004:
+		zoom = _zoom_quer
+	cam.fov = angulo(ABERTO, 1.0 if selfie else zoom)
+	cam.far = 45.0 * clampf(zoom, 1.0, 2.5)
+	cam_olho.far = 28.0 * clampf(zoom, 1.0, 3.0)
+	var digital := 1.0 if selfie else maxf(1.0, zoom / OTICO)
+	recorta(vp, digital)
+	recorta(olho, digital)
 	cam_olho.global_transform = cam.global_transform
 	cam_olho.fov = cam.fov
 	var modo := SubViewport.UPDATE_ALWAYS if vista.visible else SubViewport.UPDATE_DISABLED   # em 3ª pessoa ninguém vê a telinha
@@ -461,5 +491,12 @@ func _desenha() -> void:
 		tela.draw_rect(Rect2(40, 316, 560 * (1.0 - tempo / MAX_SEG), 7), Color(1, 0.85, 0.3))
 	else:
 		esc.call(Vector2(40, 59), tr("PRONTA"), Color.WHITE)
-	if absf(zoom - 1.0) > 0.05:
-		esc.call(Vector2(40, 304), "%.1fx" % zoom, Color(1, 0.9, 0.5))
+	if zoom > 1.02 or _zoom_quer > 1.02:   # régua W–T das filmadoras: branco = lente, amarelo = digital
+		var x := func(z: float) -> float: return 74.0 + 190.0 * log(z) / log(ZOOM_MAX)
+		tela.draw_rect(Rect2(70, 286, 198, 16), Color(0, 0, 0, 0.55))
+		tela.draw_rect(Rect2(74, 291, x.call(OTICO) - 74.0, 6), Color(1, 1, 1, 0.75))
+		tela.draw_rect(Rect2(x.call(OTICO) + 2.0, 291, 264.0 - x.call(OTICO) - 2.0, 6), Color(1, 0.8, 0.25, 0.75))
+		tela.draw_rect(Rect2(x.call(zoom) - 4.0, 284, 8, 20), Color.WHITE)
+		esc.call(Vector2(40, 304), "W", Color.WHITE)
+		esc.call(Vector2(276, 304), "T", Color.WHITE)
+		esc.call(Vector2(310, 304), "%.1fx" % zoom, Color(1, 0.8, 0.25) if zoom > OTICO else Color.WHITE)

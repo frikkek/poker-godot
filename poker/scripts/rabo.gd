@@ -16,6 +16,7 @@ const TIPOS := {
 	"horse": [0.034, 0.05, 0.02, 0.32, 0.1, 0.35, "mosca"],
 	"donkey": [0.022, 0.018, 0.04, 0.26, 0.07, 0.5, "mosca"], "gator": [0.062, 0.045, 0.012, 0.6, 0.16, 0.5, "jacare"]}
 const PASSO := 1.0 / 60.0
+const ENCOSTO := 0.15   # distância do quadril ao encosto dos assentos (medida do corpo; ver FRENTE em medidas.gd)
 const MARCHA := {"toco": 0.4, "esquilo": 0.35, "abana": 0.8, "jacare": 1.5, "mosca": 0.7}   # quanto balança no passo
 const ESTICA := {"toco": 0.0, "esquilo": 0.15, "jacare": 0.25}   # quanto estica na corrida
 
@@ -39,6 +40,7 @@ var _t := 0.0
 var _tipo: Array = TIPOS["cat"]
 const SOB_A_CAPA := ["wolf", "critter", "raccoon", "squirrel", "snowleopard", "chihuahua", "dog"]   # rabo cheio: guardado embaixo do pano
 var _folgas := false
+var _parede := INF
 var _giro0: Array[Quaternion] = []
 
 
@@ -160,8 +162,11 @@ func passo(delta: float) -> void:
 
 
 func _simula() -> void:
+	_parede = ENCOSTO if sentado() else INF
 	var era := _p.duplicate()
 	var giro := Quaternion.IDENTITY
+	if sentado() and _tipo[6] != "toco":   # o bicho senta e o rabo vai para o lado da coxa, em vez de furar o encosto
+		giro = Quaternion(Vector3.UP, 1.05)
 	var alvo := _p[0]
 	var estica: float = _anda * dono._corre * float(ESTICA.get(_tipo[6], 0.55)) * (1.0 if _giro0.is_empty() else 0.0)
 	for i in ult:   # cada vértebra quer continuar a anterior, com a curva do bicho e o jeito dele mexer
@@ -194,6 +199,10 @@ func _simula() -> void:
 
 
 ## Cada junta de vértebra dobra pouco (uns 23°): a curva se espalha pelo rabo em vez de quebrar num lugar só.
+func sentado() -> bool:
+	return dono.sitting or not dono.standing
+
+
 func _dobra(quer: Vector3, foi: Vector3) -> Vector3:
 	var a := quer.angle_to(foi)
 	return foi if a < 0.4 or a > 3.1 else quer.slerp(foi, 0.4 / a).normalized()
@@ -226,6 +235,14 @@ func _fora(p: Vector3, r: float, pecas: Array) -> Vector3:
 			p.z = minf(p.z, 0.16)
 	if p.z < 0.04 and absf(p.x) < 0.4:   # nunca dá a volta para a frente do quadril
 		p.z = 0.04
+	if p.z > _parede - r:   # encosto da cadeira: rente a ele e saindo pelo lado do corpo
+		p.z = maxf(_parede - r, 0.035)
+		if p.y > -0.05 and p.y < 0.5:
+			var m: Vector3 = dono.Silhueta.em(dono.species(), clampf(p.y, 0.0, 0.27))
+			var fz: float = clampf(p.z / (m.z * dono._grosso.z + r), 0.0, 1.0)
+			var ax: float = (m.x * dono._grosso.x + r * 0.8) * sqrt(1.0 - fz * fz)
+			if absf(p.x) < ax:
+				p.x = lerpf(p.x, ax, 0.6)
 	var x: Transform3D = (dono.body as Node3D).transform   # chão (o rabo deita nele)
 	var n := x * p
 	if n.y < r:

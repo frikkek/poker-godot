@@ -9,6 +9,7 @@ var lobby: Node3D
 var cel: Node
 var ligada := false
 var selfie := false
+const Filma := preload("res://scripts/filmadora.gd")
 var zoom := 1.0
 var vp: SubViewport
 var cam: Camera3D
@@ -61,6 +62,7 @@ func tecla(k: String) -> bool:
 func _process(_d: float) -> void:
 	if ligada:
 		_poe()
+		Filma.recorta(vp, maxf(1.0, zoom / 2.0))   # a lente do celular chega a 2x; depois é zoom digital
 
 
 func _poe() -> void:
@@ -72,13 +74,13 @@ func _poe() -> void:
 		var b := Basis.from_euler(Vector3(lobby.pitch * 0.35, lobby.yaw, 0))
 		cam.global_position = rosto + b * Vector3(-0.34, 0.24, -0.86)   # de cima e do outro lado do braço, para a mão não tapar a cara
 		cam.look_at(rosto + b * Vector3(0.02, -0.02, 0))
-		cam.fov = clampf(74.0 / zoom, 18.0, 88.0)
+		cam.fov = Filma.angulo(74.0, zoom)
 		t.olhar_para(cam.global_position, 0.3)
 	else:
 		var frente := Basis.from_euler(Vector3(lobby.pitch, lobby.yaw, 0))
 		var de: Vector3 = lobby.player.global_position + Vector3(0, lobby.EYE, 0) if lobby.third else olho.origin
 		cam.global_transform = Transform3D(frente, de - frente.z * 0.52)
-		cam.fov = clampf(68.0 / zoom, 12.0, 82.0)
+		cam.fov = Filma.angulo(68.0, zoom)
 
 
 func clica() -> void:
@@ -95,6 +97,7 @@ func clica() -> void:
 	var v2 := SubViewport.new()   # outra tela, grande, só para esta foto: o visor não pisca
 	v2.size = FOTO
 	v2.msaa_3d = vp.msaa_3d
+	Filma.recorta(v2, maxf(1.0, zoom / 2.0))
 	v2.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(v2)
 	v2.world_3d = lobby.get_world_3d()

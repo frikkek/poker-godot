@@ -291,6 +291,10 @@ static func _desenha_padrao() -> Image:
 	return img
 
 
+func _exit_tree() -> void:
+	preload("res://scripts/sfx.gd").encerra()
+
+
 func _ready() -> void:
 	get_tree().node_added.connect(func(n: Node):
 		if n is Label3D and n.is_in_group("nomes"):

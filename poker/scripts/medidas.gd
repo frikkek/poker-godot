@@ -17,7 +17,7 @@ const ALTURA := {
 
 
 ## Quanto o boneco senta à frente do meio do móvel (m), para a canela descer por fora dele. Conferir com tests/canela_teste.tscn.
-const FRENTE := {"cadeira": 0.10, "sofa": 0.18, "poltrona": 0.19, "casa_cadeira": 0.04, "rest_cadeira": 0.04, "casa_feno": 0.10, "casa_banco_praca": 0.11}
+const FRENTE := {"cadeira": 0.085, "sofa": 0.125, "poltrona": 0.135, "casa_cadeira": 0.04, "rest_cadeira": 0.04, "casa_feno": 0.10, "casa_banco_praca": 0.11}
 
 
 const BAIXOS := ["cadeira", "pavio_cadeira", "casa_cadeira", "rest_cadeira", "casa_banco_piano", "sofa", "poltrona", "casa_piano", "casa_espreguicadeira",
@@ -32,6 +32,13 @@ static func arquivo(nome: String) -> String:
 
 static func estica(nome: String) -> float:
 	return 1.0 if nome in BAIXOS else fator(nome)
+
+
+## Escala do móvel inteiro: os que não têm modelo baixo encolhem um pouco também na largura e no fundo (só a altura deixava achatado).
+static func escala(nome: String, e: float) -> Vector3:
+	var y := estica(nome)
+	var lado := lerpf(1.0, y, 0.55) if y < 1.0 and nome != "disco_balcao" else 1.0
+	return Vector3(e * lado, e * y, e * lado)
 
 
 static func fator(nome: String) -> float:

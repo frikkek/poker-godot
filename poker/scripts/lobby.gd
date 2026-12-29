@@ -673,7 +673,7 @@ func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
 	Mat.apply_to(n)   # feltro, madeira, veludo... com textura
 	n.position = pos
 	n.rotation.y = rot_y
-	n.scale = Vector3(sc, sc * Medidas.estica(name), sc)
+	n.scale = Medidas.escala(name, sc)
 	add_child(n)
 	return n
 
@@ -912,14 +912,14 @@ func _decor() -> void:
 	var lounge := Vector3(ROOM.x / 2 - 2.6, 0, 0.5)
 	_rug(lounge + Vector3(-0.6, 0, 0), 2.4)
 	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
-	_collider(Vector3(0.9, 0.58, 2.2), lounge + Vector3(1.2, 0.29, 0))
-	for sx in [-0.67, 0.0, 0.67]:
+	_collider(Vector3(0.78, 0.7, 2.0), lounge + Vector3(1.2, 0.35, 0))
+	for sx in [-0.6, 0.0, 0.6]:
 		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, Medidas.FRENTE.sofa / SET))
 	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
 	_collider(Vector3(1.0, 0.38, 1.0), lounge + Vector3(-0.4, 0.19, 0))
 	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
-		_collider(Vector3(0.9, 0.62, 0.9), p[0] + Vector3(0, 0.31, 0))
+		_collider(Vector3(0.76, 0.7, 0.76), p[0] + Vector3(0, 0.35, 0))
 		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.poltrona / SET))
 	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
 	for lp in lamps:
@@ -1019,6 +1019,15 @@ func _ombro() -> Vector3:
 
 
 ## Rodinha: longe → perto → olhos (e de volta, para a câmera centralizada).
+## Quantas vezes a câmera na mão (filmadora ou celular) está ampliando: o mouse anda no ritmo da imagem dela.
+func _aproxima() -> float:
+	if filma != null and filma.vista != null and not filma.selfie:
+		return maxf(1.0, filma.zoom)
+	if cel != null and cel.foto != null and cel.foto.ligada and not cel.foto.selfie:
+		return maxf(1.0, cel.foto.zoom)
+	return 1.0
+
+
 func _zoom(perto: bool) -> void:
 	if not third:
 		if not perto:
@@ -1119,6 +1128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := 0.003 * tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(FOV * 0.5))   # mirando, o mouse anda no ritmo da imagem
+		sens /= _aproxima()
 		yaw -= event.relative.x * sens
 		if arma != null:
 			arma.tremida = (arma.tremida + event.relative * 0.0012).limit_length(0.12)
@@ -1362,8 +1372,8 @@ func _sway(delta: float) -> float:
 # ---------------------------------------------------------------- mãos livres (estilo Big Walk)
 
 ## Ponto do mundo onde a mão levantada fica: à frente de onde estou olhando.
-func hand_point(i: int, reach := -1.0) -> Vector3:
-	var b := Basis.from_euler(Vector3(pitch, yaw, 0))
+func hand_point(i: int, reach := -1.0, solta := false) -> Vector3:
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0)) if not (solta and third) else Basis(Vector3.UP, toon.rotation.y)   # de fora, só carregando: na frente do corpo
 	var side := -1.0 if i == 0 else 1.0
 	return player.global_position + Vector3(0, EYE + 0.02, 0) + b * Vector3(side * 0.17, -0.07, -(reach if reach > 0.0 else float(_reach[i])))
 
@@ -1391,12 +1401,12 @@ func _hands(delta: float) -> void:
 		if goal != Vector3.INF:
 			up = false
 		elif i == 1 and toys.holding >= 0:
-			goal = hand_point(1, maxf(0.5, _reach[1]) if up else 0.5) - Vector3(0, 0.1, 0)
+			goal = hand_point(1, maxf(0.5, _reach[1]) if up else 0.5, not up) - Vector3(0, 0.1, 0)
 		elif up:
 			goal = hand_point(i)
 		elif i == 1 and held != null:   # garrafa na frente do peito, no canto da tela
 			var by := Basis(Vector3.UP, yaw if not third else toon.rotation.y)
-			goal = player.global_position + Vector3(0, EYE - 0.3 + minf(pitch, 0.3) * 0.25, 0) + by * Vector3(0.24, 0, -0.5)
+			goal = player.global_position + Vector3(0, EYE - 0.3 + (minf(pitch, 0.3) * 0.25 if not third else 0.0), 0) + by * Vector3(0.24, 0, -0.5)
 		if goal == Vector3.INF:
 			toon.hold[i] = null
 			toon.arm_pose[i] = 0
@@ -1405,7 +1415,7 @@ func _hands(delta: float) -> void:
 			continue
 		if toon.emote != "":
 			toon.stop_emote()
-		if not third:   # em 1ª pessoa o corpo acompanha o olhar, para o braço não atravessar o peito
+		if not third or up and my_seat.is_empty():   # o corpo acompanha o olhar, para o braço não atravessar o peito
 			toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 14.0, 0.0, 1.0))
 		var rel := goal - player.global_position
 		var cur: Vector3 = _hand_l if i == 0 else _hand_r
@@ -2644,6 +2654,9 @@ func balanco() -> Vector3:
 	return Vector3(cos(_passo_t * 0.5) * 0.013, -absf(sin(_passo_t * 0.5)) * 0.017, 0) * _passo_a + Vector3(0, sin(Time.get_ticks_msec() * 0.0017) * 0.003, 0)
 
 
+var _atirei := 0.0
+
+
 ## A minha arma segue a câmera (1ª pessoa) ou o corpo (3ª).
 func _anim_gun(delta: float) -> void:
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
@@ -2663,11 +2676,14 @@ func _anim_gun(delta: float) -> void:
 			Net.lobby_event_send("olhar", [pitch])
 	toon.pose_idle = third
 	toon.olhos(not third)
+	toon.olho = camera
 	if arma == null:
 		return
 	arma.olhos = not third
 	arma.veloc = Vector2(player.velocity.x, player.velocity.z).length()
-	if third:
+	_atirei = maxf(0.0, _atirei - delta)
+	if third and (_atirei > 0.0 or mirando > 0.0):   # de fora, só mirando ou atirando: o corpo vira junto. Passeando, a arma segue o corpo
+		toon.rotation.y = lerp_angle(toon.rotation.y, yaw, clampf(delta * 16.0, 0.0, 1.0))
 		arma.mira = -camera.global_transform.basis.z
 		arma._mira_t = 0.2
 	if not russa.ocupa(0):
@@ -2687,6 +2703,12 @@ func _fire() -> void:
 	if not duas and not estande.pode_atirar():
 		return
 	_gun_cd = 0.4 if duas else (0.32 if estande.jogando() else 0.9)
+	_atirei = 0.8
+	if third:   # o corpo já sai virado para o tiro
+		toon.rotation.y = yaw
+		arma.mira = -camera.global_transform.basis.z
+		arma._mira_t = 0.2
+		arma.passo(0.0)
 	var from: Vector3 = arma.boca()
 	var o := camera.global_position
 	var cb := camera.global_transform.basis

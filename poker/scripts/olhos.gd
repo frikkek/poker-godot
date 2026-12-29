@@ -82,7 +82,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		casca.material_override = mt
 		t.add_child(casca)
 		var risco := MeshInstance3D.new()   # beirada escura: fechado, vira o traço do olho
-		risco.mesh = _beirada()
+		risco.mesh = _beirada(cima)
 		var mr: BaseMaterial3D = material.call(Color(0.05, 0.04, 0.05))
 		mr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		risco.material_override = mr
@@ -171,12 +171,14 @@ static func _palpebra() -> ArrayMesh:
 	return st.commit()
 
 
-static func _beirada() -> ArrayMesh:
+## Só a metade da frente, afinando até sumir nos cantos: a volta inteira aparecia do lado da cabeça, atravessando a pele.
+static func _beirada(cima: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for l in 33:
-		var g := l * TAU / 32.0
-		for z in [0.045, -0.035]:
+		var g := lerpf(0.3, PI - 0.3, l / 32.0) * (1.0 if cima else -1.0)
+		var fina := sqrt(maxf(0.0, sin(PI * l / 32.0)))
+		for z in [0.045 * fina, -0.035 * fina]:
 			var v := Vector3(cos(g), sin(g), z).normalized()
 			st.set_normal(v)
 			st.add_vertex(v * (TAMPA + 0.003))

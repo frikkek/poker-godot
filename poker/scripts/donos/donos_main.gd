@@ -828,7 +828,7 @@ func _process(delta: float) -> void:
 	_anda_camera(delta)
 	tab.acende(_casa_no_mouse() if get_viewport().gui_get_hovered_control() == null and not state.get("lobby", true) else -1)
 	var actor := -1   # todo mundo olha para quem está jogando; quem joga olha para o tabuleiro
-	if not state.is_empty() and not state.get("lobby", true) and state.phase != "fim":
+	if not state.is_empty() and not state.get("lobby", true) and state.phase != "fim" and int(state.turn) < order.size():   # recomeçou com cena ainda na fila: a lista já esvaziou
 		actor = order[int(state.turn)]
 	var rostos := [camera.global_position]
 	for t in toons:

@@ -78,6 +78,26 @@ func _confere(a: String, secs: float) -> void:
 func _roda() -> void:
 	printerr("começou ", Time.get_ticks_msec())
 	match modo:
+		"zoom":   # -- zoom <png>: amplia de verdade (um ponto a x do meio vai para z*x), sem pulo, e fica digital depois de 5x
+			player.position = Vector3(0, 0.05, 2.8)
+			_equip("filmadora")
+			await get_tree().create_timer(0.6).timeout
+			var meio: Vector2 = Vector2(filma.vp.size) / 2.0
+			for z in [1.0, 2.0, 5.0, 10.0, 15.0]:
+				filma._zoom_quer = z
+				var maior := 0.0
+				var antes: float = filma.zoom
+				while filma.zoom != z:
+					await get_tree().process_frame
+					maior = maxf(maior, filma.zoom / antes)
+					antes = filma.zoom
+				await get_tree().create_timer(0.2).timeout
+				var c: Camera3D = filma.cam
+				var p: Vector3 = c.global_transform * Vector3(0.05, 0, -4)
+				var d: float = (c.unproject_position(p) - meio).length() / (meio.y * 0.05 / (4.0 * tan(deg_to_rad(29.0))))
+				ok(absf(d - z) < 0.02 * z, "%.0fx amplia %.2f vezes; passo maior %.3f; pontos do sensor %.1f" % [z, d, maior, filma.vp.scaling_3d_scale])
+				filma.visor.get_texture().get_image().save_png(OS.get_cmdline_user_args()[1].replace(".png", "_%d.png" % int(z)))
+			get_tree().quit()
 		"grava":
 			var a := await _grava(4.0)
 			await _confere(a, 4.0)

@@ -545,6 +545,18 @@ func alto_do_peito() -> Vector3:
 	return ((body.global_basis * chest.basis).y if esq != null else body.global_basis.y).normalized()
 
 
+## Na minha visão, o que está na mão anda com a câmera: olhando para cima, o ombro gira junto em volta dos olhos, senão o braço
+## não alcança e a mão fica na frente da coisa. Olhando para baixo o corpo aparece: o ombro fica no lugar.
+var olho: Camera3D = null
+func _ombro_do_olhar(p: Vector3) -> Vector3:
+	var x := body.global_transform.affine_inverse() * olho.global_transform
+	var f := -x.basis.orthonormalized().z
+	var sobe := asin(clampf(f.y, -1.0, 1.0)) + 0.6
+	if sobe <= 0.0:
+		return p
+	return x.origin + Basis(Vector3.RIGHT, sobe) * (p - x.origin)
+
+
 func _poe_ombros() -> void:
 	var b1 := Basis.from_euler(peito * 0.5)   # a curva se divide entre a cintura e o peito
 	var cb := b1 * b1
@@ -557,7 +569,10 @@ func _poe_ombros() -> void:
 		# clavícula: o ombro sobe com o braço erguido e vai um pouco para onde a mão vai
 		var mt: Vector3 = arm_pivots[i].basis * ((_arms[i].elbow as Vector3).normalized())
 		var om := Vector3(0, maxf(0.0, mt.y + 0.2) * 0.028, mt.z * 0.016) * _grosso.y
-		(arm_pivots[i] as Node3D).position = base + cb * ((_shoulder[i] as Vector3) + om - rest)
+		var ob := base + cb * ((_shoulder[i] as Vector3) + om - rest)
+		if nos_olhos and _agarra[i] != null and olho != null and is_instance_valid(olho):
+			ob = _ombro_do_olhar(ob)
+		(arm_pivots[i] as Node3D).position = ob
 
 
 func _ossos() -> void:
@@ -715,18 +730,22 @@ func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
 			_osso(c + "_" + n, Transform3D(bc, pb + bb * (((j[c] as Vector3) - (j[b] as Vector3)) * me)), Vector3.ONE * me)
 	if j.has("pola"):
 		var cruza := smoothstep(0.55, 0.75, float(d[7]))   # punho fechado: o polegar deita por cima dos dedos
-		# joinha (índice 8 alto): o polegar do modelo é curvo; aqui ele fica a prumo, reto e um pouco maior, de desenho animado
+		# joinha (índice 8 alto): a base gorda sobe inclinada, vindo do lado do pulso, e só a ponta curva para trás. Reto a 90 graus parecia quebrado
 		var v: Vector3 = (j.polb as Vector3) - (j.pola as Vector3)
 		var r1 := atan2(-v.z, -v.y)
 		var pe := smoothstep(0.4, 0.6, float(d[8])) * (1.0 - cruza)
-		var ab := lerpf(float(d[8]), PI / 2 - r1, pe)
-		var reta := pe * 0.12   # a ponta cai um tico para trás
+		var ab := lerpf(float(d[8]), PI / 2 - r1 - 0.42, pe)
+		var reta := pe * 0.62
 		var tam := me * lerpf(1.0, 1.06, pe)
 		var ba := mb * Basis(Vector3.UP, -(float(d[6]) + 0.25 * cruza) * sg) * Basis(Vector3.RIGHT, ab)
-		var pa := mp + mb * ((j.pola as Vector3) + Vector3(0.012 * cruza * sg, -0.012 * pe, 0)) * me
-		var ponta := (ba * Basis(Vector3.UP, -float(d[7]) * sg) * Basis(Vector3.RIGHT, reta)).orthonormalized().slerp((mb * Basis(Vector3.UP, 0.12 * sg) * Basis(Vector3.RIGHT, -1.7)).orthonormalized(), cruza)
-		_osso("pola_" + n, Transform3D(ba, pa), Vector3.ONE * tam)
-		_osso("polb_" + n, Transform3D(ponta, pa + ba * (v * tam)), Vector3.ONE * tam)
+		var pa := mp + mb * ((j.pola as Vector3) + Vector3(0.022 * cruza * sg, 0.013 * pe, 0.008 * pe)) * me
+		var ponta := (ba * Basis(Vector3.UP, -float(d[7]) * sg) * Basis(Vector3.RIGHT, reta)).orthonormalized().slerp((mb * Basis(Vector3.UP, 0.12 * sg) * Basis(Vector3.RIGHT, -(r1 + 1.2))).orthonormalized(), cruza)
+		# a barriga do polegar olha para os DEDOS, nunca para fora: ele gira no próprio eixo. No punho deita por cima deles, com a unha para fora
+		var rola_p := lerpf(lerpf(0.5, 1.0, smoothstep(0.2, 0.7, float(d[6]))), 1.15, pe)
+		rola_p = lerpf(rola_p, 2.8, cruza) * sg
+		var eixo_p := v.normalized()
+		_osso("pola_" + n, Transform3D(ba * Basis(eixo_p, rola_p * 0.5), pa), Vector3(1.0 + 0.22 * pe, 1.0, 1.0 + 0.34 * pe) * tam)
+		_osso("polb_" + n, Transform3D(ponta * Basis(eixo_p, rola_p), pa + ba * (v * tam)), Vector3(1.0 + 0.12 * pe, 1.0, 1.0 + 0.12 * pe) * tam)
 
 
 ## Segura uma coisa de verdade: o meio da palma vai ao ponto, os dedos apontam para "dedos" e a palma olha para "palma"
@@ -2464,7 +2483,7 @@ func _process(delta: float) -> void:
 			if face_quad != null or _hide_mouth:
 				mouth.visible = mouth.scale.y > 0.13
 		if _sorriso != null:
-			_sorriso.visible = maxf(_abre, _bote_boca) < 0.09
+			_sorriso.visible = maxf(_abre, _bote_boca) < 0.04
 	_animate_extras(delta)
 	if esq != null:
 		_mola(delta)
@@ -2891,7 +2910,7 @@ func _animate_standing(delta: float) -> void:
 		if sitting:
 			bend = 0.8
 		var goal: Variant = _hand_goal(i, side)
-		if goal != null and (emote == "" or _agarra[i] != null and emote in ["acenar", "joinha", "palmas"]):   # mão no taco, no copo, fazendo um gesto...
+		if goal != null and (emote == "" or _agarra[i] != null and (emote in ["acenar", "joinha", "palmas"] or emote.begins_with("olho_"))):   # mão no taco, no copo, fazendo um gesto...
 			_firme[i] = move_toward(_firme[i], 1.0 if _agarra[i] != null else 0.0, delta * 5.0)
 			_point_arm(i, side, goal, lerpf(clampf(delta * 16.0, 0.0, 1.0), 1.0, _firme[i]))
 			continue
@@ -3633,13 +3652,13 @@ func _umbrella() -> void:
 
 ## Emotes de mão feitos com o pulso certo: a palma olha para quem vê e o cotovelo quase não anda.
 func _emote_mao() -> void:
-	if esq == null or not standing or mole != null or not emote in ["acenar", "joinha", "palmas"]:
+	if esq == null or not standing or mole != null or not (emote in ["acenar", "joinha", "palmas"] or emote.begins_with("olho_")):
 		return
 	var t := _emote_t
 	var x := body.global_transform
 	var g := x.basis.orthonormalized()
 	for i in 2:
-		if i == 0 and emote != "palmas":
+		if i == 0 and not (emote == "palmas" or emote.begins_with("olho_")):
 			continue
 		var fora := g.x * (-1.0 if i == 0 else 1.0)
 		var lado := -1.0 if i == 0 else 1.0
@@ -3651,6 +3670,20 @@ func _emote_mao() -> void:
 				agarra(i, x * (o + Vector3((0.15 + bicudo + sin(t * 12.0) * 0.025) * lado, 0.05 + 0.17 * _chega(t), -0.15)), g.y + g.x * 0.38 * sin(t * 12.0 - 0.4), -g.z, MAO.aberta)
 			"joinha":
 				agarra(i, x * (o + Vector3((0.02 + bicudo) * lado, -0.02 + 0.12 * _chega(t), -0.28)), g.y - g.z * 0.3 if casco else -g.z * 0.82 - fora * 0.57, -fora if casco else -fora * 0.82 + g.z * 0.57, MAO_CASCO if casco else (MAO.punho if t < 0.12 else MAO.joinha))
+			"olho_amor":   # uma mão em cima da outra no coração, dedos para dentro
+				agarra(i, x * Vector3(0.03 * lado, o.y - 0.085 - 0.03 * i, -0.17 * _fundo(Vector3(0, o.y - 0.13, -0.2)) - 0.035 - 0.035 * i + sin(t * 7.0) * 0.008), -fora + g.y * 0.35, g.z, MAO.solta)
+			"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos":   # susto de desenho: cotovelo dobrado, palma para a frente, dedos abertos para cima
+				var sobe := _chega(t) * (1.0 - smoothstep(1.9, 2.15, t))
+				if t > 2.1:
+					continue
+				var treme := Vector3(sin(t * 44.0 + i), cos(t * 39.0 + i), 0) * 0.006
+				if emote in ["olho_salta", "olho_soltos"]:   # braços em "L": cotovelo na altura do ombro, antebraço em pé, polegar para dentro
+					var longe := maxf(0.21, _cabeca_x() + 0.1 - absf(o.x))   # fora da cabeça, qualquer que seja a largura dela
+					agarra(i, x * (o + treme + Vector3(lerpf(0.1, longe, sobe) * lado, -0.1 + 0.23 * sobe, -0.07)), g.y + fora * 0.12, -g.z + fora * 0.1, MAO.aberta)
+					_agarra[i].polo = Vector3(lado, -0.55, 0.15)
+				else:   # mãos espalmadas ao lado do quadril, dedos para cima, cotovelo colado para trás
+					agarra(i, x * (o + treme + Vector3((0.06 + 0.13 * sobe) * lado, -0.23 + 0.03 * sobe, -0.17)), g.y + fora * 0.65 - g.z * 0.25, -g.z + g.y * 0.2, MAO.aberta)
+					_agarra[i].polo = Vector3(0.35 * lado, -0.5, 1.0)
 			"palmas":
 				var abre := pow(absf(sin(t * 13.5)), 0.7) * 0.075
 				agarra(i, x * Vector3((0.004 + abre) * lado, o.y + 0.0, -0.26 - bicudo), g.y * 0.7 - g.z * 0.7, -fora, [0.08, 0.12, 0.08, 0.12, 0.1, 0.15, 0.0, 0.0, 0.25])

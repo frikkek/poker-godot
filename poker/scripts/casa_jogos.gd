@@ -477,7 +477,7 @@ func _quintal() -> void:
 	casa.movel(s, "casa_mesa_piquenique", mp, 0.0)
 	for q in [[-0.4, 1.0], [0.4, 1.0], [-0.4, -1.0], [0.4, -1.0]]:
 		var g := PI if q[1] > 0.0 else 0.0
-		casa.assento(mp + Vector3(q[0], 0, q[1] * 0.68), g, BANCO_H)
+		casa.assento(mp + Vector3(q[0] * 0.85, 0, q[1] * 0.55), g, BANCO_H)
 		casa.lobby.seats[-1].out = mp + Vector3(q[0], 0.05, q[1] * 1.25)
 	# gol com bola
 	casa._peca(pai, "casa_gol", GOL, 0.0)

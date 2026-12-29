@@ -226,9 +226,9 @@ static func parado(id: String, t: float) -> Dictionary:
 			peito = Vector3(-0.06, -0.12 * espia, 0.03 * espia)
 			head = Vector3(0.05 - 0.03 * espia, 0.42 * espia, 0.07 * espia)
 			var mexe := sin(t * 5.0) * 0.006
-			hl = Vector3(0.05, 0.195 + mexe, -0.185)   # uma por cima da outra, sem se atravessar
+			hl = Vector3(0.045, 0.2 + mexe, -0.2)   # a pose de sempre dela: não mexer (pedido de 29/12)
 			pl = Vector3(1, -0.1, 0.3)
-			hr = Vector3(0.05, 0.205 - mexe, -0.24)
+			hr = Vector3(0.045, 0.2 - mexe, -0.2)
 			pr = Vector3(1, -0.1, 0.3)
 		"coelho":   # de mágico: passa uma carta invisível de uma mão para a outra e bate o pé, impaciente
 			var v := sin(t * 1.7)

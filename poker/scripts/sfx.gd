@@ -63,13 +63,25 @@ static var _recorded := {}
 
 ## No começo do jogo, em segundo plano: deixa todos os sons lidos, para o primeiro toque não engasgar.
 static func aquece() -> void:
-	WorkerThreadPool.add_task(func():
+	_lendo = WorkerThreadPool.add_task(func():
 		for f in ResourceLoader.list_directory("res://assets/sons"):
+			if _chega:
+				return
 			if f.ends_with(".ogg"):
 				_guardados.append(load("res://assets/sons/" + f)))
 
 
 static var _guardados: Array = []
+static var _lendo := -1
+static var _chega := false
+
+
+## O jogo está fechando: para de ler e espera a tarefa largar o arquivo (fechar com ela no meio derrubava o programa).
+static func encerra() -> void:
+	_chega = true
+	if _lendo >= 0:
+		WorkerThreadPool.wait_for_task_completion(_lendo)
+		_lendo = -1
 
 
 ## Som gravado pelo nome, sorteando entre as versões. "vary" = quanto o tom pode mudar.

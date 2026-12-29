@@ -32,7 +32,7 @@ func _ready() -> void:
 					continue
 				var t: Node3D = preload("res://scripts/toon.gd").new()
 				t.standing = true
-				t.setup(preload("res://scripts/characters.gd").by_id(["guaxinim", "gata", "coruja", "jonento", "coaxo", "burro", "bruna", "leopardo"][bonecos.size()]), 1)
+				t.setup(preload("res://scripts/characters.gd").by_id((["guaxinim", "gata", "coruja", "jonento", "coaxo", "burro", "bruna", "leopardo"] if not "--rabos" in a else ["loba", "jubisco", "esquilo", "jacare", "macaco", "pantera", "guaxinim", "cavalo"])[bonecos.size()]), 1)
 				t.scale = Vector3.ONE * 1.25
 				l.add_child(t)
 				t.global_position = s.pos

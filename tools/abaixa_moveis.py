@@ -19,7 +19,10 @@ CORTE = {
     "mesinha": (0.53, 0.08, 1), "mesa_poker": (0.84, 0.22, 0.9), "mesa_domino": (0.84, 0.18, 0.9), "mesa_blackjack": (0.83, 0.17, 0.9),
     "mesa_cartada": (0.84, 0.22, 0.9), "donos_mesa": (0.75, 0.13, 1), "pavio_mesa": (0.76, 0.08, 1), "rest_mesa": (0.69, 0.06, 1),
     "casa_mesa_jantar": (0.60, 0.08, 1), "casa_mesa_russa": (0.60, 0.16, 1)}
-FATOR = {k: float(v) for k, v in re.findall(r'"(\w+)": ([\d.]+)', open(os.path.join(RAIZ, "poker", "scripts", "medidas.gd"), encoding="utf8").read())}
+# estofados: só baixar deixava largo, fundo e com encosto na cintura. (largura, fundo, até onde vai o braço acima do assento, quanto o encosto cresce dali para cima)
+PROPOR = {"sofa": (0.9, 0.84, 0.16, 1.45), "poltrona": (0.84, 0.84, 0.17, 1.35), "disco_sofa": (1, 1, 0.1, 1.25), "cadeira": (0.94, 0.9, 0.05, 1.0), "casa_cadeira": (1, 1, 0.05, 1.0),
+          "casa_espreguicadeira": (0.94, 0.9, 0.05, 1.1), "mesinha": (0.88, 0.88, 1, 1)}
+FATOR = {k: float(v) for k, v in re.findall(r'"(\w+)": ([\d.]+)', open(os.path.join(RAIZ, "poker", "scripts", "medidas.gd"), encoding="utf8").read().split("const ALTURA")[1].split("}")[0])}
 
 
 def matriz(no):
@@ -39,7 +42,8 @@ for nome in sys.argv[1:] or CORTE:
     a, t, enc = CORTE[nome]
     novo = a * FATOR[nome]
     k = min(0.92, (novo - 0.04) / t)
-    xs, ys = np.array([0, a - t, a, a + 3]), np.array([0, novo - t * k, novo, novo + 3 * enc])
+    kx, kz, braco, sobe = PROPOR.get(nome, (1, 1, 1.0, enc))
+    xs, ys = np.array([0, a - t, a, a + braco, a + braco + 3]), np.array([0, novo - t * k, novo, novo + braco * enc, novo + braco * enc + 3 * sobe])
     b = bytearray(open(os.path.join(PASTA, nome + ".glb"), "rb").read())
     n = struct.unpack_from("<I", b, 12)[0]
     j = json.loads(b[20:20 + n])
@@ -68,6 +72,8 @@ for nome in sys.argv[1:] or CORTE:
             w = p @ r.T + m[:3, 3]
             y = w[:, 1].copy()
             w[:, 1] = np.where(y < 0, y, np.interp(y, xs, ys))
+            w[:, 0] *= kx
+            w[:, 2] *= kz
             topo = max(topo, w[:, 1].max())
             p[:] = (w - m[:3, 3]) @ inv.T
             c = j["accessors"][at["POSITION"]]
@@ -75,9 +81,11 @@ for nome in sys.argv[1:] or CORTE:
             if "NORMAL" in at and at["NORMAL"] not in feitos:
                 feitos.add(at["NORMAL"])
                 q = vista(at["NORMAL"])
-                incl = np.array([ys[1] / xs[1], k, enc])[np.clip(np.searchsorted(xs[1:3], y), 0, 2)]
+                incl = np.array([ys[1] / xs[1], k, enc, sobe])[np.clip(np.searchsorted(xs[1:4], y), 0, 3)]
                 g = q @ inv          # normal no mundo
+                g[:, 0] /= kx
                 g[:, 1] /= incl
+                g[:, 2] /= kz
                 g = g @ r
                 q[:] = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
     s = json.dumps(j, separators=(",", ":")).encode()
