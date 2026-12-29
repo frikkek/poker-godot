@@ -6,7 +6,7 @@ Feito relendo todas as mensagens de 14/12 a 29/12 e conferindo no código. Risca
 Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat, atualizador, móveis, mãos nas armas, câmeras, TV e controle, personalizar leve, dithering; do bloco 1: itens 1, 1b, 2 e 5.
 
 ## 0.1 VERSÃO 0.35.0 (ordem aprovada por ele em 29/12; TUDO isto entra nela)
-Ordem: 1 otimização; 2 conexão; 3 bugs e ajustes rápidos (braço torto, ragdoll no espaço, própria boca, fumaça, capa e rabo, mão no Pavio); 4 personagens (Loba, bocas do Jubisco e do Pantera, voz do Pantera); 5 móveis; 6 sapatos; 7 horizonte. Mata-mata (mirar, costureira), Buldogue, Jonento, Leão e queixo ficam para depois. Começar quando ele disser "pode começar".
+Ordem: 1 otimização; 2 conexão; 3 bugs e ajustes rápidos (braço torto, ragdoll no espaço, própria boca, fumaça, capa e rabo, mão no Pavio, corpo na câmera ao subir escada); 4 personagens (Loba, bocas do Jubisco e do Pantera, voz do Pantera); 5 móveis; 6 sapatos; 7 horizonte. Mata-mata (mirar, costureira), Buldogue, Jonento, Leão e queixo ficam para depois. Começar quando ele disser "pode começar".
 
 Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 
@@ -23,6 +23,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 - [ ] **Fumaça do cigarro** (29/12): melhorar o visual (hoje são bolinhas brancas): fio fino que sobe, enrola e some, saindo da brasa. Em 1ª pessoa ela NÃO aparece na cara de quem está usando; os outros e a 3ª pessoa continuam vendo. Vale para cigarro, charuto e cachimbo de todos.
 - [ ] **Ver a própria boca mexendo em 3ª pessoa no salão** (29/12, "ainda falta"): quando eu falo no microfone, o meu boneco também abre a boca na minha tela, como os amigos já veem. Conferir também o grito e as falas do personagem.
 - [ ] **Horizonte bonito e leve** (29/12): prédios, montanhas e o resto que fica longe viram imagens planas com transparência que parecem 3D de longe (como em Dark Souls 1 e nos mapas de GMod). Técnica: pintar ou renderizar no Blender com luz e volume e salvar em PNG leve; 2 ou 3 camadas em distâncias diferentes, para se mexerem um pouco entre si ao andar; névoa entre elas; cor acompanhando a hora do céu (`ceu.gd`) e janelas dos prédios acendendo à noite. Olhar referências antes, arte original, e medir o peso antes e depois. Vale para praça, quintal, janelas da casa e mapas; o Pavio Curto não muda.
+- [ ] **Corpo aparecendo na 1ª pessoa ao subir escada** (29/12, nos jogos; entra na parte 3 da 0.35.0): o próprio corpo invade a câmera na subida. Reproduzir em todas as escadas (mapas do mata-mata, Noite dos Ossos, esconde-esconde e salão), subindo, descendo, correndo, agachado e olhando para baixo, com bichos altos, baixos e barrigudos; achar a causa antes de mexer.
 - (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
