@@ -6,7 +6,9 @@ _Última atualização: 2026-12-29_
 
 ## Situação agora
 - Versão publicada (Latest no GitHub): **0.31.1** (29/12; bonecos novos, juntou a 0.31.0 que não saiu). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
-- **RETOMAR AQUI (29/12).** A 0.31.1 está no ar (Latest). A **0.32.0** (armas e janelas) está pronta e em testes finais; notas em `build/notas32.md`, imagens em `prints/0.32/`. **PROTOCOL 21**.
+- **RETOMAR AQUI (29/12, noite).** 0.32.0 no ar. **0.32.1** (andar novo, rabos, desempenho) pronta, copiada para `G:\jogos\POR-CARIA`; envio do exe em segundo plano com `sobe.sh 0.32.1` (rascunho no GitHub até acabar: conferir com `gh release view v0.32.1`; se caiu, rodar de novo). **PROTOCOL 21**. **Fazer agora:** piscar esquisito e móveis achatados (`medidas.gd` só esmaga a altura).
+  - **Som das referências:** `python ferramentas/som_do_video.py <video> [ini] [fim]` lista cada batida (quando, duração, grave/agudo). Conferir os sons da Torradeira, do Grampeador e da Batedeira contra os vídeos. Vídeos novos dele: `referencias/privado/<assunto>`.
+  - **Sobras conhecidas:** capa do Ziriguidum entra até 3 cm no corpo andando/pulando; rabo do Jubisco encosta no braço no pulo; treme_teste passou do tempo (não concluiu).
   - **PEDIDOS NOVOS DELE (29/12, nesta ordem):**
     1. **Andar e correr**: "tão horríveis ainda". Estudar **baixando animações, vendo vídeos e quadros** e refazer; melhorar as animações de movimento em geral (andar, correr, de lado, de costas, pulo, parar e virar).
     2. **Encaixe na mão de TODAS as armas** (são 10): revisar uma por uma; se precisar, mudar o **modelo da arma** ou os **dedos** para encaixar bem.
