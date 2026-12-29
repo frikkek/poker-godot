@@ -17,6 +17,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 - [ ] **Boca da Pantera** (29/12): melhorar; olhar referência antes e fazer junto com as da Loba e do Jubisco.
 - [ ] **Móveis ainda pequenos** (29/12, TERCEIRA vez que ele pede; a 0.34.0 não resolveu): altura e tamanho de TODOS, não só dos assentos. Medir cada móvel contra um boneco em pé e sentado (mesas, cadeiras, camas, armários, balcões, estantes, geladeira, fogão, pia, portas, piano, jukebox, móveis da praça, do quintal e dos mapas), fazer uma tabela com o tamanho certo, aplicar em lote e fotografar cada sala com bonecos do lado ANTES de dizer que está pronto. Rodar canela, medidas, esbarra e mapa_foto depois.
 - [ ] **Rosto e pescoço da Loba mais femininos** (29/12): pescoço mais fino e comprido, queixo e focinho delicados, bochecha menos larga, olhos e cílios mais elegantes. Diva elegante e vestida, sem sexualizar. Fazer no mesmo lote da boca e do cabelo ruivo; conferir que cabeça, pescoço e gola não se atravessam.
+- [ ] **Boneco mole (ragdoll) fica no chão até apertar ESPAÇO** (29/12): o jogador não levanta mais sozinho; aviso embaixo "[Espaço] Levantar" (e em inglês); os amigos veem caído até levantar, também no online. Bichos do computador continuam levantando sozinhos. Conferir: espaço não pode pular junto, e no mata-mata, no Pavio e nas mesas a queda da partida segue as regras de lá.
 - (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
