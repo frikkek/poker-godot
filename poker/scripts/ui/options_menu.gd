@@ -203,6 +203,23 @@ func _partes(nomes: Array, atual: int, vai: Callable) -> void:
 func _som() -> void:
 	_barra("Volume geral", "", Settings.master_volume, func(v): Settings.master_volume = v)
 	_barra("Música", "", Settings.music_volume, func(v): Settings.music_volume = v)
+	var toc := preload("res://scripts/musica.gd").pega()
+	var r := _linha("Tocando agora", "")
+	var nome := Label.new()
+	nome.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	nome.add_theme_font_size_override("font_size", 14)
+	nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nome.custom_minimum_size.x = 190
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	nome.text = toc.titulo
+	Net.hook(nome, toc.trocou, func(t: String): nome.text = t)
+	r.add_child(nome)
+	r.add_child(T.botao_icone("skip-back", "Anterior", func(): toc.proxima(-1), 34))
+	var tocar := T.botao_icone("play" if toc.pausada else "pause", "Pausar ou continuar", func(): toc.pausa(), 34)
+	tocar.pressed.connect(func(): tocar.icon = T.icone("play" if toc.pausada else "pause"))
+	Net.hook(tocar, toc.trocou, func(_t: String): tocar.icon = T.icone("play" if toc.pausada else "pause"))
+	r.add_child(tocar)
+	r.add_child(T.botao_icone("skip-forward", "Próxima", func(): toc.proxima(), 34))
 	_barra("Efeitos", "cartas, fichas, tiros, portas", Settings.sfx_volume, func(v): Settings.sfx_volume = v)
 	_barra("Voz dos bichos", "falas dos bichos no salão, nas mesas e no telefone", Settings.bichos_volume, func(v): Settings.bichos_volume = v)
 	_barra("Vozes", "todos os amigos de uma vez", Settings.voice_volume, func(v): Settings.voice_volume = v)

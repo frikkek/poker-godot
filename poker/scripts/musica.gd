@@ -25,6 +25,7 @@ var _ruins := 0
 const LUGARES := {"cassino": ["res://assets/musicas", Vector3(0, 1.3, -8.0), 0.0], "sala": ["res://assets/musicas/sala", Vector3(12.45, 0.75, 5.6), 100.0],
 	"porao": ["res://assets/musicas/porao", Vector3(3.4, 1.0, -1.5), 0.0], "disco": ["res://assets/musicas/disco", Vector3(25.8, -1.6, 15.0), 0.0], "": ["", Vector3(0, 1.3, -8.0), 0.0]}
 var lugar := "cassino"
+var _sozinha := false
 var pausada := false                 # a pessoa apertou pausa
 var pulos := 0                       # músicas puladas na discoteca (igual para todos)
 var tv := false                      # a televisão está passando filme: o rádio da sala abaixa
@@ -225,7 +226,30 @@ func _acabou() -> void:
 	if radio:
 		comeca()
 	else:
+		_sozinha = true   # acabou e foi para a próxima: sem aviso
 		proxima()
+
+
+## J = próxima, Shift+J = anterior, K = pausar, em qualquer jogo (só no PC de quem apertou). Escrevendo no chat ou tocando um instrumento, a letra não chega aqui.
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e is InputEventKey or not e.pressed or e.echo or e.ctrl_pressed or e.alt_pressed:
+		return
+	var cena := get_tree().current_scene
+	var andando := cena != null and (cena.scene_file_path.ends_with("lobby.tscn") or cena.scene_file_path.ends_with("arena.tscn"))
+	match preload("res://scripts/teclas.gd").de(e, "salao" if andando else "mesa"):
+		KEY_J:
+			proxima(-1 if e.shift_pressed else 1)
+		KEY_K:
+			pausa()
+			mostra_nome()
+
+
+## O cartãozinho com o nome da música, no alto à esquerda, nas telas que não têm o do salão.
+func mostra_nome() -> void:
+	var cena := get_tree().current_scene
+	if titulo == "" or cena == null or (cena.scene_file_path.ends_with("lobby.tscn") and not pausada):
+		return
+	Net.toast("%s  %s" % ["❚❚" if pausada else "♪", titulo], 2.2)
 
 
 func pausa() -> void:
@@ -234,10 +258,19 @@ func pausa() -> void:
 
 
 func proxima(passo := 1) -> void:
-	if faixas.is_empty() or _tarefa != -1:
+	if _tarefa != -1:
+		return
+	if faixas.size() < 2:   # lugar sem música (quintal, mata-mata) ou com uma só (Pavio): entram as da jukebox
+		for f in find_tracks("cassino"):
+			if not f in faixas:
+				faixas.append(f)
+	if faixas.is_empty():
 		return
 	index = posmod(index + passo, faixas.size())
 	_poe(index)
+	if passo != 0 and not _sozinha:
+		mostra_nome()
+	_sozinha = false
 
 
 ## Toca uma da lista, só no PC desta pessoa.

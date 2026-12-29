@@ -1,8 +1,7 @@
 ## Jukebox de vinil gigante (estilo anos 50, desenho próprio). As luzes pulsam com a batida.
 ## Aqui é só o móvel: o disco, as luzes e o nome. Quem toca é musica.gd, que não morre ao trocar de cena.
-## Tecla J = próxima música (só para quem apertou). F na frente dela abre a tela de escolher (ui/jukebox_tela.gd).
+## Tecla J = próxima música (musica.gd, em qualquer tela). F na frente dela abre a tela de escolher (ui/jukebox_tela.gd).
 extends Node3D
-const Teclas := preload("res://scripts/teclas.gd")
 
 const Musica := preload("res://scripts/musica.gd")
 const Moveis := preload("res://scripts/moveis.gd")
@@ -31,11 +30,6 @@ func _ready() -> void:
 
 func _set_title(t: String) -> void:
 	label.text = "" if t == "" else "♪ " + (t if t.length() < 30 else t.left(28).strip_edges() + "…")
-
-
-func _unhandled_key_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and Teclas.de(e) == KEY_J:
-		player.proxima()
 
 
 func _setup_spectrum() -> void:

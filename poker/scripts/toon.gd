@@ -1192,8 +1192,8 @@ func fora_do_corpo(p: Vector3, r: float) -> Vector3:
 		var rf: Vector3 = f[1] + Vector3.ONE * r
 		var l: Vector3 = (x.affine_inverse() * p - f[0]) / rf
 		if l.length() < 1.0:
-			if l.y < 0.35:   # a mão foge para baixo e para a frente, nunca por dentro da cabeça
-				l += Vector3(0, -0.35, -0.15)
+			if (f[0] as Vector3).z < -0.05:   # a mão foge para baixo e para a frente, nunca por dentro da cabeça (aos poucos: ligar de uma vez fazia tremer; a maçã não tem focinho)
+				l += Vector3(0, -0.35, -0.15) * (1.0 - smoothstep(0.2, 0.5, l.y))
 			p = x * ((l.normalized() if l.length() > 0.01 else Vector3.DOWN) * rf + f[0])
 	return p
 
