@@ -15,6 +15,7 @@ func ok(c: bool, t: String) -> void:
 
 
 func _ready() -> void:
+	Settings.recordes = {}   # o recorde de quem joga não entra na conta (com --teste nada é gravado)
 	Settings.player_name = "Teste"
 	Settings.bot_voice = 0
 	var args := OS.get_cmdline_user_args()
