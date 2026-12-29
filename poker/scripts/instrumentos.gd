@@ -323,9 +323,9 @@ func para(dono: int) -> void:
 
 func _monta_piano() -> void:
 	piano = lobby.casa.movel("musica", "casa_piano", PIANO_AT, PI / 2, 1.0, false)
-	lobby.casa.parede_fis(lobby.casa.salas.musica, Vector3(1.0, 1.0, 1.42), PIANO_AT + Vector3(-0.2, 0.5, 0))
+	lobby.casa.parede_fis(lobby.casa.salas.musica, Vector3(1.0, 0.76, 1.42), PIANO_AT + Vector3(-0.2, 0.38, 0))
 	lobby.casa.movel("musica", "casa_banco_piano", PIANO_AT + Vector3(0.93, 0, 0), PI / 2, 1.0, false)
-	lobby.casa.assento(PIANO_AT + Vector3(0.93, 0, 0), -PI / 2, 0.42, {"piano": true, "out": PIANO_AT + Vector3(1.4, 0.05, 0.55)})
+	lobby.casa.assento(PIANO_AT + Vector3(0.93, 0, 0), -PI / 2, lobby.casa.Medidas.ASSENTO, {"piano": true, "out": PIANO_AT + Vector3(1.4, 0.05, 0.55)})
 	lobby.casa.programa("musica", PIANO_AT + Vector3(1.4, 0, 0.55), PIANO_AT, "piano")
 	lobby.casa.ponto("musica", PIANO_AT + Vector3(0.95, 0, 0), 1.25, _dica, _pede)
 	var branca := StandardMaterial3D.new()

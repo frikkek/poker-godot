@@ -50,6 +50,8 @@ func _process(delta: float) -> void:
 			t.agarra(i, x * (mao[i][1] as Vector3) - pa * float(mao[i][5]) * ancora.global_basis.get_scale().x, q * (mao[i][2] as Vector3), pa, mao[i][4])
 			continue
 		t.agarra(i, x * (mao[i][1] as Vector3), b * (mao[i][2] as Vector3), b * (mao[i][3] as Vector3), mao[i][4])
+	if not t.nos_olhos:   # braço curto: a peça vem para perto, em vez de a mão ficar no ar
+		_perto = (_perto + (t.falta_braco(0) + t.falta_braco(1)) * 0.5).limit_length(0.3)
 
 
 func _poe_ancora() -> void:
@@ -59,9 +61,10 @@ func _poe_ancora() -> void:
 	else:
 		var esc: float = t.body.global_basis.get_scale().x
 		var b: Basis = m.seat_nodes[de].global_basis.orthonormalized()
-		ancora.global_transform = Transform3D(b.scaled(Vector3.ONE * esc), m.seat_nodes[de].global_transform * _olhos)
+		ancora.global_transform = Transform3D(b.scaled(Vector3.ONE * esc), m.seat_nodes[de].global_transform * _olhos + _perto)
 
 
+var _perto := Vector3()
 var _olhos := Vector3()   # na cadeira, como estavam ao começar (senão ele se curva para a peça e a peça foge)
 
 

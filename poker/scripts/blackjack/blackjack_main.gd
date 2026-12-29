@@ -20,7 +20,7 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 5
-const TABLE_Y := 0.76
+const TABLE_Y := 0.64
 const RX := 1.5            # mesa oval: raio em x e em z
 const RZ := 1.05
 const CARD := Vector2(0.12, 0.168)

@@ -39,7 +39,8 @@ const DOMINO_SCENE := "res://scenes/domino.tscn"
 const ROOM := Vector2(30.0, 22.0)
 const WALK := 2.6
 const RUN := 5.0
-const EYE := 1.05
+const EYE := 1.1
+const Medidas := preload("res://scripts/medidas.gd")
 const SET := 0.8   # o cenário todo é construído em tamanho antigo e encolhido para a escala dos bonecos chibi
 
 var player: CharacterBody3D
@@ -168,8 +169,8 @@ func _ready() -> void:
 	add_child(garcons)
 	garcons.setup(self)
 	for c in casa.salas_jogos.rodas:   # as rodas do salão (casa_jogos.gd) e o sofá da direita
-		garcons.mesas.append({"c": c, "y": 0.695 if absf(c.z) > 2.0 else 0.427, "r": 0.34 if absf(c.z) > 2.0 else 0.27})
-	garcons.mesas.append({"c": Vector3(ROOM.x / 2 - 3.0, 0, 0.5) * SET, "y": 0.427, "r": 0.27, "ate": 1.7})
+		garcons.mesas.append({"c": c, "y": 0.695 * Medidas.fator("rest_mesa") if absf(c.z) > 2.0 else 0.427 * Medidas.fator("mesinha"), "r": 0.34 if absf(c.z) > 2.0 else 0.27})
+	garcons.mesas.append({"c": Vector3(ROOM.x / 2 - 3.0, 0, 0.5) * SET, "y": 0.427 * Medidas.fator("mesinha"), "r": 0.27, "ate": 1.7})
 	filma = preload("res://scripts/filmadora.gd").new()
 	filma.process_priority = -7   # antes do boneco: senão a mão corre atrás da filmadora com um quadro de atraso
 	add_child(filma)
@@ -620,11 +621,11 @@ func _shrink_scenery() -> void:
 
 ## Mesa de sinuca do salão (só enfeite + lugar para apertar F): feltro, tabelas, madeira e bolinhas.
 func _pool_table(pos: Vector3) -> void:
-	_model("sinuca_mesa", pos + Vector3(0, 0.8, 0))   # a mesma mesa do jogo (tools/blender_sinuca.py)
+	_model("sinuca_mesa", pos + Vector3(0, 0.6, 0))   # a mesma mesa do jogo (tools/blender_sinuca.py)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			Moveis.leg(self, 0.585, 0.24, pos + Vector3(sx * 1.16, 0, sz * 0.6))
-	_collider(Vector3(2.8, 0.9, 1.7), pos + Vector3(0, 0.45, 0))
+			Moveis.leg(self, 0.385, 0.24, pos + Vector3(sx * 1.16, 0, sz * 0.6))
+	_collider(Vector3(2.8, 0.68, 1.7), pos + Vector3(0, 0.34, 0))
 
 	var cols := [Color(0.98, 0.8, 0.1), Color(0.1, 0.3, 0.85), Color(0.85, 0.12, 0.1), Color(0.05, 0.05, 0.06), Color(0.1, 0.55, 0.25), Color(0.98, 0.5, 0.1)]
 	for k in cols.size():
@@ -634,7 +635,7 @@ func _pool_table(pos: Vector3) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = s
 		mi.material_override = _mat(cols[k])
-		mi.position = Vector3(pos.x + 0.45 + (k % 3) * 0.05, 0.838, pos.z + (k / 3 - 0.5) * 0.06 + (k % 3) * 0.02)
+		mi.position = Vector3(pos.x + 0.45 + (k % 3) * 0.05, 0.638, pos.z + (k / 3 - 0.5) * 0.06 + (k % 3) * 0.02)
 		add_child(mi)
 	var cue := SphereMesh.new()
 	cue.radius = 0.028
@@ -642,7 +643,7 @@ func _pool_table(pos: Vector3) -> void:
 	var cb := MeshInstance3D.new()
 	cb.mesh = cue
 	cb.material_override = _mat(Color(0.97, 0.96, 0.9))
-	cb.position = Vector3(pos.x - 0.55, 0.838, pos.z)
+	cb.position = Vector3(pos.x - 0.55, 0.638, pos.z)
 	add_child(cb)
 
 
@@ -670,14 +671,14 @@ func _model(name: String, pos: Vector3, rot_y := 0.0, sc := 1.0) -> Node3D:
 	Mat.apply_to(n)   # feltro, madeira, veludo... com textura
 	n.position = pos
 	n.rotation.y = rot_y
-	n.scale = Vector3.ONE * sc
+	n.scale = Vector3(sc, sc * Medidas.fator(name), sc)
 	add_child(n)
 	return n
 
 
 func _bar(at: Vector3) -> void:
 	_model("balcao", at + Vector3(0.8, 0, 0))
-	_collider(Vector3(1.1, 1.1, 6.2), at + Vector3(0.8, 0.55, 0))
+	_collider(Vector3(1.1, 0.9, 6.2), at + Vector3(0.8, 0.45, 0))
 	# estante torneada com espelho, luz embutida e garrafas de verdade (tools/blender_bar.py); cada uma dá para pegar
 	var est := _model("estante", at + Vector3(-0.56, 0, 0), -PI / 2)
 	for mi in est.find_children("*", "MeshInstance3D", true, false):
@@ -700,7 +701,7 @@ func _bar(at: Vector3) -> void:
 	bottles = Bebida.estante(self, Transform3D(Basis(Vector3.UP, -PI / 2), at + Vector3(-0.56, 0, 0)))
 	for spec in [[10, -2.1], [10, -1.85], [9, -0.55], [8, 0.5], [10, 1.5], [9, 1.75]]:   # copos servidos no balcão
 		var g := Bebida.garrafa(spec[0])
-		g.position = at + Vector3(0.95, 1.13, spec[1])
+		g.position = at + Vector3(0.95, Medidas.sobre("balcao", 1.13, 1.095), spec[1])
 		g.scale = Vector3.ONE * 1.25
 		g.rotation.y = PI / 2
 		add_child(g)
@@ -713,8 +714,8 @@ func _bar(at: Vector3) -> void:
 	add_child(strip)
 	for k in 5:
 		_model("banqueta", at + Vector3(1.75, 0, -2.4 + k * 1.2))
-		_collider(Vector3(0.36, 0.85, 0.36), at + Vector3(1.75, 0.42, -2.4 + k * 1.2))
-		_seat(at + Vector3(1.75, 0, -2.4 + k * 1.2), -PI / 2, Vector3(0, 0.86, 0), true)
+		_collider(Vector3(0.36, 0.55, 0.36), at + Vector3(1.75, 0.275, -2.4 + k * 1.2))
+		_seat(at + Vector3(1.75, 0, -2.4 + k * 1.2), -PI / 2, Vector3(0, Medidas.BANQUETA / SET, 0), true)
 
 
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
@@ -726,28 +727,28 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		_pool_table(pos)
 	elif game == "domino":
 		_model("mesa_domino", pos)
-		_collider(Vector3(1.6, 0.9, 1.6), pos + Vector3(0, 0.45, 0))
+		_collider(Vector3(1.6, 0.6, 1.6), pos + Vector3(0, 0.3, 0))
 	elif game == "blackjack":
 		_model("mesa_blackjack", pos)
-		_collider(Vector3(2.7, 0.9, 1.6), pos + Vector3(0, 0.45, 0.25))
+		_collider(Vector3(2.7, 0.6, 1.6), pos + Vector3(0, 0.3, 0.25))
 	elif game == "roulette":
 		var mr := Node3D.new()
 		mr.position = pos
-		mr.scale = Vector3(0.86, 1.1, 0.86)
+		mr.scale = Vector3(0.86, 0.86, 0.86)
 		add_child(mr)
 		preload("res://scripts/roulette/mesa.gd").monta(mr, Settings.FELT_COLORS[Settings.felt_color], true)
-		_collider(Vector3(2.7, 0.9, 1.5), pos + Vector3(0, 0.45, 0))
+		_collider(Vector3(2.7, 0.6, 1.5), pos + Vector3(0, 0.3, 0))
 	elif game == "cartada":
 		_model("mesa_cartada", pos)
-		_collider(Vector3(2.4, 0.9, 2.4), pos + Vector3(0, 0.45, 0))
+		_collider(Vector3(2.4, 0.6, 2.4), pos + Vector3(0, 0.3, 0))
 	elif game == "donos":
 		_model("donos_mesa", pos)
-		_model("donos_tabuleiro", pos + Vector3(0, 0.76, 0))
-		_collider(Vector3(1.9, 0.9, 1.9), pos + Vector3(0, 0.45, 0))
+		_model("donos_tabuleiro", pos + Vector3(0, 0.76 * Medidas.fator("donos_mesa"), 0))
+		_collider(Vector3(1.9, 0.6, 1.9), pos + Vector3(0, 0.3, 0))
 	elif game == "pavio":
 		_model("pavio_mesa", pos, 0.0, 1.12)
-		_model("pavio_escopeta", pos + Vector3(-0.05, 0.89, 0), 0.7, 1.25)
-		_collider(Vector3(1.9, 0.9, 1.9), pos + Vector3(0, 0.45, 0))
+		_model("pavio_escopeta", pos + Vector3(-0.05, Medidas.sobre("pavio_mesa", 0.89, 0.854), 0), 0.7, 1.25)
+		_collider(Vector3(1.9, 0.6, 1.9), pos + Vector3(0, 0.3, 0))
 	else:
 		_model("mesa_poker", pos)
 		if false:   # (a roleta agora tem a roda no próprio modelo)
@@ -763,7 +764,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 			wh.material_override = wm
 			wh.position = pos + Vector3(0, 0.82, 0)
 			add_child(wh)
-		_collider(Vector3(2.8, 0.9, 2.2), pos + Vector3(0, 0.45, 0))
+		_collider(Vector3(2.8, 0.6, 2.2), pos + Vector3(0, 0.3, 0))
 	var seats := 4 if game in ["domino", "pavio"] else (5 if game in ["blackjack", "roulette"] else (8 if game == "cartada" else (0 if game == "sinuca" else 6)))
 	if game == "blackjack":   # o Seu Maçã, o mesmo dealer de dentro do jogo
 		var maca: Node3D = preload("res://scripts/maca.gd").new()
@@ -775,8 +776,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		dealer.standing = true
 		dealer.setup(Chars.by_id("gata"), 1)
 		dealer.scale = Vector3.ONE * 1.25
-		dealer.position = pos + Vector3(0, 0.3, -1.1)
-		preload("res://scripts/maca.gd").caixote(self, pos + Vector3(0, 0, -1.1), 0.3)   # baixinha: trabalha em cima de um caixote
+		dealer.position = pos + Vector3(0, 0.0, -1.1)
 		dealer.rotation.y = PI
 		add_child(dealer)
 	for k in seats:
@@ -789,8 +789,8 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
 		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr)
-		_collider(Vector3(0.42, 0.9, 0.42), cp + Vector3(0, 0.45, 0))
-		_seat(cp, cr, Vector3(0, 0.52, -0.02), true)
+		_collider(Vector3(0.42, 0.65, 0.42), cp + Vector3(0, 0.325, 0))
+		_seat(cp, cr, Vector3(0, Medidas.ASSENTO / SET, -0.02), true)
 	if game == "pavio":   # a luz e o resto são do porão (pavio/porao.gd)
 		tables.append({"pos": pos, "game": game, "name": title})
 		for k in range(antes, get_child_count()):
@@ -912,15 +912,15 @@ func _decor() -> void:
 	var lounge := Vector3(ROOM.x / 2 - 2.6, 0, 0.5)
 	_rug(lounge + Vector3(-0.6, 0, 0), 2.4)
 	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
-	_collider(Vector3(0.9, 0.9, 2.2), lounge + Vector3(1.2, 0.45, 0))
+	_collider(Vector3(0.9, 0.58, 2.2), lounge + Vector3(1.2, 0.29, 0))
 	for sx in [-0.67, 0.0, 0.67]:
-		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, 0.56, 0.08))
+		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, 0.08))
 	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
-	_collider(Vector3(1.0, 0.6, 1.0), lounge + Vector3(-0.4, 0.3, 0))
+	_collider(Vector3(1.0, 0.38, 1.0), lounge + Vector3(-0.4, 0.19, 0))
 	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
-		_collider(Vector3(0.9, 0.9, 0.9), p[0] + Vector3(0, 0.45, 0))
-		_seat(p[0], p[1], Vector3(0, 0.58, 0.06))
+		_collider(Vector3(0.9, 0.62, 0.9), p[0] + Vector3(0, 0.31, 0))
+		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, 0.06))
 	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
 	for lp in lamps:
 		_model("luminaria", lp)
@@ -3011,7 +3011,7 @@ func _veste() -> void:
 ## Mudei a roupa ou o nick: o meu boneco troca já; os amigos recebem quando eu paro de clicar (meio segundo).
 var _aviso_n := 0
 func _me_mudei(roupa: bool) -> void:
-	if roupa and toon.mole == null and Chars.key_of(toon.look) != Chars.key_of(Chars.by_id(Settings.look_key())):
+	if roupa and toon.mole == null and Chars.key_of(toon.look_pedido) != Chars.key_of(Chars.by_id(Settings.look_key())):
 		_veste()
 	if Net.mode == Net.Mode.SOLO:
 		return

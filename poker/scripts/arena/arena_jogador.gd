@@ -15,7 +15,7 @@ const PULO := 5.0
 const GRAV := 13.0
 const DEGRAU := 0.38
 const FOV := 74.0
-const OLHO := 1.05
+const OLHO := 1.1
 const DERRAPA := 8.3           # velocidade no começo da derrapada
 const DERRAPA_T := 0.75
 const MIRA_T := 0.12           # segundos para a mira chegar no olho
@@ -294,7 +294,7 @@ func na_luneta() -> bool:
 
 
 func olho() -> Vector3:
-	return global_position + Vector3(0, lerpf(1.08, 0.86, agachado) - derrapada * 0.1, 0) + _para_o_lado()
+	return global_position + Vector3(0, lerpf(1.13, 0.91, agachado) - derrapada * 0.1, 0) + _para_o_lado()
 
 
 func _para_o_lado() -> Vector3:
@@ -466,7 +466,7 @@ func _physics_process(delta: float) -> void:
 		var lado := 0.0
 		if derrapa <= 0.0:
 			lado = float(teste.get("inclina", (1.0 if _tecla(KEY_E) and not e_ocupado else 0.0) - (1.0 if _tecla(KEY_Q) else 0.0)))
-		pende = move_toward(pende, Outro.cabe(self, yaw, lado, lerpf(1.08, 0.86, agachado)), delta * 6.0)
+		pende = move_toward(pende, Outro.cabe(self, yaw, lado, lerpf(1.13, 0.91, agachado)), delta * 6.0)
 		derrapada = move_toward(derrapada, 1.0 if derrapa > 0.0 else 0.0, delta * 7.0)
 		Outro.molda(_corpo, _cabeca, agachado + derrapada * 0.35, _para_o_lado())
 	else:

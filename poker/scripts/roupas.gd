@@ -17,8 +17,16 @@ const PESCOCOS := {
 	"": "Nada", "borboleta": "Borboleta", "gravata": "Gravata", "cachecol": "Cachecol", "corrente": "Correntão", "medalha": "Medalha",
 	"lenco": "Bandana", "havaiano": "Colar de flores", "guizo": "Guizo", "babador": "Babador"}
 const COSTAS := {
-	"": "Nada", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
+	"": "Do personagem", "nada": "Nada", "manto": "Manto de rei", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
 	"violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
+const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo"}
+## O que cada personagem já traz (dá para tirar com "nada" ou trocar por outro).
+const TRAZ := {"ziriguidum": {"costas": "manto", "casaco": "tunica"}, "jubisco": {"casaco": "sobretudo"}, "burro": {"casaco": "jaleco"}, "loba": {"costas": "capa", "casaco": "vestido"}}
+## O que aparece por baixo quando a pessoa tira o casaco que o personagem traz.
+const POR_BAIXO := {"jubisco": {"roupa": "longa", "camisa": "f2f2f0", "calca": "33384d", "pescoco": "gravata"}, "burro": {"roupa": "camiseta", "camisa": "74c9a0", "calca": "2f6b57"}}
+## casaco: [tecido, cor, forro]
+const CASACO := {"sobretudo": ["sarja", "b88f5c", "8f6940"], "jaleco": ["algodao", "f4f5f7", "dfe5ea"], "paleto": ["la", "", ""], "tunica": ["veludo", "800d21", "540819"], "vestido": ["cetim", "261a30", "5c0a1c"]}
+const Pano := preload("res://scripts/pano.gd")
 const ROUPAS := {
 	"": "Do personagem", "camiseta": "Camiseta", "regata": "Regata", "longa": "Manga longa", "macacao": "Macacão", "saia": "Saia", "terno": "Terno", "mafia": "Terno de mafioso", "farda": "Farda de general", "sem": "Sem camisa", "nu": "Ao natural"}
 const ESTAMPAS := {
@@ -31,7 +39,7 @@ const CORES := {
 
 ## Ordem dos campos na chave de rede "bicho#chapeu#rosto#...". Campo novo entra sempre no fim.
 const CAMPOS := ["hat", "rosto", "pescoco", "costas", "roupa", "estampa", "camisa", "calca", "sapato",
-	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca"]
+	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca", "casaco"]
 const DE_COR := ["camisa", "calca", "sapato", "pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas"]
 
 ## Desenho da camisa: LADO x LADO pontos, 16 cores (0 = transparente), compactado em texto para viajar na chave.
@@ -41,6 +49,57 @@ const TINTAS := [Color(0, 0, 0, 0), Color("111116"), Color("ffffff"), Color("8a8
 	Color("1f9e4b"), Color("22c3c0"), Color("3aa0ff"), Color("2848c8"), Color("8a3fd1"), Color("ff6fb0"), Color("7a4a26"), Color("f2cfa0")]
 
 static var _tex := {}
+
+
+## Peça que está valendo num campo: a escolhida, a que o personagem já traz, ou "" (nenhuma).
+static func peca(look: Dictionary, campo: String) -> String:
+	var v := str(look.get(campo, ""))
+	if v == "":
+		v = str(TRAZ.get(str(look.get("id", "")), {}).get(campo, ""))
+		if campo == "casaco" and (mafioso(look) or not padrao(look)):   # outra roupa: o casaco do traje padrão vai embora junto com ele
+			v = "paleto" if tipo(look) == "terno" else ""
+	return "" if v == "nada" else v
+
+
+## Acerta o visual com o casaco: posto, ele veste o corpo de paletó na cor dele; tirado, aparece o que tem por baixo.
+static func veste(look: Dictionary) -> Dictionary:
+	var c := str(look.get("casaco", ""))
+	if c == "" or c == str(TRAZ.get(str(look.get("id", "")), {}).get("casaco", "")) and padrao(look):
+		return look
+	var l := look.duplicate()
+	if c == "nada":
+		if padrao(look):
+			l.merge(POR_BAIXO.get(str(look.get("id", "")), {}))
+		elif tipo(look) == "terno":   # sem paletó: camisa social
+			l.merge({"roupa": "longa", "camisa": "f2f2f0"}, true)
+	else:
+		l.roupa = "terno"
+		if str(CASACO[c][1]) != "":
+			l.camisa = CASACO[c][1]
+	return l
+
+
+## A parte solta do casaco e a capa: pano com física (pano.gd).
+static func panos(t: Node3D, corpo_: Node3D, atras: Node3D) -> void:
+	var look: Dictionary = t.look
+	var esp: String = t.species()
+	var c := peca(look, "casaco")
+	if c != "" and t.standing:
+		var proprio := padrao(look) and str(CASACO[c][1]) != ""
+		var tinta := Color.html(CASACO[c][1]) if proprio else cor_traje(look)
+		var forro := Color.html(CASACO[c][2]) if proprio else tinta.darkened(0.3)
+		var s: Node3D = Pano.new()
+		corpo_.add_child(s)
+		s.monta(t, c, CASACO[c][0], esp, t._grosso, tinta, forro, Color(0.8, 0.54, 0.1) if c == "tunica" else null)
+		t.panos.append(s)
+	var k := peca(look, "costas")
+	if k in ["manto", "capa"]:
+		var rei := k == "manto"
+		var tinta: Color = cor(str(look.cor_costas)) if look.has("cor_costas") else (Color(0.62, 0.06, 0.12) if rei else Color(0.85, 0.1, 0.14))
+		var m: Node3D = Pano.new()
+		atras.add_child(m)
+		m.monta(t, k, "veludo" if rei else "cetim", esp, t._grosso, tinta, Color(0.8, 0.55, 0.16) if rei else tinta.darkened(0.35), Color(0.98, 0.97, 0.94) if rei else null)
+		t.panos.append(m)
 
 
 ## Tipo de roupa que a pessoa está usando. O tucano já vem fardado, até alguém escolher outra coisa.
@@ -82,6 +141,7 @@ static func opcoes(campo: String) -> Dictionary:
 		"boca": return BOCAS
 		"pescoco": return PESCOCOS
 		"costas": return COSTAS
+		"casaco": return CASACOS
 		"roupa": return ROUPAS
 		"estampa": return ESTAMPAS
 	return CORES
@@ -728,6 +788,53 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 
 
 ## Pescoço, costas e tipo de roupa. p = tronco (já na escala certa); medidas do tronco sem escala (0 a 0,545 de altura).
+## Capuz caído: o capuz inteiro dobrado nas costas. Abraça o pescoço, abre a boca para cima e pende num bico; barra de renda na borda.
+static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
+	const N := 32
+	const M := 12
+	var borda: Array[Vector3] = []
+	for forro: bool in [false, true]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in N + 1:
+			var a := lerpf(-2.6, 2.6, float(i) / N)
+			var atras := maxf(0.0, cos(a * 0.6))
+			var bico := pow(maxf(0.0, cos(a)), 4.0)
+			var fim := smoothstep(0.0, 0.12, minf(float(i), float(N - i)) / N)
+			var fora := Vector3(sin(a), 0, cos(a))
+			var dentro := Vector3(sin(a) * 0.088, 0.452, cos(a) * 0.08 + 0.012)   # encosta no pescoço
+			var larg := lerpf(0.022, 0.085, atras * atras) * fim            # quanto o bojo sai para fora
+			var fundo := (0.03 + 0.05 * atras * atras + 0.085 * bico) * fim   # quanto pende
+			for j in M + 1:   # por fora: da borda de cima, dá a volta por baixo e encosta nas costas
+				var q := float(j) / M
+				var b := lerpf(0.35, -PI + 0.25, q) if not forro else lerpf(0.35, PI - 0.25, q)
+				var x := dentro + fora * larg * (0.5 + 0.5 * cos(b))
+				x.y += sin(b) * fundo * (1.0 if not forro else -0.45) + 0.022 * atras
+				if not forro and j == 0:
+					borda.append(x)
+				st.set_smooth_group(0)
+				st.add_vertex(x)
+		for i in N:
+			for j in M:
+				var k := i * (M + 1) + j
+				var o: Array = [k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1]
+				if not forro:
+					o.reverse()
+				for q: int in o:
+					st.add_index(q)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var mt: StandardMaterial3D = t._mat(cor.darkened(0.45) if forro else cor)
+		if forro:
+			mt.next_pass = null
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = mt
+		p.add_child(mi)
+	for k in range(1, N):   # renda
+		t._ball(p, 0.0115, Color(0.98, 0.95, 0.92), borda[k], Vector3.ONE, false)
+
+
 static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: Color) -> void:
 	var ouro := Color(1.0, 0.8, 0.2)
 	var preto := Color(0.08, 0.08, 0.1)
@@ -788,12 +895,21 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 	raiz.add_child(p)
 	_tinta_depois(t, p, "cor_costas")
 	var b := Vector3(0, 0.3, 0.135)
-	match str(look.get("costas", "")):
+	match peca(look, "costas"):
 		"capa":
-			var pts := PackedVector2Array([Vector2(-0.1, 0.18), Vector2(0.1, 0.18), Vector2(0.17, -0.3), Vector2(0.085, -0.27), Vector2(0, -0.31), Vector2(-0.085, -0.27), Vector2(-0.17, -0.3)])
-			_plate(t, p, pts, 0.012, Color(0.85, 0.1, 0.14), Vector3(0, 0.3, 0.165), Vector3(-9, 0, 0), true)
-			t._ball(p, 0.02, ouro, Vector3(0.07, 0.475, -0.075), Vector3.ONE, false)
-			t._ball(p, 0.02, ouro, Vector3(-0.07, 0.475, -0.075), Vector3.ONE, false)
+			if str(look.get("id", "")) == "loba":   # capuz abaixado, dobrado nas costas
+				_capuz_baixo(t, p, Color(0.8, 0.05, 0.1))
+			for q in [-1.0, 1.0]:   # o pano é do pano.gd: aqui só o fecho
+				t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
+		"manto":   # gola de arminho deitada nos ombros e a corrente de ouro
+			for q in 17:
+				var a := lerpf(-2.3, 2.3, q / 16.0)
+				t._ball(p, 0.042, Color(0.98, 0.97, 0.94), Vector3(sin(a) * 0.118, 0.452, cos(a) * 0.108), Vector3(1, 0.8, 1))
+				if q % 2 == 0:
+					t._ball(p, 0.009, preto, Vector3(sin(a) * 0.156, 0.455, cos(a) * 0.146), Vector3(0.8, 1.5, 0.8), false)
+			for q in 9:
+				var a := PI * (0.18 + 0.64 * q / 8.0)
+				t._ball(p, 0.011, ouro, Vector3(cos(a) * 0.092, 0.435 - sin(a) * 0.045, -0.055 - sin(a) * 0.082), Vector3.ONE, false)
 		"mochila":
 			t._ball(p, 0.13, Color(0.2, 0.5, 0.85), b + Vector3(0, 0, 0.05), Vector3(1.0, 1.25, 0.7))
 			t._ball(p, 0.075, Color(0.98, 0.75, 0.2), b + Vector3(0, -0.05, 0.12), Vector3(1.1, 0.85, 0.5))

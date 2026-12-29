@@ -2,6 +2,7 @@
 ## Tudo em unidades do mundo (o cassino é montado maior e encolhido). Também dá o caminho dos bichos entre as salas.
 extends Node3D
 
+const Medidas := preload("res://scripts/medidas.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Mat := preload("res://scripts/materiais.gd")
 const Bebida := preload("res://scripts/bebida.gd")
@@ -476,7 +477,7 @@ func _peca(pai: Node3D, nome: String, em: Vector3, giro := 0.0, escala := 1.0) -
 	Mat.apply_to(n)
 	n.position = em
 	n.rotation.y = giro
-	n.scale = Vector3.ONE * escala
+	n.scale = Vector3(escala, escala * Medidas.fator(nome), escala)
 	pai.add_child(n)
 	return n
 
@@ -489,7 +490,7 @@ func movel(sala: String, nome: String, em: Vector3, giro := 0.0, escala := 1.0, 
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			var a: AABB = (mi as MeshInstance3D).transform * (mi as MeshInstance3D).get_aabb()
 			cx = a if cx.size == Vector3.ZERO else cx.merge(a)
-		cx = AABB(cx.position * escala, cx.size * escala)
+		cx = AABB(cx.position * n.scale, cx.size * n.scale)
 		parede_fis(salas[sala], cx.size * Vector3(0.94, 1, 0.94), em + Basis(Vector3.UP, giro) * cx.get_center(), giro)
 	return n
 
@@ -668,19 +669,19 @@ func _musica() -> void:
 	ponto(s, Vector3(17.25, 0, 0.75), 1.15, func(): return tv_clipes.dica(), func(): tv_clipes.usa())
 	movel(s, "sofa", Vector3(15.6, 0, 3.0), PI, 0.8)
 	for x in [-0.54, 0.0, 0.54]:
-		assento(Vector3(15.6 + x, 0, 2.94), PI, 0.448)
+		assento(Vector3(15.6 + x, 0, 2.94), PI, Medidas.ASSENTO)
 	movel(s, "casa_criado_mudo", Vector3(16.95, 0, 3.05), PI, 0.9)   # o controle fica à mão de quem está no sofá
-	movel(s, "controle_tv", Vector3(17.03, 0.47, 3.02), 2.9, 1.25, false)
+	movel(s, "controle_tv", Vector3(17.03, Medidas.sobre("casa_criado_mudo", 0.47, 0.45), 3.02), 2.9, 1.25, false)
 	ponto(s, Vector3(16.95, 0, 3.05), 1.15, "[F] Trocar de canal", func(): tv_clipes.controle())
 	movel(s, "casa_criado_mudo", Vector3(12.45, 0, 5.6), PI / 2)
-	movel(s, "casa_radio", Vector3(12.45, 0.5, 5.6), PI / 2, 1.15, false)
+	movel(s, "casa_radio", Vector3(12.45, Medidas.sobre("casa_criado_mudo", 0.5, 0.5), 5.6), PI / 2, 1.15, false)
 	ponto(s, Vector3(12.9, 0, 5.6), 1.2, "[F] Rádio", func(): lobby.juke_tela.abre())
 	ponto("cassino", Vector3(0, 0, -6.9), 1.4, "[F] Jukebox", func(): lobby.juke_tela.abre())
 	movel(s, "casa_lareira", Vector3(17.7, 0, 8.32), PI)
 	_fogo(s, Vector3(17.7, 0.16, 8.3), 0.24, 1.5)
 	for x in [-1.05, 1.05]:
 		movel(s, "poltrona", Vector3(17.7 + x, 0, 6.3), -0.35 * signf(x), 0.8)
-		assento(Vector3(17.7 + x, 0, 6.35), -0.35 * signf(x), 0.464)
+		assento(Vector3(17.7 + x, 0, 6.35), -0.35 * signf(x), Medidas.ASSENTO)
 	for z in [2.2, 3.75]:   # a prateleira do meio recebe os livros de verdade (livro.gd)
 		estantes.append(movel(s, "casa_estante_titulos", Vector3(20.66, 0, z), -PI / 2))
 	programa(s, Vector3(19.9, 0, 3.0), Vector3(20.6, 0, 3.0), "livro")
@@ -850,7 +851,7 @@ func _quartos() -> void:
 			# deitado: os pés ficam no pé da cama e a cabeça no travesseiro
 			lobby.seats.append({"pos": Vector3(cx, 0.72, -6.92), "yaw": PI, "out": Vector3(cx + (1.0 if cx < x0 + 2.5 else -1.0), 0.05, -7.0), "table": false, "who": null, "deita": true})
 		movel(s, "casa_criado_mudo", Vector3(x0 + 2.2 + 0.3 * q, 0, -8.42))
-		_abajur(s, "abajur%d" % (q + 1), Vector3(x0 + 2.2 + 0.3 * q, 0.5, -8.42))
+		_abajur(s, "abajur%d" % (q + 1), Vector3(x0 + 2.2 + 0.3 * q, Medidas.sobre("casa_criado_mudo", 0.5, 0.5), -8.42))
 		var wx := x0 + (4.62 if q == 0 else 0.38)
 		movel(s, "casa_guarda_roupa", Vector3(wx, 0, -4.6), -PI / 2 if q == 0 else PI / 2)
 		ponto(s, Vector3(wx, 0, -4.6), 1.2, "[F] Trocar de roupa", lobby.abre_armario)
@@ -858,7 +859,7 @@ func _quartos() -> void:
 		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.42, -8.66), 0.0)
 		_quadro(s, 3 - q, Vector3(x0 + 0.14, 1.32, -4.0) if q == 0 else Vector3(x0 + 4.86, 1.32, -4.2), PI / 2 if q == 0 else -PI / 2, 0.8)
 	movel("quarto1", "casa_cadeira", Vector3(12.6, 0, -2.7), PI / 2 + 0.4)
-	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, 0.42)
+	assento(Vector3(12.6, 0, -2.7), PI / 2 + 0.4, Medidas.ASSENTO)
 
 
 ## Água correndo: fio (ou chuveirada) com respingo embaixo e o barulho, ligados pelo estado.
@@ -912,7 +913,7 @@ func _banheiro() -> void:
 		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.36, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748) * 0.84), 0.113, "a torneira")
 		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
 	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
-	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375)
+	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375 * Medidas.fator("casa_privada"))
 	ponto(s, Vector3(26.4, 0, -3.3), 1.0, "[F] Dar descarga", func(): muda("descarga", 1))
 	programa(s, Vector3(25.7, 0, -3.3), Vector3(26.4, 0, -3.3), "descarga")
 	caixa(salas[s], Vector3(1.3, 1.7, 0.06), Vector3(26.2, 0.95, -4.3), _cor(Color(0.35, 0.62, 0.58)), true)
@@ -1008,7 +1009,7 @@ func _cozinha() -> void:
 		var p := Vector3(23.6 + lado * 0.86, 0, 4.0 + (0.4 if k % 2 == 0 else -0.4))
 		var g := PI / 2 * (1.0 if lado < 0 else -1.0)
 		movel(s, "casa_cadeira", p, g)
-		assento(p, g, 0.42)
+		assento(p, g, Medidas.ASSENTO)
 		lobby.seats[-1].out = p + Vector3(lado * 0.5, 0.05, 0)
 	_quadro(s, 0, Vector3(23.6, 1.32, 8.66), PI, 1.0)
 	_janela(s, Vector3(26.86, 1.42, 7.2), -PI / 2)

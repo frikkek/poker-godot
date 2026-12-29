@@ -9,7 +9,7 @@ const BRILHO := 1.045
 
 
 ## Prepara um olho. Devolve o que "mira" precisa, ou {} se o modelo não tem o que se espera.
-static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Callable) -> Dictionary:
+static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Callable, pele := Color(0.6, 0.6, 0.6)) -> Dictionary:
 	var globo := _caixa(olho.mesh, "olho")
 	if globo.size == Vector3.ZERO:
 		return {}
@@ -55,6 +55,31 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		mi.material_override = m
 		gira.add_child(mi)
 	pupila.visible = false
+	var cor: Color = pele
+	for i in olho.mesh.get_surface_count():   # quem já tem pálpebra pisca com a cor dela
+		var sm := olho.mesh.surface_get_material(i) as BaseMaterial3D
+		if sm != null and not sm.resource_name in ["olho", "preto"]:
+			cor = sm.albedo_color
+			if sm.resource_name.begins_with("pele"):
+				cor = pele
+	var tampas := []
+	for cima in [true, false]:
+		var t := Node3D.new()
+		var casca := MeshInstance3D.new()
+		casca.mesh = _palpebra()
+		var mt: BaseMaterial3D = material.call(cor)
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		casca.material_override = mt
+		t.add_child(casca)
+		var risco := MeshInstance3D.new()   # beirada escura: fechado, vira o traço do olho
+		risco.mesh = _beirada()
+		var mr: BaseMaterial3D = material.call(Color(0.05, 0.04, 0.05))
+		mr.cull_mode = BaseMaterial3D.CULL_DISABLED
+		risco.material_override = mr
+		t.add_child(risco)
+		t.visible = false
+		bola.add_child(t)
+		tampas.append(t)
 	var vao := _abertura(olho.mesh, meio)
 	var y0: float = vao.x + maior.y * 0.55     # até onde a pupila desce e sobe sem sumir na pálpebra
 	var y1: float = vao.y - maior.y * 0.4
@@ -62,7 +87,54 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		y0 = (y0 + y1) / 2.0
 		y1 = y0
 	return {"olho": olho, "gira": gira, "meio": meio, "u": Vector2.ZERO, "torto": Vector2(centro.x / meio.x, centro.y / meio.y),
-		"max_x": clampf(0.98 - maior.x * 0.85, 0.3, 0.68), "y0": maxf(y0, -0.6), "y1": minf(y1, 0.6)}
+		"tampas": tampas, "max_x": clampf(0.98 - maior.x * 0.85, 0.3, 0.68), "y0": maxf(y0, -0.6), "y1": minf(y1, 0.6)}
+
+
+const TAMPA := 1.056     # por cima da pupila e do brilho, por baixo da pálpebra parada
+
+
+## Quanto a pálpebra está fechada (0 a 1). A de cima faz quase todo o caminho; a de baixo só sobe um pouco, como em bicho de verdade.
+static func fecha(o: Dictionary, k: float) -> void:
+	for i in 2:
+		var t: Node3D = o.tampas[i]
+		t.visible = k > 0.02
+		if t.visible:
+			t.rotation.x = -deg_to_rad(lerpf(18.0, 118.0, k)) if i == 0 else deg_to_rad(lerpf(18.0, 64.0, k))
+
+
+## Metade de casca de esfera com a borda no equador: parada, tampa o fundo do olho (+Z); girando no eixo X, cobre a frente.
+static func _palpebra() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a in 9:
+		for l in 33:
+			var p := a * PI / 16.0
+			var g := l * TAU / 32.0
+			var v := Vector3(cos(g) * sin(p), sin(g) * sin(p), cos(p))
+			st.set_normal(v)
+			st.add_vertex(v * TAMPA)
+	for a in 8:
+		for l in 32:
+			var i := a * 33 + l
+			for j in [i, i + 33, i + 1, i + 1, i + 33, i + 34]:
+				st.add_index(j)
+	return st.commit()
+
+
+static func _beirada() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for l in 33:
+		var g := l * TAU / 32.0
+		for z in [0.045, -0.035]:
+			var v := Vector3(cos(g), sin(g), z).normalized()
+			st.set_normal(v)
+			st.add_vertex(v * (TAMPA + 0.003))
+	for l in 32:
+		var i := l * 2
+		for j in [i, i + 1, i + 2, i + 2, i + 1, i + 3]:
+			st.add_index(j)
+	return st.commit()
 
 
 ## Ponto do globo (x, y de -1 a 1) por onde passa a linha do olho até o alvo. "dir" = direção no espaço da cabeça.

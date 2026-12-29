@@ -324,7 +324,7 @@ func _assistir(j: String, nome: String, onde: Array) -> void:
 			for lx in [-0.32, 0.32]:
 				casa.assento(p + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H)
 		else:
-			casa.lobby._seat(p / 0.8, a, Vector3(0, 0.58, 0.06) if nome == "poltrona" else Vector3(0, 0.78, 0))
+			casa.lobby._seat(p / 0.8, a, Vector3(0, BANCO_H / 0.8, 0.06) if nome == "poltrona" else Vector3(0, Medidas.BANQUETA / 0.8, 0))
 
 
 func _quadros(g: Node3D, j: String, k: int) -> void:
@@ -393,7 +393,7 @@ func _porao() -> void:
 	casa.movel("deposito", "casa_caixote", Vector3(23.45, 0, -16.2), 0.2)
 	casa.movel("deposito", "casa_estante_livros", Vector3(23.62, 0, -14.2), -PI / 2, 0.9)
 	casa.movel("deposito", "poltrona", Vector3(22.9, 0, -9.9), -2.4, 0.8)
-	casa.lobby._seat(Vector3(22.9, 0, -9.9) / 0.8, -2.4, Vector3(0, 0.58, 0.06))
+	casa.lobby._seat(Vector3(22.9, 0, -9.9) / 0.8, -2.4, Vector3(0, BANCO_H / 0.8, 0.06))
 	_placa(dep, "NÃO DESÇA SOZINHO", Vector3(17.14, 1.72, -15.3), PI / 2, Color(0.86, 0.82, 0.74), 40)
 	_tabua(dep, "SAÍDA", Vector3(17.14, 2.35, -16.9), PI / 2, 0.07)
 	casa.movel("deposito", "porao_caixotes", Vector3(19.4, 0, -9.7), 0.2)
@@ -465,7 +465,7 @@ func _quintal() -> void:
 		var g := atan2(-cos(a), -sin(a))
 		casa.movel(s, "casa_tronco_banco", p, g)
 		for lx in [-0.32, 0.32]:
-			casa.assento(p + Basis(Vector3.UP, g) * Vector3(lx, 0, 0), g, 0.42)
+			casa.assento(p + Basis(Vector3.UP, g) * Vector3(lx, 0, 0), g, BANCO_H)
 	casa.programa(s, fog + Vector3(0, 0, 1.3), fog, "fogo")
 	casa.programa(s, fog + Vector3(1.3, 0, 0), fog, "fogo")
 	# churrasco e mesa de piquenique
@@ -477,7 +477,7 @@ func _quintal() -> void:
 	casa.movel(s, "casa_mesa_piquenique", mp, 0.0)
 	for q in [[-0.4, 1.0], [0.4, 1.0], [-0.4, -1.0], [0.4, -1.0]]:
 		var g := PI if q[1] > 0.0 else 0.0
-		casa.assento(mp + Vector3(q[0], 0, q[1] * 0.68), g, 0.42)
+		casa.assento(mp + Vector3(q[0], 0, q[1] * 0.68), g, BANCO_H)
 		casa.lobby.seats[-1].out = mp + Vector3(q[0], 0.05, q[1] * 1.25)
 	# gol com bola
 	casa._peca(pai, "casa_gol", GOL, 0.0)
@@ -489,7 +489,7 @@ func _quintal() -> void:
 	# descanso: espreguiçadeiras e guarda-sol
 	for x in [-34.6, -32.6]:
 		casa.movel(s, "casa_espreguicadeira", Vector3(x, 0, -14.0), 0.0)
-		casa.assento(Vector3(x, 0, -14.0), 0.0, 0.4)
+		casa.assento(Vector3(x, 0, -14.0), 0.0, BANCO_H)
 		casa.lobby.seats[-1].out = Vector3(x, 0.05, -12.7)
 	casa._peca(pai, "casa_guarda_sol", Vector3(-33.6, 0, -14.5))
 	casa.parede_fis(pai, Vector3(0.2, 2, 0.2), Vector3(-33.6, 1, -14.5))
@@ -588,6 +588,7 @@ func _varal(postes: Array, pai: Node3D) -> void:
 
 # ---------------------------------------------------------------- pista de dança (no quintal) e cantos de conversa (no salão)
 
+const Medidas := preload("res://scripts/medidas.gd")
 const BANCO_H := 0.262   # altura do assento do banco da praça, na medida dos bonecos
 const PISTA := Vector3(-22.5, 0, -1.9)
 
@@ -672,24 +673,24 @@ func _conversa() -> void:
 			casa._peca(pai, "rest_mesa", c, c.x + c.z)
 			casa._luzinha(pai, c + Vector3(0, 0.95, 0), Color(1, 0.62, 0.3), 0.55, 1.9)
 			for l in 2:
-				casa.parede_fis(pai, Vector3(0.88, 0.69, 0.5), c + Vector3(0, 0.345, 0), l * PI / 2)
+				casa.parede_fis(pai, Vector3(0.88, 0.45, 0.5), c + Vector3(0, 0.225, 0), l * PI / 2)
 			for k in 4:
 				var a: float = k * PI / 2 + PI / 4
 				var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 0.88
 				var g := atan2(-cos(a), -sin(a))
 				casa._peca(pai, "rest_cadeira", p, g)
-				casa.parede_fis(pai, Vector3(0.36, 0.8, 0.36), p + Vector3(0, 0.4, 0), g)
-				casa.lobby._seat(p / 0.8, g, Vector3(0, 0.545, 0.02), true)
+				casa.parede_fis(pai, Vector3(0.36, 0.52, 0.36), p + Vector3(0, 0.26, 0), g)
+				casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, 0.02), true)
 			continue
 		casa._peca(pai, "mesinha", c, 0.0, 0.8)
-		casa.parede_fis(pai, Vector3(0.75, 0.5, 0.75), c + Vector3(0, 0.25, 0))
+		casa.parede_fis(pai, Vector3(0.75, 0.31, 0.75), c + Vector3(0, 0.155, 0))
 		for k in int(d[1]):
 			var a: float = k * TAU / d[1] + d[2]
 			var p: Vector3 = c + Vector3(cos(a), 0, sin(a)) * 1.3
 			var g := atan2(-cos(a), -sin(a))
 			casa._peca(pai, "poltrona", p, g, 0.8)
-			casa.parede_fis(pai, Vector3(0.7, 0.8, 0.7), p + Vector3(0, 0.4, 0), g)
-			casa.lobby._seat(p / 0.8, g, Vector3(0, 0.58, 0.06))
+			casa.parede_fis(pai, Vector3(0.7, 0.5, 0.7), p + Vector3(0, 0.25, 0), g)
+			casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, 0.06))
 	# vasos ao lado da passadeira
 	for x in [-1.75, 1.75]:
 		for z in [-2.6]:

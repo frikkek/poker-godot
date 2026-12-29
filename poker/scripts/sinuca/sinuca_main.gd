@@ -23,9 +23,14 @@ const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 4
-const TABLE_Y := 0.66         # altura do pano: na cintura dos bonecos
+const BONECO := 1.65          # a mesa tem o tamanho de uma de verdade: o boneco fica na proporção de gente de verdade ao lado dela
+const TABLE_Y := 0.62         # altura do pano: um pouco abaixo do quadril
 const OrbitCam := preload("res://scripts/orbit_cam.gd")
 const STROKE := 0.11             # segundos do taco indo até a bola
+const PUXA := 0.2                # quanto o taco recua na força máxima (a ponta não passa da mão da frente)
+const PONTE := 0.27              # da branca até a mão da frente, que fica parada no pano
+const PONTE_LONGE := 0.62        # bola longe: a mão apoia mais perto do corpo e o taco faz o resto
+const BRACADA := 0.62            # do meio do corpo até onde a mão apoia sem se deitar na mesa
 const PULL_PX := 260.0           # quanto puxar o mouse para a força máxima
 const STEPS_PER_FRAME := 4
 const CHARGE_TIME := 1.3         # segundos segurando para chegar a 100%         # 240 passos de física por segundo a 60 fps
@@ -73,6 +78,9 @@ var _stroke_from := Vector3.ZERO
 var _last_moving := false
 var _antes: Array = []           # posições no passo anterior: a tela desenha entre os dois (sem tranco em monitor de 75/144 Hz)
 var _shooter_cam := false
+var _ve := Vector2(0, 0.62)      # vendo a minha tacada correr: giro e altura da câmera em volta da branca
+var _ve_foco := Vector3.ZERO
+var _olha_para := Vector3.ZERO
 var _aim_sent := 0.0
 var guide2: MeshInstance3D       # para onde vai a bola acertada
 var guide3: MeshInstance3D       # para onde vai a branca depois
@@ -565,7 +573,7 @@ func _set_look(s: int, id: String) -> void:
 	t.standing = true
 	t.setup(Chars.by_id(id), 2 if s == my_seat else 1)   # o meu boneco some na câmera de mira
 	t.set_meta("key", id)
-	t.scale = Vector3.ONE * 1.45
+	t.scale = Vector3.ONE * BONECO
 	holders[s].add_child(t)
 	toons[s] = t
 
@@ -677,29 +685,53 @@ func _fill_balls_row(st: Dictionary) -> void:
 				balls_row.add_child(o)
 			continue
 		for b in s[1]:
-			var p := Panel.new()
-			p.custom_minimum_size = Vector2(24, 24)
-			var sb := StyleBoxFlat.new()
-			sb.set_corner_radius_all(12)
-			sb.bg_color = BALL_COLORS[b if b <= 8 else b - 8]
-			sb.border_color = Color(0.97, 0.95, 0.88)
-			if b > 8:
-				sb.border_width_top = 5
-				sb.border_width_bottom = 5
-			p.add_theme_stylebox_override("panel", sb)
-			p.modulate.a = 0.18 if st.potted[b] else 1.0
-			var l := _label(str(b), 11)
-			l.set_anchors_preset(Control.PRESET_FULL_RECT)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			p.add_child(l)
-			balls_row.add_child(p)
+			balls_row.add_child(_bolinha(b, st.potted[b]))
 		if s[0] == "":
 			var esp2 := Control.new()
 			esp2.custom_minimum_size = Vector2(14, 0)
 			balls_row.add_child(esp2)
 	if fim != null:
 		balls_row.add_child(fim)
+
+
+## Bola redonda de verdade, com a mesma textura da mesa (listra e número), girando de leve.
+const BOLINHA := "shader_type canvas_item;
+uniform sampler2D pele : filter_linear_mipmap, repeat_enable;
+uniform float caiu = 0.0;
+uniform float fase = 0.0;
+void fragment() {
+	vec2 p = (UV - 0.5) * 2.12;
+	float r = length(p);
+	vec3 n = vec3(p.x, -p.y, sqrt(max(0.0, 1.0 - r * r)));
+	float a = sin(TIME * 0.7 + fase) * 0.42;
+	float b = 0.2 + sin(TIME * 0.5 + fase * 1.7) * 0.12;
+	vec3 q = vec3(n.x, n.y * cos(b) - n.z * sin(b), n.y * sin(b) + n.z * cos(b));
+	q = vec3(q.x * cos(a) + q.z * sin(a), q.y, q.z * cos(a) - q.x * sin(a));
+	vec2 uv = vec2(0.25 + atan(q.x, q.z) / 6.28318, acos(clamp(q.y, -1.0, 1.0)) / 3.14159);
+	vec3 c = textureLod(pele, uv, 1.5).rgb;
+	float luz = 0.5 + 0.62 * max(0.0, dot(n, normalize(vec3(-0.45, 0.7, 0.65))));
+	c = c * luz + pow(max(0.0, dot(n, normalize(vec3(-0.36, 0.5, 0.9)))), 40.0) * 0.75;
+	c = mix(c, vec3(dot(c, vec3(0.33))) * 0.6, caiu);
+	COLOR = vec4(c, (1.0 - smoothstep(0.97, 1.03, r)) * mix(1.0, 0.3, caiu));
+}"
+static var _sh_bola: Shader
+
+
+func _bolinha(b: int, caiu: bool) -> Control:
+	if _sh_bola == null:
+		_sh_bola = Shader.new()
+		_sh_bola.code = BOLINHA
+	var c := ColorRect.new()
+	c.custom_minimum_size = Vector2(32, 32)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mt := ShaderMaterial.new()
+	mt.shader = _sh_bola
+	mt.set_shader_parameter("pele", load("res://assets/bolas/%d.png" % b))
+	mt.set_shader_parameter("caiu", 1.0 if caiu else 0.0)
+	mt.set_shader_parameter("fase", b * 1.3)
+	c.material = mt
+	return c
 
 
 func _show_banner(text: String, won: bool) -> void:
@@ -729,6 +761,8 @@ func _physics_process(_delta: float) -> void:
 		power = maxf(game.last_power, 0.12)
 		_stroke_from = _cue_ball_world()
 		_shooter_cam = order.find(my_seat) == game.turn
+		_ve = Vector2(aim, maxf(cam_h, 0.62))
+		_ve_foco = _stroke_from
 	if _stroke_t >= 0.0 and _stroke_t < STROKE:
 		_stroke_t += _delta
 		if _stroke_t >= STROKE:
@@ -894,26 +928,26 @@ func _place_players(delta: float) -> void:
 			var d := 0.4   # anda para trás até sair da mesa
 			while d < 3.0:
 				var q := Vector3(cb.x, 0, cb.z) + back * d
-				if absf(q.x) > SG.W / 2 + 0.42 or absf(q.z) > SG.H / 2 + 0.42:
+				if absf(q.x) > SG.W / 2 + 0.4 or absf(q.z) > SG.H / 2 + 0.4:
 					break
 				d += 0.05
 			if game.phase == "moving":   # já tacou: fica onde estava, olhando as bolas
 				target = h.position
 				look = Vector3(cb.x, 0, cb.z)
 			else:   # do lado do taco, inclinado sobre a mesa
-				target = Vector3(cb.x, 0, cb.z) + back * maxf(d, 0.62) + Vector3(sin(aim), 0, -cos(aim)) * 0.17
+				target = Vector3(cb.x, 0, cb.z) + back * maxf(d, 0.62) + Vector3(sin(aim), 0, -cos(aim)) * (0.2 if t == null else t.vao_do_taco())
 				look = target - back
 			if t != null:
 				var on_cue := cue.visible and h.position.distance_to(target) < 0.35
 				if on_cue:   # a esquerda faz a ponte no pano, do lado do taco; a direita fecha no cabo
 					var lado_d := Vector3(back.z, 0, -back.x)   # direita de quem taca
-					var ponte := cue.to_global(Vector3(0, 0, 0.27))
+					var ponte := (cb if game.phase == "aim" else _stroke_from) + back * clampf(maxf(d, 0.62) - BRACADA, PONTE, PONTE_LONGE)   # parada: só o taco corre por ela
 					t.agarra(0, Vector3(ponte.x, TABLE_Y + 0.012, ponte.z) - lado_d * 0.05, -back + lado_d * 0.22, Vector3.DOWN, "ponte")
 					var cabo := cue.to_global(Vector3(0, 0, minf(1.02, maxf(d, 0.62) + 0.32)))
 					t.agarra(1, cabo + lado_d * 0.014, Vector3.DOWN - back * 0.15, -lado_d, "taco")
 				else:
 					t.hold = [null, null]
-				t.lean = lerpf(t.lean, 0.42 if on_cue else 0.0, clampf(delta * 6.0, 0.0, 1.0))
+				t.lean = lerpf(t.lean, 0.36 if on_cue else 0.0, clampf(delta * 6.0, 0.0, 1.0))
 		elif t != null:
 			t.hold = [null, null]
 			t.lean = lerpf(t.lean, 0.0, clampf(delta * 6.0, 0.0, 1.0))
@@ -952,13 +986,13 @@ func _place_cue_and_cameras() -> void:
 		(ghost.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0.25)
 	if show_cue:
 		var from := cb
-		var pull := 0.035 + power * 0.3 + (0.0 if _my_turn() else sin(Time.get_ticks_msec() * 0.004) * 0.006)   # os outros respiram na mira; o meu taco só mexe comigo
+		var pull := 0.03 + power * PUXA + (0.0 if _my_turn() else sin(Time.get_ticks_msec() * 0.004) * 0.006)   # os outros respiram na mira; o meu taco só mexe comigo
 		var tp := tip if _my_turn() else Vector2.ZERO
 		if _stroke_t >= 0.0:
 			from = _stroke_from
 			tp = game.last_tip
 			var f := _stroke_t / STROKE
-			pull = lerpf(0.035 + power * 0.3, 0.0, f * f) if f < 1.0 else -minf((_stroke_t - STROKE) * 1.2, 0.03 + power * 0.1)
+			pull = lerpf(0.03 + power * PUXA, 0.0, f * f) if f < 1.0 else -minf((_stroke_t - STROKE) * 1.2, 0.03 + power * 0.1)
 		cue.position = from - dir * (SG.R + pull) + Vector3(-sin(aim), 0, cos(aim)) * tp.x * SG.R * SG.MAX_TIP + Vector3(0, tp.y * SG.R * SG.MAX_TIP, 0)
 		cue.look_at(cue.position + dir + Vector3(0, -0.085, 0), Vector3.UP)
 	if guide.visible:
@@ -984,14 +1018,20 @@ func _place_cue_and_cameras() -> void:
 	# câmera: atrás da branca na minha vez (e enquanto a minha tacada corre), de cima, ou em volta
 	var mine: bool = playing and not use_top and not use_orbit and not placing and (_my_turn() or (game.phase == "moving" and _shooter_cam))
 	if mine:
-		var focus := cb if game.phase == "aim" else _stroke_from
-		var h := cam_h if game.phase == "aim" else maxf(cam_h, 0.62)   # sobe para ver as bolas correrem
-		var cam_pos := focus - dir * (cam_d + power * 0.1) + Vector3(0, h, 0)
+		var mira: bool = game.phase == "aim"
+		var dt := get_process_delta_time()
+		if not mira and not game.potted[0]:   # a câmera vai atrás da branca, e o mouse gira em volta dela
+			_ve_foco = _ve_foco.lerp(cb, 1.0 - exp(-dt * 3.0))
+		var focus := cb if mira else _ve_foco
+		var para := dir if mira else Vector3(cos(_ve.x), 0, sin(_ve.x))
+		var cam_pos := focus - para * (cam_d + (power * 0.1 if mira else 0.25)) + Vector3(0, cam_h if mira else _ve.y, 0)
 		if aim_cam.current:
-			aim_cam.position = aim_cam.position.lerp(cam_pos, 0.25 if game.phase == "aim" else 0.05)
+			aim_cam.position = aim_cam.position.lerp(cam_pos, 1.0 - exp(-dt * (17.0 if mira else 9.0)))
 		else:
 			aim_cam.position = cam_pos
-		aim_cam.look_at(focus + dir * (0.6 if game.phase == "aim" else 0.9), Vector3.UP)
+			_olha_para = focus + para * 0.6
+		_olha_para = _olha_para.lerp(focus + para * (0.6 if mira else 0.35), 1.0 - exp(-dt * 14.0))
+		aim_cam.look_at(_olha_para, Vector3.UP)
 		aim_cam.current = true
 	elif use_top or placing or not playing:
 		top_cam.current = true
@@ -1108,6 +1148,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if passeio.entrada(event):
 		return
+	if _vendo() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:   # as bolas correndo: dá para olhar em volta
+		if event is InputEventMouseMotion:
+			var g := 0.0035 * (0.4 + Settings.mouse_sensitivity)
+			_ve.x = wrapf(_ve.x + event.relative.x * g, -PI, PI)
+			_ve.y = clampf(_ve.y + event.relative.y * g * 0.7, 0.15, 1.7)
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			cam_d = clampf(cam_d + (-0.08 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.08), 0.5, 1.6)
+			return
 	if not _my_turn():
 		return
 	if placing:
@@ -1156,9 +1205,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					_shoot_mine()
 
 
+## A minha tacada está correndo e eu olho por trás dela.
+func _vendo() -> bool:
+	return game != null and game.phase == "moving" and _shooter_cam and not use_top and not use_orbit
+
+
 ## Mouse preso só quando dá para mirar com ele (sua vez, câmera atrás da branca, sem menu aberto).
 func _update_mouse_mode() -> void:
-	var want: bool = (_my_turn() or passeio.ativo) and not use_top and not use_orbit and not placing and not options.visible and not lobby_panel.visible
+	var want: bool = (_my_turn() or passeio.ativo or _vendo()) and not use_top and not use_orbit and not placing and not options.visible and not lobby_panel.visible
 	var mode := Input.MOUSE_MODE_CAPTURED if want else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
@@ -1561,6 +1615,36 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		for _f in 3:
 			await get_tree().process_frame
 		print("TACOU: ", game.shot_id > 0, "  fase: ", game.phase)
+	if args.has("--taco"):   # fotos do boneco no taco: de lado e de frente, sem força e com força
+		_start_match()
+		game.turn = order.find(my_seat)
+		_set_look(my_seat, args[args.find("--taco") + 1])
+		looks[my_seat] = args[args.find("--taco") + 1]
+		aim = 0.0 if not args.has("--ang") else float(args[args.find("--ang") + 1])
+		_after_change()
+		var c := Camera3D.new()
+		c.fov = 40
+		world.add_child(c)
+		for f in 4:
+			power = 0.0 if f % 2 == 0 else 1.0
+			charging = true
+			for _k in 45:
+				await get_tree().process_frame
+			var alvo := holders[my_seat].position as Vector3
+			var lado := Vector3(-sin(aim), 0, cos(aim))
+			var fr := Vector3(cos(aim), 0, sin(aim))
+			c.position = alvo + Vector3(0, 0.95, 0) + (lado * 2.3 + fr * 0.4 if f < 2 else fr * 2.2 + lado * 0.5)
+			c.look_at(alvo + fr * 0.35 + Vector3(0, 0.62, 0))
+			c.cull_mask = 0xFFFFF
+			for _k in 3:
+				c.current = true
+				set_process(false)
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % f))
+			set_process(true)
+		get_tree().quit()
+		return
 	if args.has("--volta"):
 		use_orbit = true
 		orbit.yaw = float(args[args.find("--volta") + 1])

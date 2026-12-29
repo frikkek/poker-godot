@@ -201,7 +201,7 @@ func _camera(delta: float) -> void:
 	if not usa:
 		return
 	var t: Node3D = m.toons[m.my_seat]
-	var olho := 1.52
+	var olho: float = clampf(t.olhos_mundo().y + 0.03, 0.7, 1.75) if t != null and t.mole == null else 1.15
 	cam.cull_mask = 0xFFFFF if longe else (0xFFFFF & ~2)
 	cam.rotation = Vector3(pitch, yaw, 0)
 	var p := pos + Vector3(0, olho, 0)

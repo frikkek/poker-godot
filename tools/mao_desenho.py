@@ -1,0 +1,298 @@
+"""Mão de desenho com malha limpa (só quadrados + subdivisão), usada pelo blender_chibi.py.
+A palma é um anel de 20 pontos; na frente ele se abre em quatro dedos de 8 pontos (d0 indicador, d1 médio, d3 anelar, d2 mindinho) e, do lado, sai o polegar.
+Espaço do pulso: dedos em -Z, polegar em +Y, palma em X*p. Cada anel já nasce com o peso do osso certo."""
+import math
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+Q = 0.785    # canto e meio do anel de 8 pontos: a subdivisão encolhe até o raio pedido
+M = 1.11
+YS = (0.0605, 0.0465, 0.031, 0.0155, 0.0, -0.0155, -0.031, -0.0465, -0.0605)
+QUAIS = ("d0", "d1", "d3", "d2")   # na ordem do polegar para fora
+
+
+def curva(P, w):
+    return P[0] * (1 - w) ** 2 + (P[1] * 2 - (P[0] + P[2]) / 2) * 2 * w * (1 - w) + P[2] * w ** 2
+
+
+def rumo(P, w):
+    m = P[1] * 2 - (P[0] + P[2]) / 2
+    return ((m - P[0]) * 2 * (1 - w) + (P[2] - m) * 2 * w).normalized()
+
+
+def raio(R, w):
+    q = min(w * 2, 1.999)
+    j, f = int(q), q - int(q)
+    f = f * f * (3 - 2 * f)
+    return [R[j][k] + (R[j + 1][k] - R[j][k]) * f for k in (0, 1)]
+
+
+def corta(o, mx, n, ok):
+    """Tira do corpo o toco do braço que entraria na mão, para as duas peças virarem uma pele só. Só vale com o pulso nu
+    (ok = materiais de pele). Devolve True se cortou."""
+    inv = mx.inverted()
+    gi = {g.index for g in o.vertex_groups if g.name in ("ante_" + n, "mao_" + n) or (g.name[:3] in ("d0a", "d1a", "d2a", "d3a", "pol", "d0b", "d1b", "d2b", "d3b", "d0c", "d1c", "d2c", "d3c") and g.name.endswith("_" + n))}
+    dele = {v.index for v in o.data.vertices if sum(g.weight for g in v.groups if g.group in gi) > 0.5 and (inv @ v.co).z < 0.11}
+    faixa = [f for f in o.data.polygons if all(i in dele for i in f.vertices) and (inv @ f.center).z < 0.1]
+    if not faixa:
+        return False
+    if any(o.data.materials[f.material_index] not in ok for f in faixa):   # de manga: só some o toco de pele que furava a mão
+        toco = {f.index for f in faixa if o.data.materials[f.material_index] in ok}
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in toco], context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+        return True
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bm.verts.ensure_lookup_table()
+    fs = [f for f in bm.faces if all(v.index in dele for v in f.verts)]
+    geo = set(fs)
+    for f in fs:
+        geo.update(f.verts)
+        geo.update(f.edges)
+    eixo = (mx.to_3x3() @ Vector((0, 0, 1))).normalized()
+    bmesh.ops.bisect_plane(bm, geom=list(geo), dist=1e-5, plane_co=mx @ Vector((0, 0, CORTE)), plane_no=-eixo, clear_outer=True)
+    bm.to_mesh(o.data)
+    bm.free()
+    return True
+
+
+CORTE = 0.074
+
+
+def costura(o, mx, pele):
+    """Depois de juntar as peças: liga a beirada do braço à beirada da mão."""
+    inv = mx.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bs = [e for e in bm.edges if e.is_boundary and all(-0.035 < (inv @ v.co).z < 0.115 and (inv @ v.co).xy.length < 0.09 for v in e.verts)]
+    try:
+        r = bmesh.ops.bridge_loops(bm, edges=bs)
+    except RuntimeError as x:   # beirada quebrada em mais de duas voltas: deixa como está
+        print("pulso SEM costura", len(bs), x)
+        bm.free()
+        return
+    novas = set(r["faces"])
+    for f in r["faces"]:
+        f.smooth = True
+        f.material_index = pele
+    bmesh.ops.recalc_face_normals(bm, faces=r["faces"])
+    vira = 0   # a virada das novas segue a das vizinhas: a mesma aresta tem que correr ao contrário nas duas
+    for f in novas:
+        for l in f.loops:
+            q = l.link_loop_radial_next
+            if q is not l and q.face not in novas:
+                vira += 1 if q.vert is l.vert else -1
+    if vira > 0:
+        bmesh.ops.reverse_faces(bm, faces=r["faces"])
+    print("pulso costurado", len(bs), len(r["faces"]))
+    bm.to_mesh(o.data)
+    bm.free()
+
+
+def mao(nome, m, mx, kind, p, dedos, n, niveis=2, tampa=True):
+    """dedos: o que blender_chibi.dedos() devolve. n = "E"/"D". Devolve o objeto com os grupos mao_/d0a_/... prontos."""
+    k = 0.9 if kind == "ra" else 1.0
+    bm = bmesh.new()
+    peso = {}
+
+    def v(co, w):
+        q = bm.verts.new(co)
+        peso[q] = w
+        return q
+    # --- palma: (z, costas, palma, meia largura, centro y)
+    fatias = [(0.056, 0.0325, 0.0325, 0.0325, 0.0), (0.034, 0.0308, 0.0308, 0.0312, 0.0), (0.012, 0.0300, 0.0300, 0.0315, 0.0), (-0.004, 0.0290, 0.0310, 0.0375, 0.001),
+              (-0.022, 0.0295, 0.0345, 0.0500, 0.0), (-0.046, 0.0290, 0.0315, 0.0600, -0.0005), (-0.070, 0.0255, 0.0260, 0.0625, -0.0005)]
+    voltas = []
+    for i, (z, cos_, pal, hy, yc) in enumerate(fatias):
+        f = [y / 0.0605 * hy for y in YS]
+        lado = (1.0, 1.0, 1.0, 0.99, 0.98, 0.97, 0.96)[i]   # do lado do mindinho a palma desce reta até o dedo, sem degrau
+        f[8] *= lado
+        nos = i == len(fatias) - 1
+        perfil = (0.72, 1.0, 0.88, 1.03, 0.88, 1.03, 0.88, 1.0, 0.72) if nos else (0.72, 0.96, 1.05, 1.09, 1.1, 1.09, 1.05, 0.96, 0.72)
+        dz = lambda j: (0.0, -0.003, 0.0, -0.005, 0.0, -0.004, 0.0, -0.001, 0.002)[j] if nos else 0.0
+        a = (0.9, 0.62, 0.26, 0.06)[i] if i < 4 else 0.0   # pulso macio: a pele passa aos poucos do antebraço para a mão
+        w = {"mao": 1.0 - a, "ante": a} if a else {"mao": 1.0}
+        arco = lambda j: (0.003, 0.001, -0.001, -0.003, -0.003, -0.002, 0.0, 0.004, 0.007)[j] * (0.0, 0.0, 0.0, 0.0, 0.15, 0.5, 1.0)[i]   # nós em arco: o do meio à frente, o mindinho atrás
+        costas = [v(((-p * cos_ * perfil[j]) * k, (f[j] + yc) * k, z + dz(j) + arco(j)), w) for j in range(9)]
+        lo = v((0, (-hy * 1.06 * lado + yc) * k, z + (0.0, 0.0, 0.0, 0.0, 0.001, 0.004, 0.009)[i]), w)
+        frente = [v(((p * pal * perfil[j] * (1.1 if j < 2 and i in (4, 5) else 1.0)) * k, (f[j] + yc) * k, z + (0.004 if nos else 0) + arco(j)), w) for j in range(9)]
+        hi = v((0, (hy * 1.06 + yc) * k, z), w)
+        voltas.append((costas, lo, frente, hi))
+    aro = lambda t: t[0] + [t[1]] + t[2][::-1] + [t[3]]   # 20 pontos em volta
+    FURO = (3, 5)
+    for i in range(len(voltas) - 1):
+        a, b = aro(voltas[i]), aro(voltas[i + 1])
+        for s in range(20):
+            if FURO[0] <= i < FURO[1] and s in (18, 19):   # daqui sai o polegar
+                continue
+            t = (s + 1) % 20
+            bm.faces.new((a[s], a[t], b[t], b[s]))
+    if tampa:
+        bm.faces.new(aro(voltas[0])[::-1])
+
+    def cobre(base, pts, rs, onde, eixo, ossos, junta):
+        """Continua o anel de 8 pontos ao longo do dedo e fecha a ponta redonda."""
+        P = [Vector(q) for q in pts]
+        R = [r if isinstance(r, tuple) else (r, r) for r in rs]
+        cantos = ((-Q, Q), (-M, 0), (-Q, -Q), (0, -M), (Q, -Q), (M, 0), (Q, Q), (0, M)) if eixo == "y" else ((-Q, Q), (0, M), (Q, Q), (M, 0), (Q, -Q), (0, -M), (-Q, -Q), (-M, 0))
+        ant = base
+        comp = (P[1] - P[0]).length + (P[2] - P[1]).length
+        fim = sum(R[2]) / 2
+        lista = [(w, 1.0, 0.0) for w in onde] + [(1.0, 0.86, fim * 0.52), (1.0, 0.5, fim * 0.98)]
+        for w, enc, passa in lista:
+            c, d = curva(P, w), rumo(P, w)
+            c = c + d * passa
+            x = Vector((p, 0, 0))
+            x = (x - d * x.dot(d)).normalized()
+            y = Vector((0, 1, 0)) if eixo == "y" else Vector((0, 0, 1))
+            y = y - x * y.dot(x)
+            y = (y - d * y.dot(d)).normalized()
+            rx, ry = raio(R, w)
+            hb = max(0.0, min(1.0, (w + passa / comp - junta) / 0.3 + 0.5))
+            ha = max(0.0, min(1.0, (w - onde[0]) / 0.14 + 0.72))
+            hc = max(0.0, min(1.0, (w + passa / comp - 0.78) / 0.22 + 0.5)) if ossos != "pol" else 0.0   # junta da ponta
+            pw = {"mao": 1 - ha, ossos + "a": ha * (1 - hb), ossos + "b": ha * hb * (1 - hc), ossos + "c": ha * hb * hc}
+            nova = [v(c + x * (cx * rx * enc) + y * (cy * ry * enc), pw) for cx, cy in cantos]
+            for s in range(8):
+                t = (s + 1) % 8
+                bm.faces.new((ant[s], ant[t], nova[t], nova[s]))
+            ant = nova
+        meio = v(c + d * fim * 0.16, pw)
+        for s in (0, 2, 4, 6):
+            bm.faces.new((ant[s - 1], ant[s], ant[(s + 1) % 8], meio))
+    co, lo, fr, hi = voltas[-1]
+    teias = [hi] + [v((0, YS[j] * k, -0.0745 + (0.004 if j == 6 else 0.0)), {"mao": 1.0}) for j in (2, 4, 6)] + [lo]
+    for q in range(4):
+        j = q * 2
+        dn = QUAIS[q]
+        base = [co[j], co[j + 1], co[j + 2], teias[q + 1], fr[j + 2], fr[j + 1], fr[j], teias[q]]
+        for b in (co[j + 1], fr[j + 1]):   # o nó acompanha metade do dedo
+            peso[b] = {"mao": 0.62, dn + "a": 0.38}
+        cobre(base, dedos[dn][0], dedos[dn][1], (0.18, 0.31, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 0.98), "y", dn, 0.5)
+    a, b, c = voltas[3:6]
+    base = [a[0][0], a[3], a[2][0], b[2][0], c[2][0], c[3], c[0][0], b[0][0]]
+    for t in base:
+        peso[t] = {"mao": 0.8, "pola": 0.2}
+    bm.verts.remove(b[3])
+    cobre(base, dedos["pol"][0], dedos["pol"][1], (0.34, 0.46, 0.58, 0.72, 0.86, 0.97), "z", "pol", 0.52)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    pesos = [peso[q] for q in bm.verts]
+    for q in bm.verts:
+        q.co = mx @ q.co
+    if mx.determinant() < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(nome)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(nome, me)
+    bpy.context.collection.objects.link(o)
+    me.materials.append(m)
+    gr = {}
+    for i, w in enumerate(pesos):
+        for q, x in w.items():
+            if x > 0.01:
+                g = q + "_" + n
+                if g not in gr:
+                    gr[g] = o.vertex_groups.new(name=g)
+                gr[g].add([i], x, "REPLACE")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    md = o.modifiers.new("s", "SUBSURF")
+    md.levels = niveis
+    bpy.ops.object.modifier_apply(modifier="s")
+    o.select_set(False)
+    for f in o.data.polygons:
+        f.use_smooth = True
+    return o
+
+
+def almofadas(alvo, nome, m, mx, manchas, eixo, alto=0.0016):
+    """Almofadinhas de pata: gomos macios assentados na pele de "alvo". manchas: [(centro, raio a, raio b, giro, forma)] no plano que olha para
+    "eixo" (o lado da palma ou a sola); forma "coxim" = almofada grande de três gomos. Cada ponto herda os pesos da pele embaixo dele."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils.kdtree import KDTree
+    me = alvo.data
+    inv, R3 = mx.inverted(), mx.to_3x3()
+    pts = [inv @ v.co for v in me.vertices]
+    t = BVHTree.FromPolygons(pts, [tuple(q.vertices) for q in me.polygons])
+    kd = KDTree(len(pts))
+    for i, c in enumerate(pts):
+        kd.insert(c, i)
+    kd.balance()
+    nomes = {g.index: g.name for g in alvo.vertex_groups}
+    E = Vector(eixo)
+    U = Vector((0, 1, 0)) if abs(E.x) > 0.5 else Vector((1, 0, 0))
+    V = Vector((0, 0, -1)) if abs(E.x) > 0.5 else Vector((0, 1, 0))   # para a ponta dos dedos
+    bm = bmesh.new()
+    pesos = []
+    AN, SEG = (0.0, 0.3, 0.55, 0.76, 0.9, 1.0, 1.05), 24
+    for (cu, cv), a, b, giro, forma, fundo in manchas:
+        voltas = []
+        for k, q in enumerate(AN):
+            volta = []
+            for s in range(1 if k == 0 else SEG):
+                an = 2 * math.pi * s / SEG
+                r = 1.0
+                if forma == "coxim":   # largo e redondo, com três gomos do lado do pulso e a ponta arredondada para os dedos
+                    r = 1.0 + 0.07 * math.cos(3 * (an - math.pi / 2)) + (0.05 * math.cos(6 * (an + math.pi / 2)) if math.sin(an) < 0 else 0.0)
+                x, y = math.cos(an) * a * q * r, math.sin(an) * b * q * r
+                x, y = x * math.cos(giro) - y * math.sin(giro), x * math.sin(giro) + y * math.cos(giro)
+                o = U * (cu + x) + V * (cv + y)
+                h = t.ray_cast(o + E * fundo, -E, fundo * 1.4)
+                if h[0] is None:
+                    h = t.find_nearest(o + E * 0.01)
+                p, n = h[0], h[1]
+                n = (n if n.dot(E) > 0 else -n).lerp(E, 0.35).normalized()
+                sobe = alto * (1 - q ** 3.2) ** 0.55 if q < 1 else -0.0012 if q > 1 else 0.0001
+                w = {}
+                for _c, i, d in kd.find_n(p, 4):
+                    for g in me.vertices[i].groups:
+                        w[nomes[g.group]] = w.get(nomes[g.group], 0) + g.weight / (d + 1e-4)
+                tot = sum(w.values()) or 1
+                volta.append(bm.verts.new(mx @ (p + n * sobe)))
+                pesos.append({g: x_ / tot for g, x_ in w.items() if x_ / tot > 0.01})
+            voltas.append(volta)
+        for A, B in zip(voltas, voltas[1:]):
+            for s in range(SEG):
+                n_ = (s + 1) % SEG
+                bm.faces.new((A[0], B[s], B[n_]) if len(A) == 1 else (A[s], B[s], B[n_], A[n_]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.faces.ensure_lookup_table()
+    ilha = SEG * (len(AN) - 1)
+    fora = (R3 @ E).normalized()
+    for i in range(0, len(bm.faces), ilha):   # cada gomo é aberto embaixo: a virada certa é a que olha para fora
+        if bm.faces[i].normal.dot(fora) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[i:i + ilha])
+    m2 = bpy.data.meshes.new(nome)
+    bm.to_mesh(m2)
+    bm.free()
+    o = bpy.data.objects.new(nome, m2)
+    bpy.context.collection.objects.link(o)
+    m2.materials.append(m)
+    gr = {}
+    for i, w in enumerate(pesos):
+        for g, x in w.items():
+            if g not in gr:
+                gr[g] = o.vertex_groups.new(name=g)
+            gr[g].add([i], x, "REPLACE")
+    for f in m2.polygons:
+        f.use_smooth = True
+    return o
+
+
+def patinha(alvo, nome, m, mx, p, ds):
+    """Palma: coxim grande no meio e uma bolinha na ponta de cada dedo."""
+    l = [((0.001, 0.036), 0.032, 0.0255, 0.0, "coxim", 0.09)]
+    for dn in QUAIS + ("pol",):
+        c, d = curva([Vector(q) for q in ds[dn][0]], 0.9), rumo([Vector(q) for q in ds[dn][0]], 0.9)
+        r = ds[dn][1][2]
+        r = r[1] if isinstance(r, tuple) else r
+        l.append(((c.y, -c.z), r * 0.7, r * 0.86, math.atan2(-d.y, -d.z), "", 0.09))
+    return almofadas(alvo, nome, m, mx, l, (p, 0, 0))

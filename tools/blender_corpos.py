@@ -6,6 +6,7 @@ no toon.gd; os que começam com "cor_" ficam com a cor daqui. Mesmas medidas do 
 import math
 import os
 import sys
+import time
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blender_cabecas as C
@@ -15,11 +16,19 @@ GREY = (0.7, 0.7, 0.7)
 CASCO, GARRA, PE = (0.2, 0.15, 0.14), (0.93, 0.88, 0.74), (1.0, 0.5, 0.12)
 
 
-def save(name):
+def save(name, ossos=False):
     objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    join(name, objs)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(C.OUT, "corpo_%s.glb" % name), export_format="GLB", export_apply=True)
-    print("ok", name, len(bpy.context.scene.objects[0].data.polygons), "faces")
+    if not ossos:
+        join(name, objs)
+    for vez in range(12):   # o Windows às vezes segura o arquivo por um instante
+        try:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(C.OUT, "corpo_%s.glb" % name), export_format="GLB", export_apply=not ossos, export_animations=False)
+            break
+        except RuntimeError:
+            if vez == 11:
+                raise
+            time.sleep(0.5)
+    print("ok", name, len(objs[0].data.polygons), "faces")
 
 
 def lerp_tab(tab, z):
@@ -164,12 +173,17 @@ def membros():
     save("canela_ave")
 
 
+SO = sys.argv[-1].split(",") if "rabos" in sys.argv and sys.argv[-1] != "rabos" else []   # -- rabos dog,cat = só estes
+
+
 def rabo(name, base, pts, rad, faixa=None, voxel=0.008, it=3, extra=None, n=9):
     """Rabo liso: faixa = [(de, até, material)] (0 na base, 1 na ponta)."""
+    if SO and name not in SO:
+        return
     clear()
     ch = chain(pts, rad, n)
     o = blob("p", mat(base, GREY), ch, voxel=voxel, it=it)
-    if faixa:   # t contínuo ao longo do rabo: a borda de cada listra sai lisa
+    if True:   # t contínuo ao longo do rabo: a borda de cada listra sai lisa
         cs = [C.Vector(c) for c, _ in ch]
         ac = [0.0]
         for a, b in zip(cs, cs[1:]):
@@ -182,29 +196,98 @@ def rabo(name, base, pts, rad, faixa=None, voxel=0.008, it=3, extra=None, n=9):
                 t = max(0.0, min(1.0, (v - a).dot(d) / max(d.dot(d), 1e-9)))
                 best = min(best, ((a + d * t - v).length, ac[i] + d.length * t))
             return best[1] / ac[-1]
-        for t0, t1, m in faixa:
+        for t0, t1, m in faixa or ():
             C.pintar(o, mat(*m), lambda v: min(pos(v) - t0, t1 - pos(v)))
     if extra:
         extra()
-    save("rabo_" + name)
+    # corrente de vértebras: v0 presa no quadril, cada osso começa onde o anterior acaba; o jogo move em rabo.gd
+    bpy.ops.object.select_all(action="DESELECT")
+    for q in bpy.context.scene.objects:
+        if q.type == "MESH":
+            q.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.join()
+    ts = [pos(v.co) for v in o.data.vertices]
+    nb = max(2, min(11, round(ac[-1] / 0.045)))
+
+    def em(t):   # ponto da linha do meio em t (0..1)
+        q = t * ac[-1]
+        for i, (a, b) in enumerate(zip(cs, cs[1:])):
+            if q <= ac[i + 1] or i == len(cs) - 2:
+                return a.lerp(b, max(0.0, min(1.0, (q - ac[i]) / max(1e-6, ac[i + 1] - ac[i]))))
+    arm = bpy.data.armatures.new("Ossos")
+    ao = bpy.data.objects.new("Ossos", arm)
+    bpy.context.collection.objects.link(ao)
+    bpy.context.view_layer.objects.active = ao
+    bpy.ops.object.mode_set(mode="EDIT")
+    for k in range(nb + 1):   # o último é só a pontinha
+        eb = arm.edit_bones.new("v%d" % k)
+        eb.head = em(k / nb)
+        eb.tail = eb.head + C.Vector((0, 0, 0.03))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    gr = [o.vertex_groups.new(name="v%d" % k) for k in range(nb + 1)]
+    viz = [[] for _ in ts]
+    for e in o.data.edges:
+        viz[e.vertices[0]].append(e.vertices[1])
+        viz[e.vertices[1]].append(e.vertices[0])
+    for _ in range(12):   # a posição ao longo do rabo muda aos poucos: onde a ponta enrolada encosta no meio, a malha não rasga
+        ts = [(t + sum(ts[j] for j in w)) / (1 + len(w)) for t, w in zip(ts, viz)]
+    for v, t in zip(o.data.vertices, ts):   # três vértebras dividem cada ponto (curva lisa, sem quina)
+        u = max(0.0, min(nb - 1e-4, t * nb - 0.5)) + 0.5
+        i, f = int(u), u - int(u)
+        for q, w in ((i - 1, 0.5 * (1 - f) ** 2), (i, 0.5 + f * (1 - f)), (i + 1, 0.5 * f * f)):
+            if w > 0.001:
+                gr[max(0, min(nb, q))].add([v.index], w, "ADD")
+    o.parent = ao
+    o.modifiers.new("a", "ARMATURE").object = ao
+    save("rabo_" + name, True)
+
+
+def macio(P, R, n=5):   # curva suave pelos pontos (Catmull-Rom), sem quina
+    T = lambda r: r if isinstance(r, tuple) else (r, r, r)
+    Q = [tuple(p) + T(r) for p, r in zip(P, R)]
+    Q = [Q[0]] + Q + [Q[-1]]
+    out = []
+    for i in range(1, len(Q) - 2):
+        for k in range(n + (i == len(Q) - 3)):
+            t = k / n
+            out.append([0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*Q[i - 1:i + 3])])
+    return [tuple(q[:3]) for q in out], [tuple(max(0.004, x) for x in q[3:]) for q in out]
 
 
 def rabos():
     rabo("raccoon", "pele", [(0, -0.1, 0.08), (0.08, -0.2, 0.06), (0.2, -0.27, 0.12), (0.27, -0.28, 0.26), (0.25, -0.27, 0.38)], [0.045, 0.07, 0.082, 0.075, 0.028],
          [(a, a + 0.11, ("cor_escuro", (0.13, 0.13, 0.16))) for a in (0.17, 0.38, 0.59)] + [(0.8, 2, ("cor_escuro", (0.13, 0.13, 0.16)))], voxel=0.007)
     rabo("cat", "pele", [(0, -0.1, 0.08), (0.04, -0.21, 0.04), (0.13, -0.29, 0.1), (0.17, -0.27, 0.25), (0.12, -0.26, 0.38), (0.17, -0.28, 0.47)], [0.034, 0.032, 0.031, 0.03, 0.03, 0.027], voxel=0.007)
-    rabo("critter", "pele", [(0, -0.1, 0.08), (0.05, -0.2, 0.05), (0.16, -0.28, 0.12), (0.25, -0.28, 0.27), (0.25, -0.25, 0.42)], [0.035, 0.06, 0.1, 0.105, 0.018],
-         [(0.72, 2, ("cor_ponta", (1.0, 0.92, 0.78)))])
-    for nome, tufo in (("lion", (0.4, 0.17, 0.06)), ("donkey", (0.16, 0.14, 0.16))):
-        rabo(nome, "pele", [(0, -0.1, 0.09), (0.03, -0.22, 0.12), (0.1, -0.3, 0.06), (0.18, -0.32, 0.12)], [0.024, 0.02, 0.018, 0.018], voxel=0.006,
-             extra=lambda c=tufo: blob("p", mat("cor_tufo", c), [((0.19, -0.325, 0.14), 0.04), ((0.205, -0.33, 0.175), 0.034), ((0.19, -0.325, 0.21), 0.016), ((0.23, -0.33, 0.19), 0.014), ((0.17, -0.335, 0.19), 0.014)], voxel=0.007, it=2))
+    # raposa: vassoura que nasce fina, desce baixa atrás das pernas e volta a subir na ponta clara
+    P, R = macio([(0, -0.1, 0.08), (0.03, -0.2, 0.03), (0.09, -0.3, -0.03), (0.16, -0.4, -0.01), (0.2, -0.47, 0.09), (0.21, -0.49, 0.17)], [0.034, 0.055, 0.09, 0.104, 0.075, 0.016])
+    rabo("critter", "pele", P, R, [(0.7, 2, ("cor_ponta", (1.0, 0.92, 0.78)))], n=3)
+    # loba: rabo cheio e comprido, caindo atrás do vestido, ponta mais clara
+    P, R = macio([(0, -0.1, 0.08), (0.02, -0.19, 0.05), (0.05, -0.27, -0.03), (0.09, -0.34, -0.1), (0.14, -0.4, -0.11), (0.18, -0.43, -0.05)], [0.034, 0.055, 0.078, 0.08, 0.055, 0.012])
+    rabo("wolf", "pele", P, R, [(0.76, 2, ("cor_ponta", (0.95, 0.94, 0.96)))], n=3)
+    # leão e burro: rabo fino que cai da garupa, com o tufo pendurado na ponta (o do leão faz um S e vira para cima)
+    for nome, tufo, PT in (("lion", (0.4, 0.17, 0.06), [(0, -0.1, 0.1), (0.02, -0.19, 0.08), (0.05, -0.25, -0.02), (0.1, -0.3, -0.11), (0.17, -0.35, -0.12), (0.22, -0.38, -0.05)]),
+                           ("donkey", (0.16, 0.14, 0.16), [(0, -0.1, 0.1), (0.01, -0.165, 0.085), (0.02, -0.2, 0.02), (0.03, -0.215, -0.06), (0.035, -0.22, -0.13)])):
+        P, R = macio(PT, [0.026, 0.021] + [0.017] * (len(PT) - 2))
+        u, w = C.Vector(P[-1]), (C.Vector(P[-1]) - C.Vector(P[-3])).normalized()
+        rabo(nome, "pele", P, R, voxel=0.006, n=3, extra=lambda c=tufo, u=u, w=w: blob("p", mat("cor_tufo", c), chain([tuple(u - w * 0.012), tuple(u + w * 0.03), tuple(u + w * 0.075), tuple(u + w * 0.115)], [0.02, 0.041, 0.034, 0.006], 7), voxel=0.006, it=2))
+
+    # cavalo: rabo de crina, cheio, que sai alto e cai solto até o meio da canela
+    P, R = macio([(0, -0.1, 0.11), (0.01, -0.17, 0.12), (0.02, -0.225, 0.06), (0.03, -0.245, -0.05), (0.045, -0.24, -0.15), (0.06, -0.225, -0.21)], [0.026, 0.034, 0.045, 0.05, 0.036, 0.008])
+    rabo("horse", "pele", P, R, [(0.1, 2, ("cor_crina", (0.8, 0.38, 0.15)))], n=3)
+
+    # jacaré: a raiz é quase da largura do quadril, continua a linha das costas, desce até o chão e deita a ponta (referência: jacarés em pé)
+    PJ, RJ = macio([(0, -0.08, 0.08), (0.0, -0.18, 0.02), (0.02, -0.29, -0.1), (0.07, -0.41, -0.21), (0.15, -0.54, -0.275), (0.24, -0.64, -0.3), (0.31, -0.68, -0.312)],
+                   [(0.118, 0.07, 0.1), (0.102, 0.075, 0.095), (0.082, 0.07, 0.08), (0.062, 0.058, 0.06), (0.043, 0.042, 0.042), (0.026, 0.026, 0.026), 0.012])
 
     def espinhos():
-        for k in range(8):
-            t = k / 7
-            x, y, z = math.sin(t * 2.2) * 0.15, -0.13 - t * 0.38, 0.07 - t * 0.05
-            C.blob("p", mat("cor_espinho", (0.12, 0.34, 0.17)), chain([(x, y, z + 0.09 * (1 - t * 0.8)), (x, y - 0.015, z + 0.09 * (1 - t * 0.8) + 0.045 * (1.1 - t * 0.6))], [(0.012, 0.024, 0.02), 0.004], 5), voxel=0.005, it=1)
-    rabo("gator", "pele", [(math.sin(t / 8 * 2.2) * 0.15, -0.09 - t / 8 * 0.42, 0.07 - t / 8 * 0.05) for t in range(9)], [(0.11 * (1 - t / 8 * 0.85), 0.05, 0.095 * (1 - t / 8 * 0.85)) for t in range(9)], extra=espinhos, n=3)
+        for k in range(9):
+            i = 2 + round(k * (len(PJ) - 5) / 8)
+            q, t = C.Vector(PJ[i]), (C.Vector(PJ[i + 1]) - C.Vector(PJ[i - 1])).normalized()
+            cima = (C.Vector((0, 0, 1)) - t * t.z).normalized()
+            e, a = 1.1 - 0.075 * k, q + cima * (RJ[i][2] * 0.92)
+            C.blob("p", mat("cor_espinho", (0.12, 0.34, 0.17)), chain([tuple(a), tuple(a + (cima - t * 0.0 + t * 0.35).normalized() * 0.046 * e)], [(0.013, 0.022, 0.02), 0.004], 5), voxel=0.005, it=1)
+    rabo("gator", "pele", PJ, RJ, extra=espinhos, n=3)
     rabo("pig", "pele", [(math.cos(a) * 0.036, -0.12 - k * 0.0065, 0.14 + math.sin(a) * 0.036) for k in range(15) for a in [k / 14 * math.pi * 3.2]], [0.0145 - k * 0.0004 for k in range(15)], voxel=0.0045, it=2, n=2)
     rabo("dog", "pele", [(0, -0.1, 0.1), (0.01, -0.18, 0.17), (0.03, -0.2, 0.28), (0.05, -0.14, 0.34), (0.06, -0.1, 0.29)], [0.036, 0.036, 0.04, 0.035, 0.018], [(0.75, 2, ("cor_ponta", (1, 0.9, 0.72)))], voxel=0.007)
     rabo("tortoise", "pele", [(0, -0.12, 0.05), (0, -0.22, 0.01), (0.01, -0.26, 0.03)], [0.034, 0.024, 0.008], voxel=0.006)
@@ -219,16 +302,6 @@ def rabos():
     clear()   # pompom do coelho
     blob("p", mat("cor_pompom", (1, 0.98, 0.97)), [((0, -0.155, 0.1), 0.05)] + [((math.cos(a) * 0.036, -0.172 - 0.018 * (k % 2), 0.1 + math.sin(a) * 0.036), 0.027) for k in range(8) for a in [k * 2 * math.pi / 8]] + [((0, -0.2, 0.1), 0.022)], voxel=0.006, it=1)
     save("rabo_rabbit")
-    def macio(P, R, n=5):   # curva suave pelos pontos (Catmull-Rom), sem quina
-        T = lambda r: r if isinstance(r, tuple) else (r, r, r)
-        Q = [tuple(p) + T(r) for p, r in zip(P, R)]
-        Q = [Q[0]] + Q + [Q[-1]]
-        out = []
-        for i in range(1, len(Q) - 2):
-            for k in range(n + (i == len(Q) - 3)):
-                t = k / n
-                out.append([0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*Q[i - 1:i + 3])])
-        return [tuple(q[:3]) for q in out], [tuple(max(0.004, x) for x in q[3:]) for q in out]
     # rabão do esquilo: nasce fino, sobe cheio nas costas e enrola para fora na ponta
     P, R = macio([(0, -0.1, 0.06), (0.0, -0.2, 0.03), (0.0, -0.295, 0.1), (0.0, -0.29, 0.26), (0.0, -0.29, 0.42), (0.0, -0.37, 0.53), (0.0, -0.475, 0.5), (0.0, -0.47, 0.42)],
                  [0.036, (0.06, 0.06, 0.055), (0.09, 0.08, 0.08), (0.118, 0.09, 0.1), (0.128, 0.095, 0.1), (0.118, 0.088, 0.085), (0.085, 0.062, 0.062), (0.035, 0.03, 0.03)])
@@ -261,7 +334,7 @@ def rabos():
 
 
 if __name__ == "__main__":
-    part = sys.argv[-1]
+    part = "rabos" if SO else sys.argv[-1]
     for n, f in (("troncos", troncos), ("membros", membros), ("rabos", rabos)):
         if part == n or part not in ("troncos", "membros", "rabos"):
             f()

@@ -162,7 +162,7 @@ func _poe(nome: String, em: Vector3, giro := 0.0, tam := 1.0, solido := false, p
 			elif _neon.has(q):
 				mi.set_surface_override_material(i, _neon[q])
 	if solido:
-		casa.parede_fis(pai, cx.size * tam * Vector3(0.95, 1, 0.95), em + Basis(Vector3.UP, giro) * cx.get_center() * tam, giro)
+		casa.parede_fis(pai, cx.size * n.scale * Vector3(0.95, 1, 0.95), em + Basis(Vector3.UP, giro) * (cx.get_center() * n.scale), giro)
 	return n
 
 
@@ -436,9 +436,9 @@ func _camarotes() -> void:
 			var a := deg_to_rad(15.0 + 150.0 * (k + 0.5) / 5.0)
 			var fora := Basis(Vector3.UP, giro) * Vector3(cos(a), 0, -sin(a))
 			var g := atan2(-fora.x, -fora.z)
-			casa.parede_fis(self, Vector3(0.66, 0.42, 0.56), em + fora * 1.15 + Vector3(0, 0.21, 0), g)
-			casa.parede_fis(self, Vector3(0.76, 0.9, 0.12), em + fora * 1.42 + Vector3(0, 0.45, 0), g)
-			casa.assento(em + fora * 1.06 + Vector3(0, casa.FUNDO, 0), g, 0.42)
+			casa.parede_fis(self, Vector3(0.66, 0.26, 0.56), em + fora * 1.15 + Vector3(0, 0.13, 0), g)
+			casa.parede_fis(self, Vector3(0.76, 0.56, 0.12), em + fora * 1.42 + Vector3(0, 0.28, 0), g)
+			casa.assento(em + fora * 1.06 + Vector3(0, casa.FUNDO, 0), g, casa.Medidas.ASSENTO)
 			var s: Dictionary = casa.lobby.seats[-1]   # sai pela boca do sofá, sem atravessar a mesinha
 			var saida := em + Basis(Vector3.UP, giro) * Vector3(cos(a) * 1.0, 0, 0.62)
 			s.out = Vector3(saida.x, casa.FUNDO + 0.05, saida.z)
@@ -456,13 +456,13 @@ func _bar() -> void:
 			var tipo: int = [0, 4, 5, 1, 3, 2, 9, 7, 6][(k + andar * 4) % 9]
 			_garrafa(tipo, Vector3(19.9 - 1.0 + k * 0.25, 0.95 + [0.131, 0.591, 1.051][andar], 20.31), rng.randf_range(-0.4, 0.4))
 	for q in [[9, -0.8], [10, -0.55], [9, 0.3], [10, 0.7]]:
-		_garrafa(q[0], em + Vector3(q[1], 0.975, -0.12), PI)
+		_garrafa(q[0], em + Vector3(q[1], 0.975 * casa.Medidas.fator("disco_balcao"), -0.12), PI)
 	prat.set_meta("bar", true)
 	for x in [-0.75, 0.0, 0.75]:
 		var p := em + Vector3(x, 0, -0.95)
 		casa._peca(self, "banqueta", p, 0.0, 0.8)
-		casa.parede_fis(self, Vector3(0.3, 0.68, 0.3), p + Vector3(0, 0.34, 0))
-		casa.assento(p + Vector3(0, casa.FUNDO, 0), 0.0, 0.69)
+		casa.parede_fis(self, Vector3(0.3, 0.44, 0.3), p + Vector3(0, 0.22, 0))
+		casa.assento(p + Vector3(0, casa.FUNDO, 0), 0.0, casa.Medidas.BANQUETA)
 		casa.lobby.seats[-1].out = Vector3(p.x, casa.FUNDO + 0.05, p.z - 0.5)
 
 

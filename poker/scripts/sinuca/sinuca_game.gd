@@ -375,6 +375,8 @@ func step() -> bool:
 			if overlap > 0.0:   # ainda encavaladas (bolo da abertura): separa
 				pos[a] -= n * overlap * 0.5
 				pos[b] += n * overlap * 0.5
+	if moving:
+		_desencavala(live)
 	# caçapas e tabelas
 	for b: int in live:
 		if vel[b] == Vector2.ZERO:
@@ -411,6 +413,29 @@ func step() -> bool:
 					if vel[b].dot(n) < 0.0:
 						_cushion_hit(b, -n)
 	return moving
+
+
+## Bolas em pilha (abertura, montinho): separar um par empurra a bola para dentro da vizinha. Repete até ninguém ficar dentro de ninguém.
+func _desencavala(live: Array) -> void:
+	var two_r := 2.0 * R
+	for _k in 12:
+		var pior := 0.0
+		for ia in live.size():
+			var a: int = live[ia]
+			for ib in range(ia + 1, live.size()):
+				var b: int = live[ib]
+				var d: Vector2 = pos[b] - pos[a]
+				if absf(d.x) >= two_r or absf(d.y) >= two_r:
+					continue
+				var l := d.length()
+				if l >= two_r or l < 0.00001:
+					continue
+				pior = maxf(pior, two_r - l)
+				var e := d / l * ((two_r - l) * 0.5)
+				pos[a] -= e
+				pos[b] += e
+		if pior < 0.0001:
+			return
 
 
 func _rail(_b: int) -> void:

@@ -244,7 +244,7 @@ func _novo_boneco(s: int, camada: int) -> Node3D:
 	t.setup(Chars.by_id(str(m.looks[s])), camada)
 	t.set_meta("key", str(m.looks[s]))
 	Passos.liga(t, func(p: Vector3): return "tapete" if Vector2(p.x, p.z).length() < 2.4 else "madeira", Callable(), -5.0 if camada == 2 else 0.0)
-	t.scale = Vector3.ONE * 1.12   # os da mesa são sentados: de pé ele fica da altura certa para a mesa
+	t.scale = Vector3.ONE * Toon.EM_PE
 	if t.face_quad != null:
 		t.face_quad.material_override = Settings.rosto_mat(null if s == int(m.my_seat) else m.faces.get(s, PackedByteArray()))
 	return t

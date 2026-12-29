@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Moveis := preload("res://scripts/moveis.gd")
-const Y := 0.76
+const Y := 0.64
 const RX := 1.5
 const RZ := 1.05
 const RODA := Vector3(0, Y, -0.42)

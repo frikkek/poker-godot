@@ -23,7 +23,7 @@ const Porao := preload("res://scripts/pavio/porao.gd")
 const Mira := preload("res://scripts/pavio/mira.gd")
 const Regras := preload("res://scripts/pavio/regras.gd")
 const SEATS := 4
-const TABLE_Y := 0.7625
+const TABLE_Y := 0.6425
 const TABLE_R := 0.9            # meio lado do pano (a mesa é quadrada; a moldura vai até 1,0)
 const CADEIRA := 1.35
 const OWN_LAYER := 2
@@ -1530,9 +1530,19 @@ func _anda_arma(delta: float) -> void:
 		_segura = t
 		t._pousada = [false, false]   # as mãos largam a mesa
 		segura_arma(t, true, true)
+		if not t.nos_olhos:   # braço curto: tronco de perfil e a arma mais perto, em vez de a mão ficar no ar
+			t.de_perfil = ce.de != ce.em
+			for k in 3:
+				var f: Vector3 = t.falta_braco(1) + t.falta_braco(0)
+				if f.length() < 0.002:
+					break
+				_pos_arma.origin += f
+				segura_arma(t, true, true)
+			arma.global_transform = _pos_arma
 	elif t == null and _segura != null:   # devolveu a arma: as mãos voltam para a mesa
 		if is_instance_valid(_segura):
 			_segura.hold = [null, null]
+			_segura.de_perfil = false
 		_segura = null
 
 
@@ -1569,7 +1579,7 @@ func _build_room() -> void:
 
 
 func _build_table() -> void:
-	world.add_child(Moveis.model("pavio_mesa"))
+	world.add_child(Moveis.na_altura(Moveis.model("pavio_mesa"), TABLE_Y, 0.7625))
 	arma = Moveis.model("pavio_escopeta")
 	world.add_child(arma)
 	_pos_arma = Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.BACK, PI / 2), Vector3(-0.03, TABLE_Y + 0.045, 0.0))

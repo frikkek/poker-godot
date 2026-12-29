@@ -3,6 +3,7 @@
 ## Rede: canais lobby_* do net.gd. Pedido de cliente vai só para o host ("cel" com destino 1); resposta do host é evento "ar_*".
 extends Node3D
 
+const Alvo := preload("res://scripts/arena/arena_alvo.gd")
 const Regras := preload("res://scripts/arena/arena_regras.gd")
 const Dados := preload("res://scripts/arena/arena_armas.gd")
 const Arma := preload("res://scripts/arena/arena_arma.gd")
@@ -681,7 +682,7 @@ func livre(de: Vector3, ate: Vector3) -> bool:
 func _olho_de(id: int) -> Vector3:
 	var c: Node3D = corpos[id]
 	if c is Outro and not c.local:
-		return c.alvo_pos + Vector3(0, 0.95 if c.quer_agachar else 1.08, 0)
+		return c.alvo_pos + Vector3(0, 0.95 if c.quer_agachar else 1.13, 0)
 	return c.olho()
 
 
@@ -891,9 +892,36 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 			var r := abre * sqrt(randf()) if k > 0 or int(a.bagos) == 1 else 0.0
 			var g := randf() * TAU
 			raios.append((dir + (b.x * cos(g) + b.y * sin(g)) * tan(r)).normalized())
+	# gente se acerta nas cápsulas dos ossos (arena_alvo.gd); o raio da física fica com parede, esqueleto e disfarce
+	var fora: Array[RID] = [corpo.get_rid()]
+	var bonecos := []
+	for id in corpos:
+		var c: Node3D = corpos[id]
+		if c != corpo and R.gente.has(id) and R.gente[id].vivo and c.get("disfarce") == null:
+			fora.append(c.get_rid())
+			bonecos.append([id, c, []])
 	for d in raios:
 		var ate: Vector3 = de + d * (float(a.alcance) if tipo == "frigideira" else 200.0)
-		var h := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, ate, 1 | Outro.CAMADA | Esconde.CAMADA, [corpo.get_rid()]))
+		var h := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, ate, 1 | Outro.CAMADA | Esconde.CAMADA, fora))
+		var fim: Vector3 = ate if h.is_empty() else h.position
+		var pego := []
+		for k in bonecos:
+			if not Alvo.perto(de, fim, (k[1] as Node3D).global_position):
+				continue
+			if (k[2] as Array).is_empty():
+				k[2] = Alvo.capsulas(k[1].toon)
+			var q := Alvo.bate(k[2], de, fim, 0.06 if tipo == "frigideira" else 0.0)
+			if not q.is_empty() and (pego.is_empty() or q[0] < pego[0]):
+				pego = q + [k[0]]
+		if not pego.is_empty():
+			batidas.append([pego[1], {}])
+			var ch := [pego[3], pego[2]]
+			if not junta.has(ch):
+				junta[ch] = [pego[3], pego[2], pego[1].x, pego[1].y, pego[1].z, 0]
+			junta[ch][5] += 1
+			if tipo == "frigideira":
+				break
+			continue
 		if h.is_empty():
 			batidas.append([ate, {}])
 			continue

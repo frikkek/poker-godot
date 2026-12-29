@@ -104,9 +104,12 @@ class Costura:
     def roda(s, z, g, cai=0.0, tras=0.0):
         """Ponto da roupa numa volta do corpo. No pescoço (z > 0.28) assenta em cima dos ombros, em vez de ir parar no braço."""
         if z > 0.28:
-            r = 0.08 + (0.352 - z) * 0.35
-            q = Vector((g.x * r * max(1.0, s.k ** 0.5), g.y * (r + cai * 0.9 * max(0.0, g.y)) + tras * min(0.0, g.y), 0.6))
-            c, n, _i, _d = s.t.ray_cast(q, Vector((0, 0, -1)))
+            r = (0.08 + (0.352 - z) * 0.35) * ESC
+            # rente ao pescoço na frente e atrás; onde está o ombro, passa por cima dele
+            q = Vector((0, 0, z - cai * 0.8 * max(0.0, g.y) ** 1.5 - tras * 0.5 * min(0.0, g.y)))
+            c, n, _i, d = s.t.ray_cast(q, g)
+            if c is None or d > r * max(1.0, s.k ** 0.5) * 1.12:
+                c, n, _i, _d = s.t.ray_cast(Vector((g.x * r * max(1.0, s.k ** 0.5), g.y * r, 0.6)), Vector((0, 0, -1)))
             return (c, (n + g * 0.6).normalized()) if c is not None and c.z > 0.15 else (None, None)
         c, n, _i, _d = s.t.ray_cast(Vector((0, 0, z - cai * max(0.0, g.y) ** 1.5)), g)   # de dentro para fora: não esbarra na mão
         return c, n
@@ -118,8 +121,13 @@ class Costura:
             a = i * 2 * math.pi / n
             c, nn = s.roda(z, Vector((math.sin(a), math.cos(a), 0)), cai, tras)
             if c is not None:
-                pts.append(tuple(c + nn * r * sobe))
-        return s.prende(C.tube(m, pts, r), False)
+                pts.append(c + nn * r * sobe)
+        if z > 0.28 and len(pts) > 8:   # do pescoço para o ombro sem degrau
+            q = pts[:-1]
+            for _ in range(4):
+                q = [(q[i - 1] + q[i] * 2 + q[(i + 1) % len(q)]) / 4 for i in range(len(q))]
+            pts = q + q[:1]
+        return s.prende(C.tube(m, [tuple(q) for q in pts], r), False)
 
     def contas(s, m, z, r, cai, n):
         for i in range(n):
@@ -135,13 +143,15 @@ class Costura:
             d = (b - a).normalized()
             u = d.orthogonal().normalized()
             w = d.cross(u)
-            ctr = a + d * desce
-            pts = []
-            for q in range(21):
-                g = u * math.cos(q * math.pi / 10) + w * math.sin(q * math.pi / 10)
-                c, _n, _i, _d = s.t.ray_cast(ctr, g, 0.14)
-                if c is not None:
-                    pts.append(tuple(c + g * r * sobe))
+            ctr = a + d * (desce - 0.045 if desce > 0.21 else desce)
+            gs = [u * math.cos(q * math.pi / 10) + w * math.sin(q * math.pi / 10) for q in range(20)]
+            rs = [s.t.ray_cast(ctr, g, 0.14)[3] for g in gs]
+            bons = [x for x in rs if x is not None]
+            rs = [x if x is not None else sum(bons) / len(bons) for x in rs] if bons else []
+            for _ in range(4):   # o anel não treme com cada dobrinha do pano
+                rs = [(rs[q - 1] + rs[q] * 2 + rs[(q + 1) % 20]) / 4 for q in range(len(rs))]
+            pts = [tuple(ctr + g * (x + r * sobe)) for g, x in zip(gs, rs)]
+            pts += pts[:1]
             s.prende(C.tube(m, pts, r), False)
 
     def fofo(s, m, desce, r):
@@ -161,6 +171,7 @@ class Costura:
         s.contas(m, z, r, cai, n)
 
 
+ESC = 1.0   # largura do alto do peito na silhueta do bicho (blender_chibi.corpo muda): golas e colares seguem
 ESTRELA = [(math.sin(k * math.pi / 5) * (1 if k % 2 == 0 else 0.45), math.cos(k * math.pi / 5) * (1 if k % 2 == 0 else 0.45)) for k in range(10)]
 CORACAO = [(16 * math.sin(t) ** 3 / 17, (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17) for t in [k * math.pi / 10 for k in range(20)]]
 BOLSO = [(-1, 0.9), (1, 0.9), (1, -0.45), (0.55, -0.95), (-0.55, -0.95), (-1, -0.45)]
@@ -203,11 +214,20 @@ def abertura(c, m, w0, w1, z0, z1=0.352, g=0.003):
     c.pinta(m, lambda p: w0 + (w1 - w0) * max(0, min(1, (p.z - z0) / (z1 - z0))) - abs(p.x) / c.k if c.frente(p) and p.z > z0 - 0.0001 else -1, g)
 
 
+def gola(c, m, larg, grosso, onda=0.0, sobe=0.0):
+    """Gola que é a própria beirada do pano: acompanha o pescoço de qualquer corpo. onda = renda; sobe = quanto cobre do pescoço."""
+    c.pinta(m, lambda p: min(larg + onda * math.cos(14 * math.atan2(p.x, p.y)) - c.decote(p), c.decote(p) + 0.004 + sobe) if p.z > 0.255 else -1, grosso)
+
+
 class Corte:
     """O que cada traje usa para pintar: medidas do bicho e regiões prontas."""
 
     def __init__(s, k, dtorso, dbraco, desce, decote):
-        s.k, s.dtorso, s.dbraco, s.desce, s.decote = k, dtorso, dbraco, desce, decote
+        def ate_o_pulso(p):   # a manga comprida acaba antes da base do polegar: senão sobra pano pintado na mão quando ela dobra
+            d = desce(p)
+            q = max(0.0, min(1.0, (d - 0.165) / 0.06))
+            return d + 0.045 * q * q * (3 - 2 * q)
+        s.k, s.dtorso, s.dbraco, s.desce, s.decote = k, dtorso, dbraco, ate_o_pulso, decote
         s.tintas, s.pecas = [], []
 
     def pinta(s, m, f, grosso):
@@ -234,10 +254,40 @@ class Corte:
         return lambda p: min(0.1 - p.z, p.z - fim, 0.25 * max(1, s.k) - abs(p.x) if p.z < 0 else s.dbraco(p) - s.dtorso(p))
 
     def calca(s, m, fim=None):
-        s.pinta(m, s.perna(s.fimcalca if fim is None else fim), 0.005)
+        s.pinta(m, s.perna(s.fimcalca if fim is None else fim), 0.0085)   # pano de verdade: a barra faz degrau no tornozelo
 
 
 # ---------------------------------------------------------------- um traje para cada um
+
+def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, corpete amarrado com fita vermelha, renda e luvas compridas
+    noite, noite2 = cor("cetim_noite", (0.15, 0.1, 0.19)), cor("cetim_noite_claro", (0.25, 0.18, 0.31))
+    luva, br, ouro, fita = cor("luva_vinho", (0.42, 0.04, 0.12)), cor("renda", (0.98, 0.95, 0.92)), cor("ouro_fosco", OURO), cor("fita_verm", (0.85, 0.08, 0.14))
+    c.pinta(noite, lambda p: min(p.z + 0.12, 0.09 - p.z), 0.006)   # por baixo da saia solta, da mesma cor
+    c.pinta(br, lambda p: min(c.tronco(0.03)(p), 0.325 - p.z), 0.0085)   # blusa branca fechada, de manga fofa
+    c.pinta(br, c.manga(0.075), 0.0165)
+    c.pinta(noite, lambda p: min(c.tronco(0.03)(p), (0.252 - 0.02 * (1 - min(1, abs(p.x) / c.k / 0.05)) if p.y > 0 else 0.262) - p.z), 0.0115)
+    c.pinta(noite2, lambda p: min(c.tronco(0.05)(p), 0.24 - p.z, 0.0028 - abs(abs(p.x) / c.k - 0.052 - abs(p.z - 0.17) * 0.12)) if c.frente(p) else -1, 0.0128)   # costura do corpete
+    veu = cor("veu_manguito", (0.46, 0.22, 0.31))   # manguito de tule: a cor já é a pele vista através do pano vinho
+    c.pinta(veu, lambda p: min(c.manga(0.232)(p), c.desce(p) - 0.13), 0.003)
+
+    def f(s):
+        s.pulso(br, 0.074, 0.006)
+        s.pulso(luva, 0.132, 0.0045)
+        s.pulso(luva, 0.23, 0.004)
+        for i in range(4):   # fita cruzada na frente do corpete
+            z = 0.118 + i * 0.03
+            s.fio(fita, [(-0.021, z), (0.021, z + 0.03)], 0.0036)
+            s.fio(fita, [(0.021, z), (-0.021, z + 0.03)], 0.0036)
+            for x in (-0.022, 0.022):
+                s.botao(ouro, x, z, 0.0048, 0.006)
+        for x in (-1, 1):   # laço no alto
+            s.forma(fita, [(0, 0), (0.026 * x, 0.012), (0.026 * x, -0.012)] if x > 0 else [(0, 0), (-0.026, -0.012), (-0.026, 0.012)], 0, 0.236, e=0.009)
+        s.botao(fita, 0, 0.236, 0.0075, 0.012)
+        for i in range(15):   # colar de pérolas
+            a = (i - 7) * 0.17
+            s.botao(br, math.sin(a) * 0.056, 0.318 - math.cos(a) * 0.026, 0.0068, 0.008)
+    c.depois(f)
+
 
 def tortoise(c):   # Vó Cida: cardigã de tricô aberto sobre blusa de renda, colar de pérolas
     renda, la, bot = cor("renda", (0.98, 0.94, 0.86)), tec("trico_lilas"), cor("botao_madeira", (0.55, 0.33, 0.2))
@@ -247,11 +297,9 @@ def tortoise(c):   # Vó Cida: cardigã de tricô aberto sobre blusa de renda, c
     c.pinta(cor("barra_la", (0.5, 0.35, 0.64)), lambda p: min(c.tronco(0.05)(p), 0.075 - p.z), 0.013)
     c.pinta(cor("barra_la", (0.5, 0.35, 0.64)), lambda p: min(c.manga(0.2)(p), c.desce(p) - 0.178), 0.0115)
     abertura(c, renda, 0.026, 0.052, 0.05)
+    gola(c, renda, 0.021, 0.0155, 0.004)   # gola de renda em ondinha
 
     def f(s):
-        for i in range(9):   # gola de renda em ondinha
-            a = (i - 4) * 0.36
-            s.forma(renda, [(math.cos(q) * 0.021, math.sin(q) * 0.021) for q in [k * math.pi / 6 for k in range(12)]], math.sin(a) * 0.078, 0.322 - math.cos(a) * 0.028, e=0.011)
         s.contas(cor("perola", (0.99, 0.95, 0.9)), 0.318, 0.0085, 0.045, 26)
         for z in (0.105, 0.155, 0.205):
             s.botao(bot, 0.047 + (z - 0.105) * 0.06, z)
@@ -266,7 +314,8 @@ def raccoon(c):   # Juca: moletom de malandro da rua, com capuz, bolso canguru e
     verm, esc, br = cor("moletom", (0.85, 0.19, 0.17)), cor("moletom_esc", (0.6, 0.1, 0.11)), cor("branco", BRANCO)
     c.calca(tec("jeans_escuro"))
     c.pinta(verm, c.tronco(0.06), 0.012)
-    c.pinta(verm, c.manga(0.268), 0.0115)
+    c.pinta(verm, c.manga(0.254), 0.0115)
+    c.depois(lambda s: s.pulso(esc, 0.25, 0.0065))
     c.pinta(esc, lambda p: min(c.tronco(0.06)(p), 0.088 - p.z), 0.0095)
     c.pinta(esc, lambda p: min(c.manga(0.268)(p), c.desce(p) - 0.244), 0.0085)
 
@@ -330,10 +379,10 @@ def bulldog(c):   # Bento: xerife de colete de couro com franja, camisa xadrez, 
         for x, z in ((-0.022, 0.3), (0.022, 0.3), (0, 0.275), (0, 0.312)):
             s.botao(cor("branco", BRANCO), x, z, 0.0045, 0.014)
         for lado in (-1, 1):
-            for i in range(6):   # franja
-                x = (0.046 + i * 0.013) * lado
+            for i in range(5):   # franja: só na frente, não chega na axila
+                x = (0.046 + i * 0.0095) * lado
                 s.fio(esc, [(x, 0.186), (x + 0.002 * lado, 0.158)], 0.0027, sobe=1.0)
-            s.fio(esc, [(0.041 * lado, 0.187), (0.115 * lado, 0.187)], 0.003, sobe=1.0)
+            s.fio(esc, [(0.041 * lado, 0.187), (0.09 * lado, 0.187)], 0.003, sobe=1.0)
     c.depois(f)
 
 
@@ -362,41 +411,56 @@ def cat(c):   # Madame Felina: vestido de vidente com céu bordado, faixa roxa e
     c.depois(f)
 
 
-def lion(c):   # King Ziriguidum: casaca real de brocado, gola de arminho, faixa e condecoração
-    ouro, arm, azul = cor("ouro_fosco", OURO), cor("arminho", (0.98, 0.96, 0.92)), cor("faixa_real", (0.12, 0.3, 0.68))
-    c.calca(cor("calca_real", (0.95, 0.88, 0.7)))
-    c.pinta(tec("brocado"), c.tronco(0.05), 0.0095)
-    c.pinta(tec("brocado"), c.manga(0.262), 0.0095)
-    c.pinta(arm, lambda p: min(c.manga(0.262)(p), c.desce(p) - 0.23), 0.014)
-    c.pinta(azul, lambda p: 0.021 - abs((p.x / c.k + 0.012) * 0.74 + (p.z - 0.2) * 0.67) if c.tronco(0.05)(p) > 0 and c.frente(p) else -1, 0.0125)
-    c.pinta(ouro, lambda p: min(c.tronco(0.05)(p), 0.064 - p.z), 0.012)
-    cinto(c, cor("couro_esc", (0.28, 0.15, 0.08)), ouro, 0.09, 0.116)
+def lion(c):   # King Ziriguidum: túnica real de veludo com painel dourado, ombreiras bufantes, cintão, corrente e medalhão
+    ouro, arm = cor("ouro_fosco", OURO), cor("arminho", (0.98, 0.96, 0.92))
+    vel, vel2 = cor("veludo_real", (0.5, 0.05, 0.13)), cor("veludo_real_esc", (0.33, 0.03, 0.1))
+    creme, rubi, saf = cor("calca_real", (0.95, 0.88, 0.7)), cor("rubi", (0.88, 0.1, 0.3)), cor("safira", (0.15, 0.35, 0.85))
+    c.calca(creme)
+    c.pinta(vel, c.tronco(0.03), 0.0115)
+    c.pinta(creme, c.manga(0.262), 0.0085)
+    c.pinta(vel, lambda p: min(c.manga(0.262)(p), 0.112 - c.desce(p)), 0.019)   # manga de cima bufante, presa por uma tira de ouro
+    c.pinta(ouro, lambda p: min(c.manga(0.262)(p), c.desce(p) - 0.112, 0.126 - c.desce(p)), 0.0165)
+    c.pinta(vel2, lambda p: min(c.manga(0.262)(p), 0.112 - c.desce(p), 0.005 - abs((math.atan2(p.y, p.z - 0.25) / 0.62) % 1 - 0.5) * 0.045) if c.desce(p) > 0.02 else -1, 0.0155)   # gomos da manga
+    c.pinta(vel2, lambda p: min(c.manga(0.262)(p), c.desce(p) - 0.2), 0.0125)
+    c.pinta(arm, lambda p: min(c.manga(0.262)(p), c.desce(p) - 0.236), 0.0155)
+    meia = lambda p: 0.034 + 0.02 * max(0.0, p.z - 0.12) / 0.2
+    c.pinta(ouro, lambda p: min(meia(p) + 0.009 - abs(p.x) / c.k, c.tronco(0.03)(p)) if c.frente(p) else -1, 0.0145)
+    c.pinta(creme, lambda p: min(meia(p) - abs(p.x) / c.k, c.tronco(0.03)(p)) if c.frente(p) else -1, 0.013)
+    cinto(c, cor("couro_esc", (0.28, 0.15, 0.08)), ouro, 0.078, 0.12)
 
     def f(s):
         s.gola_fofa(arm, 0.312, 0.027, 17, 0.028)
-        for i in range(11):
-            a = (i - 5) * 0.36
-            s.forma(cor("preto", PRETO), [(-0.003, 0.007), (0.003, 0.007), (0.0045, -0.006), (0, -0.01), (-0.0045, -0.006)], math.sin(a) * 0.092, 0.306 - math.cos(a) * 0.026 + (0.009 if i % 2 else -0.006), e=0.004)
-        s.forma(ouro, [(math.sin(a) * (1 if k % 2 == 0 else 0.62), math.cos(a) * (1 if k % 2 == 0 else 0.62)) for k, a in enumerate([k * math.pi / 8 for k in range(16)])], -0.066, 0.225, 0.027, 0.007)
-        s.botao(cor("rubi", (0.88, 0.1, 0.3)), -0.066, 0.225, 0.011, 0.012)
-        for z in (0.255, 0.215, 0.175, 0.14):
-            s.botao(ouro, 0.052, z, 0.0075)
-        s.pulso(ouro, 0.228, 0.004)
+        for z in (0.262, 0.232, 0.146):
+            s.botao(ouro, 0, z, 0.0085)
+        for q, x in ((rubi, 0.0),):   # fivela real
+            s.forma(ouro, [(-0.034, -0.026), (0.034, -0.026), (0.04, 0), (0.034, 0.026), (-0.034, 0.026), (-0.04, 0)], x, 0.099, e=0.012)
+            s.botao(q, x, 0.099, 0.017, 0.02)
+        for x in (-0.075, 0.075):
+            s.botao(saf, x, 0.099, 0.0095, 0.012)
+        for i in range(13):   # corrente grossa até o medalhão
+            a = (i - 6) / 6
+            s.botao(ouro, a * 0.088, 0.204 + 0.085 * a * a, 0.0088, 0.009)
+        s.forma(ouro, [(math.sin(k * math.pi / 8) * (1 if k % 2 == 0 else 0.7) * 0.029, math.cos(k * math.pi / 8) * (1 if k % 2 == 0 else 0.7) * 0.029) for k in range(16)], 0, 0.184, e=0.012)
+        s.botao(rubi, 0, 0.184, 0.0125, 0.017)
     c.depois(f)
 
 
 def hippo(c):   # Jonento: pijama listrado com gola, bolso de nuvem e botões grandes
     azul, br, p_ = cor("pijama_azul", (0.29, 0.52, 0.84)), cor("branco", BRANCO), tec("listra_pijama")
-    c.calca(p_)
-    c.pinta(p_, c.tronco(0.05), 0.01)
+    # a barriga é grande demais para o pijama: a barra sobe na frente e a calça para embaixo dela
+    sobe = lambda p: 0.05 + (0.078 * max(0.0, 1 - (p.x / 0.2) ** 2) if p.y > 0 else 0.0)
+    desce_cos = lambda p: 0.062 - (0.05 * max(0.0, 1 - (p.x / 0.2) ** 2) if p.y > 0 else 0.0)
+    c.pinta(p_, lambda p: min(c.perna(c.fimcalca)(p), desce_cos(p) - p.z), 0.0085)
+    c.pinta(azul, lambda p: min(c.perna(c.fimcalca)(p), desce_cos(p) - p.z, p.z - desce_cos(p) + 0.016), 0.0115)
+    c.pinta(p_, lambda p: min(c.tronco(0.05)(p), p.z - sobe(p)), 0.01)
     c.pinta(p_, c.manga(0.2), 0.01)
     c.pinta(azul, lambda p: min(c.manga(0.2)(p), c.desce(p) - 0.178), 0.0125)
-    c.pinta(azul, lambda p: min(c.tronco(0.05)(p), 0.068 - p.z), 0.0125)
-    c.pinta(azul, lambda p: 0.0125 * c.k - abs(p.x) if c.frente(p) and c.tronco(0.05)(p) > 0 else -1, 0.0115)
+    c.pinta(azul, lambda p: min(c.tronco(0.05)(p), p.z - sobe(p), sobe(p) + 0.016 - p.z), 0.0125)
+    c.pinta(azul, lambda p: 0.0125 * c.k - abs(p.x) if c.frente(p) and c.tronco(0.05)(p) > 0 and p.z > sobe(p) else -1, 0.0115)
 
     def f(s):
         colarinho(s, azul, 0.262, 0.068, 0.008)
-        for z in (0.24, 0.195, 0.15, 0.105):
+        for z in (0.248, 0.205, 0.162):
             s.botao(br, 0, z, 0.0125, 0.007)
         s.forma(azul, [(a * 0.029, b * 0.03) for a, b in REDONDO], 0.07, 0.205, e=0.005)
         s.forma(cor("lua", (1.0, 0.88, 0.4)), [(math.cos(a) * 0.017, math.sin(a) * 0.017) for a in [0.6 + k * 0.42 for k in range(12)]] + [(0.004 + math.cos(a) * 0.0135, math.sin(a) * 0.0135) for a in [5.1 - k * 0.4 for k in range(11)]], 0.07, 0.202, e=0.0085)
@@ -484,12 +548,51 @@ def chicken(c):   # Dona Cocota: vestido de bolinha e avental branco com babado 
     c.depois(f)
 
 
-def gator(c):   # Valdir: macacão jeans de fazenda sobre camisa xadrez
-    j, x_, ouro, lin = tec("jeans"), tec("xadrez_vermelho"), cor("ouro_fosco", OURO), cor("linha", (0.96, 0.76, 0.4))
+def gator(c):   # Valdir: aventureiro do deserto; colete de couro remendado com costura grossa, calça mostarda rasgada no joelho, faixas nos pulsos
+    couro, esc, claro, crua = cor("couro_terra", (0.55, 0.27, 0.11)), cor("couro_escuro", (0.3, 0.16, 0.08)), cor("couro_claro", (0.7, 0.42, 0.2)), cor("linha_crua", (0.93, 0.83, 0.62))
+    cal, cal2, faixa, dente = cor("calca_must", (0.66, 0.5, 0.17)), cor("calca_remendo", (0.48, 0.35, 0.13)), cor("faixa_pulso", (0.42, 0.33, 0.24)), cor("dente_colar", (0.97, 0.94, 0.82))
+    dente_ = lambda a, n, f: 2 * abs((a * n / (2 * math.pi) + f) % 1 - 0.5)   # serrilha de pano rasgado
+    barra = lambda p: c.fimcalca + 0.012 + 0.03 * dente_(math.atan2(abs(p.x) - 0.09, p.y), 7, 0.2 if p.x > 0 else 0.7) * (1.0 if p.x > 0 else 0.6)
+    furo = lambda p: (1 - math.hypot((p.x - 0.094) / 0.027, (p.z + 0.1) / 0.034) - 0.16 * math.cos(6 * math.atan2(p.z + 0.1, p.x - 0.094))) * 0.03 if p.y > 0 else -1   # joelho à mostra
+    c.pinta(cal, lambda p: min(c.perna(barra(p))(p), -furo(p)), 0.009)
+    c.pinta(couro, lambda p: min(c.tronco(0.052 + 0.014 * dente_(math.atan2(p.x, p.y), 9, 0.3))(p), 1 if p.y < 0 or not c.frente(p) else abs(p.x) / c.k - 0.016 - max(0.0, p.z - 0.2) * 0.32), 0.0135)
+    c.pinta(esc, lambda p: min(c.tronco(0.05)(p), abs(p.x) / c.k - 0.016 - max(0.0, p.z - 0.2) * 0.32, 0.027 + max(0.0, p.z - 0.2) * 0.32 - abs(p.x) / c.k) if c.frente(p) else -1, 0.0165)   # beirada do couro
+    cinto(c, esc, cor("ouro_fosco", OURO), 0.02, 0.05)
+    c.pinta(faixa, lambda p: min(c.manga(0.25)(p), c.desce(p) - 0.175), 0.006)
+
+    def f(s):
+        rem = lambda x, z, w, h, m, atras=False: (s.forma(m, [(-w, -h * 0.9), (w * 0.9, -h), (w, h * 0.85), (-w * 0.92, h)], x, z, e=0.005, atras=atras),
+                                                [s.fio(crua, [(x + a * w * 0.82, z + b * h), (x + a * w * 1.22, z + b * h * 1.05)], 0.0016, atras, 1.5) for a in (-1, 1) for b in (-0.55, 0.0, 0.55)])
+        rem(-0.07, 0.115, 0.025, 0.024, claro)
+        rem(0.072, 0.205, 0.021, 0.026, esc)
+        rem(0.035, 0.2, 0.036, 0.034, claro, True)
+        rem(-0.04, 0.11, 0.026, 0.024, esc, True)
+        for k in range(4):   # o colete fecha com pontos de cordão
+            z = 0.085 + k * 0.03
+            s.fio(crua, [(-0.025, z), (0.025, z + 0.012)], 0.0024, sobe=2.2)
+        s.fio(crua, [(0.0, 0.275), (0.0, 0.1)], 0.0017, True, 1.5)   # costura do meio das costas
+        for k in range(6):
+            s.fio(crua, [(-0.01, 0.115 + k * 0.029), (0.01, 0.125 + k * 0.029)], 0.0017, True, 1.8)
+        s.volta(esc, 0.31, 0.0035, 0.35)   # cordão com dentes
+        for k in range(-2, 3):
+            x, z = k * 0.02, 0.268 + abs(k) * 0.009
+            s.forma(dente, [(-0.0065, 0.006), (0.0065, 0.006), (0.001, -0.022 + abs(k) * 0.003)], x, z, e=0.009)
+        for d in (0.178, 0.196, 0.214, 0.23):   # voltas da faixa no pulso
+            s.pulso(cal2, d, 0.0032)
+        s.forma(cal2, [(-0.02, -0.022), (0.018, -0.024), (0.02, 0.02), (-0.018, 0.024)], -0.088 / s.k, -0.05, e=0.005)
+    c.depois(f)
+
+
+def horse(c):   # Zé Galope: o macacão jeans de fazenda que era do Valdir
+    macacao(c, tec("xadrez_creme"), cor("camisa_cav_dobra", (0.62, 0.72, 0.8)))
+
+
+def macacao(c, x_, dobra):
+    j, ouro, lin = tec("jeans"), cor("ouro_fosco", OURO), cor("linha", (0.96, 0.76, 0.4))
     c.calca(j)
     c.pinta(x_, c.tronco(0.05), 0.006)
     c.pinta(x_, c.manga(0.15), 0.0085)
-    c.pinta(cor("xadrez_dobra", (0.6, 0.12, 0.12)), lambda p: min(c.manga(0.15)(p), c.desce(p) - 0.13), 0.012)
+    c.pinta(dobra, lambda p: min(c.manga(0.15)(p), c.desce(p) - 0.13), 0.012)
     c.pinta(j, lambda p: min(0.118 - p.z, c.tronco(-0.03)(p)) if c.tronco(-0.03)(p) > -0.01 else -1, 0.0095)
     c.pinta(j, lambda p: min(0.07 * c.k - abs(p.x), 0.235 - p.z, p.z - 0.1) if c.frente(p) else -1, 0.0105)
     c.pinta(j, lambda p: min(0.05 * c.k - abs(p.x), 0.2 - p.z, p.z - 0.1) if p.y < 0 and c.dtorso(p) < 0.03 else -1, 0.0105)
@@ -544,8 +647,8 @@ def dog(c):   # Caramelo: uniforme de futebol amarelo com gola verde, número 10
     c.pinta(am, c.manga(0.12), 0.0105)
     c.pinta(vd, lambda p: min(c.manga(0.12)(p), c.desce(p) - 0.103), 0.0125)
     c.pinta(vd, lambda p: min(c.tronco(0.05)(p), 0.061 - p.z), 0.0105)
-    c.pinta(cor("branco", BRANCO), lambda p: min(c.perna(-0.13)(p), -0.106 - p.z), 0.0075)
-    c.pinta(vd, lambda p: 0.052 * c.k - math.hypot(p.x, (p.z - 0.352) * 0.72) if c.frente(p) else -1, 0.011)
+    c.pinta(cor("branco", BRANCO), lambda p: min(c.perna(-0.13)(p), -0.106 - p.z), 0.0105)
+    c.pinta(vd, lambda p: 0.0065 - abs(c.decote(p) - 0.002) if p.z > 0.27 else -1, 0.0145)   # gola: a própria beirada da camisa
 
     def f(s):
         def num(e, z, atras, x0=0.0):
@@ -556,8 +659,6 @@ def dog(c):   # Caramelo: uniforme de futebol amarelo com gola verde, número 10
         e = 2.1   # nas costas o número é espelhado, para ler certo por trás
         s.fio(vd, [((0.025 * e), 0.19 + 0.012 * e), (0.014 * e, 0.19 + 0.022 * e), (0.014 * e, 0.19 - 0.022 * e)], 0.009, True)
         s.fio(vd, [(-0.013 * e + math.cos(a) * 0.011 * e, 0.19 + math.sin(a) * 0.02 * e) for a in [k * math.pi / 8 for k in range(17)]], 0.009, True)
-        s.volta(cor("coleira", (0.8, 0.14, 0.14)), 0.334, 0.0075, 0.012, 0.4)
-        s.botao(cor("ouro_fosco", OURO), 0, 0.312, 0.0135, 0.011)
     c.depois(f)
 
 
@@ -597,6 +698,7 @@ def sloth(c):   # Lindalva: blusão de tricô folgado de gola alta, com preguiç
     c.pinta(la, c.manga(0.25), 0.0135)
     c.pinta(cl, lambda p: min(c.tronco(0.03)(p), 0.056 - p.z), 0.0115)
     c.pinta(cl, lambda p: min(c.manga(0.25)(p), c.desce(p) - 0.224), 0.011)
+    gola(c, cl, 0.012, 0.02, sobe=0.03)   # gola alta de tricô
 
     def f(s):
         for z in (0.21, 0.245):
@@ -604,8 +706,6 @@ def sloth(c):   # Lindalva: blusão de tricô folgado de gola alta, com preguiç
                 s.fio(cl, [(-0.092, z), (0.092, z)], 0.0055, lado)
         for z in (0.09, 0.125):
             s.pulso(cl, z, 0.0055)
-        s.volta(cl, 0.33, 0.017, 0.006, 0.3)
-        s.volta(cl, 0.352, 0.016, 0.004, 1.2)
         ro, am = cor("flor", (0.98, 0.55, 0.65)), cor("miolo", (1.0, 0.82, 0.3))
         for x, z, e in ((0, 0.16, 1.0), (-0.066, 0.13, 0.62), (0.066, 0.13, 0.62)):
             s.forma(ro, [(math.cos(q) * (0.022 + 0.0085 * math.cos(q * 5)) * e, math.sin(q) * (0.022 + 0.0085 * math.cos(q * 5)) * e) for q in [k * math.pi / 15 for k in range(30)]], x, z, e=0.006)
@@ -644,6 +744,7 @@ def chihuahua(c):   # Pitoco: jaqueta de couro de motoqueiro com tachas, camiset
     c.calca(tec("jeans_escuro"))
     c.pinta(pr, c.tronco(0.07), 0.0125)
     c.pinta(pr, c.manga(0.26), 0.011)
+    c.depois(lambda s: s.pulso(cor("couro_clr", (0.24, 0.23, 0.28)), 0.257, 0.006))
     c.pinta(cor("couro_clr", (0.24, 0.23, 0.28)), lambda p: min(c.manga(0.26)(p), c.desce(p) - 0.24), 0.0125)
     c.pinta(cor("couro_clr", (0.24, 0.23, 0.28)), lambda p: min(c.tronco(0.07)(p), 0.092 - p.z), 0.0145)
     abertura(c, cor("camiseta_verm", (0.86, 0.17, 0.17)), 0.036, 0.06, 0.05, g=0.004)
@@ -761,6 +862,7 @@ def dachshund(c):   # Bruna: suéter marinho de tranças, gola alta
     c.calca(esc)
     c.pinta(la, c.tronco(0.045), 0.0125)
     c.pinta(la, c.manga(0.258), 0.0115)
+    c.depois(lambda s: s.pulso(cl, 0.255, 0.0065))
     c.pinta(esc, lambda p: min(c.tronco(0.045)(p), 0.074 - p.z), 0.0105)
     c.pinta(esc, lambda p: min(c.manga(0.258)(p), c.desce(p) - 0.232), 0.01)
 
@@ -787,11 +889,12 @@ def rabbit(c):   # Cartolino: colete roxo de mágico com estrelas, camisa branca
     c.pinta(rx, lambda p: min(c.tronco(0.05)(p), 0.036 - c.desce(p) if p.z > 0.2 and c.dbraco(p) < 0.03 else 1), 0.0118)
     c.pinta(es, lambda p: min(c.tronco(0.05)(p), 0.07 - p.z), 0.0132)
     abertura(c, br, 0.022, 0.064, 0.19, g=0.005)
+    gola(c, br, 0.008, 0.015, sobe=0.008)
 
     def f(s):
         lap = [(0.022, 0.196), (0.05, 0.245), (0.07, 0.3), (0.05, 0.332), (0.038, 0.27)]
-        s.forma(vm, lap, e=0.0075)
-        s.forma(vm, espelha(lap), e=0.0075)
+        s.forma(es, lap, e=0.0075)
+        s.forma(es, espelha(lap), e=0.0075)
         for z in (0.1, 0.135, 0.17):
             s.botao(ou, 0, z, 0.0085, 0.012)
         for x, z, t in ((-0.07, 0.12, 0.014), (0.075, 0.15, 0.011), (-0.085, 0.19, 0.009), (0.062, 0.092, 0.009), (-0.045, 0.085, 0.008), (0.09, 0.215, 0.01)):
@@ -800,7 +903,6 @@ def rabbit(c):   # Cartolino: colete roxo de mágico com estrelas, camisa branca
         for x in (-1, 1):
             s.forma(vm, [(0, 0.009), (0.042 * x, 0.026), (0.046 * x, 0), (0.042 * x, -0.024), (0, -0.009)][::x], 0, 0.312, e=0.013)
         s.botao(vm, 0, 0.312, 0.0115, 0.018)
-        s.volta(br, 0.334, 0.011, 0.01, 0.4)
         s.forma(ou, [(math.sin(math.pi * q / 5) * (0.05 if q % 2 == 0 else 0.021), math.cos(math.pi * q / 5) * (0.05 if q % 2 == 0 else 0.021)) for q in range(10)], 0, 0.2, e=0.005, atras=True)
     c.depois(f)
 
@@ -855,4 +957,4 @@ def apple(c):   # Seu Maçã: crupiê de colete verde, camisa branca, elástico 
     c.depois(f)
 
 
-ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, sloth, sheep, squirrel, snowleopard, chihuahua, monkey, dachshund, rabbit, duck, apple)}
+ROUPAS = {f.__name__: f for f in (tortoise, raccoon, owl, bulldog, cat, lion, hippo, critter, frog, chicken, gator, capybara, dog, donkey, horse, sloth, sheep, squirrel, snowleopard, chihuahua, monkey, dachshund, rabbit, duck, apple, wolf)}

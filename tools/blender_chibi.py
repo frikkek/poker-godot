@@ -4,6 +4,7 @@ Saída: poker/assets/models/chibi_<espécie>.glb. O toon.gd move os ossos (quadr
 canela_E/D, pe_E/D) e pinta os materiais: pele, camisa, barriga, gola, manga, braco, calca, perna, sapato, sola (cor_* = cor fixa).
 Medidas do boneco em pé: metros, Z para cima, frente = +Y, origem no quadril (igual ao nó "body").
 """
+import time
 import math
 import os
 import sys
@@ -11,6 +12,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mao_desenho
 import alfaiate
 import blender_cabecas as C
 from blender_cabecas import mat, pintar, clear
@@ -37,8 +39,9 @@ FORMAS = {
     "bulldog": [tab(0.98, 1.02, 1.08, 1.28, 1.2), tab(1.0, 1.08, 1.16, 1.3, 1.1), tab(1.0, 1.0, 1.05, 1.2, 1.1), 1.2, 1.25, "pata", "sapato"],
     "cat": [tab(1.04, 1.0, 0.8, 0.86, 0.9), tab(1.0, 1.0, 0.88, 0.98, 0.95), tab(1.15, 1.08, 0.82, 0.92, 0.95), 0.92, 0.88, "pata", "pata"],
     "lion": [tab(0.95, 0.98, 1.05, 1.24, 1.15), tab(1.0, 1.0, 1.08, 1.28, 1.1), tab(1.0, 0.98, 1.02, 1.15, 1.1), 1.16, 1.18, "pata", "pata"],
-    "hippo": [tab(1.2, 1.55, 1.62, 1.32, 1.1), tab(1.15, 1.8, 1.95, 1.5, 1.1), tab(1.3, 1.35, 1.25, 1.1, 1.0), 1.34, 1.42, "pata", "pata"],
+    "hippo": [tab(1.24, 1.5, 1.5, 1.4, 1.15), tab(1.5, 1.85, 1.75, 1.35, 1.1), tab(1.2, 1.25, 1.2, 1.12, 1.0), 1.34, 1.42, "pata", "pata"],
     "critter": [tab(0.98, 0.96, 0.84, 0.92, 0.95), tab(1.0, 1.0, 0.92, 1.0, 0.95), tab(1.1, 1.0, 0.86, 0.95, 1.0), 0.95, 0.9, "pata", "pata"],
+    "wolf": [tab(1.02, 0.98, 0.8, 0.88, 0.9), tab(1.0, 1.0, 0.92, 1.2, 0.95), tab(1.12, 1.04, 0.84, 0.94, 0.95), 0.94, 0.88, "pata", "pata"],
     "frog": [tab(1.12, 1.24, 1.12, 0.94, 0.9), tab(1.05, 1.3, 1.24, 0.98, 0.95), tab(1.1, 1.05, 0.95, 0.95, 1.0), 0.95, 0.86, "ra", "ra"],
     "pig": [tab(1.12, 1.36, 1.38, 1.14, 1.0), tab(1.1, 1.5, 1.6, 1.25, 1.0), tab(1.2, 1.18, 1.1, 1.05, 1.0), 1.14, 1.14, "casco", "casco"],
     "chicken": [tab(1.14, 1.32, 1.18, 0.94, 0.88), tab(1.05, 1.25, 1.35, 1.12, 0.95), tab(1.3, 1.35, 1.05, 0.95, 0.95), 0.95, 0.92, "pena", "ave"],
@@ -46,6 +49,7 @@ FORMAS = {
     "capybara": [tab(1.14, 1.32, 1.3, 1.14, 1.05), tab(1.1, 1.38, 1.42, 1.18, 1.0), tab(1.2, 1.2, 1.12, 1.08, 1.0), 1.1, 1.14, "pata", "pata"],
     "dog": [tab(1.02, 1.04, 0.96, 1.0, 1.0), tab(1.0, 1.08, 1.02, 1.05, 1.0), tab(1.05, 1.0, 0.95, 1.0, 1.0), 1.0, 1.02, "pata", "pata"],
     "donkey": [tab(1.0, 1.02, 0.94, 0.9, 0.9), tab(1.0, 1.16, 1.12, 0.92, 0.92), tab(1.05, 1.0, 0.95, 1.0, 1.0), 0.94, 0.9, "casco", "casco"],
+    "horse": [tab(1.0, 0.98, 0.94, 1.08, 1.05), tab(1.0, 1.04, 1.02, 1.08, 1.0), tab(1.1, 1.0, 0.95, 1.04, 1.0), 1.04, 1.0, "casco", "casco"],
     "sloth": [tab(1.1, 1.2, 1.1, 0.95, 0.9), tab(1.05, 1.28, 1.2, 0.92, 0.9), tab(1.1, 1.05, 1.05, 1.1, 1.05), 0.96, 1.0, "garra", "garra"],
     "sheep": [tab(1.12, 1.28, 1.24, 1.08, 1.0), tab(1.06, 1.34, 1.36, 1.12, 0.98), tab(1.15, 1.12, 1.06, 1.02, 1.0), 1.02, 0.98, "casco", "casco"],
     "chihuahua": [tab(1.0, 1.0, 0.9, 0.92, 0.95), tab(1.0, 1.02, 0.98, 1.02, 1.0), tab(1.05, 0.98, 0.9, 0.95, 1.0), 0.9, 0.86, "pata", "pata"],
@@ -58,7 +62,47 @@ FORMAS = {
     "apple": [tab(0.98, 1.0, 0.94, 0.94, 0.95), tab(1.0, 1.06, 1.0, 0.98, 1.0), tab(1.05, 1.0, 0.95, 1.0, 1.0), 0.95, 0.9, "mao", "sapato"],
     "toucan": [tab(1.05, 1.1, 1.02, 0.98, 0.92), tab(1.0, 1.1, 1.15, 1.12, 0.95), tab(1.15, 1.1, 0.95, 0.95, 1.0), 0.96, 0.92, "pena", "ave"],
 }
-BASE = [(0.0, 0.1), (0.05, 0.128), (0.1, 0.139), (0.16, 0.138), (0.22, 0.129), (0.28, 0.114), (0.32, 0.092), (0.352, 0.066), (0.39, 0.052)]
+# corpo de mascote: tronco em ovo, braço e perna em tubo da mesma grossura do começo ao fim, mão e pé grandes
+Zs = (0.0, 0.04, 0.09, 0.14, 0.19, 0.24, 0.28, 0.32, 0.352, 0.39)
+# um corpo para cada bicho: (raio do tronco em cada altura de Zs, braço, perna, comprimento do pé, largura do pé, ombro, quadril[, músculo do ombro])
+# a gata está aprovada pelo usuário: NÃO mexer na linha dela
+CORPO = {
+    "cat": ([0.096, 0.119, 0.122, 0.104, 0.088, 0.083, 0.074, 0.06, 0.049, 0.043], 1, 1, 1, 1, 1, 1),
+    "human": ([0.092, 0.104, 0.106, 0.102, 0.1, 0.101, 0.09, 0.068, 0.05, 0.044], 1, 1, 1, 1, 1, 1),
+    "tortoise": ([0.09, 0.12, 0.134, 0.13, 0.112, 0.088, 0.071, 0.058, 0.049, 0.044], 0.86, 0.95, 0.92, 1.05, 0.92, 1.0),   # gota baixinha, membro fino
+    "raccoon": ([0.092, 0.122, 0.134, 0.126, 0.106, 0.086, 0.072, 0.06, 0.05, 0.044], 0.95, 0.95, 1.05, 1.0, 0.96, 1.0),   # pera pequena
+    "owl": ([0.07, 0.098, 0.122, 0.138, 0.142, 0.13, 0.108, 0.08, 0.058, 0.046], 0.9, 0.9, 1.0, 1.0, 1.0, 0.86),   # ovo em pé: peito estufado e base fina
+    "bulldog": ([0.088, 0.09, 0.088, 0.097, 0.107, 0.116, 0.119, 0.098, 0.066, 0.05], 1.14, 0.9, 0.95, 1.0, 1.24, 0.86, 1.5),   # forte: ombro em bola por fora do peito, peito alto descendo reto até a cintura, perna fina
+    "lion": ([0.092, 0.095, 0.091, 0.094, 0.102, 0.111, 0.112, 0.091, 0.063, 0.047], 1.06, 0.95, 1.05, 1.0, 1.16, 0.94, 1.28),   # peito de rei e cintura fina
+    "hippo": ([0.128, 0.15, 0.159, 0.158, 0.15, 0.136, 0.118, 0.092, 0.066, 0.05], 1.2, 1.2, 0.86, 1.08, 1.06, 0.8),   # ovo só, do ombro ao quadril; a barriga cai na frente das pernas, que nascem juntas embaixo dela
+    "critter": ([0.086, 0.1, 0.099, 0.09, 0.083, 0.081, 0.073, 0.059, 0.049, 0.043], 0.92, 0.9, 1.1, 0.95, 0.96, 0.95),   # comprido e magro
+    "wolf": ([0.098, 0.116, 0.113, 0.09, 0.075, 0.082, 0.078, 0.062, 0.048, 0.042], 0.9, 0.94, 0.98, 0.9, 1.0, 1.0),   # ampulheta alta de cantora
+    "frog": ([0.104, 0.134, 0.136, 0.116, 0.094, 0.079, 0.068, 0.057, 0.048, 0.043], 0.82, 0.88, 1.12, 1.15, 0.92, 1.12),   # sino baixo, canela fina, pezão
+    "pig": ([0.098, 0.128, 0.143, 0.146, 0.138, 0.118, 0.094, 0.07, 0.053, 0.046], 0.95, 0.95, 0.9, 1.0, 1.0, 0.98),   # bola
+    "chicken": ([0.108, 0.142, 0.144, 0.122, 0.1, 0.09, 0.077, 0.06, 0.049, 0.043], 0.88, 0.9, 1.0, 1.0, 0.94, 1.0),   # saia: quadril largo
+    "gator": ([0.093, 0.106, 0.108, 0.108, 0.111, 0.115, 0.113, 0.091, 0.062, 0.048], 1.1, 1.08, 1.05, 1.0, 1.12, 0.95, 1.25),   # tronco reto e pesado, ombro largo
+    "capybara": ([0.102, 0.122, 0.129, 0.13, 0.128, 0.12, 0.1, 0.074, 0.055, 0.046], 1.0, 1.12, 0.85, 1.08, 1.0, 1.0),   # barril
+    "dog": ([0.092, 0.124, 0.138, 0.13, 0.108, 0.09, 0.077, 0.063, 0.051, 0.044], 1.0, 1.0, 1.05, 1.0, 1.0, 1.0),   # pera
+    "donkey": ([0.086, 0.106, 0.118, 0.114, 0.096, 0.083, 0.074, 0.06, 0.05, 0.044], 0.85, 0.85, 1.0, 1.0, 0.95, 0.94),   # magrelo de barriguinha
+    "horse": ([0.092, 0.104, 0.102, 0.096, 0.1, 0.106, 0.099, 0.077, 0.056, 0.047], 0.98, 1.0, 1.0, 1.0, 1.08, 0.98, 1.1),   # comprido, peito de corredor
+    "sloth": ([0.098, 0.126, 0.13, 0.12, 0.108, 0.094, 0.077, 0.059, 0.048, 0.043], 1.1, 0.92, 0.95, 1.0, 0.88, 1.0),   # ombro caído, braço grosso
+    "sheep": ([0.112, 0.138, 0.138, 0.122, 0.108, 0.097, 0.082, 0.063, 0.05, 0.044], 0.88, 0.82, 0.9, 1.0, 0.95, 0.95),   # sino de lã, perninha fina
+    "chihuahua": ([0.076, 0.09, 0.092, 0.09, 0.096, 0.1, 0.09, 0.068, 0.051, 0.043], 0.78, 0.78, 0.92, 0.95, 0.95, 0.88),   # peitinho de valente, palito
+    "dachshund": ([0.094, 0.106, 0.108, 0.107, 0.106, 0.104, 0.093, 0.071, 0.053, 0.045], 0.92, 1.0, 1.0, 1.05, 0.94, 0.98),   # salsicha: tudo reto
+    "monkey": ([0.088, 0.108, 0.112, 0.1, 0.092, 0.092, 0.083, 0.064, 0.05, 0.044], 0.88, 0.86, 1.15, 1.05, 1.0, 0.98),
+    "rabbit": ([0.092, 0.114, 0.112, 0.093, 0.082, 0.083, 0.075, 0.06, 0.049, 0.043], 0.84, 0.88, 1.22, 1.0, 0.95, 1.0),   # cinturinha e pé enorme
+    "squirrel": ([0.098, 0.128, 0.13, 0.112, 0.093, 0.082, 0.071, 0.058, 0.048, 0.043], 0.84, 0.95, 1.08, 1.0, 0.92, 1.04),
+    "snowleopard": ([0.098, 0.12, 0.122, 0.112, 0.11, 0.114, 0.103, 0.076, 0.055, 0.046], 1.12, 1.2, 1.1, 1.15, 1.0, 1.05),   # atleta fofa, patas grossas
+    "duck": ([0.112, 0.138, 0.136, 0.12, 0.114, 0.11, 0.092, 0.067, 0.051, 0.044], 0.9, 0.9, 1.05, 1.1, 0.96, 1.06),   # quadril e peito cheios
+    "apple": ([0.082, 0.096, 0.1, 0.102, 0.108, 0.11, 0.097, 0.071, 0.052, 0.044], 0.88, 0.85, 1.0, 0.95, 1.0, 0.92),
+    "toucan": ([0.076, 0.096, 0.108, 0.114, 0.122, 0.122, 0.104, 0.075, 0.054, 0.044], 0.88, 0.88, 1.0, 1.0, 0.98, 0.9),   # peito para a frente
+}
+# almofadinha das patas (a Gata está congelada; casco, garra, pena, rã e tartaruga não têm; hipopótamo tem sola lisa)
+ROSA, ESCURA = (0.95, 0.56, 0.6), (0.27, 0.19, 0.2)
+ALMOFADA = {"raccoon": ESCURA, "bulldog": (0.4, 0.27, 0.27), "lion": (0.46, 0.25, 0.18), "critter": ESCURA, "wolf": (0.26, 0.21, 0.27), "capybara": (0.3, 0.19, 0.14),
+            "dog": (0.36, 0.22, 0.19), "chihuahua": (0.93, 0.6, 0.58), "dachshund": (0.3, 0.19, 0.17), "monkey": (0.93, 0.7, 0.58), "rabbit": ROSA, "squirrel": (0.9, 0.55, 0.5), "snowleopard": ROSA}
+BASE = list(zip(Zs, CORPO["dog"][0]))
+TB, TP, PEZAO, PELARGO = 0.029, 0.032, 1.5, 1.24   # raio do braço, raio da perna, tamanho do pé
 
 
 def frame(origin, down, front=(0, 1, 0)):
@@ -125,9 +169,10 @@ def mao(kind, p):
     if kind == "casco":
         return [((0, 0, 0.0), 0.034), ((0, 0, -0.034), (0.036, 0.043, 0.042)), ((0, 0, -0.058), (0.033, 0.042, 0.032))]
     k = 0.88 if kind == "ra" else 1.0
-    out = [((0, 0, 0.012), 0.0325 * k), ((0, 0, 0.0), 0.031 * k), ((0, 0.001, -0.02), (0.0255 * k, 0.034 * k, 0.03)), ((0, 0, -0.038), (0.0235 * k, 0.038 * k, 0.026))]
-    out += [((0, y * k, z), (0.0205 * k, 0.0185 * k, 0.02)) for y in (-0.0265, 0.0, 0.0265) for z in (-0.034, -0.043)]   # nós dos dedos
-    out += [((p * 0.013, 0.02 * k, -0.016), (0.0185 * k, 0.0185 * k, 0.026)), ((p * 0.006, -0.022 * k, -0.028), (0.018 * k, 0.0175 * k, 0.026))]
+    # luva de desenho: pulso fino, palma larga e fofa, do comprimento dos dedos
+    out = [((0, 0, 0.012), 0.0315 * k), ((0, 0, -0.002), 0.0295 * k), ((0, 0.0, -0.024), (0.0275 * k, 0.038 * k, 0.03)), ((0, -0.001, -0.046), (0.0275 * k, 0.045 * k, 0.034))]
+    out += [((0, y * k, z), (0.0225 * k, 0.0195 * k, 0.021)) for y in (-0.0295, 0.0, 0.0295) for z in (-0.05, -0.063)]   # nós dos dedos
+    out += [((p * 0.009, 0.024 * k, -0.02), (0.0225 * k, 0.0225 * k, 0.03)), ((p * 0.005, 0.034 * k, -0.034), (0.019 * k, 0.018 * k, 0.022)), ((p * 0.004, -0.0225 * k, -0.026), (0.0235 * k, 0.022 * k, 0.032))]
     return out
 
 
@@ -139,22 +184,22 @@ def dedos(kind, p):
         for k, y in ((0, 0.0225), (2, -0.0225)):
             out["d%d" % k] = ([(0, y, -0.062), (0, y * 1.05, -0.09), (0, y * 1.1, -0.126)], [(0.03, 0.0205), (0.033, 0.0215), (0.034, 0.0215)], 0.5, None)
         return out
+    # quatro dedos mais o polegar (28/12): quase paralelos, encostados e da mesma grossura; a palma é mais comprida que eles.
+    # d3 = anelar. O jogo dobra o d3 pela média do médio e do mindinho.
     if kind == "pena":   # penas largas, de ponta fina
-        for k, y, a, l in ((0, 0.031, 0.056, 0.064), (1, 0.0, -0.001, 0.078), (2, -0.031, -0.056, 0.058)):
-            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.52, -0.062 - l * 0.45), (p * 0.002, a, -0.062 - l)], [(0.0155, 0.0142), (0.0135, 0.0162), (0.009, 0.0108)], 0.5, None)
+        for k, y, a, l in ((0, 0.0465, 0.07, 0.05), (1, 0.0155, 0.022, 0.062), (3, -0.0155, -0.025, 0.059), (2, -0.0465, -0.07, 0.046)):
+            out["d%d" % k] = ([(0, y, -0.077), (0, y + (a - y) * 0.52, -0.088 - l * 0.45), (p * 0.002, a, -0.088 - l)], [(0.0165, 0.0155), (0.0145, 0.016), (0.0105, 0.0115)], 0.5, None)
     elif kind == "ra":   # dedos finos com ventosa
-        for k, y, a, l in ((0, 0.026, 0.056, 0.062), (1, 0.0, 0.0, 0.07), (2, -0.026, -0.056, 0.058)):
-            out["d%d" % k] = ([(0, y, -0.044), (0, y + (a - y) * 0.55, -0.056 - l * 0.45), (p * 0.002, a, -0.056 - l)], [0.0135, 0.0112, 0.0195], 0.5, None)
+        for k, y, a, l in ((0, 0.0415, 0.066, 0.048), (1, 0.0138, 0.022, 0.056), (3, -0.0138, -0.023, 0.054), (2, -0.0415, -0.066, 0.044)):
+            out["d%d" % k] = ([(0, y, -0.07), (0, y + (a - y) * 0.55, -0.08 - l * 0.45), (p * 0.002, a, -0.08 - l)], [0.0138, 0.0118, 0.0172], 0.5, None)
     else:
-        curto = 0.72 if kind == "garra" else 1.0
         g = {"garra": 0.082, "escama": 0.03}.get(kind)
-        for k, y, a, l, e in ((0, 0.0315, 0.05, 0.06, 1.0), (1, 0.0, 0.0, 0.075, 1.04), (2, -0.031, -0.053, 0.047, 0.88)):
-            a = y + (a - y) * curto
-            out["d%d" % k] = ([(0, y, -0.048), (0, y + (a - y) * 0.5, -0.064 - l * 0.45 * curto), (p * 0.002, a, -0.064 - l * curto)], [0.0152 * e, 0.0146 * e, 0.0126 * e], 0.52, g)
-    r = 0.0128 if kind == "ra" else 0.0163
-    out["pol"] = ([(p * 0.011, 0.021, -0.006), (p * 0.02, 0.052, -0.03), (p * 0.021, 0.0655, -0.068)], [r * 1.22, r * 1.04, 0.0185 if kind == "ra" else r * 0.86], 0.5, 0.026 if kind == "escama" else None)
+        for k, y, a, l, r, e in ((0, 0.0465, 0.0505, 0.05, 0.003, 1.0), (1, 0.0155, 0.017, 0.058, 0.0, 1.03), (3, -0.0155, -0.017, 0.056, 0.001, 1.02), (2, -0.0465, -0.051, 0.044, 0.007, 0.94)):
+            out["d%d" % k] = ([(0, y, -0.077 + r), (0, y + (a - y) * 0.5, -0.09 + r - l * 0.45), (p * 0.004, a, -0.09 + r - l)], [0.0152 * e, 0.0158 * e, 0.0156 * e], 0.52, g)
+    r = 0.0145 if kind == "ra" else 0.0178
+    out["pol"] = ([(p * 0.006, 0.022, -0.013), (p * 0.014, 0.0605, -0.037), (p * 0.021, 0.0915, -0.064)], [r * 1.35, r * 0.98, 0.019 if kind == "ra" else r * 1.16], 0.5, 0.026 if kind == "escama" else None)
     if kind in ("ra", "pena"):   # pontas largas: o polegar abre mais, para não encostar no indicador
-        out["pol"] = ([(p * 0.011, 0.021, -0.006), (p * 0.023, 0.058, -0.021), (p * 0.025, 0.088 if kind == "ra" else 0.082, -0.046)],) + out["pol"][1:]
+        out["pol"] = ([(p * 0.007, 0.022, -0.02), (p * 0.015, 0.058, -0.04), (p * 0.02, 0.092, -0.058)],) + out["pol"][1:]
     return out
 
 
@@ -382,12 +427,45 @@ def alisa_pesos(o, pesos, onde, vezes=14):
             pesos[i] = w
 
 
+def alisa_normais(o, vezes=6):
+    """O corte da pintura deixa triângulos finíssimos com a direção torta e o contorno preto fura ali. A direção de cada
+    ponto vira a média da vizinhança (por área), só entre vizinhos que olham para o mesmo lado: dobra de verdade continua."""
+    me = o.data
+    n = [Vector((0, 0, 0)) for _ in me.vertices]
+    viz = [set() for _ in me.vertices]
+    for f in me.polygons:
+        vs = f.vertices
+        for i, v in enumerate(vs):
+            n[v] += f.normal * f.area
+            viz[v].add(vs[i - 1])
+            viz[vs[i - 1]].add(v)
+    n = [q.normalized() if q.length > 0 else Vector((0, 0, 1)) for q in n]
+    for _ in range(vezes):
+        novo = []
+        for i, q in enumerate(n):
+            soma = q.copy()
+            for j in viz[i]:
+                d = q.dot(n[j])
+                if d > 0.2:
+                    soma += n[j] * d
+            novo.append(soma.normalized())
+        n = novo
+    me.normals_split_custom_set([n[l.vertex_index] if f.use_smooth else f.normal for f in me.polygons for l in (me.loops[k] for k in f.loop_indices)])
+
+
 def corpo(nome, traje=False, roupa=False):
     """traje: o mesmo corpo já vestido de terno (terno_<nome>.glb), com os enfeites da farda de general numa peça à parte.
     roupa: o traje padrão do bicho (roupa_<nome>.glb), desenhado em alfaiate.py."""
     clear()
+    global BASE, TB, TP, PEZAO, PELARGO
+    raios, kb, kp, ppc, ppl, kom, kq, musc = (tuple(CORPO[nome]) + (1.0,))[:8]
+    BASE = list(zip(Zs, raios))
+    TB, TP, PEZAO, PELARGO = 0.029 * kb, 0.032 * kp, 1.5 * ppc, 1.24 * ppl
     larg, frente, tras, omb, fat, mk, pk = FORMAS[nome]
+    omb *= kom
+    esc = alfaiate.ESC = max(0.74, min(1.06, lerp_tab(BASE, 0.3) / 0.081))
     ave = pk == "ave"
+    fm = fat ** 0.7   # o forte engrossa menos: continua tubo
     I = Matrix.Identity(4)
     parts = []
     for k in range(49):   # tronco: fatias de bolas do quadril ao pescoço
@@ -396,17 +474,18 @@ def corpo(nome, traje=False, roupa=False):
         f, b = 0.86 * r * lerp_tab(frente, z), 0.86 * r * lerp_tab(tras, z)
         parts.append((I, (0, (f - b) / 2, z), (r * lerp_tab(larg, z), (f + b) / 2, 0.04 if z < 0.33 else 0.025)))
     J, extras, maos, finas = {}, [], [], []
-    hipx = 0.085 * (1 + (omb - 1) * 0.75)
+    hipx = 0.085 * (1 + (omb / kom - 1) * 0.75) * kq
     for s, n in ((-1, "E"), (1, "D")):
-        om = Vector((0.145 * omb * s, 0, 0.301))
+        om = Vector((0.125 * omb * s, 0, 0.301))
         d = Vector((math.sin(A) * s, 0, -math.cos(A)))
         co, pu = om + d * L1, om + d * (L1 + L2)
         q, kn, to = Vector((hipx * s, 0, 0.056)), Vector((hipx * s + 0.005 * s, 0, -0.104)), Vector((hipx * s + 0.005 * s, 0, -0.264))
-        J.update({"braco_" + n: (om, co, 0.05 * fat), "ante_" + n: (co, pu, 0.038 * fat), "mao_" + n: (pu, pu + d * 0.09, 0.036), "coxa_" + n: (q, kn, 0.062 * fat ** 0.7),
-                  "canela_" + n: (kn, to, (0.022 if ave else 0.05 * fat ** 0.7)), "pe_" + n: (to, to + Vector((0, 0.05, -0.04)), 0.045)})
+        J.update({"braco_" + n: (om, co, TB * fm), "ante_" + n: (co, pu, TB * fm), "mao_" + n: (pu, pu + d * 0.09, 0.036), "coxa_" + n: (q, kn, TP * fm),
+                  "canela_" + n: (kn, to, (0.022 if ave else TP * fm)), "pe_" + n: (to, to + Vector((0, 0.05, -0.04)), 0.045)})
         # ombro escorrido do pescoço, braço afinando até o pulso
-        parts += [(I, tuple(c), r) for c, r in ch([(0.03 * s, 0, 0.318), tuple(om + Vector((-0.012 * s, 0, 0.004))), tuple(om + d * 0.07), tuple(co), tuple(pu)],
-                                                  [0.066 * fat ** 0.5, 0.053 * fat, 0.047 * fat, 0.0405 * fat, 0.036 * fat], 8)]
+        md = min(1, kb * 1.05) * musc   # músculo do ombro: bola por fora do peito, afinando até o cotovelo; o antebraço volta a engrossar
+        parts += [(I, tuple(c), r) for c, r in ch([(0.03 * s, 0, 0.318), tuple(om + Vector((-0.012 * s, 0, 0.004 - 0.01 * (musc - 1)))), tuple(om + d * 0.07), tuple(co), tuple(co + d * 0.05), tuple(pu)],
+                                                  [0.05 * fm, 0.04 * fm * md, 0.036 * fm * (1 + (md - 1) * 0.6), TB * fm, TB * fm * (1 + (musc - 1) * 0.3), max(TB * 0.97, 0.0262) * fm], 8)]
         mx = frame(pu, d) @ Matrix.Diagonal((1.06 * fat ** 0.5, 1.06 * fat ** 0.5, 1.06 * fat ** 0.35, 1))
         palma = mao(mk, -s)
         for dn, dd in dedos(mk, -s).items():
@@ -414,16 +493,25 @@ def corpo(nome, traje=False, roupa=False):
         if mk == "casco":
             parts += [(mx, c, r) for c, r in palma]
         else:   # mão fina à parte: malha mais fechada, para os dedos não grudarem
-            bolas = [(mx, c, r) for c, r in palma] + [(mx, c, r) for dn, dd in dedos(mk, -s).items() for c, r in bolas_dedo(dd[0], dd[1])]
-            finas.append((n, mx, palma, bolas))
+            finas.append((n, mx, palma, []))   # a mão é outra malha, limpa: mao_desenho.py
         cx = fat ** 0.7
         if ave:
-            parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(q.lerp(kn, 0.7)), tuple(kn + Vector((0, 0, -0.01))), tuple(kn + Vector((0, 0, -0.045))), tuple(to)], [0.07 * cx, 0.066 * cx, 0.05 * cx, 0.021, 0.02], 8)]
+            parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(q.lerp(kn, 0.7)), tuple(kn + Vector((0, 0, -0.01))), tuple(kn + Vector((0, 0, -0.045))), tuple(to)], [0.056 * cx, 0.05 * cx, 0.04 * cx, 0.021, 0.02], 8)]
         else:
-            parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(kn), tuple(to + Vector((0, 0, 0.01)))], [0.071 * cx, 0.0585 * cx, 0.0515 * cx], 9)]
-        g = 1.1 * fat ** 0.3
-        mf = Matrix.Translation(to) @ Matrix.Rotation(-0.12 * s, 4, "Z") @ Matrix.Diagonal((g, g, 1, 1))
+            parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(kn), tuple(to + Vector((0, 0, 0.01)))], [TP * 1.12 * fm, TP * fm, TP * 0.98 * fm], 9)]
+        g, gl = PEZAO * fat ** 0.3, PELARGO * fat ** 0.3
         pp, pxt = pe(pk)
+        for ang in [0.12 + 0.03 * q for q in range(14)]:   # pé largo: abre a ponta para fora até sobrar vão no meio (senão uma pele liga os dois)
+            giro = Matrix.Translation(to) @ Matrix.Rotation(-ang * s, 4, "Z")
+            mf = giro @ Matrix.Diagonal((gl, g, 1, 1))
+            falta = 0.013 - min((mf @ Vector(c)).x * s - (r[0] if isinstance(r, tuple) else r) * gl for c, r in pp)
+            if falta <= 0:
+                break
+        else:   # ainda encosta: o pé estreita
+            gl *= max(0.7, 1 - falta / max(0.02, to.x * s))
+            mf = giro @ Matrix.Diagonal((gl, g, 1, 1))
+        if s > 0:
+            print("pe", nome, "angulo %.2f" % ang, "falta %.3f" % falta)
         parts += [(mf, c, r) for c, r in pp]
         extras += [("pe_" + n, m, cor, mf, ps) for m, cor, ps in pxt]
     # corpo e mãos numa malha só: fechada o bastante para os dedos não grudarem; o corpo alisa mais que os dedos
@@ -448,25 +536,25 @@ def corpo(nome, traje=False, roupa=False):
         n = "E" if p.x < 0 else "D"
         a, b, r = J["braco_" + n]
         c = J["ante_" + n][1]
-        return seg(p, a, c)[0] - 0.045 * fat
+        return seg(p, a, c)[0] - TB * 1.1 * fm
 
     def desce(p):   # quanto desceu no braço, a partir do ombro
         a, b, r = J["braco_" + ("E" if p.x < 0 else "D")]
         return (p - a).dot((b - a).normalized())
     # --- pintura (contornos lisos)
-    bar = 0.118 if nome == "hippo" else 0.082
-    fimcalca = -0.085 if ave else (-0.232 if pk != "sapato" else -0.24)
-    decote = lambda p: max(0.352 - p.z, math.hypot(p.x, p.y) - 0.078)   # a camisa fecha em volta do pescoço, não por altura
+    bar = 0.128 if nome == "hippo" else 0.082
+    fimcalca = -0.085 if ave else (-0.213 if pk != "sapato" else -0.222)   # acima da dobra do tornozelo: senão a calça fica pintada no peito do pé
+    decote = lambda p: max(0.352 - p.z, math.hypot(p.x, p.y) - 0.078 * esc)   # a camisa fecha em volta do pescoço, não por altura
     naobraco = lambda p: dbraco(p) - dtorso(p) + 0.012
     P = {"calca": lambda p: min(0.086 - p.z, p.z + 0.02) if abs(p.x) < 0.3 else -1,
          "perna": lambda p: min(-0.02 - p.z, p.z - fimcalca),
          "camisa": lambda p: min(p.z - bar - 0.006 * math.sin(p.x * 14), decote(p), max(naobraco(p), 0.03 - desce(p) if p.z > 0.2 else -1)),
          "manga": lambda p: min(0.098 - desce(p), dtorso(p) - dbraco(p) - 0.0119, desce(p) + 0.05) if p.z > 0.1 else -1,
          "braco": lambda p: min(desce(p) - 0.098, L1 + L2 + 0.004 - desce(p), dtorso(p) - dbraco(p)) if p.z > -0.1 else -1}
-    lp = lerp_tab(larg, 0.24)
+    lp = lerp_tab(larg, 0.24) * lerp_tab(BASE, 0.26) / 0.102   # golas, lapelas e botões seguem a largura do peito
     if traje:   # paletó comprido aberto embaixo, manga até o pulso com punho, V da camisa, lapela e gravata
         bz, vz = 0.05, 0.15   # barra do paletó e ponta do V
-        fim = L1 + L2 - 0.004
+        fim = L1 + L2 - 0.022   # antes da base do polegar
         ab = lambda z: 0.062 * lp * max(0.0, min(1.0, (z - vz) / 0.17)) ** 0.85   # meia abertura do V
         lap = lambda z: (0.036 * lp * math.sin(math.pi * max(0.0, min(1.0, (z - vz + 0.004) / 0.215)) ** 1.25)) * (0.62 if 0.278 < z < 0.29 else 1)
         gr = lambda z: 0.0165 if z > 0.316 else (0.0115 + (0.316 - z) * 0.075)
@@ -497,6 +585,7 @@ def corpo(nome, traje=False, roupa=False):
         pintar(o, mat("sola", GREY), lambda p: chao + 0.016 - p.z)
     if ave:
         pintar(o, mat("cor_pe", PE), lambda p: fimcalca - p.z)
+    pinta_mao = []
     if nome == "frog":   # mãos e pés laranja, como luvas da natureza
         pintar(o, mat("cor_ra", (1.0, 0.45, 0.1)), lambda p: max(-0.236 - p.z, min(desce(p) - (L1 + L2 - 0.012), dtorso(p) - dbraco(p)) if p.z > -0.16 and abs(p.x) > 0.2 else -1))
     if nome == "snowleopard":   # almofadas pretas na palma e pintas nas patas
@@ -513,7 +602,7 @@ def corpo(nome, traje=False, roupa=False):
                     m = max(m, 1 - math.hypot((q.y - a.y) / 0.0095, (q.z - a.z - 0.004) / 0.0125))
             return m
         escura = mat("cor_pinta", (0.13, 0.12, 0.14))
-        pintar(o, escura, almofada)
+        pinta_mao.append((escura, almofada))
         def pintas(p):
             m = -1.0
             if p.z < fimcalca + 0.01:   # peito do pé, visto de cima
@@ -529,18 +618,58 @@ def corpo(nome, traje=False, roupa=False):
                 m = max([m] + [1 - math.hypot((q.y - y) / 0.0068, (q.z - z) / 0.0085) for y, z in ((0.0, -0.008), (0.02, -0.018), (-0.02, -0.02), (0.006, -0.034), (-0.031, -0.044), (0.031, -0.047), (0.0, -0.062))])
             return m
         pintar(o, escura, pintas)
+        pinta_mao.append((escura, pintas))
     # --- tecido com espessura: camisa, manga, calça e gola saltam um pouco da pele
     grosso = {"camisa": 0.0065, "barriga": 0.0065, "manga": 0.0065, "calca": 0.003, "perna": 0.005, "gola": 0.0095, "sapato": 0.004, "sola": 0.007}
     if traje:
         grosso.update({"camisa": 0.009, "manga": 0.009, "braco": 0.0045, "lapela": 0.0135, "social": 0.003, "gravata": 0.0085, "gola": 0.0075, "calca": 0.003})
     if roupa:
         grosso = {m.name: g for m, _f, g in veste.tintas}
+    # bainha: uma segunda linha paralela à borda de cada pano. O pano sobe inteiro entre as duas, e a beirada sai parelha
+    larga, chapada = set(), set()
+    for k, f in ([(m.name, f) for m, f, g in veste.tintas if g > 0.002] if roupa else [(k, P[k]) for k in P if grosso.get(k, 0) > 0.002]):
+        if max(f(v.co) for v in o.data.vertices) > 0.0065:
+            larga.add(k)
+            pintar(o, None, lambda p, f=f: f(p) - 0.0038)
+        else:
+            chapada.add(k)   # listra fina não tem relevo: é pintada no pano
+    chapada -= larga
     names = [m.name for m in o.data.materials]
     bm = bmesh.new()
     bm.from_mesh(o.data)
+    # migalhas de outra cor perdidas no meio do pano viram da cor em volta (furavam o contorno em pontinhos pretos)
+    vistos = set()
+    for f0 in bm.faces:
+        if f0 in vistos:
+            continue
+        ilha, fila, fora = [], [f0], {}
+        vistos.add(f0)
+        while fila:
+            q = fila.pop()
+            ilha.append(q)
+            for e in q.edges:
+                for g in e.link_faces:
+                    if g.material_index != q.material_index:
+                        fora[g.material_index] = fora.get(g.material_index, 0) + e.calc_length()
+                    elif g not in vistos:
+                        vistos.add(g)
+                        fila.append(g)
+        if fora and sum(q.calc_area() for q in ilha) < 1.6e-5:
+            for q in ilha:
+                q.material_index = max(fora, key=fora.get)
     # o corte da pintura deixa triângulos finíssimos na costura: some com eles (o contorno preto riscava a manga e a gola)
+    for k in chapada & set(names):   # a listra fica na altura do pano em volta
+        i, viz = names.index(k), {}
+        for e in bm.edges:
+            ms = {f.material_index for f in e.link_faces}
+            if i in ms and len(ms) == 2:
+                j = names[(ms - {i}).pop()]
+                if j not in chapada:
+                    viz[j] = viz.get(j, 0) + e.calc_length()
+        if viz:
+            grosso[k] = grosso.get(max(viz, key=viz.get), 0)
     borda = {v for e in bm.edges if len(e.link_faces) == 2 and e.link_faces[0].material_index != e.link_faces[1].material_index for v in e.verts}
-    curtas = [e for e in bm.edges if e.calc_length() < 0.0032 and (e.verts[0] in borda or e.verts[1] in borda)]
+    curtas = [e for e in bm.edges if e.calc_length() < (0.0032 if e.verts[0] in borda or e.verts[1] in borda else 0.0024)]
     alvo, usado = {}, set()
     for e in sorted(curtas, key=lambda e: e.calc_length()):
         a, b = e.verts
@@ -553,6 +682,7 @@ def corpo(nome, traje=False, roupa=False):
     bmesh.ops.weld_verts(bm, targetmap=alvo)
     bmesh.ops.dissolve_degenerate(bm, dist=0.0012, edges=bm.edges[:])
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     bm.normal_update()
     mv = []
     for v in bm.verts:
@@ -561,6 +691,30 @@ def corpo(nome, traje=False, roupa=False):
             mv.append((v, v.normal.copy() * min(grosso.get(m, 0) for m in ms)))
     for v, d in mv:
         v.co += d
+    for _ in range(8):   # triângulo que virou do avesso ao juntar os pequenos: some com ele
+        bm.normal_update()
+        juntar, usado, dobrado = {}, set(), set()
+        for f in bm.faces:
+            media = Vector((0, 0, 0))
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g is not f:
+                        media += g.normal * g.calc_area()
+            if media.length == 0 or f.normal.dot(media.normalized()) > 0.15 or names[f.material_index] == "pele":
+                continue
+            dobrado.update(f.verts)
+            if f.calc_area() < 1.2e-5:
+                a, b = min(f.edges, key=lambda e: e.calc_length()).verts
+                if a not in usado and b not in usado:
+                    juntar[b] = a
+                    usado |= {a, b}
+        if not dobrado:
+            break
+        for _k in range(3):   # pano dobrado sobre ele mesmo (axila): estica até desdobrar
+            novo = {v: sum((e.other_vert(v).co for e in v.link_edges), Vector((0, 0, 0))) / len(v.link_edges) for v in dobrado if v.link_edges}
+            for v, c in novo.items():
+                v.co = v.co.lerp(c, 0.6)
+        bmesh.ops.weld_verts(bm, targetmap=juntar)
     # desenho da camisa: UV projetada de frente (0..1 no peito)
     uv = bm.loops.layers.uv.new("UVMap")
     esc = 0.225 * min(1.35, lerp_tab(larg, 0.2))
@@ -587,6 +741,13 @@ def corpo(nome, traje=False, roupa=False):
                 antes = u
                 l[uv].uv = (u, v / alfaiate.PANO)
     for f in bm.faces if not roupa else ():
+        nm = o.data.materials[f.material_index].name if f.material_index < len(o.data.materials) else ""
+        if nm.startswith("pele") or nm.startswith("cor_"):   # pelúcia da pele: em caixa
+            e = max(range(3), key=lambda i: abs(f.normal[i]))
+            for l in f.loops:
+                c = l.vert.co
+                l[uv].uv = [(c.y, c.z), (c.x, c.z), (c.x, c.y)][e][0] / alfaiate.PANO, [(c.y, c.z), (c.x, c.z), (c.x, c.y)][e][1] / alfaiate.PANO
+            continue
         for l in f.loops:
             c = l.vert.co
             l[uv].uv = (0.5 - c.x / esc, (c.z - 0.21) / 0.225 + 0.5) if c.y > 0.0 else (-3, -3)
@@ -610,6 +771,8 @@ def corpo(nome, traje=False, roupa=False):
         a, b, c = [Vector(q) for q in pts]
         pos[dn + "a_" + n] = mx @ (a.lerp(b, 0.3) if dn != "pol" else a)
         pos[dn + "b_" + n] = mx @ b
+        if dn != "pol" and mk != "casco":
+            pos[dn + "c_" + n] = mx @ b.lerp(c, 0.56)
     for k, p in pos.items():
         eb = arm.edit_bones.new(k)
         eb.head, eb.tail = p, p + Vector((0, 0, 0.05))
@@ -645,7 +808,7 @@ def corpo(nome, traje=False, roupa=False):
         # braço de mangueira: cada junta dobra numa faixa larga, sem quina
         a, b, _r = J["braco_" + n]
         s_ = (p - a).dot((b - a).normalized())
-        e1, e2 = sobe(s_, L1, 0.055), sobe(s_, L1 + L2, 0.026)
+        e1, e2 = sobe(s_, L1, 0.055), sobe(s_, L1 + L2, 0.036)
         e0 = sobe(s_, 0.052, 0.055)
         w["ombro_" + n], w["braco_" + n], w["ante_" + n], w["mao_" + n] = wb * (1 - e1) * (1 - e0), wb * (1 - e1) * e0, wb * e1 * (1 - e2), wb * e2
         to = J["pe_" + n][0]
@@ -690,6 +853,19 @@ def corpo(nome, traje=False, roupa=False):
             f(cost)
         objs += cost.p
     pele_mao = mat("cor_ra", (1.0, 0.45, 0.1)) if nome == "frog" else mat("cor_casco", CASCO) if mk == "casco" else mat("pele", GREY)
+    costuras = []
+    for n_, mx, _p, _b in finas:
+        s = -1 if n_ == "D" else 1
+        nu = not pinta_mao and mao_desenho.corta(o, mx, n_, {pele_mao})
+        if nu:
+            costuras.append(mx)
+        e = mao_desenho.mao("Mao" + n_, pele_mao, mx, mk, s, dedos(mk, s), n_, tampa=not nu)
+        if pinta_mao:
+            for m, f in pinta_mao:
+                pintar(e, m, f)
+        objs.append(e)
+        if mk == "pata" and nome in ALMOFADA and not pinta_mao:
+            objs.append(mao_desenho.patinha(e, "Coxim" + n_, mat("cor_almofada", ALMOFADA[nome]), mx, s, dedos(mk, s)))
     for dn, n, mx, pts, ra, meio, garra in maos:
         if mk != "casco":
             u = []
@@ -709,7 +885,7 @@ def corpo(nome, traje=False, roupa=False):
             d = (c - Vector(pts[1])).normalized()
             q = [c + d * 0.004, c + d * (garra * 0.6) + Vector((0, 0.004, 0)), c + d * garra + Vector((0, 0.016 if garra > 0.05 else 0.005, 0))]
             e, _u = tubo(mat("cor_garra", GARRA), mx, q, [0.0112, 0.0082, 0.003], 6, 8)
-            e.vertex_groups.new(name=dn + "b_" + n).add(list(range(len(e.data.vertices))), 1.0, "REPLACE")
+            e.vertex_groups.new(name=dn + ("b_" if dn == "pol" else "c_") + n).add(list(range(len(e.data.vertices))), 1.0, "REPLACE")
             objs.append(e)
     for osso, m, cor, mx, ps in extras:
         e = fundir("p", mat(m, cor), [(mx, c, r) for c, r in ps], 0.0045, 1, 0.4)
@@ -720,7 +896,7 @@ def corpo(nome, traje=False, roupa=False):
             for v in e.data.vertices:
                 v.co.z = max(v.co.z, chao)
         objs.append(e)
-    if nome == "hippo" and not roupa:
+    if nome == "hippo" and not traje:
         yb = max(v.co.y for v in o.data.vertices if abs(v.co.x) < 0.02 and abs(v.co.z - 0.1) < 0.012)
         e = C.ball(mat("cor_umbigo", (0.36, 0.3, 0.46)), (0, yb - 0.003, 0.1), (0.01, 0.006, 0.011), seg=10)
         e.vertex_groups.new(name="quadril").add(list(range(len(e.data.vertices))), 1.0, "REPLACE")
@@ -730,6 +906,9 @@ def corpo(nome, traje=False, roupa=False):
         e.select_set(True)
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.join()
+    for mx in costuras:
+        mao_desenho.costura(o, mx, [m.name for m in o.data.materials].index(pele_mao.name))
+    alisa_normais(o)
     pecas = [o]
     if traje:
         bpy.ops.object.select_all(action="DESELECT")
@@ -744,7 +923,14 @@ def corpo(nome, traje=False, roupa=False):
         md = q.modifiers.new("a", "ARMATURE")
         md.object = ao
     path = os.path.join(C.OUT, ("terno_%s.glb" if traje else "roupa_%s.glb" if roupa else "chibi_%s.glb") % nome)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=False)
+    for vez in range(12):   # o Windows às vezes segura o arquivo por um instante
+        try:
+            bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=False)
+            break
+        except RuntimeError:
+            if vez == 11:
+                raise
+            time.sleep(1.0)
     print("ok", nome, len(o.data.polygons), "faces", os.path.getsize(path) // 1024, "KB")
 
 

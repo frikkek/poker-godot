@@ -334,7 +334,7 @@ static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Arr
 		p = (Vector3(-0.01, -0.03, 0.1) if curta else Vector3(-0.05, -0.05, 0.03)) + Vector3(ba.x * 0.034, -ba.y * 0.04, ba.x * 0.014)
 		r = (Vector3(-0.55, 0.3, 0.1) if curta else Vector3(-0.12, 0.92, 0.3)) + Vector3(ba.y * 0.08, ba.x * 0.09, ba.x * 0.07)
 	else:
-		p = (Vector3(0.05, -0.16, 0.1) if curta else Vector3(-0.02, -0.01, -0.05)) + Vector3(ba.x * 0.014, ba.y * 0.02, 0)
+		p = (Vector3(0.05, -0.16, 0.1) if curta else Vector3(-0.02, 0.005, -0.15)) + Vector3(ba.x * 0.014, ba.y * 0.02, 0)
 		r = (Vector3(-0.75, 0.1, 0.0) if curta else Vector3(0.32, 0.78, 0.12)) + Vector3(ba.y * 0.07, ba.x * 0.08, ba.x * 0.05)
 	return [p * k, r * k]
 
@@ -391,7 +391,7 @@ func _poe(delta := 0.0) -> void:
 		p.y -= (1.0 - sobe) * 0.2
 		p.y += mirando * 0.03
 		p += Vector3(0.03, -0.05, -0.07) * maxf(0.0, d.y)   # mirando alto, longe do queixo
-		p += Vector3(0.05, -0.15, -0.07) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
+		p += Vector3(0.05, -0.05, -0.09) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
 		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25, 0.0, inclina * 0.3)
 		if correndo > 0.0:
 			var j := _corrida(false)
@@ -411,6 +411,14 @@ func _poe(delta := 0.0) -> void:
 		if _pecas.has("Cao") and _coice <= 0.0:
 			_pecas.Cao[0].rotation.x = 0.9 * mirando
 	_maos(x)
+	if not olhos:   # braço curto: a arma vem para mais perto do corpo, em vez de a mão ficar no ar
+		for k in 3:
+			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0) if rec < 0.0 else t.falta_braco(1)
+			if f.length() < 0.002:
+				break
+			x.origin += f
+			global_transform = x
+			_maos(x)
 
 
 func _po() -> Dictionary:

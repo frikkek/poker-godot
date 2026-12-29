@@ -5,15 +5,70 @@ _Última atualização: 2026-12-28_
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
-- Versão publicada (Latest no GitHub): **0.28.0**. A **0.30.1 está pronta no código, mas NÃO foi exportada nem enviada**. O `build/PorCaria.exe` dele é a 0.30.0. As releases v0.29.0 e v0.30.0 ficaram como rascunho.
-- **RETOMAR AQUI (parou em 28/12 por limite de uso):**
-  1. Já feito para a 0.30.1: nick e roupa na hora; em pé na mesa (mouse, emotes, gestos, garrafa, câmera nos olhos); bebida vale na mesa (1 garrafa nada, 2 tontura, 3 bêbado); corrida com mão fechada, cotovelo a 90° e joelho alto. `levanta_eventos` passou no blackjack e no dominó.
-  2. Falta testar: `levanta_eventos -- main` (poker), roleta, Cartada e Donos; `online_levanta`; `passo_teste`; `viva_teste`; olhar as fotos da garrafa na mão e da tela bêbada (`ev_*_g.png`, `ev_*_b.png`).
-  3. Fazer antes de enviar, se for rápido: jogador caído com colisão e voz no corpo; áudio certo da TV (os canais mudos tocam músicas da sala: `tv_canais.gd`, `CANAIS`).
-  4. Atualizar `build/notas30.md`, `publica.sh 0.30.1`, enviar com `sobe.sh`, trocar o exe com o jogo fechado, changelog com imagens.
-  5. Livros: pelo tamanho, `en_alice`, `en_treasure_island`, `en_three_men_in_a_boat` e `en_just_so` parecem só trechos: conferir e trocar por obras curtas completas nas duas línguas.
+- Versão publicada (Latest no GitHub): **0.30.1** (28/12). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
+- **RETOMAR AQUI: plano de volta (28/12, uso em 80%; o limite volta em 03/01/2027 01:00 UTC).** Um passo por vez, publicar ao fim de cada bloco, uma foto por conferência. Riscar o que terminar.
+  - **A. Fechar a 0.31.0** (notas em `build/notas31.md`)
+    1. Modelos dos 26 bichos gerados → `--import` → `corpo_todo_shot` e `pescoco_shot` de todos: golas, corpo e mãos.
+    2. `tools/publicar/testes_cenas.sh`; `encaixe_armas` e `bracos_teste` com o corpo novo.
+    3. `publica.sh 0.31.0`, exe para `G:\jogos\POR-CARIA` com o jogo fechado, `sobe.sh 0.31.0`, changelog com imagens.
+  - **B. 0.31.1, encaixe dos bichos:** arma na barriga (jonento, jacaré, coruja, burro); segurar copo, cartas, taco e instrumentos com a mão nova (`pegada_teste`, `encaixe_teste`, `pianista_teste`); Pavio com braço longe (`bracos_teste -- pavio`); quepe do tucano; barbas e cachimbo; roupa atravessando; polir os braços cruzados do jacaré.
+  - **C. 0.31.2, coisas pequenas do salão:** **partituras** (é leve, ele pediu para adiantar em 28/12); própria boca mexendo; Q e E firmes; pular nos objetos; derrapar no salão; itens do quintal, comer na boca e casca de banana; balanço; fonte e casas; som da TV; corpo caído com colisão e voz; sinuca (câmera depois da tacada, bolas glitchando, ícones 3D, taco na mão rodeando a mesa, arma de costas, efeito na bola).
+  - **D. 0.31.3, colisões e personagens:** colisões do salão e dos móveis com formas simples (`esbarra_teste`); arquétipo, pose e paleta de cada bicho (abrir imagens antes; regra 60-30-10; cabeças não mudam).
+  - **E. 0.32** visual e som + Oficina. **F. 0.33** Pavio Curto. **G. 0.34** resto dos bichos.
+  - **H. 0.35** salão, TV e livros (conferir se `en_alice`, `en_treasure_island`, `en_three_men_in_a_boat` e `en_just_so` estão inteiros). **I. 0.36** Alt para deitar, inspecionar arma, Noite dos Ossos com arma de manivela, escopeta em cone.
+  - **J. Depois:** mundo novo, dinheiro, filmadora, discoteca, esconde-esconde. **Mata-mata por último.** Detalhe de cada item: "ORDEM DOS PATCHES", mais abaixo.
 - **Envio lento:** `tools/publicar/sobe.sh <V>` sobe em segundo plano e publica sozinho; olhar `build/sobe.txt`.
-- **Trabalho liberado por ele.** Seguir a **ORDEM NOVA** abaixo: ajustes leves primeiro, coisa grande no fim. Testar, publicar, mandar o que mudou com imagens e seguir. Ele vai ditando pedidos: anotar aqui sempre.
+  - **ESTUDOS PEDIDOS (28/12): estudar e ir ajustando tudo.** Cada um logo antes do bloco dele; abrir imagens e exemplos, anotar 5 regras, aplicar e fotografar:
+
+**Do usuário (28/12):** "pode vasculhar de verdade, não é pra ver rapidinho e já ir fazendo, vai pensando como se fosse algo sério mesmo". Notas, fontes e o que falta de cada tema: `referencias/estudos/README.md` (só a primeira leitura feita). Também pediu: não esquecer de atualizar o exe na pasta certa (`G:\jogos\POR-CARIA`).
+**Pedido novo (28/12, do usuário):** "estudar sobre anatomia de olhos, pra fazer as pupilas mexerem direito, ajustar as bocas os recortes, acessórios dos bonecos clipando, ajustar diversas colisões do mapa, encaixar tudo direito e ir revisando sempre". Onde entra: 0.31.1 = pupilas, recorte das bocas e acessórios atravessando (sem mudar o formato das cabeças); 0.31.3 = colisões do mapa e móveis. Em toda versão: revisar encaixe em foto antes de entregar.
+**Bronca justa (28/12):** pose de inclinar (Q/E) do jacaré dobrada no quadril como dobradiça; eu disse que estava boa sem estudar. "faz isso com tudo cara, é chato ter que dizer pra TUDO". A 0.31.0 só sai depois de estudar e refazer a inclinação e rever em foto grande TODAS as poses com arma.
+**CORPO NOVO (28/12, com 3 fotos de bonecos do Sonic):** "eu tava pensando em corpos mais estilizados assim, mãos mais definidas, acho que seria melhor ter os 5 dedos pra ter mais referencias". Decidido: 5 DEDOS. Só proporção, desenho nosso. Medidas da foto (em % da altura): cabeça 47, tronco 19 de altura e 21 de largura (quase bola), braço e perna 5 de grossura iguais do começo ao fim, mão 13, punho grosso em rosca, pé 26 de comprimento e 17 de altura. Cabeças não mudam. Também: "pega referencias de jogos, de videos, de rigs, de bonecos menores fazendo".
+**Junto do corpo novo (28/12):** "e teria que ajustar todos os rigs, e hitboxes e animações, e melhorar como os bonecos seguram as coisas em todos os jogos". Ordem: protótipo em 3 bichos para ele ver → 26 bichos → hitbox → animações → pegada em cada jogo. Dedo anelar = osso d3, segue a média do médio e do mindinho (as poses de 9 números continuam valendo).
+**Fontes (28/12):** "pega referencias de lugares BONS ta pegando só do google imagens". Usar primeiro: Sketchfab (girar o modelo), ArtStation, Blender Studio, GDC Vault, gameanim.com, Animation Mentor, AnimSchool. Busca de imagens só para achar.
+**Bocas (28/12):** "pesquisa a referencia das bocas de fantoches muppets". Estudar construção e fala de fantoche e usar só a lógica (nada copiado).
+**Baixar modelos (28/12):** autorizado: "baixa modelos, procura modelos gratis, pode ir baixando, revisando, anotando e depois apagando". Só grátis, licença conferida, fora do projeto, medir, anotar em referencias/estudos e apagar.
+**FEITO no protótipo (28/12):** mão de 5 dedos (d3 = anelar), corpo menor em cima, membros finos, pé 1,5 mais comprido, inclinação Q/E refeita (`tests/inclina_shot`). Cópia do anterior em %TEMP%/antes5. Lote dos 26 rodando. O usuário gostou da mão da Sophia e liberou baixar rigs e animações também.
+**PEDIDO (28/12, durante o corpo novo):** estilizar mais o torso; estudar roupas e encaixar melhor; personagens com proporções diferentes e legais (a GATA está APROVADA: **não mexer mais nela**, nem usar como molde para os outros; cópia em %TEMP%/gata_ok); ajustar acessórios, chapéus, roupas e calças de todos.
+**PEDIDO (29/12):** o corpo novo do BULDOGUE ficou "todo torto": estudar anatomias diferentes (cartoons, One Piece, personagens de peito largo) antes de refazer; estudar poses em 3D, rigs e gestos com a mão, baixando modelos de verdade (já autorizado).
+**PEDIDO (29/12):** estudar sombreamento, iluminação e shaders, e mixagem de áudio, para melhorar o jogo inteiro; estudar a interface de jogos parecidos (PEAK, R.E.P.O.).
+**PEDIDO (29/12):** estudar melhor CADA pose do jogo (braços cruzados melhorou, mas ainda clipava; ainda há personagens com roupa defeituosa); rabo com colisão contra as outras partes do corpo, e estudar como rabo funciona (modelos, anatomia e texto) em cada tipo de animal.
+**PEDIDO (29/12):** melhorar o corpo do hipopótamo (Jonento): estudar personagens gordos, Eggman e afins.
+**PEDIDO (29/12):** raposa nova "mais sensual": fazer como diva de filme noir (elegante, vestida, charme na silhueta/pose/voz; sem sexualizar), com estudo de personagens assim. O Jubisco continua.
+**DECISÃO (29/12):** no lugar da raposa nova, uma LOBA (prateada, olhos âmbar, vestido de gala vinho, luvas, cantora de cabaré), no mesmo estilo diva noir.
+**PEDIDO (29/12):** no estudo de roupas: ajustar a calça do Jubisco; sobretudo, jaleco e paletó COM FÍSICA (aba solta); ajustar a coroa do rei e estudar jubas de leão para deixá-lo mais bonitinho (aqui pode mexer na juba). Rabo: física só visual, SEM hitbox de dano nem colisão com o mundo. Jonento: barriga de fora aprovada; tirar a pele entre os pés.
+**PEDIDO (29/12):** baixar modelos de roupa e tecidos (licença livre, fora do projeto, apagar depois), estudar tecidos e o movimento de cada um.
+**PEDIDO (29/12):** capa de rei para o leão (com o estudo de tecidos). Capa, coroa, casacos etc. são ACESSÓRIOS: dá para tirar e pôr na personalização. Fazer uma maneira de o chapéu encaixar bem na cabeça de qualquer personagem, independente da roupa escolhida.
+**ESCLARECIDO (29/12):** estudo das telas do PEAK e R.E.P.O. = como as INTERFACES e HUDs deles são feitos (olhar as imagens dos jogos), para melhorar as nossas.
+**PEDIDO (29/12):** estudar interfaces de CONFIGURAÇÃO de jogo em livros e guias de gamedev e melhorar a nossa tela de opções.
+**PEDIDO (29/12), para quando chegar a vez:** cenários (0.31.3 / 0.35): estudar bem a infraestrutura real de casas, cassinos, praças, depósitos e afins antes de modelar. Pavio Curto (0.33): estudar a interface do MULTIPLAYER do Buckshot Roulette.
+**PEDIDO (29/12), logo depois da capa:** pulso da mão atravessando o fim da manga em alguns personagens; e trabalhar na LOBA.
+**PEDIDO (29/12):** a roupa do Rei (leão) ainda não parece roupa de rei: estudar e refazer quando fizer as roupas.
+**PEDIDO (29/12):** a loba (Lola Luar, `loba`/`wolf`) com tema de Chapeuzinho Vermelho: capa e capuz vermelhos, corpete com fita, vestido longo (diva elegante e vestida). A capa e o rabo não podem se atravessar.
+**PEDIDO (29/12), logo depois da loba:** BOCAS e LÍNGUAS. Bicos e o Jacaré já estão bons (bocas longas). As dos OUTROS estão mal feitas: estudar cada tipo de animal abrindo a boca (cachorro, gato, leão, porco, burro, hipopótamo, macaco, coelho, sapo, ovelha...) e os fantoches tipo Muppets, e refazer a abertura parecida com o animal de verdade. Estudar a língua de cada animal (forma, comprimento, movimento) e melhorar a física dela.
+**PEDIDO (29/12):** loba SEM cabelo branco, mais jovem (adulta) e charmosa; pulso certo em TODOS os bichos (roupa e terno), conferido em foto; juba do Leão MENOR, sem ficar gigantesca.
+**PEDIDO (29/12):** rosto do Leão refeito: SEM óculos, dentes arrumados, cara de rei. Tecidos sem atravessar pernas e PÉS (colisão medida em cada bicho).
+**PEDIDO (29/12):** BIGODES: estudar os pelinhos do focinho dos animais e refazer em TODOS: fininhos, suaves, com uma mini física. Ver o "negócio amarelo" no focinho do Jubisco.
+**PEDIDO (29/12):** loba com o capuz ABAIXADO (nos ombros), sem o tracinho vermelho no focinho e sem o laço no peito; busto só com um leve volume.
+**PEDIDO (29/12):** ORELHAS: estudar a orelha de cada animal e refazer a de cada um. CHAPÉUS com furo de verdade no lugar das orelhas, sem atravessar. Pulsos de todos.
+**PEDIDO (29/12):** BARRA DA CALÇA no tornozelo igual ao pulso (não pintar o peito do pé). LOBA: o vermelho do braço vira manguito de tecido fino meio transparente, bem ajustado. BOCA POR DENTRO estudada como a dos Muppets (chão e céu de feltro, dobra no fundo, garganta escura, língua de feltro) e os personagens com uma TEXTURA LEVE DE TECIDO.
+**PEDIDO (29/12):** ALMOFADINHAS DAS PATAS ("pantufinhas") nos mamíferos: sutis, na palma e na ponta dos dedos, mantendo os 5 dedos (e na sola do pé). LÍNGUA acompanha a boca nova, sem parecer chiclete jogado. CAVALO MALUCO: cabeça de borracha molenga, no espírito da máscara do meme (desenho nosso).
+**PEDIDO (29/12):** ROUPAS DE TODOS: estudar os tipos de blusa e roupa que há no jogo e melhorar texturas e tecidos, gravatas e capuz ("se tiver flash de roupa, bota também": confirmar o que é); ajustar a ESPUMINHA do pescoço do Leopardo (gato cinza). BOCAS: revisar pescoço e clipagem com a boca muito aberta; LÍNGUA DE SAPO de verdade (presa na frente, bote). CALÇA DO JACARÉ: mais volume, boca de sino de pano com física. ROUPAS TROCADAS: Jacaré = aventureiro do deserto (colete de couro, calça mostarda rasgada, chapéu com dentes); Zé Galope (cavalo) = macacão jeans.
+**PEDIDO (29/12):** DENTES: estudar a dentição real de cada animal e melhorar todos os que têm dente. COTOVELO do Leopardo torto na pose do aceno (procurar o mesmo nas outras poses com a mão no alto).
+**PEDIDO (29/12):** Leopardo (gato cinza) SEM PÁLPEBRA parada; todos os personagens PISCAM (conferir um por um).
+**ORDEM (29/12, noite):** publicar JÁ uma versão para ele testar antes de dormir; depois, sozinho durante a noite (quando o limite voltar): seguir os estudos, dar andamento em tudo e ir publicando.
+**PEDIDO (29/12): OLHOS ESBUGALHADOS, mais jeitos (MANTER o atual e somar; estudar antes "3D cartoon eyes popping out"):** 1) cone de pele que sai da cara e termina em dois olhões chatos; 2) cone branco comprido e pontudo com a pupila na ponta (lobo do Tex Avery); 3) fileira de olhos repetidos saindo, cada par maior, com o queixo caindo até o chão; 4) olho amarelo com coração pulsando; 5) olhos que se soltam e voam em fila, com língua para fora. Seis imagens que ele mandou estão no transcrito da sessão (29/12). Fazer logo depois da publicação desta noite.
+**PEDIDO (29/12):** CAVALO: melhorar a cabeça e o pescoço. PESCOÇOS longos demais bugam com ombro e corpo (cavalo, pato, galinha): encurtar e revisar todos.
+**PEDIDO (29/12):** mão de CASCO ou de 2 dedos (cavalo, burro, porco, ovelha): POLEGAR em casco que combine, oposto aos dois dedos; refazer a pegada deles.
+**0.31.1, primeiro item:** arma na barriga: 32 poses ruins no encaixe_armas (jonento 11, jacaré 10, coruja 5, burro 4, guaxinim 1, caramelo 1); mãos todas certas. `falta_braco` puxa a arma de volta para dentro depois que `tira_do_corpo` afastou.
+    - **Armas 3D cartoon** (silhueta grossa, poucas peças grandes, chanfro largo, cor em 2 ou 3 tons): 0.31.1 e 0.36.
+    - **Efeitos de som** (camadas: ataque, corpo e cauda; variação de tom; volume parelho; som para cada toque): 0.32, com `lista_sons.py` e `nivelar_sons.py`.
+    - **Organização de casa** (caminho livre de 90 cm, móveis em grupos, um ponto de destaque por cômodo, luz em camadas): 0.35, com `passeio_teste` e `luz_shot`.
+    - **Interface de jogo** (hierarquia, menos texto, contraste, mesma margem e fonte em tudo): 0.32.
+    - **Animações** (antecipação, atraso das pontas, arcos, peso): em todos os blocos.
+    - **Bancos de coisas do Godot** (Asset Library, Godot Shaders, Kenney, KayKit, Quaternius, freesound): só licença livre, com crédito; juntar com `referencias/ferramentas_3d.md`.
+- **Deixou o PC ligado (28/12): seguir sozinho pelo plano, publicando e mandando fotos no chat para ele revisar.**
+- **Trabalho liberado por ele.** Seguir o **plano de volta** acima. Testar, publicar, mandar o que mudou com imagens e seguir. Ele vai ditando pedidos: anotar aqui sempre.
 - `prints/x.png` aparece modificado no git de propósito: não incluir em commit.
 
 ## O que é o jogo hoje
@@ -57,6 +112,7 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - **Inspecionar a arma** com um botão: a pistola gira no dedo, as outras o boneco vira e olha dos lados.
 - **Mira física da pistola** (olhar pela alça e massa): "muito ruim ainda".
 - **Escopeta** = maior dano de todos de perto. **Sniper (AWP, o nosso Olheiro)** = dano fixo de longe; sem mirar, a pior precisão de todas.
+- **Escopeta em cone (vale já na Noite dos Ossos):** cada bago é um tiro de verdade. De perto todos acertam numa área pequena, com dano enorme, e **pega dois bichos lado a lado, forte nos dois**; quanto mais longe, mais espalha e menos dano dá.
 - **Piano do cenário** tocável; levou tiro, faz barulho de piano estourando.
 - **Mesas do cenário** altas demais para os bonecos: diminuir (usar a tabela de medidas do boneco).
 
@@ -68,6 +124,10 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 > - Os esqueletos **sempre vêm de longe, andando** até a casa. **Nunca nascem perto da gente**, nem dentro da casa.
 > - **Ondas maiores** que as de hoje (`POR_RODADA` começa em 6), chegando juntos. Por número de gente, aumenta **só um pouco**: 1 pessoa = quantidade justa; 3 pessoas = já um pouco mais. O dano deles continua baixo no começo.
 > - **Classes** (não esquecer), com **ícone e descrição** do que cada uma faz, também na tela de dicas. O mesmo para os **itens iniciais**: ícone e descrição.
+> - **Pedido de 28/12 (quando for mexer no modo, não agora):** antes de desenhar, ver **imagens e plantas dos mapas** do COD Zombies e do Michael's Zombies e, se der barato, a **legenda de um vídeo** que explique tudo. Entender como se anda neles: ninguém entra em qualquer lugar nem pula por cima de tudo; os caminhos são fechados e se abrem de propósito (conferir se há pulo).
+> - **Mais armas** (ainda tem pouca), cada uma configurada de um jeito que faça sentido.
+> - **Nada de onda de um bicho só.** Os tipos vêm misturados: um mais rápido ou especial aparece sozinho no meio dos normais. Ondas mais balanceadas.
+
 4. **Lugar mais fechado**, sem tanta área aberta, e mapas mais estratégicos. Um deles bem no espírito dos mapas do COD Zombies (planta nossa).
 5. **Tábuas nas janelas e portas** por onde os esqueletos entram: eles arrancam, a gente prega de volta e **ganha dinheiro consertando**.
 6. **Mais sombrio:** pouca luz, difícil de enxergar, nada de clima animado.
@@ -108,6 +168,59 @@ Limite semanal em 87% no dia 28/12; volta em 03/01/2027 01:00 UTC. Na mesma sema
 - **Mata-mata, Noite dos Ossos, esconde-esconde:** ver os lotes; modos novos no fim.
 - **Voz:** RNNoise/Speex, aba no jeito do Discord. A boca exagerada no grito (0.30.0) é **só dos jogadores**, nunca dos bichos.
 - **Dinheiro e loja:** ver a lista.
+
+### ORDEM QUE VALE (28/12, a mais recente; passa por cima da ORDEM NOVA abaixo)
+**1. Jogo padrão (sinuca e salão) → 2. TV e livros → 3. Noite dos Ossos → 4. o resto → MATA-MATA POR ÚLTIMO ("é o mais foda-se de todos").**
+- **CORPO PADRÃO (28/12, ele aprovou; vem antes das mãos e animações):** um tamanho só em todos os modos (hoje: salão 1,25, sinuca 1,45, em pé na mesa 1,12, sentado 1,0); braços 10 a 15% mais compridos, pernas um pouco; ombro, cotovelo e quadril na mesma altura para todos; um pouco mais finos nos braços e pernas, **mas gordo continua gordo**; cabeças e roupas não mudam; hitbox justa e igual. Mesas e cadeiras na medida. **Revisar tudo**: "é muito chato ter que ficar falando umas coisinhas simples".
+- **Animações: sempre um agente de fundo estudando referências reais** (sites, posições do corpo, vídeos, quadros) antes de mexer. **Joinha está com o dedo torto**: consertar primeiro.
+- **Braços esticados ("tudo alongado, tudo errado")**: o braço não pode virar borracha; quem chega perto é o corpo. Revisar e testar em todos os bichos e modos.
+- **ORDEM DOS PATCHES (28/12, ele mudou: visual e som para já; Pavio e bichos para a frente; passa por cima das outras ordens):**
+  - **0.31** corpo, braços, hitbox, joinha/mãos, sinuca + encaixe nos bichos (barbas, cachimbo, rabo, roupa atravessando)
+  - **TODAS as coisas pequenas entram já na 0.31** (28/12): as da lista "Salão (ajustes rápidos)", som da TV, corpo caído com colisão e voz, encaixes. O grande vai ficando para depois.
+  - **Corpo de mascote (28/12, pedido):** estudar chibi, criança e anão; proporção no estilo Sonic e Looney Tunes SEM copiar (tronco em ovo, braço e perna em tubo, mão e pé grandes); conferir as rigs; pulso não pode girar mais que o de verdade. **Não mexer nas cabeças** (é o que está bom). Dedos: ficou em 4; perguntou se 5 (como o Sonic) seria pior: não, só mais trabalho.
+  - **Feito (28/12):** corpo novo (`TB, TP, PEZAO` em `blender_chibi.py`), pulso com limite de verdade (`_pulso_real`), bordas de roupa e pintura limpas (`cruza` em `pintar`, bainha, `alisa_normais`), mãos juntas sem atravessar (`MAOS_JUNTAS`), golas de todos.
+  - **Hitbox (pedido: só cilindros, simples e leve):** cinco por boneco (cabeça, tronco, pernas e um em cada braço), iguais para todos, em `arena_alvo.gd`; só conta, sem corpo de física.
+  - **Móveis na proporção do corpo (28/12, irritado com a sinuca):** ninguém se deita na mesa para jogar. Proporção de gente de verdade: tampo um pouco abaixo do quadril (~0,87 da altura dele), tronco dobrando pouco, pés no chão. Mexeu no tamanho do boneco = mexer no móvel junto, e olhar em foto ANTES de seguir.
+  - **ALTURA de TODOS os móveis do jogo na medida do boneco (28/12, repetido e irritado):** bancos, cadeiras, sofás, mesas, balcões. "Tu tá botando uns bancos altíssimos." Sinuca: comprimento de sinuca de verdade, só a altura desce. Alvo na escala 1,25: assento ~0,24 do chão (hoje 0,37 a 0,69), pé no chão.
+  - **Isso vale para TODAS as mesas de TODOS os jogos** (sinuca era só exemplo): boneco encaixado na mesa como uma pessoa, nunca de braços abertos e duro.
+  - **Mão:** a palma é minúscula perto dos dedos; palma maior, dedos mais curtos, rig de mão de verdade.
+  - **Referência de mão que ele mandou:** `referencias/privado/mao_joinha.webp` (luva de desenho: palma grande, três dedos gordos empilhados sem vão, polegar grosso saindo da palma em curva, ponta redonda). Só para olhar.
+  - **Modelar a mão de verdade no Blender** (28/12), em TODOS os gestos, com malha limpa como nas referências; ele liberou **usar modelos gratuitos** da internet (só CC0 ou licença que permita, com crédito).
+  - ~~Organizar as pastas dele~~ feito em 28/12: `GODOT` = fazer o jogo, `POR-CARIA` = jogar.
+  - **Roupa no pescoço do Caramelo** torta (28/12): arrumar a gola.
+  - **Rabo com física** em todos os bichos (28/12): balança e fica para trás quando o corpo anda ou gira.
+  - **Mão de 4 dedos** (28/12): polegar, indicador, o do meio (médio + anelar juntos, mais largo) e mindinho; fechados, ficam paralelos.
+  - **Arquétipos, poses, temática e paletas** (28/12): estudar referências e aplicar em cada personagem (forma, pose parada e cores).
+  - **Estudar ANTES de mexer** (28/12): abrir e olhar imagens de referência, não só ler o resumo da busca.
+  - **Colisões e hitboxes** (28/12): revisar TODAS (salão, móveis, corpos, armas), estudando antes, com formas simples e baratas.
+  - **Língua** (28/12): continua para fora, mas MOLE (balança quando a cabeça mexe); sapo, caramelo e guaxinim têm; o Pitoco (chihuahua) não tem mais.
+  - **Mão cartoon certinha no joinha** (28/12, terceira vez que pede).
+  - **0.32** visual e som (telas simples, fonte, texturas, luz, sons melhores, voz sem ruído) + Oficina
+  - **0.33** Pavio Curto (mãos Hand Simulator, conferir maleta/painel de vidas/cadeira, blefe)
+  - **0.34** resto dos bichos (presets, tirar clássicos, andar próprio, conversas, chat Mundo/Players, vozes em inglês)
+  - **0.35** salão, TV e livros
+  - **0.36** Alt para deitar, inspecionar arma, Noite dos Ossos e escopeta em cone
+  - Pedido de 28/12 para a 0.36: **botão de inspecionar a arma** (não esquecer) e, na Noite dos Ossos, uma **arma de girar manivela** (metralhadora de manivela: a mão gira de verdade e a cadência sobe com o giro).
+  - Depois: mundo novo, dinheiro, partituras, filmadora, discoteca, esconde-esconde. **Mata-mata por último.**
+- **OFICINA (28/12, logo depois do corpo padrão):** modo só do PC dele, ligado por um arquivo especial ao lado do exe (os amigos nunca veem). Ver hitboxes e ligar/desligar cada uma; apontar para uma coisa e ver nome, tamanho e **sons dela, ouvir outros e escolher**; mover/girar/escalar o item na mão; tecla de **marcar defeito** (foto + lugar + texto) salvando num arquivo que o Claude lê. Não é editor do Godot: tem que ser fácil.
+- **Deitar com a arma no Alt** entra nesta rodada (ele repetiu).
+- **Sinuca (primeiro de tudo):**
+  - Depois da tacada a **câmera trava**: tem que dar para olhar e andar vendo as bolas.
+  - Bolas às vezes **glitcham no meio da mesa**; colisões não batem direito.
+  - **Ícones das bolas** no topo: as listradas estão tortas, sem listra de verdade. Fazer modelinhos 3D.
+  - Rodeando a mesa (sem ser a vez): **segurar o taco**, não só a arma. E o boneco segura a **arma de costas**: corrigir.
+  - **Altura do taco na bola** (efeito): bater embaixo puxa a bola de volta, em cima ela segue, dos lados gira, como no bilhar 3D.
+  - **Mãos no taco:** a mão da mesa fica **parada**; só a de trás puxa e empurra. Hoje as duas vão junto. "Tem que ser ajustado muito, muito bem."
+  - **Mesa** um pouco mais baixa.
+  - **Quepe do Comandante Bicudo:** a viseira está na altura dos olhos e solta do quepe; juntar e assentar na cabeça.
+- **Salão (ajustes rápidos):**
+  - Ver a **minha própria boca mexendo** quando falo.
+  - **Braços no Q e E** colados na câmera e moles: levantar firme, como no **Big Walk** (pesquisar como é).
+  - **Pular em cima das coisas** com facilidade (cadeiras de praia etc.). **Derrapar também no salão**, sem limitação.
+  - **Itens do quintal** (a carne e outros) todos interagíveis. **Comer** leva o item acima da boca: levar à boca. **Casca de banana** mais bem feita.
+  - **Balanço:** mãos segurando as correntes, corpo solto, física melhor.
+  - **Fonte da praça:** água e colisão. **Casas** do salão organizadas.
+- **Levantar da cadeira** ainda não está bom, segundo ele: jogar a 0.30.1 e conferir o que sobrou.
 
 ### ORDEM NOVA (28/12, depois da 0.29.0; vale mais que a ordem dos lotes)
 **Primeiro os ajustes nos jogos que já existem; modos novos por último.**

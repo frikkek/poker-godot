@@ -140,8 +140,8 @@ func _ready() -> void:
 const Roupas := preload("res://scripts/roupas.gd")
 const CamisaEditor := preload("res://scripts/ui/camisa_editor.gd")
 const TABS := {"Boneco": ["pele"], "Cabeça": ["cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto", "boca"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
-	"Roupa": ["roupa", "estampa"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": []}
-const NOMES := {"boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
+	"Roupa": ["roupa", "casaco", "estampa"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": []}
+const NOMES := {"casaco": "Casaco", "boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
 	"cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
 var tab_bar: HFlowContainer
 var page: VBoxContainer

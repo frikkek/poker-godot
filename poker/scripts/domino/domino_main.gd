@@ -20,7 +20,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 
 const SEATS := 4
 const HALF := 0.72          # metade do lado da mesa quadrada
-const TABLE_Y := 0.76
+const TABLE_Y := 0.64
 const TILE_L := 0.13        # peça deitada: comprimento, largura e altura
 const TILE_W := 0.065
 const TILE_H := 0.024
@@ -917,7 +917,7 @@ func _build_room() -> void:
 
 ## Mesa quadrada: tampo de feltro, borda de madeira, quatro pés.
 func _build_table() -> void:   # tools/blender_mobilia.py; o pano fica em TABLE_Y e vai até HALF
-	var m: Node3D = Moveis.model("jogo_mesa_domino")
+	var m: Node3D = Moveis.na_altura(Moveis.model("jogo_mesa_domino"), TABLE_Y)
 	world.add_child(m)
 	Moveis.Mat.felt_of(m, Settings.FELT_COLORS[Settings.felt_color])
 

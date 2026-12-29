@@ -167,3 +167,19 @@ if __name__ == "__main__":
     ceu("ceu", (22, 128, 128), (250, 214, 104))
     tweed("tweed", (122, 90, 60), (152, 118, 82), (92, 64, 42))
     print("ok", len(os.listdir(OUT)))
+
+
+def felpa(nome, tracos, fundo, forca, seed):
+    """Pelo curto de fleece/feltro: fiozinhos tortos em todas as direções sobre quase branco (multiplica a cor da pele)."""
+    r = random.Random(seed)
+    i, d = base((fundo,) * 3)
+    for _ in range(tracos):
+        x, y, a, c = r.random() * N, r.random() * N, r.random() * 6.283, r.uniform(10, 26) * S / 3
+        k = 255 if r.random() < 0.5 else 0
+        pts = [(x + math.cos(a + q * 0.5) * c * q / 2, y + math.sin(a + q * 0.5) * c * q / 2) for q in range(3)]
+        repete(d, lambda ox, oy: d.line([(px + ox, py + oy) for px, py in pts], fill=(k, k, k, forca), width=S))
+    salva(nome, i.filter(ImageFilter.GaussianBlur(1.2)))
+
+
+felpa("pelucia", 9000, 240, 26, 5)
+felpa("feltro", 7000, 222, 46, 8)

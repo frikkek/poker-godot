@@ -8,7 +8,7 @@ const Pistola := preload("res://scripts/pistola.gd")
 const Falas := preload("res://scripts/falas.gd")
 const Chars := preload("res://scripts/characters.gd")
 const MESA := Vector3(6.0, 0, 13.0)
-const TOPO := 0.615
+const TOPO := 0.615 * 0.72
 const LUGARES := 6
 const APOSTA := 50
 const PRAZO := 14.0        # segundos para puxar (depois puxa sozinho)
@@ -43,7 +43,7 @@ func setup(l: Node3D) -> void:
 		var a := TAU * k / LUGARES
 		var em := MESA + Vector3(sin(a), 0, cos(a)) * 1.13
 		c.movel("fundos", "casa_cadeira", em, a + PI, 1.0, false)   # de frente para a mesa
-		c.assento(em, a + PI, 0.45, {"russa": k, "out": MESA + Vector3(sin(a), 0, cos(a)) * 1.75 + Vector3(0, 0.05, 0)})
+		c.assento(em, a + PI, c.Medidas.ASSENTO, {"russa": k, "out": MESA + Vector3(sin(a), 0, cos(a)) * 1.75 + Vector3(0, 0.05, 0)})
 		cadeiras.append(lobby.seats.back())
 	c._luzinha(c.salas["fundos"], MESA + Vector3(0, 2.1, 0), Color(1, 0.78, 0.5), 1.8, 4.5)
 	arma = Pistola.make()

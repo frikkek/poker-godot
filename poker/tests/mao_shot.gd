@@ -8,7 +8,7 @@ const POSES := ["aberta", "solta", "punho", "paz", "joinha", "segura", "cartas",
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var ids: Array = args.slice(1) if args.size() > 1 else ["guaxinim", "gata", "jonento", "coaxo", "galinha", "jacare", "preguica", "porco"]
+	var ids: Array = Array(args.slice(1)).filter(func(q): return not str(q).begins_with("--")) if args.size() > 2 else ["guaxinim", "gata", "jonento", "coaxo", "galinha", "jacare", "preguica", "porco"]
 	if "gestos" in ids:
 		ids.erase("gestos")
 		await _gestos(args[0], ids)
@@ -37,6 +37,10 @@ func _ready() -> void:
 			add_child(t)
 			var costas := c in [1, 7]
 			for _f in 24:
+				if POSES[c] == "joinha":   # como no jogo: o polegar para cima
+					t.agarra(1, Vector3(0.45, 0.75, -0.3), Vector3(-0.57, 0, -0.82), Vector3(-0.82, 0, 0.57), POSES[c])
+					await get_tree().process_frame
+					continue
 				t.agarra(1, Vector3(0.45, 0.75, -0.3), Vector3.UP if c != 7 else Vector3(0, 0.25, -1), Vector3.FORWARD if not costas else (Vector3.BACK if c == 1 else Vector3.DOWN), POSES[c])
 				await get_tree().process_frame
 			var m: Vector3 = t.palm(1)

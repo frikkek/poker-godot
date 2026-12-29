@@ -19,7 +19,7 @@ const Roda := preload("res://scripts/roulette/roda.gd")
 
 const SEATS := 5
 const Mesa := preload("res://scripts/roulette/mesa.gd")   # pano, borda, pé e bandejas (a mesma do salão)
-const TABLE_Y := 0.76
+const TABLE_Y := 0.64
 const RX := 1.5
 const RZ := 1.05
 const SPIN_TIME := Roda.SPIN_TIME
@@ -144,7 +144,7 @@ func _ready() -> void:
 	dealer_toon = Toon.new()
 	dealer_toon.standing = true
 	dealer_toon.setup(Chars.by_id(DEALER_ID), 1)
-	dealer_toon.scale = Vector3.ONE * 1.35
+	dealer_toon.scale = Vector3.ONE * Toon.EM_PE
 	dealer_toon.position = Vector3(0, 0, -RZ - 0.35)
 	dealer_toon.rotation.y = PI
 	world.add_child(dealer_toon)

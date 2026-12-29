@@ -192,6 +192,14 @@ func _poe(delta := 0.0) -> void:
 	if not dois:   # giro de pistoleiro ao sacar
 		modelo.rotation.x = (1.0 - sobe) * TAU
 	_maos(x)
+	if not (olhos and cam != null):   # braço curto: a arma vem para mais perto do corpo
+		for k in 3:
+			var f: Vector3 = t.falta_braco(1) + t.falta_braco(0)
+			if f.length() < 0.002:
+				break
+			x.origin += f
+			global_transform = x
+			_maos(x)
 
 
 func _maos(x: Transform3D) -> void:

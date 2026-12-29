@@ -1678,4 +1678,15 @@ Mostrar com o botão direito => Show while aiming (right button)
 normalmente, mirando, vale a mira da própria arma => normally the gun's own sight is used when aiming
 Tamanho => Size
 Ciano => Cyan
+Lola Luar => Lola Moonlight
+Zé Galope => Joe Gallop
+o capuz vermelho => the red hood
+Casaco => Coat
+Sem casaco => No coat
+Sobretudo => Trench coat
+Jaleco => Lab coat
+Paletó => Suit jacket
+Túnica real => Royal tunic
+Vestido longo => Long gown
+Manto de rei => King's mantle
 """

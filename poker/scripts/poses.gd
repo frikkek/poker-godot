@@ -5,7 +5,7 @@ extends RefCounted
 ## Passo de cada um: [ginga do quadril, quique, balanço dos braços, corpo para a frente]
 const ANDAR := {
 	"tartaruga": [0.6, 0.5, 0.5, 0.3], "guaxinim": [1.2, 1.2, 0.9, 0.22], "coruja": [0.7, 0.6, 0.6, 0.0], "buldogue": [1.5, 0.8, 0.8, -0.08],
-	"gata": [2.2, 0.7, 0.8, -0.05], "ziriguidum": [2.0, 1.4, 1.2, -0.12], "jonento": [1.5, 0.5, 0.6, 0.12], "jubisco": [1.7, 1.0, 0.9, -0.12],
+	"gata": [2.2, 0.7, 0.8, -0.05], "ziriguidum": [2.0, 1.4, 1.2, -0.12], "jonento": [1.5, 0.5, 0.6, 0.12], "jubisco": [1.7, 1.0, 0.9, -0.12], "cavalo": [1.4, 2.6, 1.7, 0.04], "loba": [2.3, 0.6, 0.75, -0.06],
 	"coaxo": [1.0, 2.2, 1.1, 0.08], "porco": [1.6, 0.8, 0.7, -0.14], "galinha": [1.0, 1.5, 0.5, 0.12], "jacare": [1.3, 0.7, 0.9, 0.08],
 	"capivara": [0.6, 0.4, 0.4, 0.0], "caramelo": [1.2, 2.4, 1.4, 0.1], "burro": [1.0, 1.2, 1.1, -0.08], "preguica": [1.3, 0.3, 0.3, 0.32],
 	"tucano": [0.8, 1.0, 1.3, -0.12], "ovelha": [1.4, 1.3, 0.8, 0.1], "chihuahua": [1.0, 2.6, 1.2, 0.06], "macaco": [1.5, 1.6, 1.0, 0.07], "bruna": [0.9, 1.5, 0.9, 0.03],
@@ -53,12 +53,33 @@ static func parado(id: String, t: float) -> Dictionary:
 		"buldogue":   # pernas abertas, polegares no cinto
 			hip.y = -0.012
 			peito = Vector3(0.12 + resp * 0.02, 0, -0.03 * troca)
-			hl = Vector3(0.145, 0.055, -0.14)
-			hr = Vector3(0.145, 0.055, -0.14)
+			hl = Vector3(0.175, 0.08, -0.095)
+			hr = Vector3(0.175, 0.08, -0.095)
 			pl = Vector3(1, 0.1, 0.35)
 			pr = pl
 			fl = Vector3(-0.045, 0, 0)
 			fr = Vector3(0.045, 0, 0)
+		"cavalo":   # inquieto: troca o peso de casco, ombro solto e de repente vira a cara para um lado (o focinho chega depois)
+			var s := sin(t * 1.9)
+			var vira := smoothstep(0.55, 0.75, sin(t * 0.63)) - smoothstep(0.6, 0.8, sin(t * 0.47 + 2.0))
+			hip = Vector3(0.022 * s, -0.008 - absf(s) * 0.004, 0)
+			rot = Vector3(0, 0.05 * s, 0.05 * s)
+			peito = Vector3(0.09, 0.0, -0.06 * s)
+			head = Vector3(0.05 + absf(sin(t * 3.8)) * 0.05, vira * 0.6, 0.14 * sin(t * 0.8))
+			hl = Vector3(0.215, 0.0 + s * 0.006, -0.05)
+			hr = Vector3(0.215, 0.0 - s * 0.006, -0.05)
+			pl = Vector3(1, 0, 0.35)
+			pr = pl
+		"loba":   # diva no microfone: peso numa perna só, uma mão no quadril e a outra solta na saia
+			var s := sin(t * 0.8)
+			hip = Vector3(-0.03, -0.004, 0)
+			rot = Vector3(0, -0.16, -0.1 - s * 0.018)
+			peito = Vector3(0.03, 0.06, 0.2 + s * 0.025)
+			head = Vector3(-0.05, sin(t * 0.42) * 0.25 + 0.16, -0.1)
+			hl = Vector3(0.155, 0.07, -0.035)
+			pl = Vector3(1, 0.2, 0.5)
+			hr = Vector3(0.235, 0.02 + s * 0.006, -0.07)
+			pr = Vector3(1, -0.1, 0.1)
 		"gata":   # quadril jogado, mão na cintura e a outra patinha no ar
 			var s := sin(t * 1.1)
 			hip = Vector3(0.035, -0.004, 0)
@@ -95,9 +116,9 @@ static func parado(id: String, t: float) -> Dictionary:
 			rot = Vector3(0, 0, -0.06)
 			peito = Vector3(0.17 + resp * 0.02, 0, 0.12)
 			head = Vector3(0.1, sin(t * 0.4) * 0.3, -0.05)
-			hl = Vector3(0.085, 0.425, 0.135)
-			hr = Vector3(0.085, 0.425, 0.135)
-			pl = Vector3(1, 0.4, -0.15)
+			hl = Vector3(0.1, 0.5, 0.15)
+			hr = Vector3(0.1, 0.5, 0.15)
+			pl = Vector3(0.35, 0.1, -1)
 			pr = pl
 			fr = Vector3(0.02, 0, -0.05)
 		"coaxo":   # DJ: mão no fone, balançando na batida
@@ -236,8 +257,8 @@ static func parado(id: String, t: float) -> Dictionary:
 			rot = Vector3(0, 0, sin(t * 1.1) * 0.03)
 			peito = Vector3(0.03, 0, -sin(t * 1.1) * 0.03)
 			head = Vector3(-0.04 * abana, 0.12 * sin(t * 0.6), 0.12 * tchau + 0.05 * sin(t * 1.1))
-			hr = Vector3(0.17, 0.09, -0.06).lerp(Vector3(0.25 + 0.035 * sin(t * 9.0) * tchau, 0.44, -0.13), tchau).lerp(Vector3(0.13, 0.36 + 0.02 * sin(t * 16.0), -0.2), abana)
-			pr = Vector3(1, 0.1, 0.2).lerp(Vector3(0.05, 0.05, -1), tchau)
+			hr = Vector3(0.17, 0.09, -0.06).lerp(Vector3(0.3 + 0.035 * sin(t * 9.0) * tchau, 0.42, -0.11), tchau).lerp(Vector3(0.13, 0.36 + 0.02 * sin(t * 16.0), -0.2), abana)
+			pr = Vector3(1, 0.1, 0.2).lerp(Vector3(0.7, -1, 0.15), tchau)   # tchau de gente: cotovelo embaixo, um pouco para fora; quem sobe é o antebraço
 		"maca":   # de crupiê: mãos cruzadas na frente, cara de tédio e um suspiro de vez em quando
 			var sus := smoothstep(0.75, 1.0, sin(t * 0.5))
 			hl = Vector3(0.035, 0.13 + 0.012 * resp, -0.2)

@@ -35,6 +35,13 @@ static func chair(seat: Node3D, modelo := "cadeira") -> bool:
 	return true
 
 
+## Mesa modelada com o pano a "era" metros: abaixa (ou sobe) para a altura do jogo, com os pés no chão.
+static func na_altura(m: Node3D, y: float, era := 0.76) -> Node3D:
+	if m != null:
+		m.scale.y *= y / era
+	return m
+
+
 ## Pé torneado no centro da mesa (altura até o tampo; largura = diâmetro da base).
 static func pedestal(parent: Node3D, height: float, width: float, pos := Vector3.ZERO) -> bool:
 	var p := model("pe_mesa")

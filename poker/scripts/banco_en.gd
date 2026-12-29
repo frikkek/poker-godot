@@ -57,7 +57,7 @@ const ASSUNTOS := [
 const NOMES := {
 	"tartaruga": ["granny cida", "granny", "grandma", "tortoise", "turtle"], "guaxinim": ["juca", "juca raccoon", "raccoon"],
 	"coruja": ["professor owl", "professor", "owl", "bird"], "buldogue": ["bento", "bulldog", "dog"], "gata": ["madame felina", "madame", "felina", "cat", "kitty"],
-	"ziriguidum": ["king", "lion", "king ziriguidum"], "jonento": ["jonento", "hippo", "fat hippo", "fatty"], "jubisco": ["jubisco", "fox"],
+	"ziriguidum": ["king", "lion", "king ziriguidum"], "jonento": ["jonento", "hippo", "fat hippo", "fatty"], "jubisco": ["jubisco", "fox"], "cavalo": ["joe gallop", "gallop", "horse", "crazy horse", "pony", "stallion"], "loba": ["lola moonlight", "lola", "wolf", "she wolf", "little red", "red riding hood", "singer"],
 	"coaxo": ["dj croak", "dj", "croak", "frog"], "porco": ["baron bacon", "baron", "bacon", "pig", "piggy"], "galinha": ["miss cluck", "cluck", "chicken", "hen", "bird"],
 	"jacare": ["valdir", "gator", "alligator", "crocodile"], "capivara": ["master capy", "master", "capy", "capybara"], "caramelo": ["caramelo", "caramel", "doggy", "dog", "puppy"],
 	"burro": ["doctor donkey", "doctor", "donkey", "jackass"], "preguica": ["lindalva", "sloth", "lazy"], "tucano": ["commander bill", "commander", "bill", "toucan", "captain", "bird"],

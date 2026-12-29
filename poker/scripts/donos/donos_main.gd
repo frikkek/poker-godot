@@ -21,7 +21,7 @@ const Bot := preload("res://scripts/donos/donos_bot.gd")
 const Tela := preload("res://scripts/donos/donos_tela.gd")
 
 const SEATS := 6
-const TABLE_Y := 0.76
+const TABLE_Y := 0.64
 const RAIO := 0.98               # raio da mesa
 const CADEIRA := 1.38
 const OWN_LAYER := 2
@@ -886,7 +886,7 @@ func _build_room() -> void:
 
 
 func _build_table() -> void:
-	var m := Moveis.model("donos_mesa")
+	var m := Moveis.na_altura(Moveis.model("donos_mesa"), TABLE_Y)
 	if m == null or Tab._caixa(m).size.x < RAIO * 1.9:   # provisória, até o modelo existir
 		if m != null:
 			m.free()

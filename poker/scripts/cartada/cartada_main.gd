@@ -19,7 +19,7 @@ const SEATS := 8
 const Falas := preload("res://scripts/falas.gd")
 const MexeCartas := preload("res://scripts/mexe_cartas.gd")
 const Embaralha := preload("res://scripts/embaralha.gd")
-const TABLE_Y := 0.76
+const TABLE_Y := 0.64
 const TABLE_R := 1.65
 const OWN_LAYER := 2
 const SEAT_PREF := [4, 2, 6, 1, 3, 5, 7]
@@ -924,7 +924,7 @@ func _build_table() -> void:
 	felt.material_override = Moveis.Mat.felt(Color(0.1, 0.13, 0.26))   # feltro azul-escuro
 	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
 	world.add_child(felt)
-	var movel := Moveis.model("jogo_mesa_cartada")   # borda, saia, pés e enfeites: tools/blender_jogos.py
+	var movel := Moveis.na_altura(Moveis.model("jogo_mesa_cartada"), TABLE_Y)   # borda, saia, pés e enfeites: tools/blender_jogos.py
 	if movel != null:
 		world.add_child(movel)
 	# anel em volta do monte: mostra a cor que vale e gira no sentido do jogo

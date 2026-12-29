@@ -15,6 +15,8 @@ CACHE, DEST, KK = (os.path.join(RAIZ, *p) for p in (("vozes", "cache"), ("poker"
 # bicho: ("k", {voz: peso}, velocidade) ou ("p", modelo, length_scale)
 VOZES = {
     "buldogue": ("p", "cadu-medium", 0.72), "guaxinim": ("p", "faber-medium", 0.60), "ziriguidum": ("p", "cadu-medium", 1.12),
+    "cavalo": ("k", {"pm_santa": 0.5, "am_puck": 0.5}, 1.0),
+    "loba": ("k", {"pf_dora": 0.5, "af_heart": 0.5}, 0.86),
     "jonento": ("p", "jeff-medium", 1.12), "jubisco": ("p", "edresson-low", 0.67),
     "tartaruga": ("k", {"pf_dora": 0.6, "ef_dora": 0.4}, 0.92), "gata": ("k", {"pf_dora": 0.55, "ff_siwis": 0.45}, 0.93),
     "galinha": ("k", {"pf_dora": 0.55, "jf_nezumi": 0.45}, 0.86), "preguica": ("k", {"pf_dora": 0.5, "af_nicole": 0.5}, 0.8),

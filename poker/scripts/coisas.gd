@@ -37,23 +37,23 @@ func setup(l: Node3D) -> void:
 	for c in [Vector3(-4.9, 0, -5.3), Vector3(4.9, 0, -5.3), Vector3(-5.0, 0, 0.2), Vector3(4.9, 0, 0.2), Vector3(-4.6, 0, 4.2), Vector3(4.6, 0, 4.2)]:
 		if absf(c.z) > 2.0:   # mesa do restaurante: quem põe a mesa é o garçom
 			continue
-		_poe("copo_uisque", c + Vector3(0.16, 0.467, -0.08))
-		_poe(["xicara", "copo_uisque", "copo_limonada"][k % 3], c + Vector3(-0.12, [0.455, 0.467, 0.477][k % 3], -0.16))
-		_poe(["amendoim", "rosquinha", "pipoca"][k % 3], c + Vector3(-0.22, [0.445, 0.447, 0.497][k % 3], 0.03))
+		_poe("copo_uisque", c + Vector3(0.16, 0.467 - 0.128, -0.08))
+		_poe(["xicara", "copo_uisque", "copo_limonada"][k % 3], c + Vector3(-0.12, [0.455, 0.467, 0.477][k % 3] - 0.128, -0.16))
+		_poe(["amendoim", "rosquinha", "pipoca"][k % 3], c + Vector3(-0.22, [0.445, 0.447, 0.497][k % 3] - 0.128, 0.03))
 		k += 1
 	# fruteira da cozinha
 	var m := Vector3(23.6, 0, 4.0)
 	for q in [["maca", 0.06, 0.03, 0.7], ["maca_verde", -0.03, -0.075, 0.695], ["laranja", -0.08, 0.035, 0.7], ["laranja", 0.0, 0.09, 0.7],
 			["maca", -0.01, 0.0, 0.762], ["banana", 0.1, -0.05, 0.73], ["banana", 0.11, -0.01, 0.745]]:
-		_poe(q[0], m + Vector3(-float(q[2]), q[3], -float(q[1])), 1.2)
-	_poe("rosquinha", m + Vector3(0.1, 0.63, 0.48))
-	_poe("xicara", m + Vector3(-0.12, 0.637, 0.45))
-	_poe("xicara", m + Vector3(0.12, 0.637, -0.45))
+		_poe(q[0], m + Vector3(-float(q[2]), float(q[3]) * 0.72 + 0.012, -float(q[1])), 1.2)
+	_poe("rosquinha", m + Vector3(0.1, 0.63 - 0.174, 0.48))
+	_poe("xicara", m + Vector3(-0.12, 0.637 - 0.174, 0.45))
+	_poe("xicara", m + Vector3(0.12, 0.637 - 0.174, -0.45))
 	# piquenique
 	var p := Vector3(-24.2, 0, -16.6)
 	for q in [["pao", -0.16, 0.0, 0.79, 0.3], ["pao", -0.08, 0.02, 0.79, -0.3], ["pao", -0.12, -0.03, 0.835, 1.0], ["jarra", 0.14, 0.03, 0.797, 0.0],
 			["copo_limonada", 0.08, -0.1, 0.757, 0.0], ["copo_limonada", 0.24, -0.1, 0.757, 0.0], ["banana", 0.42, 0.1, 0.725, 0.5], ["maca", 0.45, -0.12, 0.745, 0.0]]:
-		_poe(q[0], p + Vector3(q[1], q[3], -float(q[2])), q[4])
+		_poe(q[0], p + Vector3(q[1], float(q[3]) - 0.272, -float(q[2])), q[4])
 
 
 ## Vidro que quase some de frente e aparece nas bordas: a cor da bebida passa.

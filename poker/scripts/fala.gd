@@ -27,7 +27,7 @@ static var _cache := {}
 ## res://assets/vozes/<bicho>/<md5 da frase>.ogg. Aqui só o tom de cada bicho (o ritmo já vem gravado).
 const VOICE_PITCH := {
 	"buldogue": 1.2, "tartaruga": 1.1, "guaxinim": 1.45, "coruja": 1.3, "gata": 1.25,
-	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "coaxo": 1.6, "porco": 1.0, "galinha": 1.45,
+	"ziriguidum": 0.85, "jonento": 0.85, "jubisco": 1.3, "cavalo": 1.12, "loba": 1.15, "coaxo": 1.6, "porco": 1.0, "galinha": 1.45,
 	"jacare": 0.82, "capivara": 0.92, "caramelo": 1.35, "burro": 1.05, "preguica": 0.95, "tucano": 1.12, "ovelha": 1.3, "chihuahua": 1.6, "macaco": 1.4, "bruna": 1.3, "coelho": 1.42, "esquilo": 1.55, "leopardo": 1.22, "pato": 1.12, "maca": 0.92,
 }
 
