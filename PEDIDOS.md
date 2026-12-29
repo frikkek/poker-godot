@@ -11,6 +11,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 **Relatos dele**
 - [ ] **Braço torto com o revólver** em 3ª pessoa, no salão (Bruna, vista de lado; print em `referencias/privado/braco_torto_bruna_revolver.png`): o braço sai curto e torto do ombro, quase sem antebraço, e a mão fica virada na arma. Conferir em todos os bichos e em todas as armas de uma mão.
 - [ ] **Boca da Loba e do Jubisco ainda ruins: muito largas** (depois da 0.34.0). Estreitar a abertura e o focinho; olhar foto real de loba e de raposa com a boca aberta antes; comparar de frente e de lado.
+- [ ] **Sapatos no Personalizar** (29/12): uma aba de calçados (tênis, bota, chinelo, sapato social...) mais "descalço", servindo no pé de todos os bichos (pata, casco, pé de ave), com figurinha de cada um e aparecendo para os amigos no online.
 - (ele ainda vai relatar mais)
 
 **Otimização** (medir antes e depois, com e sem, duas vezes; GPU primeiro)
