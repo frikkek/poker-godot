@@ -1,4 +1,4 @@
-## Corpo inteiro de frente, de lado, de costas e em três quartos: res://tests/corpo_todo_shot.tscn -- <png> bicho[,bicho] --teste
+## Corpo inteiro de frente, de lado, de costas e em três quartos: res://tests/corpo_todo_shot.tscn -- <png> bicho[,bicho] [--grande]
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -6,8 +6,9 @@ const Chars := preload("res://scripts/characters.gd")
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	var ids := Array(a[1].split(","))
-	get_window().size = Vector2i(500, 500)
+	var ids := Array(a[1].split(",", false))
+	var L := 900 if "--grande" in a else 400
+	get_window().size = Vector2i(L, L) if L > 400 else Vector2i(500, 500)
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_COLOR
@@ -22,7 +23,7 @@ func _ready() -> void:
 	var sol := DirectionalLight3D.new()
 	cam.add_child(sol)
 	sol.rotation_degrees = Vector3(-35, 25, 0)
-	var folha := Image.create(1600, 400 * ids.size(), false, Image.FORMAT_RGB8)
+	var folha := Image.create(4 * L, L * ids.size(), false, Image.FORMAT_RGB8)
 	for r in ids.size():
 		var t := Toon.new()
 		t.standing = true
@@ -40,8 +41,8 @@ func _ready() -> void:
 			im.convert(Image.FORMAT_RGB8)
 			var q := mini(im.get_width(), im.get_height())
 			im = im.get_region(Rect2i((im.get_width() - q) / 2, (im.get_height() - q) / 2, q, q))
-			im.resize(400, 400, Image.INTERPOLATE_LANCZOS)
-			folha.blit_rect(im, Rect2i(0, 0, 400, 400), Vector2i(k * 400, r * 400))
+			im.resize(L, L, Image.INTERPOLATE_LANCZOS)
+			folha.blit_rect(im, Rect2i(0, 0, L, L), Vector2i(k * L, r * L))
 		t.queue_free()
 	folha.save_png(a[0])
 	get_tree().quit()

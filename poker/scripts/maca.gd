@@ -127,6 +127,22 @@ func _ready() -> void:
 	_juntas = (load("res://assets/models/item_luvas_juntas.glb") as PackedScene).instantiate()
 	_juntas.scale = Vector3.ONE * LUVA
 	add_child(_juntas)
+	# o mesmo traço e a mesma sombra de desenho dos outros bichos
+	var traco := ShaderMaterial.new()
+	traco.shader = preload("res://shaders/contorno.gdshader")
+	traco.next_pass = preload("res://scripts/toon.gd")._cel()
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if cx.is_ancestor_of(mi) or str(mi.name).begins_with("Pupila"):
+			continue
+		if mi.material_override != null:
+			mi.material_override.next_pass = traco
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m != null:
+				m = m.duplicate()
+				m.next_pass = traco
+				mi.set_surface_override_material(i, m)
 
 
 func _mat(c: Color, r: float) -> StandardMaterial3D:

@@ -272,6 +272,7 @@ func setup(l: Dictionary, lyr: int) -> void:
 	_blink = randf_range(1.0, 4.0)
 	_outline = ShaderMaterial.new()
 	_outline.shader = preload("res://shaders/contorno.gdshader")
+	_outline.next_pass = _cel()
 	body = Node3D.new()
 	body_y = (0.338 + SOBE if _chibi() != null else 0.3) if standing else 0.45
 	body.position = Vector3(0, body_y, 0)
@@ -432,6 +433,7 @@ var _tinta: StandardMaterial3D      # desenho da camisa, por cima do pano
 func desenhar(px: PackedByteArray) -> void:
 	if _tinta == null:
 		_tinta = StandardMaterial3D.new()
+		_tinta.next_pass = _cel()
 		_tinta.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		_tinta.alpha_scissor_threshold = 0.5
 		_tinta.texture_repeat = false
@@ -1481,12 +1483,22 @@ func species() -> String:
 
 # ---------------------------------------------------------------- formas
 
+## A sombra de desenho (shaders/cel.gdshader): uma só para todos os bonecos.
+static var _cel_m: ShaderMaterial
+
+static func _cel() -> ShaderMaterial:
+	if _cel_m == null:
+		_cel_m = ShaderMaterial.new()
+		_cel_m.shader = preload("res://shaders/cel.gdshader")
+	return _cel_m
+
+
 func _mat(c: Color, outline := true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # brilho só no que brilha: na pele clara virava mancha branca
-	m.roughness = 0.6   # passagem da luz para a sombra: curta o bastante para parecer desenho, sem achatar mãos e rosto
+	m.roughness = 0.95   # as lâmpadas só dão a cor, bem espalhadas: quem desenha a sombra é o shaders/cel.gdshader
 	m.metallic_specular = 0.35
 	m.rim_enabled = true
 	m.rim = 0.25
