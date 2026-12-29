@@ -39,6 +39,15 @@ var _antes: Variant = null
 var _sobra := 0.0
 var _rel := 0.0
 var _pula := 0
+# retrato do corpo tirado antes da conta: ela roda em outro núcleo e não pode tocar nos nós
+var _f_peito := Transform3D.IDENTITY
+var _f_corpo := Transform3D.IDENTITY
+var _f_sentado := false
+var _f_pecas: Array = []
+var _f_rabo: Array = []               # [pontos, grossuras] do rabo
+var _f_giro: Array[Quaternion] = []
+var _passos := 0
+var _guarda := 0.0
 var _saia: Array = []              # corte do casaco que está por baixo da capa
 var _pe := [-1, -1]
 var _desenho: Texture2D = null
@@ -277,15 +286,40 @@ func _vira(k: int, q: Array[Vector3]) -> Basis:
 
 
 func passo(delta: float) -> void:
+	if prepara(delta):
+		conta()
+		aplica()
+
+
+## Quantos quadros esperar entre uma conta e outra: longe, metade; atrás da câmera, um terço (só a sombra e o espelho veem).
+func _folga() -> int:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return 1
+	var v := global_position - cam.global_position
+	if v.length_squared() > 4.0 and v.dot(-cam.global_basis.z) < -0.5:
+		return 3
+	return 2 if v.length_squared() > 196.0 else 1
+
+
+func _exit_tree() -> void:   # saindo no meio da conta: espera ela acabar
+	if is_instance_valid(dono):
+		dono._volta_panos()
+
+
+## Na linha principal: guarda onde o corpo está. Falso = nada a fazer neste quadro.
+func prepara(delta: float) -> bool:
 	if delta <= 0.0 or not is_visible_in_tree():
 		_antes = null
-		return
-	var cam := get_viewport().get_camera_3d()
-	if cam != null and cam.global_position.distance_to(global_position) > 14.0:   # longe: metade das contas
-		_pula += 1
-		if _pula % 2 == 0:
-			return
-		delta *= 2.0
+		return false
+	var de := _folga()
+	_guarda += delta
+	_pula += 1
+	if _pula % de != 0:
+		return false
+	delta = _guarda
+	_guarda = 0.0
+	tira_retrato()
 	var g: Transform3D = (dono.body as Node3D).global_transform
 	if _antes == null or g.origin.distance_to((_antes as Transform3D).origin) > 0.9:
 		_p = _base.duplicate()
@@ -298,17 +332,42 @@ func passo(delta: float) -> void:
 			_ant[k] += d
 	_antes = g
 	_sobra = minf(_sobra + delta, PASSO * 3.0)
+	_passos = 0
 	while _sobra >= PASSO:
 		_sobra -= PASSO
+		_passos += 1
+	return true
+
+
+func tira_retrato(folga := 0.008) -> void:
+	_f_peito = (dono.chest as Node3D).transform
+	_f_corpo = (dono.body as Node3D).transform
+	_f_sentado = dono.sitting
+	_f_pecas = _corpo(folga)
+	_f_rabo = []
+	if dono.rabo != null and _no_peito and not _solto_do_rabo:
+		_f_rabo = [dono.rabo._p.duplicate(), dono.rabo._r]
+
+
+## Em qualquer núcleo: só números, nenhum nó.
+func conta() -> void:
+	for _n in _passos:
 		_rel += PASSO
 		_simula()
+	_f_giro.resize(_p.size())
+	for k in _p.size():
+		_f_giro[k] = (_vira(k, _p) * _bb[k].inverse()).orthonormalized().get_rotation_quaternion()
+
+
+## De volta na linha principal: põe o resultado no desenho.
+func aplica() -> void:
 	for k in _p.size():
 		_sk.set_bone_pose_position(k, _p[k])
-		_sk.set_bone_pose_rotation(k, (_vira(k, _p) * _bb[k].inverse()).orthonormalized().get_rotation_quaternion())
+		_sk.set_bone_pose_rotation(k, _f_giro[k])
 
 
 func _simula() -> void:
-	var m := (dono.chest as Node3D).transform * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
+	var m := _f_peito * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
 	for i in _nu:
 		_p[i] = m * _base[i]
 		_ant[i] = _p[i]
@@ -322,7 +381,7 @@ func _simula() -> void:
 			_ant[k] = _p[k]
 			var brisa := sin(_rel * 1.3 + i * 0.7 - j * 0.8) * 0.00003 * j
 			_p[k] += v + cai + (m * _base[k] - _p[k]) * firme + Vector3(brisa, 0, brisa)
-	var pecas := _corpo()
+	var pecas := _f_pecas
 	if not _no_peito:
 		_mede_alca(pecas)
 	var era := _ant.duplicate()
@@ -406,11 +465,12 @@ func _por_tras(p: Vector3, a: Vector3, b: Vector3, raio: float) -> Vector3:
 
 ## Rabo: a capa passa por trás dele. No casaco o pano fica no lugar e o rabo sai por um furo justo (é ele mesmo que tapa o furo).
 func _do_rabo(p: Vector3) -> Vector3:
-	if dono.rabo == null or not _no_peito or _solto_do_rabo:
+	if _f_rabo.is_empty():
 		return p
-	var r: Node3D = dono.rabo
-	for k: int in r.ult:
-		p = _por_tras(p, r._p[k], r._p[k + 1], maxf(r._r[k], r._r[k + 1]) + 0.026)
+	var q: Array = _f_rabo[0]
+	var r: Array = _f_rabo[1]
+	for k in q.size() - 1:
+		p = _por_tras(p, q[k], q[k + 1], maxf(r[k], r[k + 1]) + 0.026)
 	return p
 
 
@@ -498,7 +558,7 @@ func raio_em(p: Vector3) -> float:
 
 
 func _fora(p: Vector3, pecas: Array, k := -1) -> Vector3:
-	var x := (dono.chest as Node3D).transform * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
+	var x := _f_peito * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
 	var q := x.affine_inverse() * p
 	var y := q.y / _escala.y
 	if y > -0.06 and y < 0.34:
@@ -529,9 +589,9 @@ func _fora(p: Vector3, pecas: Array, k := -1) -> Vector3:
 		if falta > 0.0:
 			p += Vector3(n.x, 0, n.y) * falta
 	p = _das_pernas(p, pecas)
-	var b: Transform3D = (dono.body as Node3D).transform   # chão ou assento
+	var b := _f_corpo   # chão ou assento
 	var w := b * p
-	var piso: float = b.origin.y + 0.02 if dono.sitting else 0.012
+	var piso: float = b.origin.y + 0.02 if _f_sentado else 0.012
 	if w.y < piso:
 		w.y = piso
 		p = b.affine_inverse() * w
@@ -541,7 +601,9 @@ func _fora(p: Vector3, pecas: Array, k := -1) -> Vector3:
 ## Para os testes: quanto o pior ponto entrou no corpo (m).
 func dentro() -> float:
 	var pior := 0.0
-	var pecas := _corpo(0.0)
+	dono._volta_panos()
+	tira_retrato(0.0)
+	var pecas := _f_pecas
 	if not _no_peito:
 		_mede_alca(pecas)
 	for k in range(_nu, _p.size()):

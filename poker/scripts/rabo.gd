@@ -9,12 +9,14 @@ const TIPOS := {
 	"bulldog": [0.03, 0.03, 0.026, 0.6, 0.4, 0.0, "toco"], "tortoise": [0.032, 0.022, 0.01, 0.6, 0.4, 0.0, "toco"], "sloth": [0.036, 0.034, 0.03, 0.6, 0.4, 0.0, "toco"],
 	"hippo": [0.026, 0.022, 0.022, 0.5, 0.3, 0.1, "toco"], "pig": [0.014, 0.014, 0.01, 0.6, 0.45, 0.0, "toco"],
 	"cat": [0.034, 0.032, 0.028, 0.42, 0.12, 0.05, "felino"], "snowleopard": [0.05, 0.066, 0.045, 0.4, 0.11, 0.15, "felino"], "lion": [0.024, 0.02, 0.04, 0.36, 0.08, 0.3, "felino"],
-	"wolf": [0.04, 0.08, 0.02, 0.36, 0.13, 0.25, "vassoura"],
+	"wolf": [0.042, 0.076, 0.02, 0.36, 0.13, 0.25, "vassoura"],
 	"critter": [0.04, 0.1, 0.03, 0.36, 0.14, 0.2, "vassoura"], "raccoon": [0.045, 0.08, 0.035, 0.38, 0.16, 0.15, "vassoura"],
 	"squirrel": [0.05, 0.1, 0.04, 0.5, 0.24, 0.0, "esquilo"], "monkey": [0.03, 0.022, 0.016, 0.36, 0.16, 0.05, "macaco"],
 	"horse": [0.034, 0.05, 0.02, 0.32, 0.1, 0.35, "mosca"],
-	"donkey": [0.022, 0.018, 0.04, 0.26, 0.07, 0.5, "mosca"], "gator": [0.09, 0.06, 0.014, 0.6, 0.16, 0.5, "jacare"]}
+	"donkey": [0.022, 0.018, 0.04, 0.26, 0.07, 0.5, "mosca"], "gator": [0.062, 0.045, 0.012, 0.6, 0.16, 0.5, "jacare"]}
 const PASSO := 1.0 / 60.0
+const MARCHA := {"toco": 0.4, "esquilo": 0.35, "abana": 0.8, "jacare": 1.5, "mosca": 0.7}   # quanto balança no passo
+const ESTICA := {"toco": 0.0, "esquilo": 0.15, "jacare": 0.25}   # quanto estica na corrida
 
 var dono: Node3D                 # o boneco (toon.gd)
 var ossos: Skeleton3D
@@ -28,6 +30,9 @@ var _id: Array[int] = []
 var _p: Array[Vector3] = []
 var _ant: Array[Vector3] = []
 var _antes: Variant = null
+var _raiz: Variant = null         # onde o boneco estava
+var _vel := Vector3.ZERO         # velocidade alisada: só o que muda (arrancar, frear, pular) puxa o rabo
+var _anda := 0.0                 # 0 parado, 1 andando ou correndo
 var _sobra := 0.0
 var _t := 0.0
 var _tipo: Array = TIPOS["cat"]
@@ -56,7 +61,7 @@ func monta(cena: Node, boneco: Node3D, especie: String, recua: float) -> void:
 		for i in ult:
 			var velho := _dir[i]
 			_dir[i] = Vector3(0, -1, 0.9 if i == 0 else 0.06).normalized()
-			if _base[i].y < -0.24:   # chegou perto do chão: a ponta vira para trás e aparece na barra
+			if _base[i].y < (-0.13 if especie == "wolf" else -0.24):   # chegou perto do chão: a ponta vira para trás e aparece na barra
 				_dir[i] = Vector3(0, -0.45, 1).normalized()
 			_giro0.append(_arco(velho, _dir[i]))
 			_rest[i] = _giro0[i] * _rest[i]
@@ -82,6 +87,8 @@ func solta() -> void:
 	_p = _base.duplicate()
 	_ant = _base.duplicate()
 	_antes = null
+	_raiz = null
+	_vel = Vector3.ZERO
 
 
 ## Quanto cada vértebra vira sozinha nesta hora: (lado, altura) em radianos. É o jeito de mexer de cada animal.
@@ -109,22 +116,40 @@ func _jeito(i: int) -> Vector2:
 	return Vector2(sin(_t * 15.0) * 0.16 * (1.0 if alegre else smoothstep(0.7, 0.9, sin(_t * 0.8))), 0)   # toco: treme e para
 
 
+## No passo: um balanço por passada, contra o giro do quadril e atrasado na ponta. É a soma pelo rabo todo que dá o tamanho.
+func _na_marcha(i: int) -> Vector2:
+	var f := float(i) / ult
+	var c: float = dono._walk_phase + PI * dono._apoio
+	var corre: float = dono._corre
+	var lado := cos(c - 0.35 - f * 1.5) * lerpf(0.2, 0.1, corre) * float(MARCHA.get(_tipo[6], 1.0))
+	return Vector2(lado, sin(c * 2.0 - f * 1.2) * 0.07 * corre) / minf(ult, 5.0)
+
+
 func passo(delta: float) -> void:
 	if ossos == null or delta <= 0.0:
 		return
 	var g: Transform3D = (get_parent() as Node3D).global_transform
+	var chao: Transform3D = dono.global_transform
+	_anda = lerpf(_anda, clampf(dono.walk_speed / 0.5, 0.0, 1.0) if dono.standing else 0.0, 1.0 - exp(-6.0 * delta))
 	if _antes == null or g.origin.distance_to((_antes as Transform3D).origin) > 0.8:
 		solta()
 	else:   # o corpo andou, virou ou pulou: o rabo queria ficar onde estava no mundo
 		var m := g.affine_inverse() * (_antes as Transform3D)
+		# andando, o sobe e desce, o giro e a ginga do quadril não são tranco: o rabo vai junto e balança no ritmo (_na_marcha)
+		var agora: Vector3 = (chao.origin - (_raiz as Transform3D).origin) / delta
+		var tranco := (g.basis.inverse() * ((_vel - agora) * delta) * 0.6 * _anda).limit_length(0.03)
+		_vel = _vel.lerp(agora, 1.0 - exp(-7.0 * delta))
+		var volta := Basis(Vector3.UP, -wrapf(chao.basis.get_euler().y - (_raiz as Transform3D).basis.get_euler().y, -PI, PI))
 		for i in range(1, ult + 1):
-			var d := ((m * _p[i] - _p[i]) * (0.75 if _giro0.is_empty() else 0.2)).limit_length(0.07)
+			var d := ((m * _p[i] - _p[i]) * (0.75 if _giro0.is_empty() else 0.2)).limit_length(0.07) * (1.0 - _anda)
+			d += tranco + (volta * _p[i] - _p[i]) * 0.5 * _anda
 			_p[i] += d
 			_ant[i] += d
 	if not _folgas:
 		_folgas = true
 		_mede_folga()
 	_antes = g
+	_raiz = chao
 	_sobra = minf(_sobra + delta, PASSO * 4.0)
 	while _sobra >= PASSO:
 		_sobra -= PASSO
@@ -137,16 +162,20 @@ func _simula() -> void:
 	var era := _p.duplicate()
 	var giro := Quaternion.IDENTITY
 	var alvo := _p[0]
+	var estica: float = _anda * dono._corre * float(ESTICA.get(_tipo[6], 0.55)) * (1.0 if _giro0.is_empty() else 0.0)
 	for i in ult:   # cada vértebra quer continuar a anterior, com a curva do bicho e o jeito dele mexer
-		var j := _jeito(i) * (1.0 if i == 0 else minf(1.0, 5.0 / ult)) * (1.0 if _giro0.is_empty() else 0.25)   # rabo de muitas vértebras: cada uma vira menos
+		var j := _jeito(i).lerp(_na_marcha(i), _anda * 0.85) * (1.0 if i == 0 else minf(1.0, 5.0 / ult)) * (1.0 if _giro0.is_empty() else 0.25)   # rabo de muitas vértebras: cada uma vira menos
 		giro = giro * Quaternion(Vector3.UP, j.x) * Quaternion(Vector3.RIGHT, j.y)
-		alvo = _p[i] + giro * _dir[i] * _comp[i]
+		var dir := _dir[i]
+		if estica > 0.01:   # correndo: o rabo se alinha com o corpo, esticado para trás
+			dir = dir.lerp(Vector3(dir.x * 0.3, clampf(dir.y, -0.25, 0.3), 1.0).normalized(), estica).normalized()
+		alvo = _p[i] + giro * dir * _comp[i]
 		var k := lerpf(_tipo[3], _tipo[4], float(i) / ult)
 		var v := (_p[i + 1] - _ant[i + 1]) * 0.5   # mais solto que isto (era 0.86) a corrente se realimenta e o rabo roda para sempre
 		_ant[i + 1] = _p[i + 1]
 		_p[i + 1] += v + (alvo - _p[i + 1]) * k + Vector3(0, -0.0022 * float(_tipo[5]), 0)
-		_p[i + 1] = _p[i] + _dobra(giro * _dir[i], (_p[i + 1] - _p[i]).normalized()) * _comp[i]
-		giro = _arco(giro * _dir[i], (_p[i + 1] - _p[i]).normalized()) * giro
+		_p[i + 1] = _p[i] + _dobra(giro * dir, (_p[i + 1] - _p[i]).normalized()) * _comp[i]
+		giro = _arco(giro * dir, (_p[i + 1] - _p[i]).normalized()) * giro
 	var pecas := _pecas()
 	for i in range(2, ult + 1):   # a raiz nasce de dentro do quadril: só o resto precisa ficar de fora
 		var antes := _p[i]
@@ -178,7 +207,7 @@ func _pecas() -> Array:
 		var pe: Vector3 = l.transform * ((dono.knee_pivots[i] as Node3D).transform * ((dono.knee_pivots[i] as Node3D).position))
 		o.append([l.position, j, 0.04, true])
 		o.append([j, pe, 0.036, true])
-	if dono.arm_pivots.size() == 2 and dono.elbow_pivots.size() == 2:
+	if _anda < 0.4 and dono.arm_pivots.size() == 2 and dono.elbow_pivots.size() == 2:
 		for i in 2:
 			var b: Array = dono.braco_pontos(i)
 			o.append([b[1], b[2], 0.03, false])

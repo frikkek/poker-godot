@@ -903,6 +903,7 @@ func _decor() -> void:
 		chand.omni_attenuation = 0.8
 		Luz.macia(chand)
 		chand.shadow_enabled = lp.x == 0
+		chand.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # 2 passadas em vez de 6
 		add_child(chand)
 	# colunas de mármore com capitel dourado
 	for cp in [Vector3(-10.5, 0, -6.5), Vector3(10.5, 0, -6.5), Vector3(-10.5, 0, 7.0), Vector3(10.5, 0, 7.0), Vector3(-3.2, 0, 2.4), Vector3(3.2, 0, 2.4)]:

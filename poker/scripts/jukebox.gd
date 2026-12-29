@@ -118,7 +118,7 @@ func _build() -> void:
 	glow.position = Vector3(0, 1.0, 0.8)
 	glow.omni_range = 3.5
 	glow.light_energy = 1.0
-	glow.shadow_enabled = true
+	# sem sombra: esta luz é enfeite e redesenhava a sala inteira 6 vezes por quadro
 	add_child(glow)
 	# letreiro em cima, com o nome da música
 	var placa: Node3D = preload("res://scripts/plaquinha.gd").nova(" ", 0.055, false, 0.0, Color(1, 0.9, 0.6), 0.86)

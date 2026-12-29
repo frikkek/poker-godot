@@ -1226,7 +1226,8 @@ func _build_view() -> void:
 	view3d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(view3d)
 	var vp := SubViewport.new()
-	vp.msaa_3d = Viewport.MSAA_4X   # bordas lisas: só low poly, sem filtro PS1
+	vp.msaa_3d = Viewport.MSAA_4X if Settings.quality > 0 else Viewport.MSAA_DISABLED   # bordas lisas: só low poly, sem filtro PS1
+	vp.scaling_3d_scale = get_tree().root.scaling_3d_scale
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	view3d.add_child(vp)
 	world = Node3D.new()

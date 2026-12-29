@@ -7,6 +7,21 @@ _Última atualização: 2026-12-29_
 ## Situação agora
 - Versão publicada (Latest no GitHub): **0.31.1** (29/12; bonecos novos, juntou a 0.31.0 que não saiu). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
 - **RETOMAR AQUI (29/12).** A 0.31.1 está no ar (Latest). A **0.32.0** (armas e janelas) está pronta e em testes finais; notas em `build/notas32.md`, imagens em `prints/0.32/`. **PROTOCOL 21**.
+  - **PEDIDOS NOVOS DELE (29/12, nesta ordem):**
+    1. **Andar e correr**: "tão horríveis ainda". Estudar **baixando animações, vendo vídeos e quadros** e refazer; melhorar as animações de movimento em geral (andar, correr, de lado, de costas, pulo, parar e virar).
+    2. **Encaixe na mão de TODAS as armas** (são 10): revisar uma por uma; se precisar, mudar o **modelo da arma** ou os **dedos** para encaixar bem.
+    - **Mão e pulso (antes do encaixe das armas):** a mão não pode parecer luva: a emenda do pulso tem que sumir, braço virando mão. O modelo de agora fica guardado para virar **luva** (acessório) no futuro. Dedos um pouquinho de nada mais finos.
+    - **Pés e tornozelo** ("pulso pedioso"): mesma ideia da mão: a canela afina no tornozelo e vira pé sem emenda, sem parecer pantufa calçada. Fazer junto com a mão e o pulso.
+    3. **Rabos:** a Loba não tem rabo; em **todos** o rabo tem que nascer onde a coluna acaba (sacro, logo acima do bumbum), como osso de verdade, e não colado nas costas; o do **Jacaré é largo demais**.
+    - **Casco da Vó Cida**: refazer estudando casco de verdade (carapaça, plastrão na barriga, ponte dos lados, placas e anéis) e como ele funciona.
+    - **Rabos balançando sem sentido ao andar e correr**: só um balanço pequeno no ritmo do passo; inércia só ao arrancar, frear, virar e pular.
+    - **Otimizar CPU e GPU**: a CPU pesa demais e a GPU quase não trabalha; medir por parte e passar trabalho para a GPU ou para outras threads.
+    - **Piscar esquisito em alguns bichos**: rever a animação das pálpebras em todos (logo depois da otimização, junto com os móveis achatados).
+    - **GPU sempre que possível, CPU só onde precisa** (regra dele). Feito na 0.32.1: panos em outro núcleo, móveis numa malha só, jukebox sem sombra. **Falta:** passar o pano e o rabo para a GPU (shader ou esqueleto calculado na placa), menos nós por boneco, juntar os scripts do salão que rodam todo quadro sem precisar.
+    - **FEITO na 0.32.1:** andar e correr novos, rabos na base da coluna, Jacaré com rabo fino, rabo da Loba, rabo sem sacudir ao andar. **Próximos, nesta ordem:** piscar e móveis achatados; depois casco da Vó Cida, mão/pulso/pés, encaixe das 10 armas, música no meio dos jogos.
+    4. **Móveis achatados demais** desde o ajuste de altura (`medidas.gd` só esmaga a altura): refazer com a proporção certa.
+    5. Mandar a foto de **todas as armas**.
+    6. **Trocar de música no meio dos jogos** (qualquer mesa, mata-mata e Noite dos Ossos), sem sair da partida.
   - **0.32, armas (em andamento):**
     - FEITO: recargas raras 1 em 25 (`sorteia_rara`, `_recarga_rara` em `arena_arma.gd`; o truque vai no evento "rec" e os outros veem): revólver some e volta (mágica) ou gira na palma com balas caindo no tambor; cartuchos caem do alto nos canos; pente vem voando quando a mão chama.
     - FEITO: Torradeira (cospe torrada, só no Caixão da sorte), sons próprios (`tools/gerar_sons_torradeira.py`), sorteio do Caixão passando as armas, tranquinho da vista nas batidas da recarga, armas longas fora da barriga ao mirar para baixo.

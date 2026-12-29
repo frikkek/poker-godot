@@ -343,6 +343,7 @@ const TORNOZELO := 0.262 + SOBE      # do quadril ao tornozelo, em pé
 ## Largura e fundura do peito de cada corpo: os enfeites por cima acompanham.
 const Silhueta := preload("res://scripts/silhueta.gd")
 const Rabo := preload("res://scripts/rabo.gd")
+const Passada := preload("res://scripts/passada.gd")
 const Bocas := preload("res://scripts/bocas.gd")
 const PEITO := {"human": [0.98, 1.0], "tortoise": [1.05, 1.2], "raccoon": [0.98, 1.08], "owl": [1.24, 1.36], "bulldog": [1.28, 1.24], "cat": [0.86, 0.9],
 	"lion": [1.18, 1.14], "hippo": [1.6, 1.95], "critter": [0.9, 0.94], "horse": [1.04, 1.06], "wolf": [0.92, 0.96], "frog": [1.08, 1.22], "pig": [1.3, 1.52], "chicken": [1.12, 1.32],
@@ -1881,11 +1882,11 @@ func _build_body() -> void:
 				rabo = Rabo.new()
 				tail.add_child(rabo)
 				rabo.add_child(cena)
-				rabo.monta(cena, self, sp, Silhueta.em(sp, 0.09).z * _grosso.z - 0.13)
+				rabo.monta(cena, self, sp, Silhueta.em(sp, 0.06).z * _grosso.z - 0.115)   # a raiz encosta no fim da coluna deste corpo
 			else:   # penas e pompom: peça dura, só balança
 				var rb := _part(tail, "rabo_" + sp, cols, Vector3.ZERO)
 				rb.position = Vector3(0, 0.0 if standing else 0.02, maxf(0.0, Silhueta.em(sp, 0.1).z * _grosso.z - 0.13))
-			if Roupas.peca(look, "costas") in ["manto", "capa"] and (rabo == null or sp in Rabo.SOB_A_CAPA):   # cheio demais: fica guardado embaixo do pano
+			if Roupas.peca(look, "costas") in ["manto", "capa"] and (rabo == null or sp in Rabo.SOB_A_CAPA and sp != "wolf"):   # cheio demais: fica guardado embaixo do pano
 				tail.visible = false
 				rabo = null
 		return
@@ -2230,7 +2231,67 @@ func panico(secs: float, com_fogo := false) -> void:
 	Net.after(tras, secs + 2.2, tras.queue_free)
 
 
+var _tarefa := -1                # conta dos panos rodando em outro núcleo
+var _na_conta: Array = []
+
+## Panos: a conta vai para outro núcleo e volta logo antes de desenhar (_volta_panos). Em teste ou sem tela, tudo na hora.
+func _passa_panos(delta: float) -> void:
+	if panos.is_empty():
+		return
+	_volta_panos()
+	if not is_processing() or DisplayServer.get_name() == "headless":
+		for q in panos:
+			q.passo(delta)
+		return
+	for q in panos:
+		if q.prepara(delta):
+			_na_conta.append(q)
+	if _na_conta.is_empty():
+		return
+	_tarefa = WorkerThreadPool.add_task(_conta_panos.bind(_na_conta), true, "panos")
+	if not RenderingServer.frame_pre_draw.is_connected(_volta_panos):
+		RenderingServer.frame_pre_draw.connect(_volta_panos)
+
+
+static func _conta_panos(lista: Array) -> void:   # em ordem: o pano de cima precisa do de baixo pronto
+	for q in lista:
+		q.conta()
+
+
+func _volta_panos() -> void:
+	if _tarefa < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_tarefa)
+	_tarefa = -1
+	for q in _na_conta:
+		if is_instance_valid(q):
+			q.aplica()
+	_na_conta.clear()
+
+
+var _dorme := 0
+var _dorme_dt := 0.0
+
+## Longe (mais de 16 m) ou bem atrás da câmera: anima um quadro sim, um não. De perto e na tela, sempre.
+func _descansa() -> bool:
+	if not is_processing() or mole != null or not is_inside_tree():
+		return false
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var v := global_position - cam.global_position
+	if v.length_squared() < 256.0 and not (v.length_squared() > 9.0 and v.dot(-cam.global_basis.z) < -1.5):
+		return false
+	_dorme += 1
+	return _dorme % 2 == 0
+
+
 func _process(delta: float) -> void:
+	_dorme_dt += delta
+	if _dorme_dt < 0.05 and _descansa():
+		return
+	delta = _dorme_dt
+	_dorme_dt = 0.0
 	_t += delta
 	_mede_passo(delta)
 	if _panico > 0.0:
@@ -2303,8 +2364,7 @@ func _process(delta: float) -> void:
 			rabo.passo(delta)
 		else:
 			_balanca_rabo(delta)
-	for q in panos:
-		q.passo(delta)
+	_passa_panos(delta)
 	for q in moles:
 		q.passo(delta)
 	if not _busy:
@@ -2607,9 +2667,9 @@ func _mede_passo(delta: float) -> void:
 		q = Vector3.FORWARD * pede
 	_rumo = _rumo.lerp(q.normalized(), clampf(delta * 12.0, 0.0, 1.0)).normalized() if _rumo.dot(q.normalized()) > -0.7 else q.normalized()
 	var r := q.length()
-	_apoio = clampf(0.55 * sqrt(0.8 / maxf(r, 0.2)), 0.24, 0.62)
+	_apoio = clampf(0.6 * pow(maxf(r, 0.2), -0.75), 0.24, 0.6)
 	_corre = smoothstep(0.42, 0.28, _apoio) * _anda_k
-	_larga = lerpf(0.06, 0.17, clampf(r / 2.4, 0.0, 1.0)) * lerpf(1.0, 0.62, absf(_rumo.x))
+	_larga = lerpf(lerpf(0.05, 0.14, clampf(r / 1.1, 0.0, 1.0)), 0.2, clampf((r - 1.1) / 2.0, 0.0, 1.0)) * lerpf(1.0, 0.62, absf(_rumo.x))
 	_walk_phase += delta * TAU * r * _apoio / (2.0 * _larga) * (1.0 - _ar)
 
 
@@ -2649,20 +2709,21 @@ func _pisa(i: int, amp: float, k: float) -> void:
 		pisou.emit(i, amp)
 	_u_antes[i] = u
 	var larga := _larga
+	var corre := _corre * clampf(-_rumo.z, 0.0, 1.0)
+	var forca := lerpf(0.5, 1.0, clampf(_larga / 0.14, 0.0, 1.0))   # devagarzinho o pé mal sai do chão
 	var pz: float
 	var py := 0.0
 	var rola := 0.0
 	if u < _apoio:   # no chão, indo para trás
 		var w := u / _apoio
 		pz = lerpf(-larga, larga, w)
-		rola = lerpf(0.4, 0.0, clampf(w * 5.0, 0.0, 1.0)) - smoothstep(0.62, 1.0, w) * 0.75
-		py = smoothstep(0.62, 1.0, w) * 0.03
+		rola = Passada.chao(w, corre)
 	else:   # no ar, voltando para a frente
 		var w := (u - _apoio) / (1.0 - _apoio)
-		pz = lerpf(larga, -larga, w * w * (3.0 - 2.0 * w))
-		py = 0.03 * (1.0 - w) + sin(PI * w) * lerpf(0.035, 0.085, amp)
-		py += sin(PI * pow(w, 0.62)) * 0.1 * _corre * clampf(-_rumo.z, 0.0, 1.0)   # correndo: o calcanhar sobe atrás e o joelho vem alto na frente
-		rola = lerpf(-0.75, 0.4, smoothstep(0.0, 0.9, w))
+		pz = -larga * Passada.mistura("frente", w, corre)
+		py = Passada.mistura("sobe", w, corre) * 2.0 * PERNA * forca
+		rola = Passada.mistura("ponta", w, corre)
+	py = maxf(py, sin(maxf(0.0, -rola * forca)) * (0.135 if species() in ["pig", "horse", "donkey", "sheep"] else 0.085))   # com o calcanhar no alto, a ponta do pé encosta no chão em vez de entrar nele
 	var lugar := Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - TORNOZELO + py, 0) - _rumo * pz
 	lugar.x = side * maxf(lugar.x * side, -0.055 * absf(_rumo.x))   # de lado, uma perna passa pela frente da outra, sem atravessar
 	lugar.z += side * 0.055 * absf(_rumo.x)
@@ -2672,7 +2733,7 @@ func _pisa(i: int, amp: float, k: float) -> void:
 		rola = lerpf(rola, -0.45, _ar)
 	var pisa: Vector3 = body.transform.affine_inverse() * lugar
 	_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), pisa, Vector3(0.12 * side, 0, -1), k)
-	_pe_rola[i] = rola * lerpf(0.6, 1.0, amp)
+	_pe_rola[i] = rola * forca
 
 
 ## Em pé: anda balançando braços e pernas, ginga o corpo; parado respira e olha em volta;
@@ -2697,6 +2758,9 @@ func _animate_standing(delta: float) -> void:
 					_pisa(i, amp, _pernas_dt)
 			return
 	var sw := sin(_walk_phase)
+	var ciclo := _walk_phase + PI * _apoio   # 0 = o pé esquerdo acabou de pisar
+	if esq != null and moving:
+		sw = -cos(ciclo)
 	var k := clampf(delta * 12.0, 0.0, 1.0)
 	var passo: Array = Poses.ANDAR.get(str(look.get("id", "")), [1.0, 1.0, 1.0, 0.05]) if esq != null else [1.0, 1.0, 1.0, 0.0]
 	var pose := {}
@@ -2719,11 +2783,11 @@ func _animate_standing(delta: float) -> void:
 			if head_fx != null:
 				head_fx.rotation = head_fx.rotation.lerp((pose.head as Vector3) + Vector3(0, 0, sin(_t * 1.1) * 0.35 * bebado), pk)
 		else:   # andando: ombros giram contra o quadril; parando: a coluna volta com molinha
-			_peito_alvo = Vector3(-float(passo[3]) * minf(amp * 2.0, 1.0), -sw * (0.3 + 0.14 * _corre) * amp * float(passo[2]), cos(_walk_phase) * 0.12 * amp * float(passo[0]))
+			_peito_alvo = Vector3(-float(passo[3]) * minf(amp * 2.0, 1.0), -sw * (0.36 + 0.24 * _corre) * amp * float(passo[2]), cos(_walk_phase) * 0.12 * amp * float(passo[0]))
 			if emote != "":
 				_peito_alvo = Vector3(sin(_emote_t * 5.0) * 0.06, sin(_emote_t * 3.0) * 0.1, sin(_emote_t * 4.0) * 0.08)
 			if head_fx != null and emote == "" and bebado < 0.05:
-				head_fx.rotation.x = lerpf(head_fx.rotation.x, float(passo[3]) * 0.6 * amp + (maxf(0.0, lean) + _debruca) * 0.75, k)   # debruçado, os olhos seguem para a frente
+				head_fx.rotation.x = lerpf(head_fx.rotation.x, float(passo[3]) * 0.6 * amp + _corre * 0.16 + (maxf(0.0, lean) + _debruca) * 0.75, k)   # debruçado, os olhos seguem para a frente
 				head_fx.rotation.z = lerpf(head_fx.rotation.z, sw * 0.05 * amp * float(passo[0]), k)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
@@ -2786,15 +2850,20 @@ func _animate_standing(delta: float) -> void:
 			bend = 1.9 if fmod(_emote_t, 0.6) < 0.3 else 1.3
 		var bk := k
 		if moving and emote == "" and int(arm_pose[i]) == 0:   # correndo: cotovelo a ~90°, fecha na frente e abre atrás
-			bend = lerpf(bend, 1.5 - sw * side * 0.35, _corre)
-			bk = lerpf(k, clampf(delta * 26.0, 0.0, 1.0), _corre)
+			if esq != null:
+				bend = lerpf(0.36 + 0.24 * cos(ciclo - 0.6) * side, 1.5 + 0.14 * cos(ciclo) * side, _corre)   # andando o antebraço pende e chega atrasado
+			else:
+				bend = lerpf(bend, 1.5 - sw * side * 0.35, _corre)
+			bk = clampf(delta * 24.0, 0.0, 1.0)
 		if elbow_pivots.size() == 2:
 			elbow_pivots[i].quaternion = elbow_pivots[i].quaternion.slerp(Quaternion(Vector3.RIGHT, bend), bk)
 		var arm := arm_pivots[i]
 		# nas poses abaixo x negativo = braço para a FRENTE (-1,5 = reto, na altura do ombro)
 		var target := Vector3(sw * 0.7 * amp * side * float(passo[2]), 0, side * 0.12 * amp if esq != null else 0.0)   # andando: braço contrário à perna do mesmo lado
 		if moving and esq != null:   # correndo: o braço puxa bem para trás, colado no corpo
-			target = target.lerp(Vector3(sw * side * 0.95 + 0.2, 0, side * 0.1), _corre)
+			var vai := cos(ciclo) * side   # + = braço à frente (a perna do outro lado é que está na frente)
+			var solta := clampf(_larga / 0.14, 0.0, 1.0)
+			target = Vector3(-(vai * 0.62 * lerpf(1.0, float(passo[2]), 0.6) * solta - 0.24), 0, side * 0.14 * solta).lerp(Vector3(-(vai * 0.74 - 0.52), 0, side * 0.16), _corre)
 		if not moving:   # parado: braços pendurados com um balanço leve
 			target = Vector3(sin(_t * 1.6 + i) * 0.05, 0, side * (0.06 + sin(_t * 1.1) * 0.03))
 		target.z += side * 0.75 * _ar   # no ar os braços abrem
@@ -2819,15 +2888,17 @@ func _animate_standing(delta: float) -> void:
 		var qd := Vector3.ZERO
 		if esq != null:   # quadril desce no impacto, sobe no meio do passo e joga para o pé de apoio
 			var corre := _corre   # correndo é ao contrário: afunda no apoio e voa entre um pé e outro
-			bob = lerpf(-0.02 + 0.03 * cos(_walk_phase * 2.0 - 0.4), 0.012 - 0.052 * cos(_walk_phase * 2.0), corre) * amp * float(passo[1]) - sin(PI * _pouso) * 0.075
-			qd = Vector3(-cos(_walk_phase) * 0.022 * amp * float(passo[0]), 0, 0)
+			var anda := clampf(_larga / 0.14, 0.0, 1.0)
+			# o quadril passa por cima da perna esticada: alto no meio do passo, baixo logo depois de pisar
+			bob = lerpf((0.026 + 0.014 * cos(_walk_phase * 2.0 - 0.4) * minf(float(passo[1]), 1.5)) * anda, 0.012 - 0.046 * cos(_walk_phase * 2.0) * clampf(float(passo[1]), 0.7, 1.3), corre) * _anda_k - sin(PI * _pouso) * 0.075
+			qd = Vector3(-cos(_walk_phase) * lerpf(0.017 * anda, 0.01, corre) * float(passo[0]), 0, 0)
 		if _dobrado(moving):   # o quadril vai para trás e equilibra o peso
 			qd = Vector3(0, -0.02, 0.16) * minf(maxf(0.0, lean) + _debruca, 1.0)
-		body.position = body.position.lerp(Vector3(0, body_y + bob - (SOBE if sitting else 0.0), 0) + qd, k)   # sentado, o quadril fica no assento de sempre
+		body.position = body.position.lerp(Vector3(0, body_y + bob - (SOBE if sitting else 0.0), 0) + qd, k if not moving else clampf(delta * 26.0, 0.0, 1.0))   # sentado, o quadril fica no assento de sempre
 		var tonto := Vector2(sin(_t * 1.7 + _phase) + sin(_t * 2.9) * 0.4, sin(_t * 1.2) * 0.7) * bebado * 0.17
-		body.rotation.y = lerpf(body.rotation.y, 0.0 if esq == null else sw * 0.16 * amp * float(passo[2]), k)
-		body.rotation.z = lerpf(body.rotation.z, (sw if esq == null else -cos(_walk_phase)) * (0.07 * float(passo[0]) + bebado * 0.16) * amp + tonto.x, k)
-		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - 0.13 * _corre * clampf(-_rumo.z, -0.4, 1.0) - lean - _debruca + tonto.y, k)
+		body.rotation.y = lerpf(body.rotation.y, 0.0 if esq == null else sw * 0.2 * maxf(amp, 0.6 * clampf(_larga / 0.14, 0.0, 1.0)) * float(passo[2]), k)
+		body.rotation.z = lerpf(body.rotation.z, (sw if esq == null else -cos(_walk_phase)) * (0.07 * float(passo[0]) + bebado * 0.16) * maxf(amp, 0.0 if esq == null else 0.7 * clampf(_larga / 0.14, 0.0, 1.0) * (1.0 - _corre)) + tonto.x, k)
+		body.rotation.x = lerpf(body.rotation.x, -0.08 * amp - 0.17 * _corre * clampf(-_rumo.z, -0.4, 1.0) - lean - _debruca + tonto.y, k)
 		if head_fx != null and bebado > 0.05 and emote == "":
 			head_fx.rotation.z = lerpf(head_fx.rotation.z, sin(_t * 1.1 + 1.0) * 0.4 * bebado, delta * 3.0)
 		if head_fx != null and emote == "":
