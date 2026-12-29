@@ -160,6 +160,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 89. Arena de itens aleatórios (Item Asylum).
 
 ## 14. Mata-mata (por último, como você pediu)
+- [ ] **Falta a animação de mirar** no mata-mata e na Noite dos Ossos (29/12): ao apertar para mirar, a arma tem que subir até o olho e alinhar a mira de verdade, com o zoom entrando junto, e descer ao soltar; em 3ª pessoa e no online o boneco também levanta a arma. Conferir em todas as armas (as de mira própria e as sem) e com recuo, corrida e recarga no meio. Descobrir antes por que não aparece: se nunca foi feita ou se quebrou.
 - [ ] **Costureira: volante de trás girando errado** (29/12; print em `referencias/privado/costureira_volante.png`): a roda da manivela tomba para a frente da arma; tem que girar no próprio plano, como volante, no sentido horário visto por quem segura (eixo errado na animação de `arena_arma.gd`). Conferir girando em foto de várias fases e ver se outra arma com roda ou tambor tem o mesmo erro.
 90. Vida 100 e dano ajustado; áreas de acerto; animação de dano; mira da pistola.
 91. Bala atravessa garrafa e madeira conforme o material; barril que jorra; piano que toca e estoura; comida no mapa.
