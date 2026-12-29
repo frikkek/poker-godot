@@ -107,6 +107,22 @@ GESTOS = {
  "dedo": em(32, 41, 1.05, mao(med=1)),
 }
 
+# caras dos olhos (aba Olhos): olhos_<n>.svg; pálpebra de cima (altura, inclinação), de baixo e tamanho da pupila, como em Olhos.CARAS
+def olho_cara(cima, inc, baixo, pup, sob):
+    s = p("M4 34Q4 8 32 8Q60 8 60 34Q60 56 32 56Q4 56 4 34Z", Y)
+    for d in (-1, 1):
+        x = 32 + 13.5 * d
+        cl = "k%d%d%d%d" % (d + 1, cima, baixo, inc + 50)
+        s += '<clipPath id="%s"><ellipse cx="%s" cy="34" rx="12" ry="14.500"/></clipPath>' % (cl, x)
+        t = b(x, 34, 16, "#ffffff") + b(x, 34 + (2 if cima > 12 else 0), 6 * pup, K) + b(x - 2, 31.500, 1.7 * pup, "#ffffff")
+        if cima: t += g("rotate(%s %s %s)" % (-inc * d, x, 19.5 + cima), '<rect x="%s" y="0" width="60" height="%s" fill="#d99a1e" stroke="%s" stroke-width="2.4"/>' % (x - 30, 19.5 + cima, K))
+        if baixo: t += '<ellipse cx="%s" cy="%s" rx="17" ry="14" fill="#d99a1e" stroke="%s" stroke-width="2.4"/>' % (x, 62.500 - baixo, K)
+        s += '<g clip-path="url(#%s)">%s</g><ellipse cx="%s" cy="34" rx="12" ry="14.500" fill="none" stroke="%s" stroke-width="2.6"/>' % (cl, t, x, K)
+        s += l("M%s %sL%s %s" % (x - 9 * d, 14 - sob[0], x + 9 * d, 14 - sob[1]), M, 3.4)
+    return s
+OLHO = {"0": (11, 22, 0, .95, (-5, 2)), "1": (9, -22, 0, 1.15, (4, -4)), "2": (13, 0, 11, .9, (0, 0)), "3": (17, 0, 0, 1, (-1, -3)), "4": (0, 0, 0, .5, (5, 6)), "5": (0, 0, 13, 1.25, (3, 1)), "x": (0, 0, 0, 1, (1, 0))}
+for n, v in OLHO.items():
+    open(os.path.join(DEST, "olhos_%s.svg" % n), "w", encoding="utf8", newline="\n").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">%s</svg>\n' % olho_cara(*v))
 for n, s in I.items():
     open(os.path.join(DEST, "emote_%s.svg" % n), "w", encoding="utf8", newline="\n").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="160" height="160">%s</svg>\n' % s)
 print(len(I))

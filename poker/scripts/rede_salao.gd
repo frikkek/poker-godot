@@ -1,7 +1,7 @@
 ## Empacota as posições do salão em poucos bytes (~20 por pessoa, em vez de ~120).
 ## Assim um mundo cheio (12 amigos + bichos) cabe num pacote só e não engasga a conexão.
 ## Quem usa é o net.gd; o resto do jogo continua vendo listas normais.
-## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD]  (mãos: Vector3 a partir dos pés, ou null)
+## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD, cara dos olhos (bits)]  (mãos: Vector3 a partir dos pés, ou null)
 ## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, o que leva (0 nada, 1 caneca, 2 bandeja, 3+ bandeja com o item do cardápio)]
 ## Brinquedo: [x, y, z, quatérnio]
 ## Esqueletos (ondas): [número, x, y, z, giro] em fila
@@ -35,7 +35,7 @@ static func _write_player(b: StreamPeerBuffer, s: Array) -> void:
 	b.put_16(roundi(wrapf(float(s[3]), -PI, PI) * 10000.0))
 	b.put_u8(clampi(roundi(float(s[4]) * 20.0), 0, 255))
 	b.put_u8((int(s[5]) & 15) | ((int(s[6]) & 15) << 4))
-	b.put_u8(1 if bool(s[8]) else 0)
+	b.put_u8((1 if bool(s[8]) else 0) | ((int(s[13]) & 63) << 1 if s.size() > 13 else 0))   # sentado + cara dos olhos
 	_put_str(b, str(s[7]))
 	_put_str(b, str(s[9]))
 	b.put_u8(clampi(roundi((float(s[10]) if s.size() > 10 else 0.0) * 255.0), 0, 255))
@@ -57,7 +57,8 @@ static func _read_player(b: StreamPeerBuffer) -> Array:
 	var yaw := b.get_16() / 10000.0
 	var walk := b.get_u8() / 20.0
 	var arms := b.get_u8()
-	var sit := b.get_u8() == 1
+	var sit_cara := b.get_u8()
+	var sit := sit_cara & 1 == 1
 	var emote := _get_str(b)
 	var item := _get_str(b)
 	if b.get_available_bytes() < 2:
@@ -70,7 +71,7 @@ static func _read_player(b: StreamPeerBuffer) -> Array:
 			if b.get_available_bytes() < 6:
 				return []
 			hands[i] = Vector3(b.get_16(), b.get_16(), b.get_16()) / POS
-	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, item, drunk, hands[0], hands[1]]
+	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, item, drunk, hands[0], hands[1], (sit_cara >> 1) & 63]
 
 
 static func pack_player(state: Array) -> PackedByteArray:

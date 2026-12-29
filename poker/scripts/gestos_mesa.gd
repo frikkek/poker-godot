@@ -102,8 +102,38 @@ func _ready() -> void:
 			var q := kind.split(":")
 			if q.size() == 3:
 				mostra(seat, q[1], int(q[2]))
+		elif kind.begins_with("cara:"):
+			_caras[seat] = int(kind.substr(5)) & 63
 		elif kind.begins_with("emo:"):
 			_danca(seat, kind.substr(4)))
+
+
+var _caras := {}         # cadeira → cara dos olhos ligada
+var _cara_foi := 0       # a última que mandei
+var _cara_t := 0.0
+var _cara_avisa := 0.0
+
+
+## A cara dos olhos fica ligada: põe no boneco de cada cadeira (mesmo que ele seja trocado) e avisa a mesa quando a minha muda.
+func _process(delta: float) -> void:
+	_cara_t -= delta
+	if _cara_t > 0.0:
+		return
+	_cara_t = 0.2
+	if _joga() and _cara_foi != RodaEmotes.cara:
+		_cara_foi = RodaEmotes.cara
+		pede("cara:%d" % _cara_foi, -1)
+	for s in _caras:
+		var t := _boneco(s)
+		if t != null and t.get("expressao") != null:
+			t.expressao = _caras[s] if s >= cena.kinds.size() or cena.kinds[s] != "bot" else 0
+	if Net.is_host():
+		_cara_avisa -= 0.2
+		if _cara_avisa <= 0.0:   # quem entrou no meio também vê
+			_cara_avisa = 8.0
+			for s in _caras:
+				if _caras[s] != 0:
+					Net.broadcast_toon(s, "cara:%d" % _caras[s], "")
 
 
 func _exit_tree() -> void:
@@ -211,7 +241,9 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif not e.pressed and emotes.visible:
 			var em := emotes.fecha()
-			if em != "":
+			if em.begins_with("mao:"):
+				pede(em.substr(4), _na_mira(get_viewport_rect().size / 2 if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else get_viewport().get_mouse_position()))
+			elif em != "":
 				pede("emo:" + em, -1)
 	if emotes.evento(e):
 		get_viewport().set_input_as_handled()
@@ -292,6 +324,10 @@ func _mostra_espelho(d: Node3D) -> void:
 ## Host/solo: confere, mostra, avisa os amigos e o bicho responde.
 func _faz(seat: int, g: String, quem: int) -> void:
 	var agora := Time.get_ticks_msec() / 1000.0
+	if g.begins_with("cara:"):
+		_caras[seat] = int(g.substr(5)) & 63
+		Net.broadcast_toon(seat, "cara:%d" % _caras[seat], "")
+		return
 	if g.begins_with("emo:"):
 		if RodaEmotes.existe(g.substr(4)) and _boneco(seat) != null and agora - float(_quando.get("e%d" % seat, -9.0)) > 2.0:
 			_quando["e%d" % seat] = agora

@@ -83,6 +83,9 @@ static func _play(host: Node, stream: AudioStream, at: Node3D, pitch_scale: floa
 ## Fala a frase com o modo escolhido. pitch = tom do bicho (1 = normal). who = id do bicho.
 ## at = Node3D para o som sair do bicho no mundo (salão); sem ele, toca normal (mesa).
 static func speak(host: Node, text: String, pitch: float, secs: float, who := "", at: Node3D = null) -> void:
+	var de: Node = at.get("toon") if at != null and at.get("toon") != null else at
+	if de != null and de.has_method("cara_da_fala"):
+		de.cara_da_fala(text, secs)
 	var mode: int = Settings.bot_voice
 	var clean := text.strip_edges()
 	for ch in ["*", "_", "~", "\""]:

@@ -186,8 +186,57 @@ const PALPEBRA := {"guaxinim": Color(0.15, 0.15, 0.19)}   # quem tem outra cor e
 
 
 func _fecha_olhos(k: float) -> void:
+	_pisca_k = k
 	for g in _globos:
-		Olhos.fecha(g, k)
+		Olhos.poe_cara(g, _cara_agora, k)
+
+
+var expressao := 0       # cara que fica ligada (um bit para cada uma de Olhos.CARAS; dá para misturar)
+var _cara_agora := [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+var _pisca_k := 0.0
+var _cara_fala := 0      # cara que a fala pede, por um tempinho
+var _cara_fala_ate := 0.0
+const HUMOR_CARA := {"bravo": 1, "triste": 2, "desconfiado": 4, "susto": 16, "feliz": 32, "doido": 48}
+
+
+## A escolhida pelo jogador manda; sem ela, vale a da fala ou a do humor. Vai mudando macio.
+func _anda_cara(delta: float) -> void:
+	if _globos.is_empty():
+		return
+	var m := expressao
+	if m == 0 and _t < _cara_fala_ate:
+		m = _cara_fala
+	if m == 0 and gesture == "":
+		m = HUMOR_CARA.get(_humor, 0)
+	var alvo := Olhos.cara(m)
+	var falta := 0.0
+	var k := 1.0 - exp(-delta * 16.0)
+	for i in 6:
+		_cara_agora[i] = lerpf(_cara_agora[i], alvo[i], k)
+		falta = maxf(falta, absf(_cara_agora[i] - alvo[i]))
+	if falta < 0.004:
+		if _cara_agora == alvo and _pisca_t < 0.0:
+			return
+		_cara_agora = alvo
+	_fecha_olhos(_pisca_k)
+
+
+## Olha o que a frase diz e faz a cara que combina (bichos e falas prontas).
+const CARA_PALAVRAS := [[1, ["porra", "caralho", "desgraç", "vai se", "babaca", "idiota", "roubo", "ladrão", "te pego", "raiva", "cala a boca", "fuck", "asshole", "damn"]],
+	[2, ["perdi", "triste", "saudade", "coitad", "chorar", "falid", "azar", "desculp", "que pena", "sorry", "i lost", "broke"]],
+	[4, ["blef", "sei não", "desconfi", "duvido", "mentir", "hum", "será", "suspeit", "bluff", "liar"]],
+	[8, ["sono", "dormir", "cansad", "bocej", "preguiça", "soneca", "sleep", "tired", "nap"]],
+	[48, ["doido", "maluco", "loucura", "all-in", "all in", "crazy", "insane"]],
+	[32, ["haha", "kkk", "ganhei", "parabéns", "delícia", "adoro", "amo ", "festa", "obrigad", "love", "i won", "thank"]]]
+
+
+func cara_da_fala(texto: String, secs := 1.6) -> void:
+	var s := texto.to_lower()
+	for c in CARA_PALAVRAS:
+		if (c[1] as Array).any(func(p): return s.contains(p)):
+			_cara_fala = c[0]
+			_cara_fala_ate = _t + secs + 0.6
+			return
 
 
 var _salto := Vector3.ZERO      # para onde, em volta do alvo, o olho está parado agora
@@ -2269,6 +2318,7 @@ func _process(delta: float) -> void:
 				var tw := create_tween()
 				tw.tween_property(e, "scale:y", 0.1, 0.05)
 				tw.tween_property(e, "scale:y", 1.0, 0.07)
+	_anda_cara(delta)
 	if _pisca_t >= 0.0:   # fecha rápido (70 ms), segura um tiquinho e abre mais devagar (130 ms)
 		_pisca_t += delta
 		_fecha_olhos(smoothstep(0.0, 0.07, _pisca_t) - smoothstep(0.1, 0.23, _pisca_t))
@@ -2367,6 +2417,9 @@ func _animate_extras(delta: float) -> void:
 			"doido":
 				up = 0.05 if i == 0 else 0.005
 				tilt = -0.35
+		if _humor == "" and not _globos.is_empty():
+			up += _cara_agora[4]
+			tilt += _cara_agora[5]
 		var b: Node3D = brows[i]
 		b.position = b.position.lerp((b.get_meta("base") as Vector3) + Vector3(0, up, 0), k)
 		b.rotation.z = lerpf(b.rotation.z, (b.get_meta("rot") as Vector3).z + tilt * side, k)

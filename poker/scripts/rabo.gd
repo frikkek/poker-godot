@@ -91,14 +91,14 @@ func _jeito(i: int) -> Vector2:
 	match str(_tipo[6]):
 		"abana":   # cachorro: abana pela raiz, em rajadas; a ponta só vai atrás
 			var forca := 1.0 if alegre else smoothstep(0.0, 0.5, sin(_t * 0.55)) * 0.8
-			return Vector2(sin(_t * 13.0) * (0.5 if i == 0 else 0.12) * forca + sin(_t * 1.6) * 0.04, 0)
+			return Vector2(sin(_t * 10.0) * (0.42 if i == 0 else 0.06) * forca + sin(_t * 1.6) * 0.04, 0)
 		"felino":   # gato: raiz quieta, a ponta desenha um S devagar e às vezes dá um estalo
 			var estalo := pow(maxf(0.0, sin(_t * 0.7)), 30.0) * sin(_t * 16.0)
 			return Vector2(sin(_t * 1.5 - f * 3.2) * (0.03 + 0.2 * f) + estalo * 0.35 * f, sin(_t * 0.9 - f * 2.0) * 0.07 * f)
 		"vassoura":   # raposa e guaxinim: rabo cheio e pesado, balanço largo e preguiçoso
 			return Vector2(sin(_t * 1.15 - f * 1.7) * 0.11, sin(_t * 0.8 - f) * 0.045)
 		"esquilo":   # tremidinhas nervosas para cima, com pausa
-			return Vector2(sin(_t * 1.1) * 0.02, sin(_t * 22.0) * 0.07 * smoothstep(0.82, 0.95, sin(_t * 0.9)) + sin(_t * 1.4) * 0.015)
+			return Vector2(sin(_t * 1.1) * 0.02, sin(_t * 17.0) * 0.03 * smoothstep(0.82, 0.95, sin(_t * 0.9)) + sin(_t * 1.4) * 0.015)
 		"macaco":   # a ponta enrola e desenrola, como quem procura galho
 			return Vector2(sin(_t * 0.9 - f * 2.0) * 0.07, sin(_t * 0.75) * 0.16 * f * f)
 		"mosca":   # burro: pendurado e quieto; de vez em quando uma chicotada para espantar mosca
@@ -134,6 +134,7 @@ func passo(delta: float) -> void:
 
 
 func _simula() -> void:
+	var era := _p.duplicate()
 	var giro := Quaternion.IDENTITY
 	var alvo := _p[0]
 	for i in ult:   # cada vértebra quer continuar a anterior, com a curva do bicho e o jeito dele mexer
@@ -141,7 +142,7 @@ func _simula() -> void:
 		giro = giro * Quaternion(Vector3.UP, j.x) * Quaternion(Vector3.RIGHT, j.y)
 		alvo = _p[i] + giro * _dir[i] * _comp[i]
 		var k := lerpf(_tipo[3], _tipo[4], float(i) / ult)
-		var v := (_p[i + 1] - _ant[i + 1]) * 0.86
+		var v := (_p[i + 1] - _ant[i + 1]) * 0.5   # mais solto que isto (era 0.86) a corrente se realimenta e o rabo roda para sempre
 		_ant[i + 1] = _p[i + 1]
 		_p[i + 1] += v + (alvo - _p[i + 1]) * k + Vector3(0, -0.0022 * float(_tipo[5]), 0)
 		_p[i + 1] = _p[i] + _dobra(giro * _dir[i], (_p[i + 1] - _p[i]).normalized()) * _comp[i]
@@ -157,6 +158,9 @@ func _simula() -> void:
 				break
 			d = ((q - _p[i - 1]).normalized() + Vector3(0, 0, 0.22 * n)).normalized()
 		_ant[i] += (_p[i] - antes) * 0.85   # encostou: perde a pancada, não quica
+	for i in range(1, ult + 1):   # quase parado: assenta em vez de tremer entre duas peças do corpo
+		var d: Vector3 = _p[i] - era[i]
+		_p[i] = era[i] + d * lerpf(0.5, 1.0, smoothstep(0.0, 0.012, d.length()))
 
 
 ## Cada junta de vértebra dobra pouco (uns 23°): a curva se espalha pelo rabo em vez de quebrar num lugar só.

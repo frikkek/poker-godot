@@ -15,10 +15,14 @@ const ABAS := [
 		["sorrateiro", "Sorrateiro"], ["esteira", "Esteira"]]],
 ]
 
-## Só no salão: os gestos com a mão entram na roda (nas mesas eles têm a roda do Q).
+## Caras dos olhos: ligam, desligam e se misturam (clique com a roda aberta); ficam até desligar.
+const OLHOS := [["Olhos", [["olho:0", "Bravo"], ["olho:1", "Triste"], ["olho:2", "Desconfiado"], ["olho:3", "Com sono"], ["olho:4", "Maluco"], ["olho:5", "Feliz"], ["olho:x", "Normal"]]]]
+static var cara := 0     # as minhas, um bit cada (vale no salão e nas mesas)
+var _clicou := false
+
+## Tudo na mesma roda: olhos, mãos e corpo, no salão e nas mesas.
 const MAOS := [["Mãos", [["mao:joinha", "Joinha"], ["mao:negativo", "Negativo"], ["mao:ok", "Perfeito"], ["mao:paz", "Paz e amor"], ["mao:rock", "Rock"], ["mao:beijo", "Mandar beijo"], ["mao:xiu", "Silêncio"],
 	["mao:vem", "Vem cá"], ["mao:para", "Pode parar"], ["mao:dinheiro", "Dinheiro"], ["mao:pirado", "Pirado"], ["mao:degola", "Já era!"], ["mao:dedo", "Dedo do meio"]]]]
-var maos := false
 var abas: Array = ABAS
 var aba := 0
 var escolha := -1
@@ -27,7 +31,7 @@ var _figs: Array[Control] = []
 var _nome: Label              # nome do emote no meio da roda
 var _abas: Array[Label] = []
 const RAIO := 158.0
-const COR := [Color("f0483e"), Color("2f9e55"), Color("8a5cf0"), Color("e8792b"), Color("2f8fe0"), Color("d9488b"), Color("c79a2a")]
+const COR := [Color("f0483e"), Color("2f9e55"), Color("8a5cf0"), Color("e8792b"), Color("2f8fe0"), Color("d9488b"), Color("c79a2a"), Color("3aa6a0")]
 
 
 static func existe(nome: String) -> bool:
@@ -37,7 +41,8 @@ static func existe(nome: String) -> bool:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	visible = false
-	abas = ABAS + MAOS if maos else ABAS
+	abas = OLHOS + MAOS + ABAS
+	aba = 2
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var x := 0.0
 	for k in abas.size():   # abas em cima, cada uma com o seu número
@@ -80,7 +85,7 @@ func _draw() -> void:
 			pts.append(Vector2.from_angle(c - m + 2.0 * m * q / 12) * (218.0 if i == escolha else 211.0))
 		for q in 13:
 			pts.append(Vector2.from_angle(c + m - 2.0 * m * q / 12) * 97.0)
-		draw_colored_polygon(pts, Color(COR[aba], 0.95) if i == escolha else Color(0.06, 0.05, 0.07, 0.86))
+		draw_colored_polygon(pts, Color(COR[aba], 0.95) if i == escolha else Color(COR[aba], 0.5) if _ligada(i) else Color(0.06, 0.05, 0.07, 0.86))
 	draw_circle(Vector2.ZERO, 91.0, Color(0.06, 0.05, 0.07, 0.9), true, -1.0, true)
 
 
@@ -92,7 +97,7 @@ func enche() -> void:
 	var list: Array = abas[aba][1]
 	for i in list.size():
 		var tr_ := TextureRect.new()
-		tr_.texture = load("res://assets/icons/emote_%s.svg" % list[i][0] if not str(list[i][0]).begins_with("mao:") else "res://assets/icons/gesto_%s.svg" % str(list[i][0]).substr(4))
+		tr_.texture = load(figura(list[i][0]))
 		tr_.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr_.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr_.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -110,7 +115,34 @@ func enche() -> void:
 	_pinta()
 
 
+static func figura(id: String) -> String:
+	if id.contains(":"):
+		return "res://assets/icons/%s_%s.svg" % ["gesto" if id.begins_with("mao:") else "olhos", id.get_slice(":", 1)]
+	return "res://assets/icons/emote_%s.svg" % id
+
+
+func _ligada(i: int) -> bool:
+	var id := str(abas[aba][1][i][0])
+	return id.begins_with("olho:") and id != "olho:x" and cara & (1 << int(id.substr(5))) != 0
+
+
+## Liga ou desliga uma cara (no máximo três juntas).
+static func troca_cara(id: String) -> void:
+	if id == "olho:x":
+		cara = 0
+		return
+	var b := 1 << int(id.substr(5))
+	if cara & b == 0:
+		var n := 0
+		for k in 6:
+			n += (cara >> k) & 1
+		if n >= 3:
+			return
+	cara ^= b
+
+
 func abre() -> void:
+	_clicou = false
 	_vec = Vector2.ZERO
 	visible = true
 	_pinta()
@@ -121,7 +153,12 @@ func fecha() -> String:
 	if not visible:
 		return ""
 	visible = false
-	return str(abas[aba][1][escolha][0]) if escolha != -1 else ""
+	var id := str(abas[aba][1][escolha][0]) if escolha != -1 else ""
+	if id.begins_with("olho:"):   # já ligou no clique: soltar a tecla só fecha
+		if not _clicou:
+			troca_cara(id)
+		return ""
+	return id
 
 
 ## Mouse escolhe; rodinha, Tab e números trocam a aba. Devolve se usou o evento.
@@ -136,6 +173,12 @@ func evento(e: InputEvent) -> bool:
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_DOWN: nt += 1
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP: nt -= 1
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if escolha != -1 and str(abas[aba][1][escolha][0]).begins_with("olho:"):
+				troca_cara(str(abas[aba][1][escolha][0]))
+				_clicou = true
+				_pinta()
+			return true
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_TAB: nt += 1
 		elif e.keycode >= KEY_1 and e.keycode < KEY_1 + abas.size(): nt = e.keycode - KEY_1
@@ -154,5 +197,8 @@ func _pinta() -> void:
 	for i in n:
 		_figs[i].scale = Vector2.ONE * (1.2 if i == escolha else 1.0)
 	_nome.text = str(abas[aba][1][escolha][1]) if escolha != -1 else str(abas[aba][0])
+	if aba == 0 and escolha == -1:
+		_nome.text = tr("Clique liga e mistura")
+	_nome.add_theme_font_size_override("font_size", 19 if aba == 0 and escolha == -1 else 24)
 	_nome.modulate = Color.WHITE if escolha != -1 else Color(1, 1, 1, 0.55)
 	queue_redraw()

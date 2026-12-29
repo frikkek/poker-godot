@@ -60,6 +60,11 @@ _Última atualização: 2026-12-28_
 **PEDIDO (29/12): OLHOS ESBUGALHADOS, mais jeitos (MANTER o atual e somar; estudar antes "3D cartoon eyes popping out"):** 1) cone de pele que sai da cara e termina em dois olhões chatos; 2) cone branco comprido e pontudo com a pupila na ponta (lobo do Tex Avery); 3) fileira de olhos repetidos saindo, cada par maior, com o queixo caindo até o chão; 4) olho amarelo com coração pulsando; 5) olhos que se soltam e voam em fila, com língua para fora. Seis imagens que ele mandou estão no transcrito da sessão (29/12). Fazer logo depois da publicação desta noite.
 **PEDIDO (29/12):** CAVALO: melhorar a cabeça e o pescoço. PESCOÇOS longos demais bugam com ombro e corpo (cavalo, pato, galinha): encurtar e revisar todos.
 **PEDIDO (29/12):** mão de CASCO ou de 2 dedos (cavalo, burro, porco, ovelha): POLEGAR em casco que combine, oposto aos dois dedos; refazer a pegada deles.
+**ORDEM DA NOITE (29/12), trabalhar sozinho e ir atualizando este resumo a cada passo:** estudar armas e encaixar o melhor possível em cada personagem; melhorar rigs e animações SEM ombro torto, cotovelo errado ou mão virada para o lado errado; procurar animações grátis na internet; pôr gestos dos OLHOS, gestos de MÃO e gestos de CORPO TODOS NA MESMA RODA, com uma imagem bem feita para cada um.
+**TELA AZUL (29/12, ~02:46):** ao abrir a 0.31.0 de teste o PC reiniciou. Windows: 0x000000D1 (erro de um DRIVER, ainda sem saber qual; despejo em C:\WINDOWS\Minidump\122926-16390-01.dmp, precisa de administrador). Na hora também rodavam a gravação de vozes e o envio do git. ENVIO AO GITHUB SEGURADO até descobrir; não rodar tarefa pesada enquanto ele joga.
+**PEDIDO (29/12): EXPRESSÕES DE OLHO como no R.E.P.O.** (6 caras que ligam/desligam e se COMBINAM, até 3 juntas; ficam até desativar): bravo, triste, desconfiado, sono, maníaco (pupila pequena), feliz (pálpebra de baixo sobe). Para os players; nos bichos NPC quando combinar com a fala. Adaptar aos olhos de cada um; aparecer na mesma roda com imagem.
+**PEDIDO (29/12): PATAS E PÉS.** Almofadinhas das mãos MAIS volumosas (o 1,6 mm ficou pouco), pôr também na SOLA dos pés; redesenhar os PÉS de todos ("faz algo mais bem desenhado, tá muito estranho"). Na madrugada, quando o limite voltar: encaixe das mãos nas ARMAS, estudando mão e arma juntas.
+**Feito, falta foto e publicar:** caras dos olhos (6, misturam até 3) na aba Olhos da roda B; mãos, olhos e corpo na mesma roda, no salão e nas mesas; bichos fazem a cara da fala; PROTOCOL 20; teste `caras_teste` (sem janela: conta; `-- <png> bichos`: fotos).
 **0.31.1, primeiro item:** arma na barriga: 32 poses ruins no encaixe_armas (jonento 11, jacaré 10, coruja 5, burro 4, guaxinim 1, caramelo 1); mãos todas certas. `falta_braco` puxa a arma de volta para dentro depois que `tira_do_corpo` afastou.
     - **Armas 3D cartoon** (silhueta grossa, poucas peças grandes, chanfro largo, cor em 2 ou 3 tons): 0.31.1 e 0.36.
     - **Efeitos de som** (camadas: ataque, corpo e cauda; variação de tom; volume parelho; som para cada toque): 0.32, com `lista_sons.py` e `nivelar_sons.py`.
@@ -783,3 +788,14 @@ Mira que gruda (`pavio/mira.gd`), algema por pulso (`algema.gd`), regras da part
 - **Pegada** (`pegada.gd`): a mão fecha no formato de cada item; item novo que se segura entra na tabela `ITENS` e passa no `pegada_teste`.
 - **Praça da Sorte** (`casa_jogos.gd`): casinhas em volta do chafariz. **Mapa no M** (`mapa_salao.gd`): mudou a casa, rodar `mapa_foto.tscn` e `--import`.
 - Próximo: animações e colisões, sons gravados, ondas de esqueletos, prop hunt.
+
+**PEDIDOS NOVOS (29/12, com a 0.31.0 de teste na mão):** (1) rabos rodando loucamente e panos como em ventania com o boneco PARADO: corrigir primeiro (teste `rabo_gira` e `vento_teste`); (2) capinha e vestido da Loba clipando; (3) capuz da Loba um pouco mole (física leve); (4) cabelo da Loba melhor.
+(5) desenho das almofadinhas das mãos mais bonitinho (forma de coração/gota, volume), também na sola.
+
+**PEDIDOS (29/12, limite voltou). ORDEM DELE: personagens primeiro, depois o resto em lote, com ajustes de câmera e encaixes.**
+- Rabo: ACHADO (freio 0,86 fraco na corrente de vértebras: o tranco nunca morria; com 0,6 para). Teste `rabo_gira`.
+- Piscada: bicho com pálpebra da cor da pele piscava com uma segunda pálpebra por baixo.
+- Patas (2 fotos dele: pata de gato e luva de pelúcia): almofada grande = triângulo arredondado com 3 gomos embaixo e topo estreito; dedos = ovais gordinhas; carocinho no pulso; volume.
+- Gata vidente: agora ele PEDIU mexer na roupa: um tipo de manto e vestido (o corpo dela continua igual).
+- Cel-shading: melhorar, tem cantos mal feitos.
+- ARMAS: 4 vídeos em `referencias/videos armas recarregando` (Battlefield Hardline com recargas raras, compilações, sons; mais caixa/barreiras do CoD Zombies e Michael Zombies, e partida do Buckshot Roulette, se estiverem na pasta): estudar quadro a quadro, fazer armas criativas próprias, animações e sons; recarga RARA também, mas menos rara que no Battlefield.

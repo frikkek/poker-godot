@@ -32,6 +32,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 	var gira := Node3D.new()
 	bola.add_child(gira)
 	var maior := Vector2.ZERO
+	var calotas := []
 	for p in pecas:
 		var r := Vector2(p[3].x / meio.x, p[3].y / meio.y)
 		var off := Vector2.ZERO
@@ -49,6 +50,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		maior = maior.max(r)
 		var mi := MeshInstance3D.new()
 		mi.mesh = _calota(r, off, camada)
+		calotas.append([mi, r, off, camada])
 		var m: BaseMaterial3D = material.call(p[1])
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.set_meta("olho", true)
@@ -56,12 +58,19 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		gira.add_child(mi)
 	pupila.visible = false
 	var cor: Color = pele
+	var vao := _abertura(olho.mesh, meio)
+	var fixa := false
+	var sumir := StandardMaterial3D.new()
+	sumir.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	sumir.albedo_color.a = 0.0
 	for i in olho.mesh.get_surface_count():   # quem já tem pálpebra pisca com a cor dela
 		var sm := olho.mesh.surface_get_material(i) as BaseMaterial3D
 		if sm != null and not sm.resource_name in ["olho", "preto"]:
 			cor = sm.albedo_color
 			if sm.resource_name.begins_with("pele"):
 				cor = pele
+			fixa = true   # a do modelo não se mexe: some, e a que gira fica no lugar dela (nunca duas pálpebras)
+			olho.set_surface_override_material(i, sumir)
 	var tampas := []
 	for cima in [true, false]:
 		var t := Node3D.new()
@@ -80,26 +89,66 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		t.visible = false
 		bola.add_child(t)
 		tampas.append(t)
-	var vao := _abertura(olho.mesh, meio)
 	var y0: float = vao.x + maior.y * 0.55     # até onde a pupila desce e sobe sem sumir na pálpebra
 	var y1: float = vao.y - maior.y * 0.4
 	if y0 > y1:
 		y0 = (y0 + y1) / 2.0
 		y1 = y0
-	return {"olho": olho, "gira": gira, "meio": meio, "u": Vector2.ZERO, "torto": Vector2(centro.x / meio.x, centro.y / meio.y),
+	var o := {"fixa": [fixa and vao.y < 0.97, fixa and vao.x > -0.97], "olho": olho, "gira": gira, "meio": meio, "calotas": calotas, "pupila": 1.0, "vao": vao, "lado": signf(pupila.get_parent_node_3d().position.x), "u": Vector2.ZERO, "torto": Vector2(centro.x / meio.x, centro.y / meio.y),
 		"tampas": tampas, "max_x": clampf(0.98 - maior.x * 0.85, 0.3, 0.68), "y0": maxf(y0, -0.6), "y1": minf(y1, 0.6)}
+	poe_cara(o, cara(0), 0.0)
+	return o
 
 
-const TAMPA := 1.056     # por cima da pupila e do brilho, por baixo da pálpebra parada
+const TAMPA := 1.066     # por cima da pupila e do brilho
 
 
-## Quanto a pálpebra está fechada (0 a 1). A de cima faz quase todo o caminho; a de baixo só sobe um pouco, como em bicho de verdade.
-static func fecha(o: Dictionary, k: float) -> void:
+## Giro da casca que deixa a borda na beira do vão do olho (quem tem pálpebra caída começa mais embaixo).
+static func _aberta(o: Dictionary, i: int) -> float:
+	return clampf(90.0 - rad_to_deg(asin(clampf(o.vao.y if i == 0 else -o.vao.x, -0.9, 0.95))), 18.0, 88.0 if i == 0 else 50.0)
+
+
+## Caras que ficam ligadas (dá para misturar): [pálpebra de cima, inclinação dela (+ = brava), pálpebra de baixo, tamanho da pupila, sobrancelha sobe, sobrancelha inclina]
+const CARAS := [["Bravo", 0.44, 0.42, 0.1, 0.95, -0.016, 0.5], ["Triste", 0.36, -0.42, 0.12, 1.15, 0.014, -0.5], ["Desconfiado", 0.52, 0.0, 0.62, 0.9, -0.006, 0.15],
+	["Com sono", 0.68, -0.08, 0.1, 1.0, 0.012, -0.12], ["Maluco", 0.0, 0.0, 0.0, 0.5, 0.05, -0.1], ["Feliz", 0.0, 0.0, 0.72, 1.25, 0.03, 0.0]]
+
+
+## Mistura as caras ligadas (um bit cada). Os extremos somam um pouco: duas que fecham fecham mais que uma.
+static func cara(mascara: int) -> Array:
+	var r := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var n := 0
+	for i in CARAS.size():
+		if mascara & (1 << i):
+			n += 1
+			for k in 6:
+				r[k] += float(CARAS[i][k + 1])
+	if n == 0:
+		return [0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+	for k in 6:
+		r[k] /= n
+	var forca := 1.0 + 0.22 * (n - 1)
+	for k in [0, 1, 2]:
+		r[k] = clampf(r[k] * forca, -0.5, 0.85)
+	return r
+
+
+## Põe a cara no olho; pisca = quanto a piscada está fechada agora.
+static func poe_cara(o: Dictionary, c: Array, pisca: float) -> void:
+	var cima := maxf(c[0], pisca)
+	var baixo := maxf(c[2], pisca)
 	for i in 2:
 		var t: Node3D = o.tampas[i]
-		t.visible = k > 0.02
+		var k: float = cima if i == 0 else baixo
+		t.visible = k > 0.02 or o.fixa[i]
 		if t.visible:
-			t.rotation.x = -deg_to_rad(lerpf(18.0, 118.0, k)) if i == 0 else deg_to_rad(lerpf(18.0, 64.0, k))
+			var x := -deg_to_rad(lerpf(_aberta(o, 0), 118.0, k)) if i == 0 else deg_to_rad(lerpf(_aberta(o, 1), 64.0, k))
+			var z: float = c[1] * o.lado * (1.0 - pisca) * (1.0 if i == 0 else 0.25)
+			t.basis = Basis(Vector3.BACK, z) * Basis(Vector3.RIGHT, x)
+	if absf(o.pupila - c[3]) > 0.03 or (c[3] == 1.0 and o.pupila != 1.0):
+		o.pupila = c[3]
+		for q in o.calotas:
+			var r: Vector2 = q[1] * o.pupila
+			(q[0] as MeshInstance3D).mesh = _calota(r.min(Vector2(0.9, 0.9)), q[2] * o.pupila, q[3])
 
 
 ## Metade de casca de esfera com a borda no equador: parada, tampa o fundo do olho (+Z); girando no eixo X, cobre a frente.

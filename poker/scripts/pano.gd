@@ -262,11 +262,13 @@ func _simula() -> void:
 		var firme := lerpf(float(_t[1]), float(_t[2]), float(j - 1) / maxf(1.0, _nv - 2.0))
 		for i in _nu:
 			var k := j * _nu + i
-			var v := (_p[k] - _ant[k]) * float(_t[3])
+			var v := (_p[k] - _ant[k]) * float(_t[3]) * 0.94
+			v *= smoothstep(0.0, 0.0012, v.length())   # atrito do tecido: quase parado, para de vez
 			_ant[k] = _p[k]
-			var brisa := sin(_rel * 1.3 + i * 0.7 - j * 0.8) * 0.00025 * j
+			var brisa := sin(_rel * 1.3 + i * 0.7 - j * 0.8) * 0.00003 * j
 			_p[k] += v + cai + (m * _base[k] - _p[k]) * firme + Vector3(brisa, 0, brisa)
 	var pecas := _corpo()
+	var era := _ant.duplicate()
 	for _vez in 2:
 		for j in range(1, _nv):
 			for i in _nu:
@@ -300,7 +302,7 @@ func _simula() -> void:
 						continue
 					var k := j * _nu + i
 					var meio := (_p[k] + _p[k + 1] + _p[k + _nu] + _p[k + _nu + 1]) * 0.25
-					var d := _das_pernas(meio, pecas) - meio
+					var d := (_das_pernas(meio, pecas) - meio) * 0.6
 					if d.length_squared() > 1e-8:
 						for q: int in [k, k + 1, k + _nu, k + _nu + 1]:
 							_p[q] += d
@@ -309,6 +311,10 @@ func _simula() -> void:
 			var f := _do_rabo(_fora(_p[k], pecas))
 			_ant[k] += (f - _p[k]) * 0.8
 			_p[k] = f
+	for k in range(_nu, _p.size()):   # tremidinha presa entre duas peças do corpo: anda só uma parte e assenta
+		var d: Vector3 = _p[k] - era[k]
+		var q := smoothstep(0.0, 0.008, d.length())
+		_p[k] = era[k] + d * lerpf(0.35, 1.0, q)
 
 
 ## Pernas, braços (só para a capa) e rabo: [a, b, raio]. O pano passa por cima de tudo.
@@ -347,8 +353,7 @@ func _por_tras(p: Vector3, a: Vector3, b: Vector3, raio: float) -> Vector3:
 	var f := clampf(Vector2(p.x - a.x, p.y - a.y).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
 	var n := a.lerp(b, f)
 	var d := Vector2(p.x - n.x, p.y - n.y).length()
-	if d < raio + 0.025:
-		p.z = maxf(p.z, n.z + raio * (1.0 if d < raio else 1.0 - (d - raio) / 0.05))
+	p.z += maxf(0.0, n.z + raio - p.z) * (1.0 - smoothstep(raio, raio + 0.045, d))   # some aos poucos: sem degrau para o pano ficar pulando
 	return p
 
 
@@ -374,11 +379,10 @@ func _das_pernas(p: Vector3, pecas: Array) -> Vector3:
 			if m < 1.0:
 				if _no_peito:   # a capa passa por trás do calcanhar
 					q.z = h.z
-				elif e.y > -0.2 and absf(e.x) < 0.85 and absf(e.z) < 0.85:   # caiu em cima do pé: deita nele
-					q.y = h.y * pow(maxf(0.0, 1.0 - pow(absf(e.x), 4.0) - pow(absf(e.z), 4.0)), 0.25)
-				else:
-					var lado := Vector3(e.x, 0, e.z)
-					q += lado.normalized() * (1.0 - m) * Vector2(h.x * lado.normalized().x, h.z * lado.normalized().z).length()
+				else:   # sai pelo caminho mais curto, com preferência para cima: sem dois caminhos para ficar pulando entre eles
+					e.y += (1.0 - m) * 0.9
+					m = pow(pow(absf(e.x), 4.0) + pow(absf(e.y), 4.0) + pow(absf(e.z), 4.0), 0.25)
+					q = e * h / maxf(m, 0.05)
 				p = x * q
 			continue
 		if c.size() > 4:   # braço: a capa só passa por trás dele

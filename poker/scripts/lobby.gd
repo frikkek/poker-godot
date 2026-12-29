@@ -1344,6 +1344,7 @@ func _jump() -> void:
 func _sway(delta: float) -> float:
 	var f := Bebida.nivel()
 	toon.bebado = f
+	toon.expressao = RodaEmotes.cara
 	if f < 0.05:
 		return 0.0
 	_hic_t -= delta * (0.4 + f)
@@ -1785,7 +1786,7 @@ func _my_state() -> Array:
 		it = livro.estado()
 	return [player.global_position.x, player.global_position.y, player.global_position.z, toon.rotation.y,
 		toon.walk_speed, int(toon.arm_pose[0]), int(toon.arm_pose[1]), toon.emote, toon.sitting, it, Bebida.nivel(),
-		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null]
+		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null, RodaEmotes.cara]
 
 
 func _net_tick(delta: float) -> void:
@@ -1932,6 +1933,7 @@ func _on_states(states: Dictionary) -> void:
 					r.toon.carry = c
 					r.toon.carry_grip = 0.09 if it.begins_with("g") else 0.0
 		r.toon.bebado = float(st[10]) if st.size() > 10 else 0.0
+		r.toon.expressao = int(st[13]) if st.size() > 13 else 0
 		r.voice.drunk(r.toon.bebado > 0.3)
 		r["hands"] = [st[11], st[12]] if st.size() > 12 else [null, null]
 		var em := str(st[7])
@@ -2386,7 +2388,6 @@ func _build_wheel(layer: CanvasLayer) -> void:
 	juke_tela = preload("res://scripts/ui/jukebox_tela.gd").new()
 	layer.add_child(juke_tela)
 	wheel = RodaEmotes.new()
-	wheel.maos = true
 	layer.add_child(wheel)
 	roda_i = RodaInstr.new()
 	layer.add_child(roda_i)
