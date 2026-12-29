@@ -32,6 +32,8 @@ const ABACAXI := {"dab": Vector3(-0.0157, -0.0366, -0.0353), "pab": [1.2, 0.56, 
 const SONS := {"pistola": ["tiro", 1.0, 0.0, 12.0], "costureira": ["tiro_costureira", 1.0, -4.0, 9.0], "escopeta": ["escopeta", 1.0, 3.0, 15.0], "fuzil": ["tiro_fuzil", 1.0, -1.0, 13.0], "olheiro": ["tiro_olheiro", 1.0, 3.0, 20.0], "torradeira": ["tiro_torradeira", 1.0, 1.0, 10.0], "frigideira": ["ar", 0.9, 2.0, 4.0]}
 const PASSOS := {"terra": ["passo_areia", 0.95, -3.0], "madeira": ["passo_madeira", 1.0, -2.0], "pedra": ["passo_pedra", 1.0, -3.0], "metal": ["passo_piso", 1.15, -2.0]}
 
+signal tranquinho(quando: float)      # cada pancada da recarga (abre, sai, entra, fecha): a câmera sente
+
 var t: Node3D
 var tipo := ""
 var ajuste := {}                  # testes: troca números de POSE sem mexer no arquivo
@@ -896,6 +898,7 @@ func _recarga() -> void:
 func _marca(k: int, em: float) -> bool:
 	if _marcos == k and rec >= em:
 		_marcos += 1
+		tranquinho.emit(clampf(em, 0.0, 1.0))
 		return true
 	return false
 

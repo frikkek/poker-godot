@@ -1066,7 +1066,7 @@ func _abre_caixao(k: int, arma: String) -> void:
 	g.add_child(gira)
 	gira.position = Vector3(0, 0.4, 0)
 	var tw := g.create_tween()
-	tw.tween_property(eixo, "rotation:z", 1.9, 0.35).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(eixo, "rotation:z", 1.42, 0.35).set_trans(Tween.TRANS_BACK)
 	tw.tween_callback(func(): tw_sobe(gira))
 	var ops: Array = Dados.PRINCIPAIS + Dados.DA_SORTE
 	var i := randi() % ops.size()

@@ -1,16 +1,19 @@
 # Resumo do projeto: POR-CARIA (Godot)
 
-_Última atualização: 2026-12-28_
+_Última atualização: 2026-12-29_
 
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
 
 ## Situação agora
 - Versão publicada (Latest no GitHub): **0.31.1** (29/12; bonecos novos, juntou a 0.31.0 que não saiu). O jogo dele fica em **`G:\jogos\POR-CARIA`** (exe, fotos e vídeos, musicas, sons): copiar toda versão nova para lá, com o jogo fechado.
-- **RETOMAR AQUI: plano de volta (28/12, uso em 80%; o limite volta em 03/01/2027 01:00 UTC).** Um passo por vez, publicar ao fim de cada bloco, uma foto por conferência. Riscar o que terminar.
-  - **A. Fechar a 0.31.0** (notas em `build/notas31.md`)
-    1. Modelos dos 26 bichos gerados → `--import` → `corpo_todo_shot` e `pescoco_shot` de todos: golas, corpo e mãos.
-    2. `tools/publicar/testes_cenas.sh`; `encaixe_armas` e `bracos_teste` com o corpo novo.
-    3. `publica.sh 0.31.0`, exe para `G:\jogos\POR-CARIA` com o jogo fechado, `sobe.sh 0.31.0`, changelog com imagens.
+- **RETOMAR AQUI (29/12).** A 0.31.1 (bonecos novos) está subindo no GitHub (`/tmp/sobe31.txt`; quando terminar vira Latest). **PROTOCOL já é 21** no código seguinte.
+  - **0.32, armas (em andamento):**
+    - FEITO: recargas raras 1 em 25 (`sorteia_rara`, `_recarga_rara` em `arena_arma.gd`; o truque vai no evento "rec" e os outros veem): revólver some e volta (mágica) ou gira na palma com balas caindo no tambor; cartuchos caem do alto nos canos; pente vem voando quando a mão chama.
+    - FEITO: Torradeira (cospe torrada, só no Caixão da sorte), sons próprios (`tools/gerar_sons_torradeira.py`), sorteio do Caixão passando as armas, tranquinho da vista nas batidas da recarga, armas longas fora da barriga ao mirar para baixo.
+    - Fotos: `arena_shot -- --shot <png> raras [arma:truque,]`, `caixao_shot -- <png>`, `soco_teste`.
+    - FALTA: bebida (poção tomada de verdade: garrafa na mão, tampa, virar), tábuas nas janelas (barreiras) com pancada e poeira, mais armas criativas, encostada leve em Jonento e Porco ao inclinar.
+  - **Depois, personagens:** pescoços e cabeça do cavalo, dentes por animal, olhos esbugalhados, espuma do Leopardo, boca de sino do Jacaré. Ver os PEDIDOS (29/12) abaixo.
+  - O plano antigo, por blocos (o que não foi riscado continua valendo):
   - **B. 0.31.1, encaixe dos bichos:** arma na barriga (jonento, jacaré, coruja, burro); segurar copo, cartas, taco e instrumentos com a mão nova (`pegada_teste`, `encaixe_teste`, `pianista_teste`); Pavio com braço longe (`bracos_teste -- pavio`); quepe do tucano; barbas e cachimbo; roupa atravessando; polir os braços cruzados do jacaré.
   - **C. 0.31.2, coisas pequenas do salão:** **partituras** (é leve, ele pediu para adiantar em 28/12); própria boca mexendo; Q e E firmes; pular nos objetos; derrapar no salão; itens do quintal, comer na boca e casca de banana; balanço; fonte e casas; som da TV; corpo caído com colisão e voz; sinuca (câmera depois da tacada, bolas glitchando, ícones 3D, taco na mão rodeando a mesa, arma de costas, efeito na bola).
   - **D. 0.31.3, colisões e personagens:** colisões do salão e dos móveis com formas simples (`esbarra_teste`); arquétipo, pose e paleta de cada bicho (abrir imagens antes; regra 60-30-10; cabeças não mudam).

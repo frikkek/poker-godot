@@ -70,6 +70,8 @@ var _volta_t := 0.0
 var _golpe_t := -1.0
 var _solta_t := -1.0
 var _treme := 0.0
+var _soco := Vector2.ZERO         # recarga: a vista leva um tranquinho em cada batida (altura, tombo), numa mola
+var _soco_v := Vector2.ZERO
 var _passo := 0.0
 var _caindo := 0.0
 var _desvio_y := 0.0            # degrau: a câmera sobe macio
@@ -103,6 +105,9 @@ func prepara(look: String) -> void:
 	camera.cull_mask = 0xFFFFF & ~2
 	_pivo.add_child(camera)
 	arma = Arma.nova(toon, "pistola", camera)
+	arma.tranquinho.connect(func(q: float):   # as do fim (encaixou, fechou) batem mais forte
+		var forte := 0.35 if q < 0.55 else 0.75
+		_soco_v += Vector2(-forte, forte * (0.6 if q < 0.55 else -0.6)))
 	arma.olhos = true
 	process_priority = -10
 	visible = false
@@ -415,6 +420,11 @@ func _camera(delta: float) -> void:
 	_caindo = lerpf(_caindo, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var tr := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.006
 	_pivo.rotation = Vector3(clampf(pitch + deg_to_rad(_coice.y), -1.5, 1.5), yaw + deg_to_rad(_coice.x), -pende * 0.17 + derrapada * 0.05 + _tranco) + tr
+	var passo_ := minf(delta, 0.02)
+	_soco_v += (-_soco * 260.0 - _soco_v * 19.0) * passo_
+	_soco += _soco_v * passo_
+	var olha: float = arma._inclina()   # a cabeça pende de leve para a arma enquanto recarrega
+	_pivo.rotation += Vector3(_soco.x - 0.022 * olha, 0.0, _soco.y - 0.02 * olha)
 	_tranco = lerpf(_tranco, 0.0, clampf(delta * 7.0, 0.0, 1.0))
 	var k := smoothstep(0.0, 1.0, mirando)
 	var aberto := FOV + (4.0 if correndo else 0.0) + 8.0 * derrapada
