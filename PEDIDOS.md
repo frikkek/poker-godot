@@ -49,6 +49,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 - [ ] `clip_teste`: 1,6% dos quadros passam de 1,2 cm; o pior é o Jacaré no chão (6,6 cm).
 
 ## 3. Conexão entre jogadores
+- Avaliar e explicar otimizações possíveis da conexão, incluindo envio de dados, atrasos e volta após queda.
 - Medir atraso, perda e tamanho das mensagens com 3 e 5 cópias e internet ruim simulada.
 - Mensagem clara quando não conecta (versão diferente, porta fechada, endereço errado) e aviso de conexão ruim na tela.
 
@@ -84,6 +85,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 20. Tudo removível: capa, coroa, casaco, capuz. Luvas novas (a mão antiga). Jeitos diferentes de barba; bigode, cachimbo e charuto na boca certa de cada um.
 
 ## 8. Animação, encaixe e desempenho
+- Analisar e explicar como melhorar as animações e os braços com defeito nas câmeras, comparar primeira e terceira pessoa.
 22. Animação dos bonecos mais leve; pano e rabo na placa de vídeo; nada rodando longe ou em outra sala; menos memória.
 23. Andar próprio de cada bicho (Gata desfilando, mão na cintura); corrida melhor; mais poses paradas.
 24. Poses uma por uma: sentar, levantar, inclinar, braços cruzados, cumprimento sem mão dura.
@@ -103,6 +105,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 39. Colisões do mapa e dos móveis revistas, sem travar em quininha.
 
 ## 10. Visual, som e telas
+- Depois do Pavio, conversar sobre uma revisão geral dos efeitos sonoros. Prioridade alta para as armas em todos os modos com armas. Comparar tiro, eco, distância, impacto e recarga.
 40. Luz natural, noite que pareça noite, céu melhor, nuvens.
 41. Texturas de chão e parede: nem lisas, nem pesadas.
 42. Água com física: fonte, pia que enche e transborda, respingos. Fogo que espalha e apaga.
@@ -152,6 +155,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 76. Fliperama: blocos, cobrinha, Pong para 2, luta simples e um mini beat'em up com os bichos.
 
 ## 16. Noite dos Ossos
+- Revisar TODOS os mapas e o balanceamento. O cemitério é o mais próximo do pedido pelas áreas que se liberam. Fazer casa ou mansão grande com escadas e andares superiores que se abrem aos poucos. Impedir que inimigos nasçam dentro da casa. Conferir entradas, progressão, preços, número e força por onda.
 77. Casa gigante para defender, 3 ou 4 andares, partes pagas, cemitério ao longe; esqueletos sempre vêm de longe.
 78. Tábuas em todos os mapas, dinheiro com barulhinho (hoje só no Engenho). Mapas fechados e mais sombrios.
 79. Classes com ícone e descrição; itens iniciais; várias pistolas; mais armas; arma de manivela; arma suprema rara; todos os prêmios.
