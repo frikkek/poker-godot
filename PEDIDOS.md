@@ -34,9 +34,12 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 **7. Medir o peso**
 - `peso_teste` (`-- lobby` e `-- main`), `fps_teste` e `peso_luz`, com o PC livre, duas vezes, com e sem os horizontes e pisos novos. Anotar os números no log e cortar o que pesar. Depois, opção de luz baixa, média e alta.
 
-**8. Respostas para o "FALTOU RESPOSTA" do caderno dele**
-- Assuntos que faltaram: chamar o bicho só pelo nome; "me responde" e "tá me ouvindo?"; o que acontece no mapa; ajudar a derrubar ou atacar o salão; "pare e fale comigo"; conta simples (5 mais 7); escolher um jogo; como se canta no blackjack. Várias outras linhas são erro do reconhecimento, não falta de resposta.
-- Onde: `banco_falas.gd`, `banco_en.gd`, `falas.gd`, `idioma_en_falas.gd`; depois `ferramentas/ouvir/lista.py` e gravar as vozes. Testes: `papo_teste`, `ouvido_teste`.
+**8. Bichos que resmungam em vez de falar** (30/12, feito em parte)
+- Não trocar a voz de nenhum bicho: ele disse que são boas. As 30 vozes têm todas as falas da lista gravadas (conferido).
+- Causa achada e corrigida: a frase de quem leva um dardo não tinha gravação. Pode haver outras: perguntar a ele qual bicho e onde.
+- A partir da 0.35.2 o jogo dele anota sozinho em `falas_sem_voz.txt` (pasta `user://` do jogo) quem resmungou e a frase: ler, pôr em `falas.gd` e gravar.
+
+**9. Chat: falta só testar a troca de recados entre 2 ou 3 cópias** (feito em 30/12: `poker/scripts/ui/chat.gd`, tecla `/`, abas Mundo e Players, embaixo à esquerda em cima da barra do jogo, com o microfone logo abaixo; `chat_teste` e `chat_lugar`).
 
 ## 2. Sobras pequenas
 - [ ] Capas: o manto do Ziriguidum ainda entra até 3 cm no corpo (pulo) e a capa da Loba até 2 cm (virando); `pano_teste` acusa 5 ruins.
@@ -105,7 +108,6 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 35. Balanço: mãos nas correntes e corpo solto.
 36. Quem leva tiro continua empurrável e a voz sai de onde o corpo está. Queda da cadeira no Pavio.
 37. Armas e itens também em pé nas salas de jogo.
-38. Chat no canto, para digitar, com as abas Mundo e Players; nada de balão na cabeça.
 39. Colisões do mapa e dos móveis revistas, sem travar em quininha.
 
 ## 10. Visual, som e telas

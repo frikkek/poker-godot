@@ -1250,7 +1250,7 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if not stunned and armario == null and not livro.aberto() and (pause_panel == null or not (pause_panel.visible or options.visible)):
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") if item != "celular" else Vector2.ZERO   # no celular, as setas são dele
-		if cel.digitando:
+		if cel.digitando or preload("res://scripts/ui/chat.gd").aberto:
 			input = Vector2.ZERO
 		elif instr.meu() == "":   # tocando, as letras são notas: anda nas setas
 			if Teclas.segura(KEY_A): input.x -= 1

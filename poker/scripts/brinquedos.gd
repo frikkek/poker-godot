@@ -673,7 +673,7 @@ func _fly(d: Node3D) -> void:
 			lobby._play_at(Sfx.get_sound("dardo"), d.global_position, 0.4, -4.0)
 			if hit.collider.has_method("say"):   # espetou um bicho
 				hit.collider.toon.react("shock")
-				hit.collider.say("Ai! Isso é meu traseiro, não o alvo!", 2.0)
+				hit.collider.say(preload("res://scripts/characters.gd").line(hit.collider.look, "tiro"), 2.0)   # (fala gravada: a frase solta saía resmungada)
 			break
 		d.global_position = next
 	if is_instance_valid(d):

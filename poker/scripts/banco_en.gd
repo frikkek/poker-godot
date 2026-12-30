@@ -6,6 +6,10 @@ const TODOS := ["everybody", "everyone", "you all", "all of you", "you guys", "g
 const FRACOS := ["sim", "nao", "porque", "nossa", "espera", "feliz", "horas", "escuta", "para"]
 
 const ASSUNTOS := [
+	["mapa", "", ["what happens here", "what's on the map", "what is this place", "where am i", "what is there to do", "what can i do here", "show me the map"]],
+	["conta", "think", ["how much is", "do the math", "calculate", "can you count", "math"]],
+	["briga", "nervoso", ["let's fight", "help me fight", "kill everyone", "let's break everything", "rob the bank", "let's rob", "let's attack"]],
+	["escolhe", "", ["pick a game", "choose a game", "what game do you want", "which game do you want", "what should we play", "best game"]],
 	["segue", "joinha", ["follow me", "come with me", "follow", "walk with me", "let's go", "come along", "come on let's go", "stay with me", "come follow me", "can you follow me"]],
 	["fica", "joinha", ["stay", "stay here", "stay there", "wait here", "wait there", "don't move", "stand still", "freeze", "stay put", "wait for me", "hold still"]],
 	["vem", "", ["come here", "come over here", "over here", "get over here", "come closer", "come to me"]],

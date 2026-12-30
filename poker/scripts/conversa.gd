@@ -28,6 +28,11 @@ static func limpa(t: String) -> String:
 
 ## Texto → [assunto ("" = nenhum), quem foi chamado ("" = ninguém; "a,b" = qualquer um deles), se dá para responder
 ## "hein?", como foi chamado ("xingo" = a palavra também ofende, "comum" = tratamento qualquer, "" = nome mesmo)].
+## A palavra aparece nas frases dos assuntos: é conversa, não nome falado torto.
+static func _do_dia_a_dia(w: String, tab: GDScript) -> bool:
+	return tab.ASSUNTOS.any(func(a): return a[2].any(func(p: String): return w in p.split(" ")))
+
+
 static func entende(texto: String, lingua := "") -> Array:
 	var en := (lingua if lingua != "" else Settings.idioma) == "en"
 	var tab: GDScript = BancoEn if en else Banco
@@ -41,7 +46,7 @@ static func entende(texto: String, lingua := "") -> Array:
 	if nome == "":   # "Zirigidu", "Boninha": quase o nome já vale
 		var perto := 0.62
 		for w in t.split(" ", false):
-			if w.length() >= 6:
+			if w.length() >= 6 and not _do_dia_a_dia(w, tab):   # "quatro" não é "quati"
 				for id in nomes_:
 					for n: String in nomes_[id]:
 						if n.length() >= 5 and not " " in n and w.similarity(n) > perto:
@@ -176,7 +181,7 @@ static func _escreve(l: Dictionary) -> void:
 	var t := "%02d/%02d/%d %02d:%02d | %s: %s" % [d.day, d.month, d.year, d.hour, d.minute, l.nome, l.texto]
 	if l.has("resposta"):
 		t += " | %s: %s" % [Chars.by_id(l.bicho).name, l.resposta]
-	t += " | " + ("conversa solta" if l.has("solta") else "FALTOU RESPOSTA" if l.assunto == "" else "assunto: " + str(l.assunto))
+	t += " | " + ("conversa solta" if l.has("solta") else "assunto: chamou" if l.assunto == "" and str(l.chamou) != "" and str(l.texto).split(" ", false).size() <= 2 else "FALTOU RESPOSTA" if l.assunto == "" else "assunto: " + str(l.assunto))
 	f.store_line(t)
 
 

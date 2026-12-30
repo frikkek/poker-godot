@@ -1318,7 +1318,7 @@ func _linhas_placar() -> Array:
 
 func _process(delta: float) -> void:
 	var menu: bool = pausa.visible or options.visible
-	jogador.travado = menu or R.fase != "jogo" or E.cego()
+	jogador.travado = menu or preload("res://scripts/ui/chat.gd").aberto or R.fase != "jogo" or E.cego()
 	for id in corpos:
 		if id != eu and R.gente.has(id):
 			corpos[id].protegido = float(R.gente[id].protegido) > 0.0 and not E.ativa

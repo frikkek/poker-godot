@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		yaw -= delta * 1.5
 	if auto_spin:
 		yaw += delta * 0.15
-	if livre and not _escrevendo():
+	if livre and not _escrevendo() and not preload("res://scripts/ui/chat.gd").aberto:
 		var v := Vector3.ZERO
 		for i in 6:
 			if Input.is_physical_key_pressed(VOO[i]):

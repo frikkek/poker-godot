@@ -113,6 +113,12 @@ static func speak(host: Node, text: String, pitch: float, secs: float, who := ""
 			return
 	if mode != 2 and not sem_gravacao.has(clean):   # (os testes conferem que esta lista fica vazia)
 		sem_gravacao.append(clean)
+		if who != "" and OS.has_feature("template"):   # no jogo dele: fica anotado quem resmungou e qual era a frase, para gravar
+			var arq := "user://falas_sem_voz.txt"
+			var f := FileAccess.open(arq, FileAccess.READ_WRITE if FileAccess.file_exists(arq) else FileAccess.WRITE)
+			if f != null and f.get_length() < 100000:
+				f.seek_end()
+				f.store_line("%s | %s" % [who.split("#")[0], clean])
 	babble(host, clean, pitch, who, at)
 
 

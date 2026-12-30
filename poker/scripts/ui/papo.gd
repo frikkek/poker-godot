@@ -123,6 +123,7 @@ func _linha(l: Array) -> String:
 func entra(look: String, texto: String, vivo := false) -> void:
 	var nome := "Maçã" if look == "maca" else str(Chars.by_id(look).get("name", look))
 	linhas.append([Idioma.t(nome), Idioma.t(texto)])
+	preload("res://scripts/ui/chat.gd").bicho(linhas[-1][0], linhas[-1][1])
 	if linhas.size() > MAX:
 		linhas.pop_front()
 	if not _painel.visible:

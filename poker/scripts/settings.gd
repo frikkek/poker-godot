@@ -307,6 +307,7 @@ func _ready() -> void:
 			n.layers = int(mostra_nomes and not fala_no_chat))
 	fotos = preload("res://scripts/fotos.gd").new()
 	add_child(fotos)
+	get_tree().root.add_child.call_deferred(load("res://scripts/ui/chat.gd").new())
 	for bus in ["Music", "SFX", "Voice", "Bichos"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()

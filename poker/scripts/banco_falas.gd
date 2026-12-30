@@ -7,6 +7,10 @@ extends RefCounted
 const ORDENS := ["segue", "fica", "vem", "senta", "danca", "toca", "para", "solta"]
 const TODOS := ["todo mundo", "todos", "todas", "galera", "pessoal", "gente", "bichos", "bicharada", "voces"]
 const ASSUNTOS := [
+	["mapa", "", ["o que acontece aqui", "o que e que acontece aqui", "o que acontece no mapa", "acontece aqui no mapa", "o que tem aqui", "o que tem no mapa", "o que tem pra fazer", "o que da pra fazer aqui", "que lugar e esse", "onde eu estou", "onde e que eu to", "me mostra o mapa"]],
+	["conta", "think", ["quanto e", "quanto da", "calcula", "como e que calcula", "faz a conta", "faz uma conta", "matematica", "tabuada", "sabe contar", "sabe somar"]],
+	["briga", "nervoso", ["me ajuda a derrubar", "me ajude a derrubar", "me ajuda a bater", "matar todo mundo", "vamos matar", "vamos brigar", "bora brigar", "quebrar tudo", "vamos quebrar tudo", "me ajuda a roubar", "me ajude a roubar", "roubar o banco", "vamos roubar", "vamos atacar"]],
+	["escolhe", "", ["escolhe um jogo", "escolha um jogo", "que jogo voce quer", "que jogo tu quer", "qual jogo voce quer", "qual jogo tu quer", "quer jogar o que", "quer jogar que jogo", "qual o melhor jogo", "vamos jogar o que", "qual jogo a gente joga"]],
 	["segue", "joinha", ["me segue", "me siga", "segue eu", "segue me", "vem comigo", "venha comigo", "vem atras de mim", "me acompanha", "me acompanhe", "bora comigo", "anda comigo", "vamos comigo", "vem junto", "vem junto comigo", "me sigam", "venham comigo", "me seguem", "pode me seguir", "me segue ai"]],
 	["fica", "joinha", ["fica parado", "fica parada", "fica ai", "fica aqui", "fique parado", "fique parada", "fique ai", "fique aqui", "para ai", "pare ai", "parado", "parada", "nao se mexe", "nao se mexa", "nao sai dai", "me espera", "me espera aqui", "espera ai", "espera aqui", "fiquem parados", "fiquem ai", "fiquem aqui", "parados", "estatua", "congela"]],
 	["vem", "", ["vem ca", "vem aqui", "vem ate aqui", "chega aqui", "chega mais", "venha ca", "venha aqui", "venham ca", "venham aqui", "cola aqui", "encosta aqui"]],
@@ -81,7 +85,7 @@ const ASSUNTOS := [
 	["nao", "fold", ["nao", "claro que nao", "nem pensar", "jamais", "nunca", "negativo", "que nada", "nao quero", "nao vou"]],
 	["porque", "think", ["por que", "porque", "como assim", "que isso", "o que", "o que foi", "explica isso", "sera"]],
 	["silencio", "shock", ["silencio", "fica quieto", "quieto", "para de falar", "fala menos", "cala", "shhh", "que barulho", "fala baixo"]],
-	["escuta", "", ["ta me ouvindo", "alo", "ta ouvindo", "me escuta", "voce me ouve", "teste", "testando", "som som", "ouviu"]],
+	["escuta", "", ["ta me ouvindo", "me responde", "responde", "me responda", "fala comigo", "fale comigo", "tu me ouve", "alo", "ta ouvindo", "me escuta", "voce me ouve", "teste", "testando", "som som", "ouviu"]],
 	["espera", "think", ["espera", "pera ai", "perai", "calma", "calma ai", "um minuto", "ja volto", "so um minuto", "pausa"]],
 	["nossa", "shock", ["nossa", "caramba", "uau", "eita", "minha nossa", "meu deus", "que absurdo", "inacreditavel", "serio", "vixe"]],
 	["triste", "lose", ["triste", "to triste", "chorando", "chorar", "deprimido", "chateado", "sozinho", "mal", "to mal", "desanimado"]],
@@ -98,6 +102,10 @@ const FRACOS := ["para", "sim", "nao", "porque", "nossa", "espera", "novos", "fe
 
 ## Falas gerais: cada bicho usa um terço (Falas.parte), para não repetir entre eles.
 const RESPOSTAS := {
+	"mapa": ["Tem mesa de jogo, praça, discoteca e confusão. Eu recomendo a confusão.", "Aqui a gente joga, dança e perde ficha. Não nessa ordem.", "Lá fora tem a praça, com uma casinha para cada jogo.", "Aperta o M que o mapa aparece. Eu me perco até com ele.", "Embaixo da casa tem um porão. Eu não desço lá nem pago."],
+	"conta": ["Matemática? Eu só conto ficha, e conto errado.", "Deixa eu ver nos dedos... acabaram os dedos.", "O resultado é: muito. Confia.", "Se for a minha dívida, nem calcula.", "Vai um, sobe dois, e eu já me perdi."],
+	"briga": ["Tô dentro! Mas você vai na frente.", "Bagunça eu topo. Limpar depois, não.", "Calma, valente! Guarda isso para o mata-mata.", "Posso ajudar torcendo daqui de longe?", "Eu tenho ficha limpa. Quase."],
+	"escolhe": ["Vamos de poker! Hoje eu blefo direito.", "Dominó! É o único em que eu sei contar.", "Sinuca. Pelo menos eu fico apoiado no taco.", "Escolhe você. Aí a culpa não é minha.", "Roleta! Não precisa pensar em nada."],
 	"segue": ["Tô colado em você, chefe!", "Vai na frente que eu protejo a retaguarda.", "Bora! Pra onde a gente vai?", "Seguindo! Só não corre muito.", "Aonde você for, eu vou. Menos pagar conta.", "Partiu aventura!"],
 	"fica": ["Parado igual estátua. Mas respirando.", "Daqui eu não saio, daqui ninguém me tira.", "Beleza, fico guardando o lugar.", "Tá bom, mas não demora, hein?", "Virei poste. Pode ir.", "Quietinho aqui. Nem pisco."],
 	"vem": ["Já tô indo!", "Chegando! O que foi?", "Opa, me chamou?", "Tô chegando, calma!", "Voando! Quer dizer, andando.", "Espera que eu tô a caminho."],

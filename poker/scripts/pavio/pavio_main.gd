@@ -1696,6 +1696,7 @@ func _build_hud() -> void:
 
 	var tray := PanelContainer.new()
 	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tray.add_to_group("barra_de_baixo")   # o chat e o microfone ficam em cima dela
 	tray.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	tray.add_theme_stylebox_override("panel", Hud.fundo_bandeja())
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE

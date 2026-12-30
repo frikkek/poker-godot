@@ -1,18 +1,17 @@
-## Microfone na lateral da tela, nos jogos em rede: verde = estão te ouvindo, vermelho cortado = mutado.
+## Microfone no canto de baixo, à esquerda, nos jogos em rede: verde = estão te ouvindo, vermelho cortado = mutado.
 extends CanvasLayer
 
 const T := preload("res://scripts/ui/ui_theme.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 var fig: TextureRect
 var barra: Line2D
+var h: HBoxContainer
 var texto: Label
 
 
 func _ready() -> void:
 	layer = 40
-	var h := HBoxContainer.new()
-	h.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	h.position += Vector2(14, 60)
+	h = HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_theme_constant_override("separation", 6)
 	add_child(h)
@@ -34,6 +33,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	h.position = Vector2(16, preload("res://scripts/ui/chat.gd").chao(self) - 38)   # em cima da barra do jogo e embaixo do chat
 	var aberto: bool = Settings.mic_aberto()
 	barra.visible = not aberto
 	fig.modulate = Color(0.5, 1, 0.6) if aberto and Settings.talking else (Color(1, 1, 1, 0.55) if aberto else Color(1, 0.45, 0.38, 0.9))

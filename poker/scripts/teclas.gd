@@ -33,7 +33,7 @@ static func de(e: InputEventKey, g := "salao") -> int:
 
 
 static func segura(k: int, g := "salao") -> bool:
-	return Input.is_key_pressed(atual(k, g) as Key)
+	return not load("res://scripts/ui/chat.gd").aberto and Input.is_key_pressed(atual(k, g) as Key)
 
 
 static func nome(k: int, g := "salao") -> String:

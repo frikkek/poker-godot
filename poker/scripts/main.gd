@@ -1528,6 +1528,7 @@ func _build_hud() -> void:
 	# --- faixa de baixo: madeira fina com o POT; board e suas cartas saem por cima dela
 	var ribbon := Panel.new()
 	ribbon.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	ribbon.add_to_group("barra_de_baixo")   # o chat e o microfone ficam em cima dela
 	ribbon.offset_top = -RIBBON_H
 	var rb := StyleBoxFlat.new()
 	rb.bg_color = Color(0.36, 0.17, 0.09)

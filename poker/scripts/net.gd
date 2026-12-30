@@ -47,6 +47,7 @@ var world := false          # true = esta sessão começou num mundo (ao sair da
 var _regroup_game := ""     # cliente: trocando junto com o host para outra cena (mesa ↔ lobby)
 var members := {}           # host: {peer_id: true} quem já foi aceito NESTA cena (só eles recebem o jogo)
 var uids := {}              # host: {peer_id: uid} quem é cada conexão (para reconhecer quem voltou)
+var _chat_em := {}         # host: quando cada um mandou o último recado do chat
 var nomes := {}              # host: como cada um se apresentou (id da rede → nome)
 var _away := {}             # host: quem caiu no meio do jogo → o lugar guardado dele
 var _uid := "%08x%08x" % [randi(), randi()]
@@ -839,6 +840,12 @@ func _lb_ev_up(kind: String, data: Array) -> void:
 	var from := multiplayer.get_remote_sender_id()
 	if not members.has(from):
 		return
+	if kind == "chat":   # o nome é o que ele deu ao entrar, não o que mandou; e no máximo 2 recados por segundo
+		var agora := Time.get_ticks_msec()
+		if data.is_empty() or agora - int(_chat_em.get(from, -9999)) < 500:
+			return
+		_chat_em[from] = agora
+		data = [str(data[0]).left(160), str(nomes.get(from, "Amigo"))]
 	var so := _so_para(kind, data)
 	if so == 0 or so == 1:
 		lobby_event.emit(kind, data, from)

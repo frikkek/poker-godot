@@ -171,7 +171,7 @@ static func passo(de: Vector3, ate: Vector3, delta: float) -> Vector3:
 
 func _anda(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if not caido(m.my_seat) and not m.options.visible:
+	if not caido(m.my_seat) and not m.options.visible and not preload("res://scripts/ui/chat.gd").aberto:
 		dir = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 		for k in [[KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT], [KEY_W, Vector2.UP], [KEY_S, Vector2.DOWN]]:
 			if Input.is_physical_key_pressed(k[0]):
