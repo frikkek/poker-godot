@@ -1,16 +1,15 @@
 # POR-CARIA (Godot 4.8): resumo para continuar em qualquer conta
 
-> **Onde parou (30/12):** 0.35.2 publicada com chat, fonte, escada do Pavio, assuntos novos e deitar no Alt. **Próximo passo: interface do Pavio Curto** (6 vidas num painel na mesa, itens clicáveis, maleta, escopeta mostrando os cartuchos); o plano pronto está no item 2 do `PEDIDOS.md`. Depois: resto da reconexão e medir o peso (não medido ainda).
-
-_Atualizado em 30/12/2026. Versão publicada: **0.35.1**. `PROTOCOL` 25 (joga online com a 0.35.0)._
+_Atualizado em 30/12/2026. Versão no código: **0.35.2**. `PROTOCOL` 26 (não joga online com a 0.35.1: todos atualizam)._
 
 **Conta nova? Leia nesta ordem:** este arquivo, `CLAUDE.md` (regras, testes e ferramentas), `PEDIDOS.md` (tudo o que falta) e o log mais recente em `logs/`. Abrir sempre a pasta `G:\jogos\GODOT` neste mesmo PC.
 Detalhe de pedidos antigos e história das versões: `logs/resumo_antigo_ate_0.35.1.md` (só procurar nele quando precisar).
 
 ## Onde parou
-- **Já no código, ainda NÃO publicado (parte da 0.35.2):** chat de digitar (tecla `/`, abas Mundo e Players; no Mundo os bichos escutam) e microfone embaixo à esquerda; quatro assuntos novos na conversa (mapa, conta, briga, escolher jogo), com vozes e inglês; "quatro" não é mais entendido como o Guaxinim; bicho que leva dardo fala em vez de resmungar; fonte da praça com água nova e colisão inteira; casinhas dos jogos sem texturas tremendo; escada do Pavio fechada por trás.
-- A 0.35.1 está publicada, conferida e copiada para `G:\jogos\POR-CARIA`.
-- **O próximo trabalho é a 0.35.2**, com os itens que faltam na seção 1 do `PEDIDOS.md`, com o que fazer, em que arquivo e quando está pronto.
+- **0.35.2 (30/12):** regras (0 falhas) e online (18 de 18) passaram; a publicação ficou rodando sozinha. **Primeiro passo de quem continuar: conferir se saiu**, com `cat build/registros/fim352.txt` (a última linha tem que ser PUBLICADA) e `gh release view v0.35.2 --repo frikkek/poker-godot` (não pode ser rascunho e precisa de `PorCaria.exe` e `SHA256SUMS.txt`). Se o envio caiu: `bash tools/publicar/sobe.sh 0.35.2` em segundo plano. Se aparecer "jogo aberto: exe NAO copiado", copiar `build/novo/PorCaria.exe` para `G:\jogos\POR-CARIA` com o jogo fechado.
+- **O que entrou nela:** deitar no Alt; chat de digitar com o microfone na mesma linha; quatro assuntos novos na conversa; fonte com água e colisão; casinhas sem textura tremendo; fundo da escada do Pavio; voz de quem leva dardo.
+- **Não testado:** recado de chat entre duas cópias; andar e pular na fonte nova; `esbarra_teste` e o caminho dos bichos em volta dela; `online_ondas` depois do deitar; a bateria de cenas inteira depois do deitar (antes dele: 38 cenas, só o tempo do `treme_teste` estourou). O changelog com imagens da 0.35.2 não foi mandado.
+- **Próximo trabalho: interface do Pavio Curto** (item 2 da seção 1 do `PEDIDOS.md`; nada foi editado, o plano está pronto lá). Depois: o que falta da reconexão (item 6), medir o peso (item 7) e publicar a 0.35.3.
 - 30/12: o e-mail dele foi tirado de todos os commits e marcações do GitHub (histórico reescrito; os arquivos ficaram idênticos). Cópia de antes: `build/backup/antes_email_2026-12-30.bundle` (só no PC, nunca enviar). O git desta pasta já usa o endereço anônimo: **não trocar o `user.email`**. Códigos de commit citados em textos antigos não valem mais no GitHub.
 
 ## Regras aprovadas que não mudam
@@ -27,7 +26,7 @@ Detalhe de pedidos antigos e história das versões: `logs/resumo_antigo_ate_0.3
 4. `git push origin HEAD:main`; `gh release create v<V> --draft --repo frikkek/poker-godot --target main --title "POR-CARIA <V>" --notes-file <notas> build/novo/SHA256SUMS.txt`; depois `bash tools/publicar/sobe.sh <V>` em segundo plano (cerca de 1 h; publica sozinho).
 5. Changelog com imagens no chat e estes documentos atualizados.
 
-Falhas que não são erro novo: `dialogo_teste` acusa 1 voz do Buldogue; `mole_teste` falha às vezes com o PC ocupado (repetir sozinho); `treme_teste` passa do tempo na bateria (rodar em 6 partes).
+Falhas que não são erro novo: `mole_teste` falha às vezes com o PC ocupado (repetir sozinho); `treme_teste` passa do tempo na bateria (rodar em 6 partes).
 
 ## Como ele gosta de trabalhar
 - Responder em português simples; ele é iniciante e dita por voz (nomes podem vir trocados).

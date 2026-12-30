@@ -1,7 +1,7 @@
-# Tudo o que falta (30/12/2026, depois da 0.35.1)
+# Tudo o que falta (30/12/2026, depois da 0.35.2)
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
-## 1. VERSÃO 0.35.2 (escolhida por ele em 30/12; fazer nesta ordem)
+## 1. PRÓXIMA VERSÃO, 0.35.3 (o que sobrou da lista de 30/12; começar pelo item 2)
 **1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
 
 **2. Interface do Pavio Curto: O PRÓXIMO A FAZER** (pedido de novo em 30/12; nada editado ainda, plano pronto)
@@ -37,7 +37,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 - [ ] Mão nas armas ao correr: com a costureira sobrou 1 pose ruim (Jonento, 35 mm no corpo). Conferir de novo o fuzil em todos.
 - [ ] Chinelo como quinto calçado.
 - [ ] Foto grande da tela de opções com o caderno e da privada.
-- [ ] Gravar a voz de 1 frase do Buldogue ("Se eu ganhar do senhor, saio com o cinturão?").
+- [ ] Fonte nova: andar e pular nela, `esbarra_teste` e os bichos desviando. Deitar: rodar `online_ondas` e as cenas.
 - [ ] Falas do Pantera em inglês: conferir se a voz masculina foi gravada em todas.
 - [ ] Tremor na dança "requebra" em 10 bichos (defeito antigo).
 - [ ] Opção de qualidade de luz para PC fraco; medir o tempo de abrir o jogo e de trocar de sala.
