@@ -2,6 +2,11 @@
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
 ## 1. PRÓXIMA VERSÃO, 0.35.3 (o que sobrou da lista de 30/12; começar pelo item 2)
+**0. IMPORTANTÍSSIMO: ícones do Personalizar quebrados** (pedido em 30/12)
+- Causa: a 0.35.1 refez as folhas de `poker/assets/miniaturas` com 118 peças, mas o `mapa.json` ficou com 103. Consertado no código em 30/12 e conferido em foto: Cabeça (porco), Costas (loba), Roupa (guaxinim), Calça e pés (capivara).
+- Falta: conferir Rosto, Pescoço, Desenho, Boneco e o boneco humano (`aba_shot.tscn --teste -- <png> "<aba>" <bicho>`), nos outros bichos também, e **publicar**: quem tem a 0.35.2 ainda vê errado.
+- Peça nova no Personalizar = refazer as folhas (`tests/miniaturas.tscn`) e o mapa juntos.
+
 **1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
 
 **2. Interface do Pavio Curto: O PRÓXIMO A FAZER** (pedido de novo em 30/12; nada editado ainda, plano pronto)

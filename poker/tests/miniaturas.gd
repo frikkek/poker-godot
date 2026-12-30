@@ -14,7 +14,7 @@ func _ready() -> void:
 	var ids: Array = Array(a[1].split(",", false)) if a[1] != "todos" else M.Chars.LIST.map(func(c): return c.id)
 	if a.size() > 3:
 		ids = range(ids.size()).filter(func(i): return i % int(a[3]) == int(a[2])).map(func(i): return ids[i])
-	else:
+	if a.size() <= 3 or int(a[2]) == 0:   # o mapa sai sempre junto das folhas: velho, os ícones apareciam trocados (0.35.2)
 		var f := FileAccess.open(a[0] + "/mapa.json", FileAccess.WRITE)
 		f.store_string(JSON.stringify(mapa))
 		f.close()
