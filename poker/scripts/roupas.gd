@@ -15,16 +15,21 @@ const BOCAS := {
 	"": "Do personagem", "nada": "Nada", "cigarro": "Cigarro", "charuto": "Charuto", "cachimbo": "Cachimbo", "palito": "Palito", "capim": "Capim", "pirulito": "Pirulito", "apito": "Apito"}
 const PESCOCOS := {
 	"": "Nada", "borboleta": "Borboleta", "gravata": "Gravata", "cachecol": "Cachecol", "corrente": "Correntão", "medalha": "Medalha",
-	"lenco": "Bandana", "havaiano": "Colar de flores", "guizo": "Guizo", "babador": "Babador"}
+	"lenco": "Bandana", "havaiano": "Colar de flores", "guizo": "Guizo", "babador": "Babador", "fone": "Fone de ouvido"}
 const COSTAS := {
 	"": "Do personagem", "nada": "Nada", "manto": "Manto de rei", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
-	"xale": "Manto de estrelas", "violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
+	"xale": "Manto de estrelas", "violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco",
+	"cesto": "Cesto de pães", "escudo": "Escudo", "sax": "Saxofone", "keytar": "Keytar"}
+const COSTAS_INSTR := {   # tampo para trás, braço para cima do ombro
+	"violao": Transform3D(Basis(Vector3(0, 0, 1), 0.5 + PI) * Basis(Vector3.RIGHT, PI / 2), Vector3(0.0, 0.3, 0.19)),
+	"sax": Transform3D(Basis(Vector3(0, 0, 1), 0.4) * Basis(Vector3.UP, PI / 2), Vector3(-0.05, 0.53, 0.175)),
+	"keytar": Transform3D(Basis(Vector3(0, 0, 1), 0.6 + PI) * Basis(Vector3.RIGHT, PI / 2), Vector3(0.0, 0.3, 0.17))}
 const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo", "vidente": "Vestido de vidente", "roupao": "Roupão"}
 ## O pé some e o calçado entra no lugar (modelos: tools/blender_sapatos.py).
 const CALCADOS := {"": "Do personagem", "descalco": "Descalço", "tenis": "Tênis", "bota": "Bota", "social": "Sapato social", "pantufa": "Pantufa"}
 const COR_CALCADO := {"tenis": Color(0.84, 0.13, 0.15), "bota": Color(0.55, 0.3, 0.12), "social": Color(0.09, 0.07, 0.065), "pantufa": Color(0.36, 0.05, 0.13)}
 ## Barra da calça: comprida cobre o tornozelo e encosta no sapato.
-const BARRAS := {"": "Comprida", "curta": "Curta"}
+const BARRAS := {"": "Do personagem", "comprida": "Comprida", "sino": "Boca de sino"}
 ## Trajes que não levam barra: vestido, calção, calça rasgada ou com barra própria.
 const SEM_BARRA := ["cat", "wolf", "tortoise", "chicken", "dog", "gator", "hippo", "panther"]
 ## O que cada personagem já traz (dá para tirar com "nada" ou trocar por outro).
@@ -917,6 +922,8 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 			_tap(t, p, 0.045, 0.045, 0.014, ouro, Vector3(0, 0.325, -0.143), Vector3(80, 0, 0))
 			if kind_is(look, "medalha"):
 				_plate(t, p, _star(0.03), 0.008, Color(0.95, 0.55, 0.1), Vector3(0, 0.325, -0.152), Vector3(10, 0, 0))
+		"fone":
+			_firme(t, t._part(p, "acess_fone", {}, Vector3(0, 0.482, 0)))
 		"lenco":
 			_torus(t, p, 0.1, 0.022, Color(0.85, 0.15, 0.15), Vector3(0, 0.485, 0), Vector3(8, 0, 0))
 			_plate(t, p, PackedVector2Array([Vector2(-0.095, 0.04), Vector2(0.095, 0.04), Vector2(0, -0.085)]), 0.012, Color(0.85, 0.15, 0.15), Vector3(0, 0.44, -0.122), Vector3(18, 0, 0), true)
@@ -957,22 +964,25 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 			for q in 9:
 				var a := PI * (0.18 + 0.64 * q / 8.0)
 				t._ball(p, 0.011, ouro, Vector3(cos(a) * 0.092, 0.435 - sin(a) * 0.045, -0.055 - sin(a) * 0.082), Vector3.ONE, false)
-		"mochila":
-			t._ball(p, 0.13, Color(0.2, 0.5, 0.85), b + Vector3(0, 0, 0.05), Vector3(1.0, 1.25, 0.7))
-			t._ball(p, 0.075, Color(0.98, 0.75, 0.2), b + Vector3(0, -0.05, 0.12), Vector3(1.1, 0.85, 0.5))
-			for s in [-1.0, 1.0]:
-				t._limb(p, Vector3(0.09 * s, 0.46, 0.04), Vector3(0.1 * s, 0.26, -0.115), 0.014, Color(0.15, 0.35, 0.65))
+		"mochila", "cesto", "escudo":   # tools/blender_costas.py
+			_firme(t, t._part(p, "acess_" + str(look.costas), {}, b))
+			var al: Node3D = t._part(p, "acess_alcas" if str(look.costas) == "mochila" else "acess_alcas_couro", {}, b)
+			if t.species() == "hippo":   # o peito dele é mais cheio que o dos outros
+				al.scale = Vector3(1.1, 1.04, 1.24)
+				al.position.z += 0.03
 		"asas", "morcego":
 			var anjo: bool = kind_is(look, "asas", "costas")
 			for s in [-1.0, 1.0]:
 				var w := Node3D.new()
 				w.position = Vector3(0.05 * s, 0.36, 0.13)
 				w.rotation.y = -0.5 * s
-				p.add_child(w)
+				var fixo := Node3D.new()   # a asa bate dentro dele, sem esticar com o corpo
+				p.add_child(fixo)
+				_firme(t, fixo, w.position)
+				fixo.add_child(w)
 				t.asas.append([w, s])
 				if anjo:
-					for k in 5:
-						t._ball(w, 0.055, Color(0.98, 0.98, 1.0), Vector3((0.06 + k * 0.05) * s, 0.09 - k * 0.012 - k * k * 0.008, 0), Vector3(0.75, 1.9 - k * 0.12, 0.35))
+					t._part(w, "acess_asas", {}, Vector3.ZERO).scale.x = s
 				else:
 					var pts := PackedVector2Array([Vector2(0, 0.02), Vector2(0.13 * s, 0.16), Vector2(0.32 * s, 0.1), Vector2(0.27 * s, -0.04), Vector2(0.21 * s, 0.0), Vector2(0.16 * s, -0.09), Vector2(0.1 * s, -0.02), Vector2(0.02 * s, -0.1)])
 					_plate(t, w, pts, 0.012, Color(0.22, 0.12, 0.32), Vector3.ZERO, Vector3.ZERO, true)
@@ -986,27 +996,18 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 				fm.emission_enabled = true
 				fm.emission = Color(1.0, 0.4, 0.05)
 				fm.next_pass = null
-		"violao":
-			var v := Node3D.new()
-			v.position = b + Vector3(0, -0.03, 0.04)
-			v.rotation.z = 0.6
+		"violao", "sax", "keytar":   # o mesmo instrumento que se toca, atravessado nas costas
+			var v: Node3D = preload("res://scripts/instrumentos.gd").modelo(str(look.costas))
 			p.add_child(v)
-			t._ball(v, 0.12, Color(0.82, 0.5, 0.2), Vector3(0, -0.06, 0), Vector3(1, 0.95, 0.35))
-			t._ball(v, 0.09, Color(0.82, 0.5, 0.2), Vector3(0, 0.07, 0), Vector3(1, 0.9, 0.42))
-			t._ball(v, 0.035, preto, Vector3(0, 0.03, 0.04), Vector3(1, 1, 0.3), false)
-			_box(t, v, Vector3(0.035, 0.3, 0.022), Color(0.35, 0.2, 0.1), Vector3(0, 0.27, 0.01))
-			_box(t, v, Vector3(0.055, 0.07, 0.02), Color(0.25, 0.14, 0.07), Vector3(0, 0.44, 0.01))
+			v.transform = COSTAS_INSTR[str(look.costas)]
+			_firme(t, v)
 		"baloes":
 			for k in 4:
 				var end := Vector3([-0.16, 0.12, -0.02, 0.24][k], [1.12, 1.22, 1.4, 1.02][k], [0.22, 0.26, 0.2, 0.18][k])
 				t._limb(p, b, end - Vector3(0, 0.11, 0), 0.003, Color(0.9, 0.9, 0.9))
 				t._ball(p, 0.095, [Color(0.95, 0.2, 0.25), Color(0.25, 0.6, 1.0), Color(1, 0.8, 0.2), Color(0.4, 0.85, 0.35)][k], end, Vector3(1, 1.2, 1))
 		"casco":
-			t._ball(p, 0.2, Color(0.3, 0.55, 0.22), b + Vector3(0, 0, 0.0), Vector3(1.0, 1.2, 0.65))
-			_torus(t, p, 0.18, 0.024, Color(0.93, 0.86, 0.6), b + Vector3(0, 0, -0.005), Vector3(90, 0, 0), Vector3(1.08, 1, 1.28))
-			for k in 7:
-				var a := TAU * k / 6.0
-				t._ball(p, 0.05, Color(0.42, 0.7, 0.3), b + (Vector3(cos(a) * 0.1, sin(a) * 0.12, 0.09) if k < 6 else Vector3(0, 0, 0.12)), Vector3(1, 1, 0.45), false)
+			t._part(p, "casco", {}, Vector3.ZERO)
 		"peixe":
 			t._ball(p, 0.1, Color(0.45, 0.65, 0.85), b + Vector3(0, 0, 0.06), Vector3(0.7, 1.7, 0.45))
 			_plate(t, p, PackedVector2Array([Vector2(-0.09, -0.08), Vector2(0.09, -0.08), Vector2(0, 0.05)]), 0.014, Color(0.35, 0.55, 0.78), b + Vector3(0, -0.2, 0.06), Vector3.ZERO, true)
@@ -1021,6 +1022,21 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 			for s in [-1.0, 1.0]:
 				_torus(t, k, 0.045, 0.014, ouro, Vector3(0.05 * s, 0, 0.13), Vector3(90, 0, 0))
 			t.girar_z.append(k)
+
+
+## Peça dura (mochila, escudo, violão): o corpo largo estica a roupa, mas ela só cresce por igual, em volta do ponto que toca o corpo.
+static func _firme(t: Node3D, n: Node3D, onde := Vector3.INF) -> void:
+	var s := Vector3.ONE
+	var q: Node = n.get_parent()
+	while q != null and q != t and q is Node3D:
+		s *= (q as Node3D).scale
+		q = q.get_parent()
+	var k := clampf(pow(absf(s.x * s.y * s.z), 1.0 / 3.0), 0.9, 1.22)
+	var volta := Basis.from_scale(Vector3(k / s.x, k / s.y, k / s.z))
+	if onde == Vector3.INF:
+		n.basis = volta * n.basis
+	else:   # caixa em volta de uma peça que se mexe: o ponto "onde" fica no lugar
+		n.transform = Transform3D(volta, onde - volta * onde)
 
 
 static func _tinta_depois(t: Node3D, n: Node3D, campo: String) -> void:

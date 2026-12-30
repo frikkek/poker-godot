@@ -72,6 +72,7 @@ static class Ouvir {
 
 	static IntPtr ctx, dica, lingua;
 	static int linhas = 2;
+	static readonly int nucleos = Environment.ProcessorCount;   // com 12 ou mais compara várias hipóteses por frase (erro com chiado: 44% → 34%)
 
 	static IntPtr Abre(string arq) {
 		return File.Exists(arq) ? whisper_init_from_file_with_params(Encoding.UTF8.GetBytes(arq + "\0"), whisper_context_default_params_by_ref()) : IntPtr.Zero;
@@ -80,12 +81,12 @@ static class Ouvir {
 	static string Frase(byte[] d) {
 		var x = new float[d.Length / 2];
 		for (int i = 0; i < x.Length; i++) x[i] = BitConverter.ToInt16(d, i * 2) / 32768f;
-		var p = whisper_full_default_params_by_ref(0);
+		var p = whisper_full_default_params_by_ref(nucleos >= 12 ? 1 : 0);
 		var q = (Par)Marshal.PtrToStructure(p, typeof(Par));
 		q.linhas = linhas; q.sem_passado = 1; q.sem_tempo = 1; q.um_so = 1; q.sem_ruido = 1;
 		q.p1 = q.p2 = q.p3 = q.p4 = 0;
 		q.maximo = 48; q.temp_sobe = 0;                       // não tenta de novo: melhor rápido que perfeito
-		q.tamanho = Math.Min(1500, Math.Max(AC, x.Length / 320 + 64));   // só ouve o tamanho da fala (50 por segundo)
+		q.tamanho = Math.Min(1500, Math.Max(AC, x.Length / 320 + 128));   // só ouve o tamanho da fala (50 por segundo)
 		q.dica = dica; q.lingua = lingua;
 		Marshal.StructureToPtr(q, p, false);
 		var s = "";
@@ -96,7 +97,7 @@ static class Ouvir {
 		return s.Replace("|", " ").Replace("\n", " ").Trim();
 	}
 
-	static int AC = 384;
+	static int AC = 768;
 
 	static void Main(string[] args) {
 		var utf = new UTF8Encoding(false);
@@ -108,7 +109,6 @@ static class Ouvir {
 			string lin = args.Length > 0 ? args[0] : "pt";
 			if (args.Length > 1) AC = int.Parse(args[1]);
 			string lista = entra.ReadLine() ?? "[]", nomes = entra.ReadLine() ?? "";
-			int nucleos = Environment.ProcessorCount;
 			linhas = Math.Max(2, Math.Min(6, nucleos / 2));
 			try {
 				whisper_log_set(mudo, IntPtr.Zero);

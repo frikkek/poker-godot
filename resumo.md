@@ -1,9 +1,16 @@
 # Resumo do projeto: POR-CARIA (Godot)
 
-## >>> COMEÇAR POR AQUI (o mais importante, pedido dele em 30/12) <<<
-1. Cabeça do Cavalo: voltar a ser como era antes (mudou na 0.33.2 e na 0.34.0; comparar em foto).
-2. Calças do Pato, do General Tucano e da Coruja: voltar como na 0.34.0 e conferir todos os bichos. Calça comprida é SÓ opção do Personalizar (`toon.gd`, trecho `"barra"`).
-Depois: seção 0.0 do `PEDIDOS.md`.
+## >>> COMEÇAR POR AQUI: estado em 30/12, versão 0.35.1
+**Feito na 0.35.1** (detalhe na seção "0.35.1" do `PEDIDOS.md`): cabeça do Cavalo e calças como eram; boca de sino como opção; voz em texto melhor e anotando tudo; falas dos amigos no caderno de quem hospeda (com permissão de cada um); acessórios refeitos e 5 novos; "Meus visuais"; rodela da costureira; mesa do DJ Coaxo.
+
+**Falta, nesta ordem**
+0. **0.35.2, começar por aqui:** deitar no Alt (mata-mata e Noite dos Ossos), a interface do Pavio Curto e a fonte da praça: modelo, colisão e água (detalhe em "Sobrou destes pedidos" do `PEDIDOS.md`).
+1. Sobras: "Sobrou destes pedidos" (seção 0.35.1) e seção 0.0 do `PEDIDOS.md` (capas do Leão e da Loba no pulo, mão do Jonento com a costureira, tremor no "requebra", voz de 1 frase do Buldogue, sons das 3 armas, voz do Pantera em inglês, chinelo).
+2. Mata-mata e Noite dos Ossos: animação de mirar.
+3. Personagens: corpos do Buldogue e do Jonento, rosto e juba do Leão, susto do queixo até o chão, orelhas, tecidos e paletas.
+4. Xadrez e damas na mesma mesa.
+5. Voltar sozinho quando a internet cai; qualidade de luz para PC fraco; medir o peso com os cenários novos.
+6. Analisar as 8 ferramentas (`referencias/ferramentas_para_analisar.md`) e os outros itens numerados do `PEDIDOS.md`.
 
 ## Estado em 29/12: versão 0.35.0 PUBLICADA (lista completa e detalhada em `PEDIDOS.md`)
 **Feito na 0.35.0**
@@ -17,8 +24,8 @@ Depois: seção 0.0 do `PEDIDOS.md`.
 - Horizontes em 360° (cidade, deserto, vegas, castelo) que mudam com a hora; chãos e tetos com relevo.
 
 **Falta** (detalhe em `PEDIDOS.md`)
-1. Sobras da 0.35.0: ver seção 0.0 do `PEDIDOS.md`. **Antes delas:** cabeça do Cavalo como era e calças padrão como na 0.34.0 (Pato, Tucano, Coruja e conferir todos); calça comprida só como opção (fim do `PEDIDOS.md`).
-2. Mata-mata e Noite dos Ossos: animação de mirar; volante da costureira girando no sentido certo.
+1. Sobras da 0.35.0: ver seção 0.0 do `PEDIDOS.md`.
+2. Mata-mata e Noite dos Ossos: animação de mirar; volante da costureira (feito na 0.35.1).
 3. Personagens: corpos do Buldogue e do Jonento, rosto e juba do Leão, susto do queixo até o chão, orelhas, tecidos e paletas.
 4. Xadrez e damas na mesma mesa, na mesma salinha.
 5. Analisar as 8 ferramentas (`referencias/ferramentas_para_analisar.md`).

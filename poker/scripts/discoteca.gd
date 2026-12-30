@@ -332,7 +332,7 @@ func _poe_dj(id: String) -> void:
 	_dj.standing = true
 	_dj.setup(Chars.by_id(id), 1)
 	_dj.scale = Vector3.ONE * 1.25
-	_dj.position = CABINE + Vector3(0.72, DEGRAU, 0)
+	_dj.position = CABINE + Vector3(0.58, DEGRAU, 0)
 	_dj.rotation.y = PI / 2
 	add_child(_dj)
 
@@ -584,14 +584,14 @@ func _process(delta: float) -> void:
 func _toca_dj() -> void:
 	var b := Basis(Vector3.UP, -PI / 2) * 0.8
 	var em := global_position + CABINE
-	var prato := em + b * Vector3(0.585, 1.085, -0.1)
+	var prato := em + b * Vector3(0.448, 1.108, -0.166)
 	var arranha := fmod(_passo, 16.0) > 12.0
 	var g := sin(_t * (9.0 if arranha else 1.4)) * 0.6
 	var frente := -_dj.global_basis.z.normalized()
-	_dj.agarra(1, prato + b * (Vector3(cos(g + 1.5), 0, -sin(g + 1.5)) * 0.1), frente, Vector3.DOWN, "mesa")
+	_dj.agarra(1, prato + b * (Vector3(cos(g + 1.5), 0, -sin(g + 1.5)) * 0.085), frente, Vector3.DOWN, "mesa")
 	if fmod(_passo, 32.0) > 27.0:
 		_dj.agarra(0, _dj.global_position + _dj.global_basis * Vector3(-0.3, 1.02 + 0.05 * _batida, -0.12), Vector3.UP, frente, "aberta")
 	else:
-		_dj.agarra(0, em + b * Vector3(-0.06 + 0.05 * sin(_t * 1.1), 1.1, -0.06), frente, Vector3.DOWN, "mesa")
+		_dj.agarra(0, em + b * Vector3(-0.02 + 0.06 * sin(_t * 1.1), 1.1, -0.215), frente, Vector3.DOWN, "mesa")
 	_dj.position.y = CABINE.y + DEGRAU - 0.018 * absf(sin(_passo * PI))
 	_dj.rotation.z = 0.035 * sin(_passo * PI)

@@ -15,6 +15,9 @@ var toon: Node3D
 var char_buttons := {}
 var card_preview: HBoxContainer
 var _dragging := false
+var _cam: Camera3D
+var _vp: SubViewport
+var _zoom := 0.0
 
 
 func _ready() -> void:
@@ -40,7 +43,7 @@ func _ready() -> void:
 	nick.text_submitted.connect(func(_t): nick.release_focus())
 	left.add_child(nick)
 	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(360, 396)
+	svc.custom_minimum_size = Vector2(380, 470)
 	svc.stretch = true
 	svc.gui_input.connect(_on_preview_input)
 	left.add_child(svc)
@@ -80,12 +83,14 @@ func _ready() -> void:
 	vp.add_child(pivot)
 	var cam := Camera3D.new()
 	cam.position = Vector3(0, 0.85, -2.9)
-	cam.fov = 40
+	cam.fov = 34
 	vp.add_child(cam)
 	cam.look_at(Vector3(0, 0.62, 0))
 	cam.reparent(vp)
+	_cam = cam
+	_vp = vp
 	var hint := Label.new()
-	hint.text = "arraste para girar"
+	hint.text = "arraste para girar  ·  roda do mouse aproxima"
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(hint)
@@ -95,10 +100,10 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 8)
 	root.add_child(right)
 	tab_bar = HFlowContainer.new()
-	tab_bar.custom_minimum_size = Vector2(620, 0)
+	tab_bar.custom_minimum_size = Vector2(660, 0)
 	right.add_child(tab_bar)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(620, 430)
+	scroll.custom_minimum_size = Vector2(660, 470)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(scroll)
 	page = VBoxContainer.new()
@@ -110,7 +115,8 @@ func _ready() -> void:
 		b.text = name
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(0, 36)
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", 15)
+		_aba(b)
 		var tab: String = name
 		b.pressed.connect(func(): _open_tab(tab))
 		tab_bar.add_child(b)
@@ -118,7 +124,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	right.add_child(row)
-	for spec in [["Sortear", _random_look], ["Tirar tudo", func():
+	for spec in [["Sortear", _random_look], ["Salvar visual", _salva_visual], ["Tirar tudo", func():
 			Settings.hat = ""
 			Settings.visual = {}
 			_changed()
@@ -127,6 +133,8 @@ func _ready() -> void:
 		b.text = spec[0]
 		b.custom_minimum_size = Vector2(0, 44)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if spec[0] != "Pronto":   # só o Pronto chama a atenção
+			_aba(b)
 		b.pressed.connect(spec[1])
 		row.add_child(b)
 
@@ -138,7 +146,7 @@ func _ready() -> void:
 const Roupas := preload("res://scripts/roupas.gd")
 const CamisaEditor := preload("res://scripts/ui/camisa_editor.gd")
 const TABS := {"Boneco": ["pele"], "Cabeça": ["cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto", "boca"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
-	"Roupa": ["roupa", "casaco", "estampa"], "Calça e pés": ["sapato", "calcado", "calca", "barra"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": []}
+	"Roupa": ["roupa", "casaco", "estampa"], "Calça e pés": ["sapato", "calcado", "calca", "barra"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": [], "Meus visuais": []}
 const NOMES := {"casaco": "Casaco", "calcado": "Calçado", "barra": "Comprimento da calça", "boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
 	"cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
 var tab_bar: HFlowContainer
@@ -161,6 +169,7 @@ func _open_tab(name: String) -> void:
 		"Boneco": _page_chars()
 		"Cartas": _page_cards()
 		"Desenho": _page_draw()
+		"Meus visuais": _page_visuais()
 		_:
 			for campo in TABS[name]:
 				_page_part(campo)
@@ -196,6 +205,122 @@ func _page_chars() -> void:
 			_open_tab("Boneco"))
 		get_parent().add_child(ed))
 	page.add_child(face_btn)
+
+
+## Botão escuro e discreto; o escolhido fica dourado.
+func _aba(b: Button) -> void:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var s := StyleBoxFlat.new()
+		var on: bool = st.ends_with("pressed") and b.toggle_mode
+		s.bg_color = Color(0.93, 0.7, 0.25) if on else Color(0.31, 0.29, 0.34) if st == "hover" else Color(0.21, 0.2, 0.24)
+		s.set_corner_radius_all(9)
+		s.content_margin_left = 11
+		s.content_margin_right = 11
+		s.content_margin_top = 6
+		s.content_margin_bottom = 6
+		b.add_theme_stylebox_override(st, s)
+	b.add_theme_constant_override("outline_size", 0)
+	for k in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, Color(0.13, 0.08, 0.02) if b.toggle_mode else Color.WHITE)
+
+
+const MAX_VISUAIS := 20
+
+## Guarda o boneco inteiro (bicho, roupa, cores e desenho) com uma foto dele.
+func _salva_visual() -> void:
+	if Settings.visuais.size() >= MAX_VISUAIS:
+		_open_tab("Meus visuais")
+		return
+	var giro := pivot.rotation.y
+	pivot.rotation.y = 0.35
+	_dragging = true
+	_zoom = 0.0
+	_mira()
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var im := _vp.get_texture().get_image()
+	pivot.rotation.y = giro
+	_dragging = false
+	var foto := ""
+	if im != null and not im.is_empty():
+		var l := mini(im.get_width(), im.get_height())
+		im = im.get_region(Rect2i((im.get_width() - l) / 2, (im.get_height() - l) / 2, l, l))
+		im.convert(Image.FORMAT_RGB8)
+		im.resize(168, 168, Image.INTERPOLATE_LANCZOS)
+		foto = Marshalls.raw_to_base64(im.save_jpg_to_buffer(0.85))
+	var n := 1
+	while Settings.visuais.any(func(v): return v.nome == tr("Visual %d") % n):
+		n += 1
+	Settings.visuais.append({"nome": tr("Visual %d") % n, "id": Settings.character, "hat": Settings.hat, "visual": Settings.visual.duplicate(true), "foto": foto})
+	Settings.save_settings()
+	_open_tab("Meus visuais")
+
+
+func _page_visuais() -> void:
+	var l := Label.new()
+	l.text = "Clique na foto para vestir. O botão Salvar visual guarda o boneco de agora." if not Settings.visuais.is_empty() else "Nada guardado ainda. Monte o boneco e clique em Salvar visual."
+	l.modulate = Color(1, 1, 1, 0.65)
+	page.add_child(l)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 12)
+	page.add_child(grid)
+	for v: Dictionary in Settings.visuais:
+		var cx := VBoxContainer.new()
+		grid.add_child(cx)
+		var im := Image.new()
+		if v.get("foto", "") != "" and im.load_jpg_from_buffer(Marshalls.base64_to_raw(v.foto)) != OK:
+			im = Image.new()
+		var b := _tile("", ImageTexture.create_from_image(im) if not im.is_empty() else null, 150)
+		b.custom_minimum_size = Vector2(150, 150)
+		b.expand_icon = true
+		b.toggle_mode = false
+		b.tooltip_text = "Vestir"
+		b.pressed.connect(func(): _veste_visual(v))
+		cx.add_child(b)
+		var linha := HBoxContainer.new()
+		cx.add_child(linha)
+		var nome := LineEdit.new()
+		nome.text = v.nome
+		nome.max_length = 18
+		nome.custom_minimum_size = Vector2(112, 30)
+		nome.add_theme_font_size_override("font_size", 14)
+		nome.text_changed.connect(func(t): v.nome = t)
+		nome.focus_exited.connect(func(): Settings.save_settings())
+		nome.text_submitted.connect(func(_t): nome.release_focus())
+		linha.add_child(nome)
+		var x := Button.new()
+		x.text = "✕"
+		x.tooltip_text = "Apagar"
+		x.custom_minimum_size = Vector2(34, 30)
+		x.add_theme_font_size_override("font_size", 14)
+		_aba(x)
+		x.pressed.connect(func():   # pede de novo antes de apagar
+			if x.text == "✕":
+				x.text = "?"
+				x.tooltip_text = "Clique de novo para apagar"
+				return
+			for k in Settings.visuais.size():
+				if is_same(Settings.visuais[k], v):
+					Settings.visuais.remove_at(k)
+					break
+			Settings.save_settings()
+			_open_tab("Meus visuais"))
+		linha.add_child(x)
+
+
+func _veste_visual(v: Dictionary) -> void:
+	Settings.character = str(v.id)
+	Settings.hat = str(v.hat)
+	Settings.visual = (v.visual as Dictionary).duplicate(true)
+	_changed()
+
+
+## Roda do mouse na prévia: do corpo inteiro até o rosto.
+func _mira() -> void:
+	_cam.position = Vector3(0, 0.85, -2.9).lerp(Vector3(0, 1.02, -1.35), _zoom)
+	_cam.look_at(Vector3(0, 0.62, 0).lerp(Vector3(0, 0.98, 0), _zoom))
 
 
 func _page_draw() -> void:
@@ -461,5 +586,8 @@ func _process(delta: float) -> void:
 func _on_preview_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.pressed
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom = clampf(_zoom + (0.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.2), 0.0, 1.0)
+		_mira()
 	elif event is InputEventMouseMotion and _dragging:
 		pivot.rotation.y += event.relative.x * 0.01

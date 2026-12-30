@@ -8,6 +8,7 @@ import os
 import random
 import sys
 import bpy
+from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from blender_cabecas import ball, clear, join, lathe, mat, ring, tube
 from blender_estofados import almofada, caixa, malha
@@ -28,8 +29,236 @@ def disco_(m, r, prof, c, rot=(90, 0, 0), chanfro=.004, steps=40):
     lathe(m, [(0, 0), (r - chanfro, 0), (r, chanfro), (r, prof - chanfro), (r - chanfro, prof), (0, prof)], c, rot, steps=steps)
 
 
+def _assenta(antes, x, y, z, k, ang=0.0):
+    """Põe no lugar o que foi feito desde 'antes' em medidas reais: u = direita de quem toca, v = para longe dele. O DJ fica em +Y olhando para -Y."""
+    bpy.context.view_layer.update()
+    g = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.pi + math.radians(ang), 4, "Z") @ Matrix.Scale(k, 4)
+    for o in novos(antes):
+        o.matrix_world = g @ o.matrix_world
+
+
+def _tintas():
+    return {"corpo": liso("aparelho", (.035, .035, .042), .42), "preto": liso("fosco", (.08, .075, .09), .7), "brilho": liso("vidro_preto", (.008, .008, .012), .08), "cromo": metal("cromo", CROMO, .18),
+            "tecla": liso("tecla", (.17, .17, .19), .5), "risco": liso("risco", (.75, .75, .8), .5), "verde": aceso("luz_verde", (.1, 1, .35), 1.7), "laranja": aceso("luz_laranja", (1, .42, .05), 1.7),
+            "azul": aceso("luz_azul", (.1, .45, 1), 1.7), "rosa": aceso("luz_rosa", (1, .12, .45), 1.7), "branca": aceso("luz_branca", (.85, .92, 1), 1.2)}
+
+
+def _botao(t, u, v, h, r=.0085, alt=.017, cor="preto", ang=30):
+    """Botão de girar: saia larga, corpo com pega e o risco branco que mostra a posição."""
+    lathe(t["preto"], [(0, 0), (r * 1.25, 0), (r * 1.2, .003), (r, .005), (r * .92, alt - .001), (r * .8, alt), (0, alt)], (u, v, h), steps=14)
+    lathe(t[cor], [(r * .74, 0), (r * .7, .0012), (0, .0012)], (u, v, h + alt - .0004), steps=14)
+    a = math.radians(ang)
+    caixa(t["risco"], (.0016, r * .9, .0012), (u - math.sin(a) * r * .5, v + math.cos(a) * r * .5, h + alt + .0009), 0, 1, (0, 0, ang))
+
+
+def _redondo(t, u, v, h, r, cor):
+    """PLAY e CUE: botão de metal escovado com o aro aceso em volta."""
+    lathe(t[cor], [(r * .82, 0), (r * .84, .004), (r, .004), (r * 1.03, 0)], (u, v, h), steps=28)
+    lathe(t["cromo"], [(0, .0065), (r * .72, .0065), (r * .8, .005), (r * .82, 0)], (u, v, h), steps=28)
+
+
+def _tocador(t, sorte):
+    """CDJ de palco, 33 x 45 cm: tela grande inclinada no alto, 8 botões coloridos, roda com visor no meio, CUE e PLAY embaixo à esquerda, velocidade à direita."""
+    ra = random.Random(sorte)
+    U, V, H = .1645, .2265, .072
+    malha(t["corpo"], [[(-U, v, z), (U, v, z)] if False else [(-U + e, v + (e if v < 0 else -e), z), (U - e, v + (e if v < 0 else -e), z)] for v, z, e in ((-V, .012, .004), (-V, H - .006, 0), (-V + .006, H, 0), (.098, H, 0), (.104, H + .002, 0), (V - .006, H + .042, 0), (V, H + .036, 0), (V, .012, .004))])
+    for s in (-1, 1):   # laterais
+        p = [(-V + .004, .012), (-V, H - .006), (-V + .006, H), (.098, H), (.104, H + .002), (V - .006, H + .042), (V, H + .036), (V - .004, .012)]
+        malha(t["corpo"], [[(s * U, v, z) for v, z in p[:4]], [(s * U, v, z) for v, z in reversed(p[4:])]])
+        for v in (-.19, .19):
+            lathe(t["preto"], [(0, 0), (.017, 0), (.017, .014), (0, .014)], (s * .13, v, 0), steps=16)
+    # tela: painel de vidro no plano inclinado
+    ang = math.atan2(.040, .1165)
+    def tela(u, q, h=0.0):   # q = metros subindo pelo plano da tela
+        return (u, .104 + math.cos(ang) * q - math.sin(ang) * h, H + .002 + math.sin(ang) * q + math.cos(ang) * h)
+    def chapa(m, u0, u1, q0, q1, h):
+        malha(m, [[tela(u0, q0, h), tela(u1, q0, h)], [tela(u0, q1, h), tela(u1, q1, h)]])
+    caixa(t["brilho"], (.232, .112, .006), tela(-.012, .062, .0015), .0015, 1, (math.degrees(ang), 0, 0))
+    chapa(t["branca"], -.118, -.02, .104, .108, .005)
+    chapa(t["azul"], .02, .09, .104, .108, .005)
+    for i in range(54):   # onda da música, colorida, e a visão geral embaixo
+        u = -.120 + i * .0040
+        a = .004 + .017 * abs(math.sin(i * .55 + sorte)) * (.45 + .55 * ra.random())
+        chapa(t["azul" if i % 9 > 3 else "rosa" if i % 9 > 1 else "branca"], u, u + .0026, .068 - a, .068 + a, .005)
+        b = .002 + .005 * ra.random()
+        chapa(t["azul"], u, u + .0030, .026, .026 + b, .005)
+    chapa(t["rosa"], -.0135, -.0120, .044, .092, .0056)
+    for k in range(5):
+        chapa(t["tecla"], -.118 + k * .044, -.080 + k * .044, .010, .019, .005)
+    p = tela(.134, .058, .001)
+    lathe(t["preto"], [(0, 0), (.0165, 0), (.0165, .004), (.0145, .006), (.0135, .021), (.012, .022), (0, .022)], p, (math.degrees(ang), 0, 0), steps=24)
+    lathe(t["cromo"], [(.0125, 0), (.0118, .0012), (0, .0012)], tela(.134, .058, .0228), (math.degrees(ang), 0, 0), steps=24)
+    for q in (.022, .092):
+        caixa(t["tecla"], (.022, .009, .004), tela(.134, q, .002), .001, 1, (math.degrees(ang), 0, 0))
+    # 8 botões de marcação
+    for k, c in enumerate(("verde", "laranja", "azul", "rosa", "verde", "azul", "laranja", "rosa")):
+        caixa(t["preto"], (.0225, .0125, .003), (-.101 + k * .0262, .0835, H + .0012), .001, 1)
+        caixa(t[c], (.0190, .0090, .0035), (-.101 + k * .0262, .0835, H + .0025), .001, 1)
+    # roda: aro com covinhas para o dedo, prato liso e o visor aceso no meio
+    c = (.006, -.052, H)
+    lathe(t["preto"], [(.110, 0), (.110, .004), (.104, .006)], c, steps=64)
+    lathe(t["corpo"], [(.103, .002), (.104, .012), (.101, .019), (.090, .0205), (.087, .0185)], c, steps=64)
+    for k in range(30):
+        a = TAU * k / 30
+        lathe(t["tecla"], [(0, .0012), (.0048, .0008), (.0058, 0)], (c[0] + math.cos(a) * .0955, c[1] + math.sin(a) * .0955, H + .0198), steps=10)
+    lathe(t["cromo"], [(.0872, .0183), (.0868, .0205), (.0850, .0207), (.0846, .019)], c, steps=64)
+    lathe(t["brilho"], [(0, .0200), (.030, .0200), (.0848, .0196)], c, steps=64)
+    lathe(t["azul"], [(.0235, .0203), (.0235, .0212), (.0285, .0212), (.0290, .0203)], c, steps=40)
+    lathe(t["rosa"], [(0, .0212), (.0205, .0212), (.0215, .0203)], c, steps=40)
+    caixa(t["branca"], (.0030, .0200, .0012), (c[0], c[1] + .0105, H + .0217), 0, 1)
+    # coluna da esquerda
+    _redondo(t, -.137, -.196, H, .0175, "verde")
+    _redondo(t, -.137, -.152, H, .0175, "laranja")
+    for v in (-.113, -.093):
+        for u in (-.147, -.127):
+            caixa(t["tecla"], (.0155, .0100, .005), (u, v, H + .002), .0015, 1)
+    caixa(t["preto"], (.013, .024, .004), (-.139, -.058, H + .002), .001, 1)
+    caixa(t["cromo"], (.007, .011, .010), (-.139, -.054, H + .006), .001, 1)
+    for k, (u, q) in enumerate(((-.150, "laranja"), (-.129, "laranja"))):
+        lathe(t[q], [(0, .004), (.0065, .004), (.0078, 0)], (u, .050, H), steps=18)
+    caixa(t["tecla"], (.030, .009, .004), (-.139, .026, H + .002), .001, 1)
+    caixa(t["azul"], (.012, .004, .0045), (-.139, .008, H + .002), .001, 1)
+    # coluna da direita: velocidade
+    caixa(t["preto"], (.030, .128, .0024), (.140, -.142, H + .0008), .001, 1)
+    caixa(t["brilho"], (.0045, .116, .0030), (.140, -.142, H + .0012), 0, 1)
+    for k in range(11):
+        caixa(t["risco"], (.0050 if k % 5 else .0085, .0009, .0032), (.129, -.198 + k * .0112, H + .0008), 0, 1)
+    pv = -.150 + .02 * (sorte - 1)
+    caixa(t["tecla"], (.0235, .0120, .0120), (.140, pv, H + .008), .0025, 2)
+    caixa(t["risco"], (.0235, .0014, .0010), (.140, pv, H + .0142), 0, 1)
+    for k, q in enumerate(("azul", "verde", "tecla")):
+        caixa(t[q], (.0150, .0060, .0040), (.146, -.058 + k * .017, H + .002), .001, 1)
+    _botao(t, .144, .030, H, .0085, .016, "corpo", 40)
+    caixa(t["azul"], (.0150, .0060, .0040), (.146, .056, H + .002), .001, 1)
+
+
+def _mesa_som(t):
+    """Mixer de palco de 4 canais, 41 x 46 cm: em cada canal ganho, 3 de tom, efeito, botão laranja do fone e a alavanca; medidores de luz; efeitos com telinha à direita."""
+    H = .078
+    caixa(t["corpo"], (.407, .458, H - .012), (0, 0, .012 + (H - .012) / 2), .004, 2)
+    for s in (-1, 1):
+        for v in (-.19, .19):
+            lathe(t["preto"], [(0, 0), (.017, 0), (.017, .014), (0, .014)], (s * .165, v, 0), steps=16)
+        caixa(t["preto"], (.0014, .430, .0010), (s * .128, 0, H + .0003), 0, 1)
+    ra = random.Random(4)
+    for i in range(4):
+        u = -.096 + i * .054
+        for v, r in ((.196, .0075), (.160, .0085), (.124, .0085), (.088, .0085), (.044, .0105)):
+            _botao(t, u, v, H, r, .017, "tecla" if r < .01 else "azul", ra.choice((-60, -20, 0, 15, 45)))
+        caixa(t["laranja"], (.0250, .0085, .0045), (u, .008, H + .002), .001, 1)
+        n = (7, 9, 4, 0)[i]
+        for q in range(11):
+            caixa(t["tecla" if q >= n else "rosa" if q > 8 else "laranja" if q > 6 else "verde"], (.0060, .0055, .0026), (u + .0245, .072 + q * .0088, H + .0010), 0, 1)
+        caixa(t["preto"], (.036, .118, .0020), (u, -.078, H + .0006), .001, 1)
+        caixa(t["brilho"], (.0040, .104, .0028), (u, -.078, H + .0010), 0, 1)
+        for q in range(9):
+            caixa(t["risco"], (.0070 if q % 4 else .0120, .0008, .0028), (u - .0115, -.126 + q * .012, H + .0006), 0, 1)
+        v = (-.042, -.036, -.098, -.124)[i]
+        caixa(t["tecla"], (.0190, .0125, .0130), (u, v, H + .0085), .0025, 2)
+        caixa(t["risco"], (.0190, .0014, .0010), (u, v, H + .0152), 0, 1)
+    caixa(t["preto"], (.110, .034, .0020), (-.015, -.176, H + .0006), .001, 1)
+    caixa(t["brilho"], (.092, .0040, .0028), (-.015, -.176, H + .0010), 0, 1)
+    caixa(t["tecla"], (.0125, .0210, .0130), (-.032, -.176, H + .0085), .0025, 2)
+    caixa(t["risco"], (.0014, .0210, .0010), (-.032, -.176, H + .0152), 0, 1)
+    # esquerda: microfone e fone
+    lathe(t["preto"], [(0, 0), (.0135, 0), (.0135, .003), (.0095, .004), (.0095, .001), (0, .001)], (-.165, .200, H), steps=22)
+    for v, a in ((.160, 20), (.126, -30), (.088, 10), (-.088, 50), (-.128, -40), (-.168, 0)):
+        _botao(t, -.165, v, H, .0080, .016, "corpo", a)
+    for k in range(4):
+        caixa(t["azul" if k % 3 == 0 else "tecla"], (.0260, .0095, .0045), (-.165, .050 - k * .024, H + .002), .001, 1)
+    lathe(t["preto"], [(0, 0), (.0052, 0), (.0046, .118), (.0030, .122), (0, .122)], (-.186, .214, H - .004), (-9, 0, 0), steps=12)   # antena
+    # direita: volume geral com medidor, telinha e efeitos
+    for lado in (0, 1):
+        for q in range(15):
+            caixa(t["rosa" if q > 13 else "laranja" if q > 10 else "verde" if q < 10 else "tecla"], (.0058, .0052, .0026), (.1125 + lado * .0085, .074 + q * .0088, H + .0010), 0, 1)
+    caixa(t["brilho"], (.056, .070, .0040), (.166, .170, H + .0016), .001, 1)
+    caixa(t["azul"], (.044, .0100, .0008), (.166, .192, H + .0040), 0, 1)
+    for k in range(9):
+        a = .004 + .022 * abs(math.sin(k * .9))
+        caixa(t["rosa" if k % 3 else "branca"], (.0032, a, .0008), (.149 + k * .0043, .150 + a / 2, H + .0040), 0, 1)
+    caixa(t["tecla"], (.050, .0140, .0030), (.166, .116, H + .0012), .001, 1)
+    for k in range(6):
+        caixa(t["azul"], (.0050, .0080, .0010), (.147 + k * .0076, .116, H + .0030), 0, 1)
+    for v, a in ((.078, -20), (.028, 35), (-.026, 0)):
+        _botao(t, .166, v, H, .0105, .018, "corpo", a)
+    for k in range(4):
+        caixa(t["tecla"], (.0200, .0100, .0045), (.154 + (k % 2) * .024, -.070 - (k // 2) * .018, H + .002), .001, 1)
+    _botao(t, .166, -.128, H, .0085, .017, "corpo", 20)
+    _redondo(t, .166, -.182, H, .0185, "azul")
+
+
+def _computador(t):
+    """Notebook de 14 polegadas aberto: base fina de alumínio com teclas e touchpad, tela de borda preta com o programa de tocar."""
+    al = metal("aluminio", (.62, .63, .67), .35)
+    caixa(al, (.320, .222, .0135), (0, 0, .007), .006, 3)
+    caixa(t["preto"], (.284, .102, .0010), (0, .036, .0138), .0004, 1)
+    for r in range(5):
+        for c in range(13):
+            caixa(t["corpo"], (.0182, .0160, .0016), (-.1290 + c * .0215, .0740 - r * .0192, .0148), .0006, 1) if not (r == 4 and 3 < c < 9) else None
+    caixa(t["corpo"], (.1040, .0160, .0016), (0, -.0028, .0148), .0006, 1)
+    caixa(metal("aluminio_claro", (.74, .75, .79), .28), (.120, .070, .0008), (0, -.062, .0138), .0003, 1)
+    a = math.radians(18)   # tela deitada 18 graus para trás
+    b = Vector((0, .111, .013))
+    P = lambda u, q, h: (u, b.y + math.sin(a) * q - math.cos(a) * h, b.z + math.cos(a) * q + math.sin(a) * h)
+    tube(t["preto"], [(-.13, .111, .013), (.13, .111, .013)], .0055)
+    caixa(al, (.320, .0060, .214), P(0, .109, 0), .0028, 2, (-18, 0, 0))
+    caixa(t["brilho"], (.312, .0014, .206), P(0, .109, .0034), .0006, 1, (-18, 0, 0))
+    def q_(m, u0, u1, q0, q1, h=.0046):
+        malha(m, [[P(u0, q0, h), P(u1, q0, h)], [P(u0, q1, h), P(u1, q1, h)]])
+    fundo = aceso("programa", (.030, .045, .085), 1.0)
+    q_(fundo, -.147, .147, .016, .204, .0042)
+    ra = random.Random(9)
+    for k, cor in ((0, "azul"), (1, "rosa")):   # as duas músicas correndo
+        z = .172 - k * .034
+        for i in range(70):
+            h = (.003 + .011 * abs(math.sin(i * .4 + k)) * (.4 + .6 * ra.random()))
+            q_(t[cor], -.144 + i * .0041, -.144 + i * .0041 + .0027, z - h, z + h)
+    q_(t["branca"], -.0008, .0008, .120, .192, .0050)
+    for s, cor in ((-1, "azul"), (1, "rosa")):   # dois discos na tela
+        malha(t[cor], [[P(s * .108 + math.cos(TAU * k / 24) * r, .092 + math.sin(TAU * k / 24) * r, .0046) for k in range(25)] for r in (.0125, .0155)])
+        for k in range(4):
+            q_(t[("verde", "laranja", "azul", "rosa")[k]], s * .058 - .026 + k * .0135, s * .058 - .026 + k * .0135 + .0105, .078, .086)
+        q_(t["branca"], s * .058 - .026, s * .058 + .012, .096, .101)
+    for r in range(6):   # lista de músicas
+        q_(t["laranja"] if r == 1 else aceso("lista", (.10, .14, .22), 1.0), -.144, .144, .060 - r * .0072, .0655 - r * .0072)
+
+
+def equipamento():
+    """Tudo em escala de palco (1,18 do real, por causa das mãos dos bonecos), virado para o DJ: tocador, mixer, tocador; notebook no suporte e fone."""
+    t = _tintas()
+    K, Z = 1.18, .98
+    for s in (-1, 1):
+        antes = set(bpy.context.scene.objects)
+        _tocador(t, 1 if s < 0 else 2)
+        _assenta(antes, s * .455, .105, Z, K)
+    antes = set(bpy.context.scene.objects)
+    _mesa_som(t)
+    _assenta(antes, 0, .105, Z, K)
+    # suporte de metal e notebook, do lado, virado para o DJ
+    antes = set(bpy.context.scene.objects)
+    _computador(t)
+    _assenta(antes, .925, .215, Z + .135, 1.12, 24)
+    antes = set(bpy.context.scene.objects)
+    for s in (-1, 1):
+        tube(t["cromo"], [(s * .12, -.085, .004), (s * .12, .080, .004), (s * .12, .070, .060), (s * .12, .050, .116), (s * .12, -.085, .116), (s * .12, -.092, .126)], .0052)
+    for y in (.080, -.040):
+        tube(t["cromo"], [(-.12, y, .004 if y > 0 else .116), (.12, y, .004 if y > 0 else .116)], .0045)
+    _assenta(antes, .925, .215, Z, 1.12, 24)
+    # fone de DJ deitado na outra ponta
+    antes = set(bpy.context.scene.objects)
+    tube(t["corpo"], [(math.cos(a) * .078, math.sin(a) * .090 + .01, .022 + .010 * math.sin(a)) for a in [math.pi * i / 20 for i in range(21)]], .0085)
+    for s in (-1, 1):
+        lathe(t["preto"], [(0, 0), (.034, 0), (.040, .008), (.038, .020), (0, .021)], (s * .078, -.004, .040), (0, -78 * s, 0), steps=30)
+        lathe(t["corpo"], [(.036, 0), (.037, .014), (.030, .020), (0, .021)], (s * .078, -.004, .040), (0, 102 * s, 0), steps=30)
+        ring(t["rosa"], (s * .0985, -.004, .044), .022, .0022, (0, 102 * s, 0))
+    _assenta(antes, -.93, .215, Z, 1.15, -28)
+    # cabos atrás dos aparelhos
+    for x in (-.455, -.10, .10, .455):
+        tube(t["preto"], [(x, -.155, 1.03), (x * .95, -.185, 1.02), (x * .8, -.19, .985), (x * .6, -.185, .984)], .0055)
+
+
 def cabine():
-    """2,6 m de largura: frente facetada com vãos de painel de LED, tampo, dois toca-discos, mixer, notebook e fone. Tampo a 0,98."""
+    """2,6 m de largura: frente facetada com vãos de painel de LED, tampo, dois CDJs, mixer, notebook e fone (equipamento). Tampo a 0,98."""
     clear()
     pr, esc = liso("laca", PRETO, .22), liso("fosco", (.08, .075, .09), .7)
     cr, na, nb, pa = metal("cromo", CROMO, .18), aceso("neon_a", (1, .1, .6), 2.2), aceso("neon_b", (.1, .75, 1), 2.2), aceso("painel", (.5, .1, .9), 1.0)
@@ -51,48 +280,7 @@ def cabine():
         a, b = .05, c - .05
         P = lambda t, z: (x0 + u[0] * t + n[0] * .0165, y0 + u[1] * t + n[1] * .0165, z)
         malha(pa, [[P(a + (b - a) * i / 8, z) for i in range(9)] for z in (.19, .51, .83)])
-    # toca-discos
-    for s in (-1, 1):
-        cx = s * .62
-        caixa(liso("deck", (.16, .16, .18), .35), (.46, .37, .07), (cx, .1, 1.02), .012, 3)
-        lathe(cr, [(0, 0), (.152, 0), (.156, .006), (.152, .014), (0, .014)], (cx - .035, .1, 1.055), steps=56)
-        lathe(liso("prato", (.03, .03, .035), .25), [(0, .02), (.05, .02), (.052, .019), (.148, .019), (.15, .014)], (cx - .035, .1, 1.055), steps=56)
-        for r in (.07, .09, .11, .13):
-            ring(liso("sulco", (.1, .1, .11), .3), (cx - .035, .1, 1.0745), r, .0008, (0, 0, 0))
-        lathe(liso("selo%d" % (s > 0), ((1, .45, .1), (.2, .8, .7))[s > 0], .5), [(0, .0215), (.045, .0215), (.046, .02)], (cx - .035, .1, 1.055), steps=32)
-        ball(cr, (cx - .035, .1, 1.079), (.004, .004, .008), seg=10)
-        disco_(cr, .03, .03, (cx + .175, .235, 1.055), (0, 0, 0))   # braço
-        tube(cr, [(cx + .175, .235, 1.09), (cx + .17, .12, 1.092), (cx + .12, .03, 1.088), (cx + .085, .015, 1.082)], .0055)
-        caixa(pr, (.022, .035, .012), (cx + .075, .008, 1.08), .003, 2, (0, 0, 30))
-        caixa(esc, (.022, .13, .006), (cx + .195, .02, 1.057), .001, 1)
-        caixa(cr, (.028, .012, .012), (cx + .195, .01, 1.064), .002, 2)
-        for q in range(3):
-            disco_(aceso("luz_botao", (.2, 1, .5), 1.6), .009, .006, (cx - .19 + q * .03, -.055, 1.054), (0, 0, 0), .001, 14)
-    # mixer
-    caixa(liso("mixer", (.1, .1, .115), .4), (.34, .36, .08), (0, .1, 1.025), .01, 3)
-    for i in range(4):
-        x = -.12 + i * .08
-        for j in range(3):
-            lathe(cr if j else liso("botao%d" % (i % 2), ((1, .3, .3), (.3, .6, 1))[i % 2], .4), [(0, .02), (.008, .02), (.0095, .017), (.011, 0)], (x, .235 - j * .045, 1.065), steps=16)
-        caixa(esc, (.012, .1, .003), (x, .03, 1.0655), .001, 1)
-        caixa(cr, (.024, .012, .014), (x, .0 + .022 * ((i * 3) % 4), 1.072), .003, 2)
-        for q in range(6):
-            caixa(aceso("led_%s" % ("v" if q > 4 else "a" if q > 3 else "g"), ((1, .1, .05), (1, .7, .1), (.15, 1, .3))[0 if q > 4 else 1 if q > 3 else 2], 1.8), (.006, .009, .003), (x + .03, .13 + q * .013, 1.066), .0005, 1)
-    caixa(cr, (.03, .012, .014), (.02, -.055, 1.072), .003, 2)
-    # notebook num suporte
-    for s in (-1, 1):
-        tube(cr, [(s * .14, .39, .98), (s * .14, .36, 1.2), (s * .14, .24, 1.215)], .006)
-    caixa(liso("note", (.6, .61, .65), .3), (.34, .23, .014), (0, .32, 1.222), .005, 3)
-    caixa(liso("note", (.6, .61, .65), .3), (.34, .012, .225), (0, .2, 1.335), .005, 3, (14, 0, 0))
-    malha(aceso("tela", (.2, .5, 1), 1.3), [[(x, .2075 + (z - 1.335) * -.25 , z) for x in (.155, -.155)] for z in (1.245, 1.43)])
-    for r in range(4):
-        for c in range(10):
-            caixa(esc, (.024, .017, .003), (-.13 + c * .029, .29 + r * .022, 1.23), .001, 1)
-    # fone pendurado no canto
-    tube(pr, [(1.02 + math.cos(a) * .075, .1, 1.06 + math.sin(a) * .08) for a in [math.pi * i / 16 for i in range(17)]], .0085)
-    for s in (-1, 1):
-        lathe(pr, [(0, 0), (.036, 0), (.04, .008), (.036, .028), (0, .03)], (1.02 + s * .078, .1, 1.035), (0, 90 * s, 0), steps=28)
-        ring(na, (1.02 + s * .105, .1, 1.035), .024, .003, (0, 90, 0))
+    equipamento()
     pronto("cabine")
 
 

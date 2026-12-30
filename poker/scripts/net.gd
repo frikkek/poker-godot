@@ -47,6 +47,7 @@ var world := false          # true = esta sessão começou num mundo (ao sair da
 var _regroup_game := ""     # cliente: trocando junto com o host para outra cena (mesa ↔ lobby)
 var members := {}           # host: {peer_id: true} quem já foi aceito NESTA cena (só eles recebem o jogo)
 var uids := {}              # host: {peer_id: uid} quem é cada conexão (para reconhecer quem voltou)
+var nomes := {}              # host: como cada um se apresentou (id da rede → nome)
 var _away := {}             # host: quem caiu no meio do jogo → o lugar guardado dele
 var _uid := "%08x%08x" % [randi(), randi()]
 var _switching := false     # host: trocando de cena
@@ -517,6 +518,7 @@ func _hello(name: String, face_png: PackedByteArray, look: String, protocol := 1
 	uids[id] = uid
 	if face_png.size() > 300000:
 		face_png = PackedByteArray()
+	nomes[id] = name.substr(0, 16)
 	peer_joined.emit(id, name.substr(0, 16), face_png, Chars.sanitize(look))
 
 
@@ -840,7 +842,7 @@ func _lb_ev_up(kind: String, data: Array) -> void:
 	var so := _so_para(kind, data)
 	if so == 0 or so == 1:
 		lobby_event.emit(kind, data, from)
-	if kind == "ready" or kind == "table":   # pedidos só para o host
+	if kind == "ready" or kind == "table" or kind == "papo":   # pedidos só para o host
 		return
 	for id in members:
 		if id != from and (so == 0 or so == id):

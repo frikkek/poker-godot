@@ -307,7 +307,8 @@ func _microfone() -> void:
 			Settings.bichos_ouvem = on
 			if not on:
 				Settings.ouvido.desliga())
-		_liga("Guardar as conversas com os bichos", "só o texto do que você fala, num arquivo deste PC", Settings.anota_papo, func(on): Settings.anota_papo = on)
+		_liga("Guardar as conversas com os bichos", "o texto de tudo o que você fala no jogo, num arquivo deste PC; hospedando, também o dos amigos que deixarem", Settings.anota_papo, func(on): Settings.anota_papo = on)
+		_liga("Mandar minhas falas para quem hospeda", "o texto de tudo o que você fala no jogo vai para o caderno de quem criou a sala; o som não vai", Settings.manda_papo, func(on): Settings.manda_papo = on)
 		var cad := _linha("Caderno de conversas", "o que você disse, o que o bicho respondeu e onde faltou resposta")
 		var abre := T.botao("Abrir", "", Color(0.36, 0.34, 0.39), 15)
 		abre.pressed.connect(func(): if FileAccess.file_exists(Papo.caderno()): OS.shell_open(Papo.caderno()))

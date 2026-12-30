@@ -196,7 +196,7 @@ Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
 
 ## 14. Mata-mata (por último, como você pediu)
 - [ ] **Falta a animação de mirar** no mata-mata e na Noite dos Ossos (29/12): ao apertar para mirar, a arma tem que subir até o olho e alinhar a mira de verdade, com o zoom entrando junto, e descer ao soltar; em 3ª pessoa e no online o boneco também levanta a arma. Conferir em todas as armas (as de mira própria e as sem) e com recuo, corrida e recarga no meio. Descobrir antes por que não aparece: se nunca foi feita ou se quebrou.
-- [ ] **Costureira: volante de trás girando errado** (29/12; print em `referencias/privado/costureira_volante.png`): a roda da manivela tomba para a frente da arma; tem que girar no próprio plano, como volante, no sentido horário visto por quem segura (eixo errado na animação de `arena_arma.gd`). Conferir girando em foto de várias fases e ver se outra arma com roda ou tambor tem o mesmo erro.
+- [x] **Costureira: volante de trás girando errado** (29/12; print em `referencias/privado/costureira_volante.png`): a roda da manivela tomba para a frente da arma; tem que girar no próprio plano, como volante, no sentido horário visto por quem segura (eixo errado na animação de `arena_arma.gd`). Conferir girando em foto de várias fases e ver se outra arma com roda ou tambor tem o mesmo erro.
 90. Vida 100 e dano ajustado; áreas de acerto; animação de dano; mira da pistola.
 91. Bala atravessa garrafa e madeira conforme o material; barril que jorra; piano que toca e estoura; comida no mapa.
 92. Mapas mais estratégicos; mesas mais baixas.
@@ -221,6 +221,23 @@ Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundC
 - **Pantera: a boca antiga estava boa** (29/12): "a boca antiga da pantera tava boa, o que eu quis dizer pra ajustar é que tem uma coisa rosa dentro da boca dela bugando": voltar a forma antiga e só tirar a coisa rosa de dentro.
 - **Boca de animalzinho** (29/12): "a boca da loba não parece uma boca de animalzinho"; "faz mais sensual pra loba e mais masculino pro jubisco": almofadinhas do focinho, risco do nariz, linha em ω, queixo recuado; Loba com olhar de diva; Jubisco com queixo quadrado e sobrancelha grossa.
 
-## RELATOS DELE DEPOIS DA 0.35.0 (30/12; fazer primeiro na 0.35.1)
-- [ ] **Cabeça do Cavalo:** voltar a ser como era antes (comparar as versões de `cabeca_cavalo.glb` no git e confirmar qual é a boa por foto).
-- [ ] **Calça comprida era SÓ uma opção do Personalizar:** não era para mudar a roupa padrão de ninguém. A 0.35.0 mudou a calça do Pato, a do General Tucano e a da Coruja: voltar as três como eram e conferir TODOS os outros bichos. Padrão ("Do personagem") = igual à 0.34.0; comprida só quando o jogador escolher.
+## 0.35.1 (30/12): tudo o que ele pediu e foi feito
+- [x] **Cabeça do Cavalo** de volta à da 0.33.2 (queixo cheio); a da 0.34.0 tinha ficado com o queixo fino.
+- [x] **Calças** do Pato, do General Tucano, da Coruja e de todos os outros como antes; comprida só quando escolhida no Personalizar.
+- [x] **Boca de sino** virou opção para todos; joelho sem vão e sem sobra ao andar.
+- [x] **Voz em texto:** o jogo jogava fora toda frase sem bicho nem assunto; agora anota tudo ("conversa solta"). Pausa curta não parte mais a frase. Reconhecedor compara várias hipóteses (medido com 48 frases e chiado: erro de 44% para 34%).
+- [x] **Falas dos amigos no caderno de quem hospeda:** só texto, com o nome; cada amigo precisa ligar "Mandar minhas falas para quem hospeda" no PC dele (vem desligado).
+- [x] **Acessórios:** mochila, asas, violão e casco refeitos; novos: cesto de pães, escudo, sax, keytar e fone de ouvido. Não esticam mais em corpo largo.
+- [x] **Personalizar:** aba "Meus visuais" (guarda até 20, com foto e nome), abas mais limpas, prévia maior e zoom na roda do mouse.
+- [x] **Rodela da costureira** (e o carretel) girando no próprio plano, no sentido do relógio.
+- [x] **Mesa do DJ Coaxo:** dois tocadores tipo CDJ, mixer de 4 canais e notebook, virados para ele.
+
+**Sobrou destes pedidos**
+- [ ] **PRIMEIRO DA 0.35.2: deitar no Alt** no mata-mata e na Noite dos Ossos (pedido de novo em 30/12): pose de bruços, câmera baixa, arma apoiada com precisão máxima, acerto de tiro deitado junto, amigos vendo, não levantar embaixo de teto baixo (`arena_jogador.gd`, `arena_outro.gd`, `arena_alvo.gd`, estado da rede).
+- [ ] **SEGUNDO DA 0.35.2: interface do Pavio Curto** ("ajusta aquelas coisas que eu falei"): reler o que ele pediu sobre o Pavio no `resumo.md` e nos logs, e a mão longe do item no meio da mesa.
+- [ ] **TERCEIRO DA 0.35.2: fonte da praça** (30/12): remodelar, colidir inteira (bacia, pratos e coluna) e melhorar a água.
+- [ ] **QUARTO DA 0.35.2: texturas tremendo nas casas dos jogos da praça** (30/12): paredes e chãos com duas faces no mesmo lugar ("clipando e bugando"); procurar em todas as casas.
+- [ ] **QUINTO DA 0.35.2: escada do Pavio Curto** (30/12): a parte de trás da escada mostra um limbo (buraco vazio); fechar com parede e teto.
+- [ ] Outros acessórios ainda simples: jato, balões, peixe, corda, asas de morcego, cachecol, medalha.
+- [ ] Testar o caderno com um amigo de verdade falando no microfone.
+- [ ] Criar respostas para as frases que ficaram "FALTOU RESPOSTA" no caderno dele (ex.: "o que acontece no mapa", "como canta blackjack", "escolhe um jogo").

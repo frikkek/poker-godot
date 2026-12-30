@@ -62,6 +62,7 @@ var _normal := true                  # corpo nas medidas de quem está em pé; n
 var _fino := 1.0                     # braços e pernas um pouco mais finos (os gordinhos não)
 var _pernas: Array = []              # sentado: [quadril, joelho, pé] fixos
 var _pe_nos: Array = []              # calçado no lugar do pé
+var _joelhos: Array = []             # calça comprida de ave e boca de sino: bola de pano que fecha a dobra
 var _barras: Array = []              # barra da calça comprida, uma em cada tornozelo
 const Roupas := preload("res://scripts/roupas.gd")
 static var _heads := {}              # cabeças do Blender (cenas), carregadas uma vez
@@ -704,6 +705,15 @@ func _ossos() -> void:
 		if not _barras.is_empty():   # acompanha a canela e quebra um pouco com o pé
 			var cn: Basis = leg_pivots[i].basis * knee_pivots[i].basis if standing else _eixo(_pernas[i][1], _pernas[i][2] - _pernas[i][1]).basis
 			(_barras[i] as Node3D).transform = Transform3D(Basis(cn.get_rotation_quaternion().slerp(pes.basis.get_rotation_quaternion(), 0.25)), pes.origin)
+			if i < _joelhos.size():   # a perna do tubo vai certinha do tornozelo ao joelho, e a bola fecha a dobra
+				var jp: Vector3 = leg_pivots[i].transform * knee_pivots[i].position if standing else _pernas[i][1]
+				var cima := (jp - pes.origin).normalized()
+				var lado := cn.x.normalized()
+				lado = (lado - cima * lado.dot(cima)).normalized()
+				var br: Node3D = _joelhos[i][1]
+				(_barras[i] as Node3D).transform = Transform3D(Basis(lado, cima, lado.cross(cima)), pes.origin)
+				br.scale.y = (pes.origin.distance_to(jp) - br.position.y) / 0.235
+				(_joelhos[i][0] as Node3D).position = jp
 
 
 ## Para onde o pé aponta. No chão ele fica deitado, virado para onde o quadril olha; no ar acompanha a canela, com a ponta
@@ -1963,19 +1973,31 @@ func _build_body() -> void:
 				sh.scale = Vector3(kx, ((perna[2] as Vector3).y - (perna[1] as Vector3).y) / 0.078, lerpf(1.0, kx, 0.5))
 				sh.rotation.y = -0.13 * s   # ponta um pouco para fora, como o pé
 				_pe_nos.append(pn)
-			if str(look.get("barra", "")) != "curta" and kind != "saia" and (calcado != "bota" or bird or sp == "owl") and not (kind == "padrao" and sp in Roupas.SEM_BARRA) and not (naked and not look.has("calca")):
-				var longa: bool = bird or sp == "owl"
-				var pano_: Material = _pano_da_canela(0.185 if longa else 0.056)
+			if str(look.get("barra", "")) in ["comprida", "sino"] and kind != "saia" and (calcado != "bota" or bird or sp == "owl" or str(look.barra) == "sino") and not (kind == "padrao" and sp in Roupas.SEM_BARRA) and not (naked and not look.has("calca")):
+				var sino := str(look.barra) == "sino"
+				var longa: bool = bird or sp == "owl" or sino
+				var pano_: Material = _pano_da_canela(0.185 if bird or sp == "owl" else 0.056)
 				if pano_ != null:
 					var bn := Node3D.new()
 					body.add_child(bn)
-					var br := _part(bn, "barra_longa" if longa else "barra", cols, Vector3.ZERO)
+					var br := _part(bn, "barra_sino" if sino else "barra_longa" if longa else "barra", cols, Vector3.ZERO)
 					br.set_surface_override_material(0, pano_)
 					var kb2 := clampf(float(_canelas[_chibi().resource_path][2]) / 0.0355, 0.8, 1.7)   # rente à calça, sem degrau em cima
 					br.scale = Vector3(kb2, 1.0, kb2)
 					if calcado != "":   # pousa no colarinho do sapato, em vez de furar a lateral dele
 						br.scale = Vector3(minf(kb2, 1.15 * _pe_nos[-1].get_child(0).scale.x), 1.0, minf(kb2, 1.15 * _pe_nos[-1].get_child(0).scale.x))
 						br.position.y = 0.034 if calcado != "bota" else 0.0
+					if longa:
+						var jo := MeshInstance3D.new()
+						var es := SphereMesh.new()
+						es.radius = 0.0392 * br.scale.x
+						es.height = es.radius * 2.0
+						es.radial_segments = 24
+						es.rings = 12
+						jo.mesh = es
+						jo.material_override = pano_
+						body.add_child(jo)
+						_joelhos.append([jo, br])
 					_barras.append(bn)
 		elif standing:   # pivô no quadril e no joelho
 			var lp := Node3D.new()

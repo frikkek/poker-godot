@@ -231,7 +231,7 @@ func dispara(resta := 1) -> void:
 			_solta_capsula()
 			for n in ["Volante", "Carretel"]:   # a costureira costura
 				if _pecas.has(n):
-					(_pecas[n][0] as Node3D).rotation.x -= 0.9
+					(_pecas[n][0] as Node3D).rotation.z -= 0.9   # no próprio plano, no sentido do relógio para quem segura
 
 
 const CHANCE_RARA := 0.04        # uma em cada 25

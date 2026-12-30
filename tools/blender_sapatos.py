@@ -255,13 +255,16 @@ def pantufa():
     cano(pelo, [(.044, .004), (.04, -.004), (0, -.006)], -0.006, 1.1)
 
 
-def barra(longa=False):
+def barra(longa=False, sino=0.0):
     """Barra da calça: desce da canela, abre um pouco e quebra em cima do sapato, com a dobra virada para dentro."""
     cal = mat("calca", (.2, .25, .4))
     n = 36
-    def an(r, z, q):   # q = quanto a beirada acompanha o pé (frente mais alta, atrás mais baixa)
+    def an(r, z, q):
+        r += sino * max(0.0, min(1.0, (.15 - z) / .16)) ** 1.7   # boca de sino: abre do joelho para baixo
+        return _an(r, z, q)
+    def _an(r, z, q):   # q = quanto a beirada acompanha o pé (frente mais alta, atrás mais baixa)
         return [(math.cos(math.tau * k / n) * r * 0.98, math.sin(math.tau * k / n) * r * 1.03 + 0.003 * q, z + 0.007 * q * math.sin(math.tau * k / n) + 0.0012 * q * math.cos(3 * math.tau * k / n)) for k in range(n)]
-    malha(cal, ([an(.030, .25, 0), an(.0375, .235, 0), an(.0385, .16, 0), an(.0385, .11, 0)] if longa else [an(.030, .1, 0), an(.0362, .088, 0)]) + [an(.0376, .066, 0), an(.0385, .045, 0), an(.0415, .025, .2), an(.0445, .013, .4), an(.0452, .008, .5), an(.0438, .003, .6), an(.048, -.006, .8), an(.0525, -.018, 1), an(.0535, -.021, 1), an(.0525, -.0235, 1), an(.049, -.021, 1), an(.044, -.004, .7), an(.03, .012, 0)])
+    malha(cal, ([an(.0345, .262, 0), an(.0385, .235, 0), an(.0385, .20, 0), an(.0385, .16, 0), an(.0385, .135, 0), an(.0385, .11, 0), an(.0385, .09, 0)] if longa else [an(.030, .1, 0), an(.0362, .088, 0)]) + [an(.0376, .066, 0), an(.0385, .045, 0), an(.0415, .025, .2), an(.0445, .013, .4), an(.0452, .008, .5), an(.0438, .003, .6), an(.048, -.006, .8), an(.0525, -.018, 1), an(.0535, -.021, 1), an(.0525, -.0235, 1), an(.049, -.021, 1), an(.044, -.004, .7), an(.03, .012, 0)])
     me = bpy.context.scene.objects[0].data   # desenho do tecido no mesmo tamanho do resto da calça (azulejo de 6 cm)
     uv = me.uv_layers.new(name="UVMap")
     for p in me.polygons:
@@ -275,7 +278,12 @@ def barra_longa():
     barra(True)
 
 
-ALL = {f.__name__: f for f in (tenis, bota, social, pantufa, barra, barra_longa)}
+def barra_sino():
+    """Boca de sino: justa no joelho e bem aberta em cima do sapato."""
+    barra(True, .030)
+
+
+ALL = {f.__name__: f for f in (tenis, bota, social, pantufa, barra, barra_longa, barra_sino)}
 for nome in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ALL):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     M.clear()

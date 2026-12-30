@@ -16,7 +16,7 @@ const DICA := {"pt": "Conversa com os bichos do jogo: Juca, Vó Cida, Jubisco, D
 	"en": "Talking to the animals in the game: Juca the raccoon, Granny Cida, Jubisco, Miss Cluck, Valdir, Lindalva the sloth, Tiny, Hatley Hopper, DJ Croak, Jonento the hippo, Ziriguidum, Master Capy, Doctor Donkey, Mary Wool, Baron Bacon, Madame Felina, Commander Bill, Bento, Bruna, Zeke, Sparky Ducttape, Rocky Knockout, Caramelo, Mr. Lagoon. Monkey, follow me, please."}
 # o que o whisper inventa quando só há chiado
 const INVENTA := ["se inscreva", "inscreva se", "obrigado por assistir", "legendas pela", "legenda por", "amara org", "thanks for watching", "thank you for watching", "subscribe", "subtitles by", "musica de fundo"]
-const VERSAO := "3"
+const VERSAO := "4"
 const Lista := preload("res://scripts/ouvido_lista.gd")
 const TAXA := 16000
 
@@ -29,6 +29,7 @@ var _proc := {}
 var _n := 0
 var _fechando := false
 var _lingua := ""
+var _espera := 0.0        # segundos até fechar a frase: uma pausa curta não parte ela no meio
 var _parecidas := {}
 
 
@@ -39,8 +40,22 @@ static func tem() -> bool:
 ## Pedaço de voz (mono, na taxa do chat) enquanto a pessoa fala.
 func junta(buf: PackedFloat32Array) -> void:
 	_acc.append_array(buf)
-	if _acc.size() > 24000 * 9:   # falando sem parar (ou música no microfone): entende por partes em vez de jogar o resto fora
+	_espera = 0.0
+	if _acc.size() > 24000 * 12:   # falando sem parar (ou música no microfone): entende por partes em vez de jogar o resto fora
 		acabou(24000)
+
+
+## A pessoa calou: espera mais um pouco, porque pode ser só uma respirada.
+func calou() -> void:
+	if not _acc.is_empty():
+		_espera = 0.4
+
+
+func _process(delta: float) -> void:
+	if _espera > 0.0:
+		_espera -= delta
+		if _espera <= 0.0:
+			acabou(24000)
 
 
 ## A pessoa parou de falar: manda a fala para o reconhecedor.
@@ -51,7 +66,7 @@ func acabou(taxa: int) -> void:
 		desliga()
 	if s.size() < taxa * 0.3 or estado == "falhou" or not tem():
 		return
-	if _fila.size() < 3:
+	if _fila.size() < 6:
 		_fila.append(pcm(s, taxa))
 	if estado == "":
 		_liga()

@@ -25,6 +25,7 @@ var pasta_fotos := ""      # vazio = "PorCaria - arquivos/Fotos", ao lado do jog
 var fotos: Node            # fotos.gd (F9 e a câmera do salão)
 var _fps: Label
 var anota_papo := false    # guarda num arquivo deste PC o que eu disse aos bichos e o que eles responderam (só texto)
+var manda_papo := false    # amigo: manda o texto das minhas falas para o caderno de quem hospeda (cada um liga no seu PC)
 var bichos_ouvem := true   # os bichos respondem ao que você fala no microfone
 var ouvido: Node            # reconhecedor de voz (scripts/ouvido.gd)
 var sinuca_guias := 0      # linhas de mira da sinuca; na mesa vale a escolha de quem criou (igual para todos)
@@ -62,6 +63,7 @@ const TALK_LEVELS := ["Calados", "Normal", "Tagarelas"]
 const VOICE_MODES := ["Resmungo (sons)", "Voz do personagem", "Bichês (língua de bicho)", "Voz do personagem, exagerada"]
 var hat := ""               # chapéu escolhido (Roupas.CHAPEUS)
 var visual := {}           # resto do guarda-roupa: {rosto, pescoco, costas, roupa, estampa, camisa, calca, sapato}
+var visuais: Array = []        # "Meus visuais": bonecos guardados no Personalizar [{nome, id, hat, visual, foto}]
 var bonecos_classicos := false   # Opções: usar os modelos antigos dos bichos (só muda na sua tela)
 signal nome_mudou             # trocou o nick (salão avisa os amigos)
 signal look_changed           # trocou boneco/rosto/chapéu (atualiza na mesa)
@@ -400,9 +402,11 @@ func load_settings() -> void:
 	character = str(cfg.get_value("player", "character", character))
 	hat = str(cfg.get_value("player", "hat", hat))
 	visual = cfg.get_value("player", "visual", visual)
+	visuais = cfg.get_value("player", "visuais", visuais)
 	bonecos_classicos = bool(cfg.get_value("player", "bonecos_classicos", bonecos_classicos))
 	felt_color = cfg.get_value("game", "felt_color", felt_color)
 	anota_papo = bool(cfg.get_value("audio", "anota_papo", anota_papo))
+	manda_papo = bool(cfg.get_value("audio", "manda_papo", manda_papo))
 	bichos_ouvem = bool(cfg.get_value("audio", "bichos_ouvem", bichos_ouvem))
 	cor_celular = str(cfg.get_value("game", "cor_celular", cor_celular))
 	var rec: Variant = cfg.get_value("game", "recordes", {})
@@ -475,6 +479,7 @@ func save_settings() -> void:
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "hat", hat)
 	cfg.set_value("player", "visual", visual)
+	cfg.set_value("player", "visuais", visuais)
 	cfg.set_value("player", "bonecos_classicos", bonecos_classicos)
 	cfg.set_value("game", "felt_color", felt_color)
 	cfg.set_value("game", "sinuca_guias", sinuca_guias)
@@ -488,6 +493,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "instr_reverb", instr_reverb)
 	cfg.set_value("audio", "instr_delay", instr_delay)
 	cfg.set_value("audio", "anota_papo", anota_papo)
+	cfg.set_value("audio", "manda_papo", manda_papo)
 	cfg.set_value("audio", "bichos_ouvem", bichos_ouvem)
 	cfg.set_value("club", "wins", wins)
 	cfg.set_value("club", "trophies", trophies)
@@ -812,7 +818,7 @@ func _collect_voice(buf: PackedVector2Array, delta: float) -> void:
 		if _falava:
 			_falava = false
 			if bichos_ouvem:
-				ouvido.acabou(VoiceCodec.RATE)
+				ouvido.calou()
 		if _voice_acc.size() > PRE_ROLL:
 			if bichos_ouvem:
 				_antes.append_array(_voice_acc.slice(0, -PRE_ROLL))

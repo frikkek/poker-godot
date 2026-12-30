@@ -119,35 +119,52 @@ static func eco(texto: String, ditas: Array) -> bool:
 
 
 const CADERNO := "Conversas com os bichos.txt"
-static var _linha := {}          # a minha fala à espera da resposta do bicho
+static var _linhas := {}         # por pessoa (0 = eu): a fala à espera da resposta do bicho
 
 static func caderno() -> String:
 	return Settings.fotos.base().path_join(CADERNO)
 
 
-## Caderno para criar respostas novas: só com a opção ligada, só a MINHA fala com os bichos, só texto, só neste PC.
-## Uma linha por fala; a resposta entra na mesma linha. "FALTOU RESPOSTA" = nenhum assunto combinou.
-static func anota(cena: Node, texto: String, e: Array) -> void:
+## Caderno para criar respostas novas: só com a opção ligada, só texto, só neste PC.
+## Uma linha por fala; a resposta entra na mesma linha. "FALTOU RESPOSTA" = falou com um bicho e nenhum assunto combinou.
+## As falas dos amigos só chegam se cada um ligar "Mandar minhas falas para quem hospeda" no PC dele.
+static func anota(cena: Node, texto: String, e: Array, de := 0, nome := "Você") -> void:
 	if not Settings.anota_papo or "pavio" in str(cena.scene_file_path):
 		return
-	var l := {"texto": texto, "assunto": str(e[0]), "chamou": str(e[1])}
-	_linha = l
+	var l := {"texto": texto, "assunto": str(e[0]), "chamou": str(e[1]), "nome": nome}
+	if e.size() > 4:   # nenhum bicho entrou na conversa
+		l["solta"] = true
+	_linhas[de] = l
 	Net.after(cena, 2.5, func(): _escreve(l))
 
 
-static func anota_resposta(bicho: String, r: String) -> void:
-	if not _linha.is_empty():
-		_linha["bicho"] = bicho
-		_linha["resposta"] = r
-		_escreve(_linha)
+static func anota_resposta(bicho: String, r: String, de := 0) -> void:
+	var l: Dictionary = _linhas.get(de, {})
+	if not l.is_empty():
+		l["bicho"] = bicho
+		l["resposta"] = r
+		_escreve(l)
+
+
+## Fala de um amigo que ligou o envio: [texto, assunto, bicho chamado, "1" se foi conversa solta].
+static func anota_amigo(cena: Node, d: Array, de: int) -> void:
+	if d.size() != 4 or not d.all(func(x): return x is String):
+		return
+	var limpo := func(t: String, n: int) -> String: return t.replace("\n", " ").replace("\r", " ").replace("|", " ").left(n).strip_edges()
+	var nome: String = limpo.call(str(Net.nomes.get(de, "")), 24)
+	var e := [limpo.call(d[1], 20), limpo.call(d[2], 60)]
+	if d[3] == "1":
+		e = [e[0], e[1], false, "", true]
+	anota(cena, limpo.call(d[0], 400), e, de, nome if nome != "" else "Amigo")
 
 
 static func _escreve(l: Dictionary) -> void:
 	if l.has("feito") or not Settings.anota_papo:
 		return
 	l["feito"] = true
-	if is_same(l, _linha):
-		_linha = {}
+	for de in _linhas.keys():
+		if is_same(_linhas[de], l):
+			_linhas.erase(de)
 	var arq := caderno()
 	DirAccess.make_dir_recursive_absolute(arq.get_base_dir())
 	var novo := not FileAccess.file_exists(arq)
@@ -156,10 +173,10 @@ static func _escreve(l: Dictionary) -> void:
 		return
 	f.seek_end()
 	var d := Time.get_datetime_dict_from_system()
-	var t := "%02d/%02d/%d %02d:%02d | Você: %s" % [d.day, d.month, d.year, d.hour, d.minute, l.texto]
+	var t := "%02d/%02d/%d %02d:%02d | %s: %s" % [d.day, d.month, d.year, d.hour, d.minute, l.nome, l.texto]
 	if l.has("resposta"):
 		t += " | %s: %s" % [Chars.by_id(l.bicho).name, l.resposta]
-	t += " | " + ("FALTOU RESPOSTA" if l.assunto == "" else "assunto: " + str(l.assunto))
+	t += " | " + ("conversa solta" if l.has("solta") else "FALTOU RESPOSTA" if l.assunto == "" else "assunto: " + str(l.assunto))
 	f.store_line(t)
 
 
@@ -217,8 +234,7 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 			cena.atende(alvo[0], de)
 		Net.after(cena, randf_range(0.25, 0.6), func():
 			var r := resposta(str(alvo[1]), assunto)
-			if de == 0:
-				anota_resposta(str(alvo[1]), r)
+			anota_resposta(str(alvo[1]), r, de)
 			falar.call(alvo[0], reacao(assunto), r))
 	Net.hook(cena, Settings.ouvido.ouvi, func(texto: String):
 		if pausa or not Settings.bichos_ouvem or eco(texto, preload("res://scripts/fala.gd").ditas):
@@ -226,12 +242,17 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		var e := entende(texto)
 		var agora := Time.get_ticks_msec() / 1000.0
 		var solo := Net.mode == Net.Mode.SOLO
+		var conta := func(l: Array):   # tudo o que foi entendido vai para o caderno (e para o de quem hospeda, se eu deixei)
+			anota(cena, texto, l)
+			if Net.is_client() and Settings.manda_papo and not "pavio" in str(cena.scene_file_path):
+				Net.lobby_event_send("papo", [texto.left(400), str(l[0]), str(l[1]), "1" if l.size() > 4 else ""])
 		if e[0] == "" and e[1] == "":
 			if agora < _meu and e[2] and (solo or randf() < 0.35):
 				e[3] = "segue"   # no meio da conversa, mas ele não entendeu
 			elif not solo or not e[2] or randf() > 0.4:
+				conta.call([e[0], e[1], e[2], e[3], true])
 				return   # papo entre amigos: os bichos só entram quando entendem ou são chamados
-		anota(cena, texto, e)
+		conta.call(e)
 		if e[1] != "" or agora < _meu and e[0] != "" or solo and e[0] != "":
 			_meu = agora + PAPO
 		if Net.is_client():
@@ -239,6 +260,8 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		else:
 			trata.call(e[0], e[1], e[3], 0))
 	Net.hook(cena, Net.lobby_event, func(kind: String, data: Array, de: int):
+		if kind == "papo" and Net.is_host():
+			anota_amigo(cena, data, de)
 		if kind == "ouvi" and Net.is_host() and data.size() >= 2 and data.all(func(x): return x is String):
 			if data[0] == "" or Banco.RESPOSTAS.has(data[0]) or data[0] in ["oi", "provoca", "quem"]:
 				trata.call(data[0], data[1], data[2] if data.size() > 2 else "", de))
