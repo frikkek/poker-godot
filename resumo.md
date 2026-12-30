@@ -1,5 +1,10 @@
 # Resumo do projeto: POR-CARIA (Godot)
 
+## >>> COMEÇAR POR AQUI (o mais importante, pedido dele em 30/12) <<<
+1. Cabeça do Cavalo: voltar a ser como era antes (mudou na 0.33.2 e na 0.34.0; comparar em foto).
+2. Calças do Pato, do General Tucano e da Coruja: voltar como na 0.34.0 e conferir todos os bichos. Calça comprida é SÓ opção do Personalizar (`toon.gd`, trecho `"barra"`).
+Depois: seção 0.0 do `PEDIDOS.md`.
+
 ## Estado em 29/12: versão 0.35.0 PUBLICADA (lista completa e detalhada em `PEDIDOS.md`)
 **Feito na 0.35.0**
 - Rede: movimento dos amigos com hora marcada, avisos que insistem, ping que se corrige, voz com menos atraso, vídeo da filmadora leve e que começa antes de chegar inteiro.
