@@ -1,5 +1,5 @@
 ## Mede quanto os braços entram no corpo (e um no outro) em todas as animações de todos os bichos.
-## Uso: Godot --headless --path poker res://tests/clip_teste.tscn
+## Uso: Godot --headless --path poker res://tests/clip_teste.tscn [--teste -- so parte de]
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -15,7 +15,9 @@ func _ready() -> void:
 		var onde := ""
 		var por := {}
 		var ex := {}
-		for c in Chars.LIST:
+		var pa := OS.get_cmdline_user_args()   # "-- so parte de": divide os bichos para rodar ao mesmo tempo
+		var lista: Array = Chars.LIST if pa.size() < 3 else range(Chars.LIST.size()).filter(func(i): return i % int(pa[2]) == int(pa[1])).map(func(i): return Chars.LIST[i])
+		for c in lista:
 			for em in EMOTES + Toon.DANCES + GESTOS.map(func(g): return "g:" + g):
 				var t := Toon.new()
 				t.standing = not str(em).begins_with("g:")

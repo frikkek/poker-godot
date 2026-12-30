@@ -1,4 +1,4 @@
-# testes_cenas.sh <pasta de saida>: 39 cenas de teste, 7 por vez; resumo em <saida>/_saidas
+# testes_cenas.sh <pasta de saida>: 41 cenas de teste, 7 por vez; resumo em <saida>/_saidas
 cd /g/jogos/GODOT; export G=./Godot_v4.8-stable_win64_console.exe; export O=${1:?diga a pasta de saida}; mkdir -p "$O"; rm -f "${O:?}"/*.txt "${O:?}"/_saidas
 echo 'minijogos_teste.tscn russa
 partida.tscn cartada
@@ -31,7 +31,9 @@ arma_teste.tscn
 algema_teste.tscn
 sentado_teste.tscn
 ultima_teste.tscn
-clip_teste.tscn so
+clip_teste.tscn so 0 3
+clip_teste.tscn so 1 3
+clip_teste.tscn so 2 3
 mole_teste.tscn
 donos_partida.tscn
 arena_partida.tscn vegas

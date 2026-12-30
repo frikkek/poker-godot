@@ -1,17 +1,18 @@
 # POR-CARIA (Godot 4.8): resumo para continuar em qualquer conta
 
-_Atualizado em 30/12/2026. Versão no código: **0.35.2**. `PROTOCOL` 26 (não joga online com a 0.35.1: todos atualizam)._
+_Atualizado em 30/12/2026. Versão no código: **0.35.3**. `PROTOCOL` 26 (joga online com a 0.35.2, não com a 0.35.1)._
 
 **Conta nova? Leia nesta ordem:** este arquivo, `CLAUDE.md` (regras, testes e ferramentas), `PEDIDOS.md` (tudo o que falta) e o log mais recente em `logs/`. Abrir sempre a pasta `G:\jogos\GODOT` neste mesmo PC.
 Detalhe de pedidos antigos e história das versões: `logs/resumo_antigo_ate_0.35.1.md` (só procurar nele quando precisar).
 
 ## Onde parou
-- **0.35.2 (30/12):** regras (0 falhas) e online (18 de 18) passaram; a publicação ficou rodando sozinha. **Primeiro passo de quem continuar: conferir se saiu**, com `cat build/registros/fim352.txt` (a última linha tem que ser PUBLICADA) e `gh release view v0.35.2 --repo frikkek/poker-godot` (não pode ser rascunho e precisa de `PorCaria.exe` e `SHA256SUMS.txt`). Se o envio caiu: `bash tools/publicar/sobe.sh 0.35.2` em segundo plano. Se aparecer "jogo aberto: exe NAO copiado", copiar `build/novo/PorCaria.exe` para `G:\jogos\POR-CARIA` com o jogo fechado.
-- **O que entrou nela:** deitar no Alt; chat de digitar com o microfone na mesma linha; quatro assuntos novos na conversa; fonte com água e colisão; casinhas sem textura tremendo; fundo da escada do Pavio; voz de quem leva dardo.
-- **Não testado:** recado de chat entre duas cópias; andar e pular na fonte nova; `esbarra_teste` e o caminho dos bichos em volta dela; `online_ondas` depois do deitar; a bateria de cenas inteira depois do deitar (antes dele: 38 cenas, só o tempo do `treme_teste` estourou). O changelog com imagens da 0.35.2 não foi mandado.
-- **IMPORTANTÍSSIMO, publicar logo (0.35.3): ícones do Personalizar.** Na 0.35.2 publicada eles aparecem trocados (41 errados e 15 sem figura). Já consertado no código: o `mapa.json` das figurinhas era velho. Falta: olhar em foto as abas Rosto, Pescoço, Desenho, Boneco e o boneco humano (`aba_shot`) e publicar.
-- **Também consertado e esperando a 0.35.3:** bichos de calçado (o cavalo dele, de bota) andavam com o pé dentro do chão (item 0b do `PEDIDOS.md`).
-- **Próximo trabalho: interface do Pavio Curto** (item 2 da seção 1 do `PEDIDOS.md`; nada foi editado, o plano está pronto lá). Depois: o que falta da reconexão (item 6), medir o peso (item 7) e publicar a 0.35.3.
+- **0.35.2:** publicada e conferida em 30/12 (deitar no Alt, chat de digitar, assuntos novos, fonte, casinhas, escada do Pavio, voz do dardo).
+- **0.35.3 (30/12):** só consertos: ícones do Personalizar trocados, quadrinho "Você" preto e calçado que entrava no chão (o cavalo afundado). A publicação ficou rodando sozinha. **Primeiro passo de quem continuar: conferir se saiu**, com `cat build/registros/fim353.txt` (a última linha tem que ser PUBLICADA) e `gh release view v0.35.3 --repo frikkek/poker-godot` (não pode ser rascunho; precisa de `PorCaria.exe` e `SHA256SUMS.txt`).
+  - Se parou nos testes ("PAROU: ..."): consertar e rodar `bash build/registros/publica353.sh > build/registros/fim353.txt 2>&1` em segundo plano.
+  - Se o envio caiu ("NAO DEU"): `bash tools/publicar/sobe.sh 0.35.3` em segundo plano.
+  - Se diz "jogo aberto: exe NAO copiado": copiar `build/novo/PorCaria.exe` para `G:\jogos\POR-CARIA` com o jogo fechado.
+- **Não testado:** recado de chat entre duas cópias; andar e pular na fonte nova; `esbarra_teste` e os bichos desviando dela; `online_ondas` depois do deitar. O changelog com imagens da 0.35.2 e da 0.35.3 não foi mandado no chat.
+- **Próximo trabalho: interface do Pavio Curto** (item 2 da seção 1 do `PEDIDOS.md`; nada foi editado, o plano está pronto lá). Depois: o que falta da reconexão (item 6), medir o peso (item 7) e publicar a 0.35.4.
 - 30/12: o e-mail dele foi tirado de todos os commits e marcações do GitHub (histórico reescrito; os arquivos ficaram idênticos). Cópia de antes: `build/backup/antes_email_2026-12-30.bundle` (só no PC, nunca enviar). O git desta pasta já usa o endereço anônimo: **não trocar o `user.email`**. Códigos de commit citados em textos antigos não valem mais no GitHub.
 
 ## Regras aprovadas que não mudam

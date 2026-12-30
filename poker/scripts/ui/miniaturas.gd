@@ -71,11 +71,19 @@ static func _roda() -> void:
 			continue
 		if not _fotos.has(q[0]):
 			var vp := cabine(q[1], q[2])
+			await arv.process_frame   # na abertura da tela a raiz está ocupada: a cabine não entrava e a foto saía preta
 			arv.root.add_child(vp)
 			for _f in 8:
 				await arv.process_frame
 			await RenderingServer.frame_post_draw
-			_fotos[q[0]] = ImageTexture.create_from_image(vp.get_texture().get_image())
+			var im := vp.get_texture().get_image()
+			for _k in 60:   # com o jogo ainda carregando, a foto saía preta (o quadrinho "Você")
+				if im != null and im.get_pixel(2, 2).get_luminance() > 0.2:
+					break
+				await arv.process_frame
+				await RenderingServer.frame_post_draw
+				im = vp.get_texture().get_image()
+			_fotos[q[0]] = ImageTexture.create_from_image(im)
 			vp.queue_free()
 		var b: Button = q[3].get_ref()
 		if b != null:
