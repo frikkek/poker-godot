@@ -75,6 +75,7 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 8. Olhos esbugalhados: o queixo ainda não cai até o chão.
 9. Ombro e cotovelo: nenhuma textura esticando, nenhum cotovelo torto, pose por pose.
 10. Almofadas das patas nas mãos e nos pés, bem desenhadas; pés mais bonitos. (conferir)
+11a. Loba: ajustar o contorno do corpo com base na folha da Penny de Go! Go! Hypergrind enviada pelo usuário (referencias/privado/loba_proporcoes_3012.png). Manter a altura, o tamanho relativo da cabeça, o comprimento dos membros e as proporções da turma. Adaptar só o contorno do tronco, cintura, quadril e pernas sem alongar o corpo. Manter rosto, boca e identidade da Loba. Conferir de frente, perfil, costas e 3/4, roupas, poses e câmera. Não publicar a folha.
 11. Corpos diferentes: Buldogue, Jonento, peito largo, gordos. Rosto e juba do Leão. Cabelo da Loba. (conferir)
 12. Sombra de desenho (cel-shading): cantos mal feitos. Textura leve de tecido nos bonecos.
 13. Arquétipo, pose e paleta de cores de cada um.
@@ -188,7 +189,8 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 - [ ] **Analisar 8 ferramentas** que ele mandou (29/12): Blender, FFmpeg, MCP for Blender, Blender Skills, Procedural Animation Skill, Camera Shakify, three.quarks e Tone.js. Lista e links em `referencias/ferramentas_para_analisar.md`. Dizer quais servem para o jogo.
 
 ## 20. Bem no fim
-93. Área de fora gigante com kart. 94. Trello (falta você conectar a conta). 95. Skate.
+93 e 95. Apenas ideia para o futuro. Área externa grande com corrida cartoon e “grid” (termo do pedido, mecânica a definir). Referências de corrida: Mario Kart e Crash Kart. Estética e movimento inspirados em Bomb Rush Cyberfunk, Jet Set Radio e Go! Go! Hypergrind. Veículos: skate, patins, patinete, bicicleta, kart e motocicleta. Arte, personagens, pistas e sons originais. Não implementar agora.
+94. Trello (falta conectar a conta).
 
 ## 21. Não entra
 Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundCloud por link.
