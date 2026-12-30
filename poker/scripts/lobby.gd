@@ -2340,6 +2340,10 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 			cel.evento(data, _from)
 		"tv":
 			casa.tv_clipes.evento(data, _from)
+		"cel_tela":
+			cel.vizinho.chega(data, _from)
+		"cel_som":
+			cel.vizinho.chega_som(data, _from)
 		"cel_linha":
 			cel.linha(data, _from)
 		"cel_fala":

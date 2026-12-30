@@ -21,6 +21,8 @@ static var nao_lidas := {}      # contato → quantas
 
 var lobby: Node3D
 var vp: SubViewport
+var vizinho: Node               # cel_fora.gd: o celular dos outros visto de perto
+var de_fora := {}               # desenhando a tela de outra pessoa: {cor, recorde}
 var foto: Node                  # cel_camera.gd
 var tela: Control
 var vista: Node3D
@@ -69,6 +71,9 @@ func setup(l: Node3D) -> void:
 	foto = preload("res://scripts/cel_camera.gd").new()
 	add_child(foto)
 	foto.setup(l, self)
+	vizinho = preload("res://scripts/cel_fora.gd").new()
+	vizinho.cel = self
+	add_child(vizinho)
 	_fonte = Tema.body_font()
 	_titulo = Tema.title_font()
 	_toque = AudioStreamPlayer.new()
@@ -473,6 +478,7 @@ func pega(dono: int, cor: String, orelha: bool) -> void:
 		return
 	if _na_mao.has(dono) and is_instance_valid(_na_mao[dono].no):
 		_na_mao[dono].orelha = orelha
+		_na_mao[dono].cor = cor
 		_pinta(_na_mao[dono].no, cor)
 		return
 	var n := Instr.modelo("celular")
@@ -482,7 +488,7 @@ func pega(dono: int, cor: String, orelha: bool) -> void:
 	t.body.add_child(n)
 	if dono == 0:
 		lobby._set_layer(n, 2)
-	_na_mao[dono] = {"no": n, "orelha": orelha, "toon": t}
+	_na_mao[dono] = {"no": n, "orelha": orelha, "toon": t, "cor": cor}
 
 
 func guarda(dono: int) -> void:
@@ -833,6 +839,7 @@ func _som(p: AudioStreamPlayer, nome: String, db := -10.0) -> void:
 	p.stream = Sfx.get_sound(nome, 1.0)
 	p.volume_db = db
 	p.play()
+	vizinho.toca(nome)
 
 
 # ---------------------------------------------------------------- Blocos (peças que caem)
@@ -1031,7 +1038,7 @@ func _caixa(r: Rect2, c: Color, raio := 6, borda := Color.TRANSPARENT) -> void:
 
 
 func _desenha() -> void:
-	var cor := Color(cor_ok(Settings.cor_celular))
+	var cor := Color(cor_ok(str(de_fora.get("cor", Settings.cor_celular))))
 	var esc := cor.lerp(Color(0.03, 0.04, 0.08), 0.86)
 	tela.draw_rect(Rect2(0, 0, L, A), esc)
 	for k in 8:
@@ -1042,7 +1049,10 @@ func _desenha() -> void:
 		"conversa": _d_conversa(cor)
 		"chamada": _d_chamada(cor)
 		"cor": _d_cor()
-		"camera": _d_camera()
+		"privada": _d_fechada("Tela particular")
+		"camera":
+			if de_fora.is_empty(): _d_camera()
+			else: _d_fechada("Câmera")
 		"fotos": _d_fotos()
 		"blocos": _d_blocos()
 		"cobrinha": _d_cobra()
@@ -1056,6 +1066,24 @@ func _desenha() -> void:
 	tela.draw_rect(Rect2(L - 8, 8, 2, 4), Color.WHITE)
 
 
+## O que os outros veem no lugar de mensagens, contatos, fotos e da imagem da câmera.
+func _d_fechada(nome: String) -> void:
+	var c := Vector2(L / 2, A / 2 - 14)
+	if nome == "Câmera":
+		tela.draw_set_transform(c, 0.0, Vector2(2, 2))
+		_icone("camera", Vector2.ZERO)
+		tela.draw_set_transform(Vector2.ZERO)
+	else:   # cadeado
+		tela.draw_arc(c - Vector2(0, 10), 15, PI, TAU, 20, Color.WHITE, 6.0)
+		_caixa(Rect2(c.x - 24, c.y - 10, 48, 38), Color.WHITE, 8)
+		tela.draw_circle(c + Vector2(0, 7), 5, Color(0.2, 0.2, 0.3))
+	_t(0, c.y + 60, nome, 17, Color.WHITE, L, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _recorde(nome: String) -> int:
+	return int(Settings.recordes.get(nome, 0)) if de_fora.is_empty() else int(de_fora.recorde)
+
+
 func _d_inicio(cor: Color) -> void:
 	for k in 9:
 		var r := Rect2(8 + (k % 3) * 76, TOPO + 6 + (k / 3) * 86, 72, 80)
@@ -1064,8 +1092,9 @@ func _d_inicio(cor: Color) -> void:
 		_icone(MENU[k][1], r.position + Vector2(36, 32))
 		_t(r.position.x, r.position.y + 71, MENU[k][0], 13, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER)
 	var n := 0
-	for c in nao_lidas:
-		n += nao_lidas[c]
+	if de_fora.is_empty():
+		for c in nao_lidas:
+			n += nao_lidas[c]
 	if n > 0:
 		tela.draw_circle(Vector2(148, TOPO + 14), 10, Color(0.95, 0.2, 0.2))
 		_t(138, TOPO + 19, str(n), 13, Color.WHITE, 20, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1249,11 +1278,14 @@ func _d_chamada(_cor: Color) -> void:
 		tela.draw_arc(Vector2(L / 2, y), 32 + o * 24, 0, TAU, 32, Color(1, 1, 1, 0.6 * (1.0 - o)), 3.0)
 	elif em_ligacao() and voz.level > 0.02:
 		tela.draw_arc(Vector2(L / 2, y), 35 + voz.level * 12, 0, TAU, 32, Color(0.5, 1, 0.6, 0.8), 3.0)
-	_cara(chamada.com, Vector2(L / 2, y), 31)
+	if de_fora.is_empty():
+		_cara(chamada.com, Vector2(L / 2, y), 31)
+	else:
+		_icone("ligar", Vector2(L / 2, y))
 	_t(0, y + 54, chamada.nome, 20, Color.WHITE, L, HORIZONTAL_ALIGNMENT_CENTER, _titulo)
-	var s: String = {"chamando": "Chamando...", "tocando": "Ligando para você", "ligado": "%d:%02d" % [int(chamada.t) / 60, int(chamada.t) % 60]}.get(chamada.fase, chamada.get("motivo", ""))
+	var s: String = {"chamando": "Chamando...", "tocando": "Ligando para você" if de_fora.is_empty() else "Tocando", "ligado": "%d:%02d" % [int(chamada.t) / 60, int(chamada.t) % 60]}.get(chamada.fase, chamada.get("motivo", ""))
 	_t(0, y + 74, s, 15, Color(1, 1, 1, 0.75), L, HORIZONTAL_ALIGNMENT_CENTER)
-	if chamada.fase == "ligado":
+	if chamada.fase == "ligado" and de_fora.is_empty():
 		if _peer(chamada.com) == 0:
 			var ls := _linhas(Idioma.t(str(chamada.get("fala", ""))), 15, L - 24)
 			for i in mini(ls.size(), 4):
@@ -1283,7 +1315,7 @@ func _placar(nome: String, em: Vector2, linhas := -1) -> void:
 	_t(em.x, em.y, "Pontos", 12, Color(1, 1, 1, 0.6))
 	_t(em.x, em.y + 18, str(jogo.pontos), 17, Color.WHITE, -1, HORIZONTAL_ALIGNMENT_LEFT, _titulo)
 	_t(em.x, em.y + 44, "Recorde", 12, Color(1, 1, 1, 0.6))
-	_t(em.x, em.y + 62, str(Settings.recordes.get(nome, 0)), 17, Color(1, 0.85, 0.4), -1, HORIZONTAL_ALIGNMENT_LEFT, _titulo)
+	_t(em.x, em.y + 62, str(_recorde(nome)), 17, Color(1, 0.85, 0.4), -1, HORIZONTAL_ALIGNMENT_LEFT, _titulo)
 	if linhas >= 0:
 		_t(em.x, em.y + 88, "Linhas", 12, Color(1, 1, 1, 0.6))
 		_t(em.x, em.y + 106, str(linhas), 17, Color.WHITE, -1, HORIZONTAL_ALIGNMENT_LEFT, _titulo)
@@ -1351,5 +1383,5 @@ func _d_cobra() -> void:
 		tela.draw_circle(h + d * 2.0 + d.orthogonal() * 3.4 * s, 2.3, Color.WHITE)
 		tela.draw_circle(h + d * 3.0 + d.orthogonal() * 3.4 * s, 1.2, Color.BLACK)
 	_t(6, TOPO + 8, "%d" % jogo.pontos, 14, Color.WHITE, -1, HORIZONTAL_ALIGNMENT_LEFT, _titulo)
-	_t(110, TOPO + 8, "Recorde %d" % int(Settings.recordes.get("cobrinha", 0)), 12, Color(1, 0.85, 0.4), 124, HORIZONTAL_ALIGNMENT_RIGHT)
+	_t(110, TOPO + 8, "Recorde %d" % _recorde("cobrinha"), 12, Color(1, 0.85, 0.4), 124, HORIZONTAL_ALIGNMENT_RIGHT)
 	_acabou()

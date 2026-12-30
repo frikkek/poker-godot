@@ -3052,6 +3052,10 @@ func _animate_seated(delta: float) -> void:
 		body.rotation.z = lerpf(body.rotation.z, (sin(_t * 1.5 + _phase) + sin(_t * 2.6) * 0.4) * bebado * 0.14, k)
 		_debruca = lerpf(_debruca, _alcance, clampf(delta * 8.0, 0.0, 1.0))
 		_alcance = 0.0
+		var foi := _adianta
+		_adianta = lerpf(_adianta, minf(_falta * 1.25, 0.2), clampf(delta * 8.0, 0.0, 1.0))
+		_falta = 0.0
+		body.position += Vector3(0, (_adianta - foi) * 0.35, foi - _adianta)
 		body.rotation.x = lerpf(body.rotation.x, -lean - _debruca, k)
 
 
@@ -3114,6 +3118,8 @@ func gesto(name: String, secs := 1.4, at: Variant = null) -> void:
 ## Leva a mão ao ponto (espaço do corpo). Longe demais: o braço estica (até 3x) e afina.
 var _alcance := 0.0      # quanto o corpo se inclina para a mão chegar longe (some sozinho)
 var _debruca := 0.0
+var _falta := 0.0        # o que falta mesmo debruçado...
+var _adianta := 0.0      # ...o quadril sai da cadeira e adianta (metros do corpo)
 const PERFIL := 0.92
 const ESTICA_ARMA := 1.16    # com arma longa na barriga dos gordinhos falta um tico de braço
 var _vez_arma := randi() % 3
@@ -3133,10 +3139,13 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 		goal = body.global_transform.affine_inverse() * w
 	var need := (goal - arm_pivots[i].position).length() / ((a.length() + b.length()) * 0.98)
 	# o que está à frente se alcança dobrando a cintura; o que está em cima ou atrás, não
-	var rumo := (goal - arm_pivots[i].position).normalized()
-	var dobra := 0.7 if not mesa.is_empty() else 0.45
-	if not armado:   # a arma anda junto com o ombro: inclinar não aproxima
-		_alcance = maxf(_alcance, clampf(_debruca + (need - 1.0) * clampf(-rumo.z * 1.4, 0.0, 1.0), 0.0, dobra))
+	if not armado and (need > 1.0 or _debruca > 0.005):   # a arma anda junto com o ombro: inclinar não aproxima
+		var alvo := Basis(Vector3.RIGHT, -_debruca) * goal + Vector3(0, 0, -_adianta)
+		var braco := (a.length() + b.length()) * 0.98
+		var curva := _curva_para(alvo, arm_pivots[i].position, braco, 0.8 if not mesa.is_empty() else 0.45)
+		_alcance = maxf(_alcance, curva)
+		if not standing and curva > 0.5:   # no meio da mesa: levanta um pouco da cadeira e vai para a frente
+			_falta = maxf(_falta, clampf((Basis(Vector3.RIGHT, curva) * alvo).distance_to(arm_pivots[i].position) - braco, 0.0, 0.2))
 	var folga := 1.0
 	if _agarra[i] != null:
 		folga = float(_agarra[i].get("estica", 1.0))
@@ -3160,6 +3169,26 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 			polo = quer.normalized() * minf(quer.length() / 0.05, 1.0) * 1.6 + pe.normalized() * 0.5
 			polo.x = maxf(polo.x * side, 0.02) * side   # o cotovelo não entra na barriga
 	_reach(arm_pivots[i], elbow_pivots[i], a * f, b * f, goal, polo, k)   # na mesa o cotovelo abre para o lado
+
+
+## A menor inclinação da cintura com que a mão alcança o ponto (0 = já alcança reto). alvo e ombro no espaço do corpo SEM inclinar:
+## a conta não depende de quanto ele já está curvado, senão ele ficava preso lá embaixo.
+static func _curva_para(alvo: Vector3, ombro: Vector3, braco: float, ate: float) -> float:
+	var melhor := 0.0
+	var falta := alvo.distance_to(ombro) - braco
+	if falta <= 0.0:
+		return 0.0
+	var antes := falta
+	for k in 10:
+		var d := ate * (k + 1) / 10.0
+		var f := (Basis(Vector3.RIGHT, d) * alvo).distance_to(ombro) - braco
+		if f <= 0.0:
+			return ate * (k + antes / (antes - f)) / 10.0
+		if f < falta - 0.004:
+			falta = f
+			melhor = d
+		antes = f
+	return melhor
 
 
 func _set_stretch(i: int, f: float) -> void:

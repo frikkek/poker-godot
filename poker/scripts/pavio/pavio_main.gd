@@ -1528,7 +1528,8 @@ func _anda_arma(delta: float) -> void:
 		alvo.origin += Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 0.02 * arma_treme
 	_pos_arma = _pos_arma.interpolate_with(alvo, clampf(delta * (9.0 if t != null else 5.0), 0.0, 1.0)).orthonormalized()
 	arma.global_transform = _pos_arma
-	if t != null and float(ce.t) > 0.12:   # as duas mãos: cabo e guarda-mão
+	# a mão só pega quando a arma chega perto: ela ainda vem voando do meio da mesa
+	if t != null and float(ce.t) > 0.12 and (_segura == t or t.nos_olhos or float(ce.t) > 1.2 and _pos_arma.origin.distance_to(alvo.origin) < 0.1 or _pos_arma.origin.distance_to(t.ombro_mundo(1)) < 0.6):   # as duas mãos: cabo e guarda-mão
 		var g := _pos_arma.basis
 		_segura = t
 		t._pousada = [false, false]   # as mãos largam a mesa
