@@ -501,47 +501,43 @@ func _collider(size: Vector3, pos: Vector3, rot := Vector3.ZERO) -> StaticBody3D
 	return body
 
 
-## Piso de tacos em chevron (desenhado por código).
-func _chevron_texture() -> ImageTexture:
-	var n := 512
-	var img := Image.create(n, n, true, Image.FORMAT_RGB8)
-	var woods := [Color(0.42, 0.24, 0.12), Color(0.5, 0.3, 0.15), Color(0.36, 0.2, 0.1), Color(0.46, 0.27, 0.13)]
-	var plank := 64.0
-	for y in n:
-		for x in n:
-			var col := int(floor(x / plank))
-			var lx := fmod(x, plank)
-			var side := 1.0 if col % 2 == 0 else -1.0
-			var v := y + lx * side * 0.9            # inclina os tacos em "V"
-			var row := int(floor(v / 32.0))
-			var c: Color = woods[posmod(row * 3 + col, woods.size())]
-			var grain := sin((v + col * 13.0) * 0.9) * 0.025 + sin(x * 0.07 + row) * 0.02
-			c = c.lightened(grain) if grain > 0 else c.darkened(-grain)
-			if fmod(v, 32.0) < 1.5 or lx < 1.5:
-				c = c.darkened(0.45)                # rejunte
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+## Material das texturas com relevo (tools/gerar_pisos.py), repetido em x e y.
+func _relevo(nome: String, vezes: Vector2, rugoso: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/casa/%s.png" % nome)
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/casa/%s_n.png" % nome)
+	m.uv1_scale = Vector3(vezes.x, vezes.y, 1)
+	m.roughness = rugoso
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _chao(tam: Vector2, em: Vector3, m: Material, giro := 0.0) -> void:
+	var p := PlaneMesh.new()
+	p.size = tam
+	var mi := MeshInstance3D.new()
+	mi.mesh = p
+	mi.material_override = m
+	mi.position = em
+	mi.rotation.y = giro
+	add_child(mi)
 
 
 func _room() -> void:
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_texture = _chevron_texture()
-	floor_mat.uv1_scale = Vector3(ROOM.x / 2.5, ROOM.y / 2.5, 1)
-	floor_mat.roughness = 0.35
-	floor_mat.normal_enabled = true   # relevo das tábuas e verniz por cima
-	floor_mat.normal_texture = Mat.noise("tabua", 0.04, true)
-	floor_mat.normal_scale = 0.3
-	floor_mat.clearcoat_enabled = true
-	floor_mat.clearcoat = 0.5
-	floor_mat.clearcoat_roughness = 0.25
-	floor_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var plane := PlaneMesh.new()
-	plane.size = ROOM
-	var fl := MeshInstance3D.new()
-	fl.mesh = plane
-	fl.material_override = floor_mat
-	add_child(fl)
+	# taco em espinha de peixe, encerado, com uma faixa de marchetaria correndo em volta
+	var taco := _relevo("taco", ROOM / 2.5, 0.38)
+	taco.clearcoat_enabled = true
+	taco.clearcoat = 0.4
+	taco.clearcoat_roughness = 0.22
+	_chao(ROOM, Vector3.ZERO, taco)
+	var fx := 0.62                                  # largura da faixa
+	var dx := ROOM.x / 2 - 1.05
+	var dz := ROOM.y / 2 - 1.05
+	for lado in [[dx * 2, Vector3(0, 0.004, dz), 0.0], [dx * 2, Vector3(0, 0.004, -dz), PI], [dz * 2, Vector3(dx, 0.004, 0), PI / 2], [dz * 2, Vector3(-dx, 0.004, 0), -PI / 2]]:
+		_chao(Vector2(lado[0] - fx, fx), lado[1], _relevo("faixa", Vector2(roundf((lado[0] - fx) / fx / 2.0), 1), 0.38), lado[2])
+	for k in 4:
+		_chao(Vector2(fx, fx), Vector3(dx if k % 2 == 0 else -dx, 0.004, dz if k < 2 else -dz), _relevo("canto", Vector2.ONE, 0.38))
 	_collider(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, -0.1, 0))
 	# paredes escuras com cortinas vermelhas de veludo
 	var wall := _mat(Color(0.12, 0.06, 0.06))
@@ -564,6 +560,18 @@ func _room() -> void:
 	_box(Vector3(0.2, h, ROOM.y / 2 - z1), Vector3(ROOM.x / 2, h / 2, (z1 + ROOM.y / 2) / 2), wall, true)
 	_box(Vector3(0.2, h - vao, z1 - z0), Vector3(ROOM.x / 2, (h + vao) / 2, (z0 + z1) / 2), wall)
 	_box(Vector3(ROOM.x, 0.2, ROOM.y), Vector3(0, h, 0), _mat(Color(0.06, 0.03, 0.03)))
+	var forro := MeshInstance3D.new()   # caixotões de madeira com friso dourado
+	var fq := QuadMesh.new()
+	fq.size = ROOM
+	forro.mesh = fq
+	var fm := _relevo("teto_salao", Vector2(12, 10), 0.6)
+	fm.emission_enabled = true          # a luz dos lustres rebatida
+	fm.emission_texture = fm.albedo_texture
+	fm.emission_energy_multiplier = 0.3
+	forro.material_override = fm
+	forro.position = Vector3(0, h - 0.102, 0)
+	forro.rotation.x = PI / 2
+	add_child(forro)
 	# cortinas de veludo (modelo do Blender com dobras de pano), viradas para dentro do salão
 	var nx := int(ROOM.x / 3.7)
 	for k in nx:   # parede do fundo e da frente

@@ -173,7 +173,7 @@ func _paredes() -> void:
 	var r: Rect2 = casa.SALAS["disco"][0]
 	var c := r.get_center()
 	var tij := _escuro("tijolo", 1.8, Color(0.24, 0.17, 0.3))
-	casa.caixa(self, Vector3(r.size.x, 0.2, r.size.y), Vector3(c.x, -0.1, c.y), _escuro("tabuas", 2.0, Color(0.16, 0.13, 0.2), 0.3), true)
+	casa.caixa(self, Vector3(r.size.x, 0.2, r.size.y), Vector3(c.x, -0.1, c.y), _escuro("granilite", 2.4, Color(0.9, 0.85, 1.0), 0.22), true)
 	var teto: Node3D = casa.caixa(self, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, H + 0.05, c.y), casa._cor(Color(0.03, 0.025, 0.045)))
 	teto.name = "Teto"
 	var meio: float = casa.DESCIDA.get_center().y

@@ -181,16 +181,12 @@ def quadros():
 
 azulejo("azulejo_branco", (232, 238, 240), (222, 231, 236), (176, 190, 196), 6)
 azulejo("azulejo_menta", (150, 205, 192), (232, 238, 232), (120, 150, 146), 4)
-azulejo("xadrez", (236, 232, 222), (44, 48, 56), (120, 118, 112), 4)
 papel("papel_verde", (34, 72, 58), (28, 60, 49), None)
 papel("papel_creme", (232, 214, 178), (222, 200, 160), None)
 papel("papel_azul", (72, 108, 150), (62, 96, 138), (214, 224, 236))
 papel("papel_rosa", (236, 190, 190), (228, 176, 178), (250, 246, 238))
-tijolo()
-tabuas("tabuas", (128, 82, 48))
-tabuas("tabuas_claras", (178, 130, 84))
+tijolo()   # tábuas e xadrez: gerar_pisos.py
 areia()
-deserto()
 quadros()
 
 

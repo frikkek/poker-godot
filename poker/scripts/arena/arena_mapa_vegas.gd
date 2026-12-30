@@ -96,28 +96,6 @@ func _chao() -> void:
 	_plano(Rect2(-29.6, -23.6, 7.5, 31.7), 0.006, papel.call("grama", 3.0, Color(0.5, 0.62, 0.55), 1.0))
 
 
-func _enfeites() -> void:
-	var cil := CylinderMesh.new()   # a cidade acesa em volta
-	cil.top_radius = 70
-	cil.bottom_radius = 70
-	cil.height = 26
-	cil.cap_top = false
-	cil.cap_bottom = false
-	cil.radial_segments = 48
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = load("res://assets/casa/cidade.png")
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.uv1_scale = Vector3(3, 2, 1)   # no cilindro a parte de cima da textura ocupa meia altura
-	cil.material = m
-	var mi := MeshInstance3D.new()
-	mi.mesh = cil
-	mi.position.y = 12.6
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-
-
 func luz() -> void:
 	_clima({"cima": Color(0.52, 0.42, 0.62), "lado": Color(0.62, 0.42, 0.50), "baixo": Color(0.34, 0.22, 0.30), "forca": 0.95, "nevoa": [Color(0.3, 0.16, 0.36), 0.004],
 		"ceu": {"alto": Color(0.03, 0.03, 0.11), "meio": Color(0.11, 0.07, 0.24), "baixo": Color(0.42, 0.20, 0.42), "sol": Color(0.5, 0.5, 0.65), "sol_em": Vector3(-0.6, 0.6, -0.5),

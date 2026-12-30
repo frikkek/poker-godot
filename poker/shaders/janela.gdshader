@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, ambient_light_disabled;
 #include "res://shaders/ceu.gdshaderinc"
+#include "res://shaders/horizonte.gdshaderinc"
 uniform vec2 meio = vec2(0.52, 0.5);     // metade da abertura (m)
 uniform float fundo = 0.16;              // grossura da parede
 uniform float alto = 1.42;               // altura do meio da janela até o chão lá fora
@@ -49,16 +50,9 @@ void fragment() {
 		c = mix(c, vec3(0.42, 0.22, 0.1), step(p.y, -0.55));
 	} else {
 		// o mesmo céu da praça e do quintal, com a hora
-		float a = atan(d.x, z);
 		c = ceu_agora(normalize(gira * d), TIME);
 		float cl = mix(3.6, 1.0, ceu_noite);      // de dia, tudo lá fora clareia
-		// morros, com casinhas acesas
-		float m = 0.075 + 0.045 * sin(a * 3.1 + 1.0 + semente) + 0.02 * sin(a * 8.0);
-		c = mix(c, mix(mix(vec3(0.07, 0.16, 0.15), ceu_baixo, 0.32), vec3(0.035, 0.03, 0.085), ceu_noite), smoothstep(0.004, -0.004, d.y - m));
-		float m2 = 0.015 + 0.03 * sin(a * 4.3 + 2.0 + semente);
-		c = mix(c, mix(vec3(0.05, 0.14, 0.07), vec3(0.02, 0.03, 0.05), ceu_noite), smoothstep(0.004, -0.004, d.y - m2));
-		vec2 cs = vec2(a * 26.0, (d.y - m2 + 0.05) * 46.0);
-		c += vec3(1.0, 0.68, 0.3) * ceu_noite * step(0.72, h2(floor(cs) + 11.0)) * smoothstep(0.17, 0.09, max(abs(fract(cs.x) - 0.5), abs(fract(cs.y) - 0.5))) * step(0.0, cs.y) * step(cs.y, 2.0);
+		c = horizonte_agora(c, normalize(gira * d));
 		// gramado
 		if (d.y < 0.0) {
 			float t = (alto + aqui.y) / -d.y;
@@ -67,7 +61,7 @@ void fragment() {
 			gr *= 0.85 + 0.3 * h2(floor(ch * 9.0)) * smoothstep(9.0, 2.0, ch.y);
 			gr *= cl * 0.8;
 			gr += vec3(0.30, 0.19, 0.09) * ceu_noite * exp(-dot(ch - vec2(0.0, 1.0), ch - vec2(0.0, 1.0)) * 0.32);   // a luz da casa cai no gramado
-			c = mix(c, gr, smoothstep(-0.0, -0.012, d.y - min(m2, 0.0)));
+			c = mix(c, gr, smoothstep(-0.0, -0.012, d.y));
 		}
 		// árvores em duas distâncias
 		for (int k = 0; k < 2; k++) {

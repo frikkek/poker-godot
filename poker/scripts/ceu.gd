@@ -63,6 +63,25 @@ static func _vec(c: Color) -> Vector3:
 	return Vector3(l.r, l.g, l.b)
 
 
+## O que aparece lá longe (tools/blender_horizonte.py): "cidade", "vegas", "deserto" ou "castelo".
+static func longe(m: ShaderMaterial, qual: String, sobe := 0.0) -> ShaderMaterial:
+	m.set_shader_parameter("hz_sobe", sobe)
+	m.set_shader_parameter("hz_cor", load("res://assets/horizonte/%s_cor.webp" % qual))
+	m.set_shader_parameter("hz_luz", load("res://assets/horizonte/%s_luz.webp" % qual))
+	return m
+
+
+## Céu com cores próprias, para os mapas e o estande.
+static func fixo(cores: Dictionary, qual: String, ciclo := false, tem_lua := false) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ceu_mapa.gdshader")
+	for k: String in cores:
+		m.set_shader_parameter(k, cores[k])
+	m.set_shader_parameter("ciclo", 1.0 if ciclo else 0.0)
+	m.set_shader_parameter("tem_lua", 1.0 if tem_lua else 0.0)
+	return longe(m, qual)
+
+
 static func pinta(p: Dictionary) -> void:
 	for q in [["ceu_alto", p.alto], ["ceu_meio", p.meio], ["ceu_baixo", p.baixo], ["ceu_sol_cor", p.cor if p.sol.y > -0.12 else Color.BLACK], ["ceu_nuvem0", p.nuvem0], ["ceu_nuvem1", p.nuvem1]]:
 		RenderingServer.global_shader_parameter_set(q[0], _vec(q[1]))

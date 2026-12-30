@@ -1,4 +1,4 @@
-"""Texturas da Praça da Sorte: mosaico redondo do chão e a cidade acesa ao fundo. Uso: python tools/gerar_praca.py"""
+"""Texturas da Praça da Sorte: mosaico redondo do chão. Uso: python tools/gerar_praca.py"""
 import math, random
 import numpy as np
 from PIL import Image, ImageDraw
@@ -24,24 +24,3 @@ junta = (np.minimum(r / .09 % 1, 1 - r / .09 % 1) < .07) | (np.minimum((a + np.p
 cor[junta] *= .68
 im = np.dstack([np.clip(cor, 0, 255), np.where(r < 10.3, 255, 0)]).astype("uint8")
 Image.fromarray(im, "RGBA").save(D + "mosaico.png")
-W, H = 4096, 768
-c = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(c)
-for cam, (cor, hmin, hmax) in enumerate((((38, 26, 62), 330, 720), ((26, 18, 44), 180, 520))):
-    x = 0
-    while x < W:
-        w = random.randint(90, 210); h = random.randint(hmin, hmax); x1 = min(W, x + w)
-        d.rectangle((x, H - h, x1, H), fill=cor + (255,))
-        t = random.random()
-        if t < .25: d.polygon([(x, H - h), ((x + x1) // 2, H - h - 60), (x1, H - h)], fill=cor + (255,))
-        elif t < .45: d.pieslice((x, H - h - 40, x1, H - h + 40), 180, 360, fill=cor + (255,))
-        jc = random.choice([(255, 206, 120), (255, 180, 96), (170, 205, 255), (255, 226, 170)])
-        for yy in range(H - h + 16, H - 6, 20):
-            for xx in range(x + 9, x1 - 12, 17):
-                if random.random() < .42:
-                    k = random.uniform(.45, 1); d.rectangle((xx, yy, xx + 8, yy + 11), fill=tuple(int(v * k) for v in jc) + (255,))
-        if random.random() < .5:
-            nc = random.choice([(255, 50, 120), (60, 220, 255), (255, 170, 40), (150, 90, 255), (90, 255, 150)])
-            for q in (x + 2, x1 - 5): d.rectangle((q, H - h, q + 3, H), fill=nc + (255,))
-            d.rectangle((x, H - h, x1, H - h + 5), fill=nc + (255,))
-        x = x1 + random.choice([0, 0, 14])
-c.save(D + "cidade.png")

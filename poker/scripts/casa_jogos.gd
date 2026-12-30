@@ -161,21 +161,16 @@ func _praca() -> void:
 	casa.caixa(pai, Vector3(r.size.x, 1.0, 0.25), Vector3(c.x, 0.5, r.position.y + 0.5), tij)
 	casa.caixa(pai, Vector3(r.size.x, 0.08, 0.36), Vector3(c.x, 1.03, r.position.y + 0.5), ouro)
 	casa.parede_fis(pai, Vector3(r.size.x, 8, 0.4), Vector3(c.x, 4, r.position.y + 0.5))
-	# céu e a cidade
+	# céu, com a cidade e os morros lá longe
 	var ceu := ShaderMaterial.new()
 	ceu.shader = preload("res://shaders/ceu.gdshader")
-	var cid := ShaderMaterial.new()
-	cid.shader = preload("res://shaders/cidade.gdshader")
-	cid.set_shader_parameter("tex", load("res://assets/casa/cidade.png"))
+	preload("res://scripts/ceu.gd").longe(ceu, "cidade", 5.5)
 	var alto := 11.0
 	for q in [[r.size.x, Vector3(c.x, 0, r.position.y + 0.04), 0.0, 0.0], [r.size.x, Vector3(c.x, 0, r.end.y - 0.06), PI, 4.2],
 			[r.size.y, Vector3(r.position.x + 0.06, 0, c.y), PI / 2, 3.4], [r.size.y, Vector3(r.end.x - 0.06, 0, c.y), -PI / 2, 3.4]]:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(q[0], alto - q[3])
 		_malha(pai, qm, ceu, q[1] + Vector3(0, q[3] + (alto - q[3]) / 2, 0), q[2])
-		var cm := QuadMesh.new()
-		cm.size = Vector2(q[0], q[0] * 0.1875)
-		_malha(pai, cm, cid, q[1] + Basis(Vector3.UP, q[2]) * Vector3(0, 0, 0.05) + Vector3(0, maxf(0.0, q[3] - 0.6) + q[0] * 0.09, 0), q[2])
 	var teto := QuadMesh.new()
 	teto.size = r.size
 	_malha(pai, teto, ceu, Vector3(c.x, alto, c.y), 0.0).rotation.x = PI / 2
@@ -418,6 +413,7 @@ func _quintal() -> void:
 	gr.play()
 	var ceu := ShaderMaterial.new()
 	ceu.shader = preload("res://shaders/ceu.gdshader")
+	preload("res://scripts/ceu.gd").longe(ceu, "cidade")
 	var alto := 9.0
 	for q in [[Vector2(r.size.x, alto), Vector3(c.x, alto / 2, r.position.y), 0.0], [Vector2(r.size.x, alto), Vector3(c.x, alto / 2, r.end.y), PI],
 			[Vector2(r.size.y, alto), Vector3(r.position.x, alto / 2, c.y), PI / 2], [Vector2(r.size.y, alto - 3.3), Vector3(r.end.x - 0.05, 3.3 + (alto - 3.3) / 2, c.y), -PI / 2]]:

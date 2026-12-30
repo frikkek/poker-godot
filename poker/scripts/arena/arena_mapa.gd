@@ -949,37 +949,7 @@ func _clima(d: Dictionary) -> void:
 		sol.shadow_blur = 1.2
 		sol.shadow_normal_bias = 1.4
 		add_child(sol)
-	var sh := Shader.new()
-	sh.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, ambient_light_disabled;
-#include "res://shaders/ceu.gdshaderinc"
-uniform vec3 alto : source_color; uniform vec3 meio : source_color; uniform vec3 baixo : source_color; uniform vec3 sol : source_color;
-uniform vec3 morro : source_color; uniform vec3 morro2 : source_color; uniform vec3 nuvem : source_color; uniform vec3 nuvem2 : source_color;
-uniform vec3 sol_em; uniform float estrelas; uniform float mesa; uniform float ciclo; uniform float tem_lua;
-varying vec3 mundo;
-void vertex() { mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec3 d = normalize(mundo - CAMERA_POSITION_WORLD);
-	float a = atan(d.x, d.z);
-	vec3 em = normalize(sol_em), baixo_ = vec3(0.0, -1.0, 0.0);
-	vec3 c = ciclo > 0.5 ? ceu_agora(d, TIME) : ceu_pinta(d, alto, meio, baixo, tem_lua > 0.5 ? baixo_ : em, tem_lua > 0.5 ? vec3(0.0) : sol, tem_lua > 0.5 ? em : baixo_, estrelas, nuvem, nuvem2, TIME);
-	vec3 esc = mix(vec3(1.0), vec3(0.05, 0.07, 0.16), ciclo * ceu_noite);
-	float m1 = 0.075 + 0.045 * sin(a * 3.0 + 1.0) + 0.02 * sin(a * 7.0);
-	float m2 = 0.035 + 0.02 * sin(a * 5.0) + 0.012 * abs(sin(a * 40.0));
-	float chapada = 0.03 + 0.11 * smoothstep(0.30, 0.36, sin(a * 4.0 + 0.7)) + 0.05 * smoothstep(0.55, 0.6, sin(a * 7.0)) + 0.006 * sin(a * 31.0);
-	float chapada2 = 0.022 + 0.05 * smoothstep(0.5, 0.58, sin(a * 5.0 + 2.0)) + 0.005 * sin(a * 23.0);
-	m1 = mix(m1, chapada, mesa); m2 = mix(m2, chapada2, mesa);
-	vec3 mo = mix(mix(morro, ceu_baixo, 0.25 * ciclo), morro * 0.82, mesa * step(0.5, fract(d.y * 60.0 + 0.3 * sin(a * 20.0))));
-	c = mix(c, mo * esc, smoothstep(m1 + 0.003, m1 - 0.003, d.y));
-	c = mix(c, morro2 * esc, smoothstep(m2 + 0.003, m2 - 0.003, d.y));
-	ALBEDO = c;
-}"""
-	var m := ShaderMaterial.new()
-	m.shader = sh
-	for k: String in d.ceu:
-		m.set_shader_parameter(k, d.ceu[k])
-	m.set_shader_parameter("ciclo", 1.0 if d.get("ciclo", false) else 0.0)
-	m.set_shader_parameter("tem_lua", 1.0 if nome in ["vegas", "ossos"] else 0.0)
+	var m := preload("res://scripts/ceu.gd").fixo(d.ceu, {"vegas": "vegas", "oeste": "deserto"}.get(nome, "castelo"), d.get("ciclo", false), nome in ["vegas", "ossos"])
 	var sp := SphereMesh.new()
 	sp.radius = 180
 	sp.height = 360

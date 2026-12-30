@@ -158,6 +158,9 @@ func _papel(nome: String, metros: float, rugoso := 0.85) -> StandardMaterial3D:
 	if not _mats.has(k):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load("res://assets/casa/%s.png" % nome)
+		if ResourceLoader.exists("res://assets/casa/%s_n.png" % nome):   # com relevo (tools/gerar_pisos.py)
+			m.normal_enabled = true
+			m.normal_texture = load("res://assets/casa/%s_n.png" % nome)
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE / metros
@@ -195,8 +198,8 @@ func _cor(c: Color, brilho := 0.0, rugoso := 0.7) -> StandardMaterial3D:
 ## Teto branco com um tiquinho de brilho próprio: a luz da sala rebatida nele.
 func _claro() -> StandardMaterial3D:
 	if not _mats.has("teto"):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.97, 0.95, 0.91)
+		var m: StandardMaterial3D = _papel("teto_gesso", 1.5).duplicate()
+		m.albedo_color = Color(0.99, 0.97, 0.93)
 		m.roughness = 0.95
 		m.emission_enabled = true
 		m.emission = Color(0.93, 0.9, 0.86)
@@ -245,13 +248,9 @@ func _casca(s: String) -> void:
 	for q: Rect2 in pisos:
 		var grosso := 0.2 if q.size.x > 1.5 or s != "deposito" or q.position.y > -15.0 else 0.08   # fino em cima da escada: ninguém bate a cabeça
 		caixa(pai, Vector3(q.size.x, grosso, q.size.y), Vector3(q.get_center().x, -grosso / 2, q.get_center().y), _papel(d[2], d[3], 0.5 if not d[2] in ["areia", "grama", "carpete"] else 1.0), true)
-	var teto: StandardMaterial3D = _claro().duplicate() if not s in ["fundos", "deposito"] else _cor(Color(0.16, 0.1, 0.08))
-	if s == "faroeste":   # céu
-		teto = StandardMaterial3D.new()
-		teto.albedo_color = Color(0.21, 0.15, 0.42)
-		teto.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var teto: StandardMaterial3D = _claro().duplicate() if not s in ["fundos", "deposito"] else _papel("teto_tabuas", 2.4)
 	if not s in ["quintal", "jogos"]:
-		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto).layers = 1 << (Luz.TETO - 1)
+		caixa(pai, Vector3(r.size.x, 0.1, r.size.y), Vector3(c.x, h + 0.05, c.y), teto if s != "faroeste" else _tarde()).layers = 1 << (Luz.TETO - 1)
 	var plafons: Array = []
 	if not s in ["quintal", "faroeste", "deposito", "jogos"]:   # plafons de vidro
 		var n := maxi(1, int(maxf(r.size.x, r.size.y) / 6.5))
@@ -685,6 +684,7 @@ func _janela(sala: String, em: Vector3, giro: float, acesa := false) -> void:
 	vista.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/janela.gdshader")
+	preload("res://scripts/ceu.gd").longe(m, "cidade", 3.0)
 	m.set_shader_parameter("alto", em.y)
 	m.set_shader_parameter("casa_acesa", 1.0 if acesa else 0.0)
 	m.set_shader_parameter("semente", snappedf(fposmod(em.x * 0.37 + em.z, 7.0), 0.01))
@@ -1176,11 +1176,14 @@ func _abre_geladeira() -> void:
 	lobby._hold(Bebida.garrafa([1, 2, 3, 4].pick_random()))
 
 
+func _tarde() -> ShaderMaterial:
+	return preload("res://scripts/ceu.gd").fixo({"alto": Color(0.24, 0.36, 0.68), "meio": Color(0.86, 0.6, 0.55), "baixo": Color(1.0, 0.68, 0.38), "sol": Color(1.0, 0.62, 0.3),
+		"sol_em": Vector3(-0.8, 0.22, -0.5), "nuvem": Color(0.62, 0.36, 0.46), "nuvem2": Color(1.0, 0.72, 0.5), "estrelas": 0.0}, "deserto")
+
+
 func _faroeste() -> void:
 	var s := "faroeste"
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = load("res://assets/casa/deserto.png")
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var m := _tarde()
 	var mad := Mat.wood(Color(0.5, 0.33, 0.2))
 	for k in 4:   # horizonte em volta; dos lados e na entrada, cerca de tábuas na frente
 		var fundo := QuadMesh.new()

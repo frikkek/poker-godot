@@ -6,6 +6,9 @@ Feito relendo todas as mensagens de 14/12 a 29/12 e conferindo no código. Risca
 Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat, atualizador, móveis, mãos nas armas, câmeras, TV e controle, personalizar leve, dithering; do bloco 1: itens 1, 1b, 2 e 5.
 
 ## 0.1 VERSÃO 0.35.0 (ordem aprovada por ele em 29/12; TUDO isto entra nela)
+- [x] **Tirar a bandana e as bolinhas do pescoço do Pantera** (29/12).
+- [x] **Chãos e tetos** (29/12): "melhorar os chãos e os tetos dos lugares tambem, o chão do lobby principal é liso, a textura é meio feia": taco, faixa, tábuas, mármore, granilite e tetos (`tools/gerar_pisos.py`).
+- [x] **Horizonte** (29/12): prédios, montanhas e o resto que se vê de longe; "faz umas montanhas mais proximas e bota isso mais longe" (`tools/blender_horizonte.py`).
 Ordem: 1 otimização; 2 conexão; 3 bugs e ajustes rápidos (braço torto, ragdoll no espaço, própria boca, fumaça, capa e rabo, mão no Pavio, corpo na câmera ao subir escada, caderno de conversas); 4 personagens (Loba, bocas do Jubisco e do Pantera, voz do Pantera); 5 móveis; 6 sapatos; 7 horizonte. Mata-mata (mirar, costureira), Buldogue, Jonento, Leão e queixo ficam para depois. Começar quando ele disser "pode começar".
 
 Antes de tudo o que vem abaixo. Os relatos dele entram aqui, um por linha.
