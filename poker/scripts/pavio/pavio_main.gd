@@ -105,7 +105,8 @@ var arma: Node3D
 var info_title: Label
 var log_label: Label
 var status_label: Label
-var faixa: HBoxContainer
+var paineis := {}
+var vida_anterior := {}
 var fila_box: HBoxContainer
 var truques_box: HBoxContainer
 var alvos_box: HBoxContainer
@@ -1096,7 +1097,58 @@ static func _modelo(nome: String, pai: Node3D, tam := 1.0) -> Node3D:
 	return n
 
 
+func _placa(pai: Node3D, tam: Vector3, pos: Vector3, cor: Color) -> MeshInstance3D:
+	var caixa := MeshInstance3D.new()
+	var forma := BoxMesh.new()
+	forma.size = tam
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cor
+	forma.material = mat
+	caixa.mesh = forma
+	pai.add_child(caixa)
+	caixa.position = pos
+	return caixa
+
+
+func _painel(base: Node3D, gi: int, p: Dictionary) -> void:
+	var tela := Node3D.new()
+	base.add_child(tela)
+	paineis[order[gi]] = tela
+	tela.position = Vector3(0, TABLE_Y + 0.076, -0.77)
+	_placa(tela, Vector3(0.36, 0.15, 0.036), Vector3.ZERO, Color("936239"))
+	_placa(tela, Vector3(0.348, 0.138, 0.01), Vector3(0, 0, 0.019), Color("231811"))
+	var voz := _placa(tela, Vector3(0.012, 0.045, 0.01), Vector3(-0.16, 0.03, 0.026), Color.GREEN)
+	voz.name = "Voz"
+	voz.visible = false
+	var nome := Label3D.new()
+	tela.add_child(nome)
+	nome.position = Vector3(0, 0.032, 0.026)
+	nome.font = UITheme.title_font()
+	nome.font_size = 64
+	nome.text = str(p.name).left(15) + "  " + (tr("FORA") if p.vidas <= 0 else (tr("PRESO") if p.preso else "★%d" % int(p.score)))
+	nome.pixel_size = minf(0.0008, 0.30 / nome.font.get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)
+	nome.modulate = Color("ffba33") if gi == state.turn and state.phase == "play" else Color("ffebcc")
+	var anterior := int(vida_anterior.get(gi, p.vidas))
+	vida_anterior[gi] = p.vidas
+	for k in 6:
+		var f := _modelo("ferradura", tela, 0.53)
+		f.position = Vector3((k - 2.5) * 0.054, -0.031, 0.026)
+		f.rotation.x = PI / 2
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("ffac32") if k < p.vidas else Color("503928")
+		for parte in f.find_children("*", "MeshInstance3D", true, false):
+			parte.material_overlay = mat
+		if k >= p.vidas and k < anterior:
+			var tw := f.create_tween().set_loops(3)
+			tw.tween_property(mat, "albedo_color", Color("ff6422"), 0.09)
+			tw.tween_property(mat, "albedo_color", Color("503928"), 0.13)
+
+
 func _draw_center() -> void:
+	paineis.clear()
+	if state.get("lobby", true):
+		vida_anterior.clear()
 	for c in center.get_children():
 		center.remove_child(c)
 		c.queue_free()
@@ -1108,8 +1160,7 @@ func _draw_center() -> void:
 		base.name = "J%d" % gi
 		center.add_child(base)
 		base.transform = seat_nodes[order[gi]].transform
-		for k in int(p.vidas):
-			_modelo("ferradura", base, 1.15).position = Vector3((k - (int(state.get("vidas_max", 4)) - 1) / 2.0) * minf(0.095, 0.44 / int(state.get("vidas_max", 4))), TABLE_Y, -0.83)
+		_painel(base, gi, p)
 		var n: int = p.truques.size()
 		for k in n:
 			if _escondido.has("%d:%d" % [gi, k]) or _na_carga and gi < _ja_tinha.size() and k >= int(_ja_tinha[gi]):
@@ -1141,7 +1192,7 @@ func _update_hud() -> void:
 	for s in SEATS:
 		tags[s].text = names[s] if lobby and kinds[s] != "empty" and s != my_seat else ""
 		tags[s].modulate = Color.WHITE
-	for b in [fila_box, truques_box, alvos_box, faixa]:
+	for b in [fila_box, truques_box, alvos_box]:
 		Hud.limpa(b)
 	info_title.get_parent().get_parent().visible = not lobby
 	if lobby:
@@ -1155,18 +1206,6 @@ func _update_hud() -> void:
 	var play: bool = state.phase == "play"
 	info_title.text = "RODADA %d  •  ganha quem levar %d" % [int(state.round_number), int(state.target)]
 	log_label.text = "\n".join(state.log.slice(0, 4))
-	for k in ps.size():   # você primeiro, depois na ordem da mesa
-		var gi := (maxi(my_gi, 0) + k) % ps.size()
-		var p: Dictionary = ps[gi]
-		var et := "%d %s" % [int(p.score), "vitória" if int(p.score) == 1 else "vitórias"]
-		var cor := Color(0.3, 0.28, 0.34, 0.9)
-		var fora := int(p.vidas) <= 0
-		if fora:
-			et = "FORA"
-		elif p.preso:
-			et = "PRESO"
-			cor = Color(0.25, 0.4, 0.75)
-		Hud.jogador(faixa, order[gi], str(p.name), et, cor, "%d / %d" % [int(p.vidas), int(state.get("vidas_max", PG.VIDAS))], gi == turn and play, fora)
 	_desenha_fila()
 	var livre: bool = play and turn == my_gi and not _mostrando and my_gi >= 0 and int(ps[my_gi].vidas) > 0
 	truques_box.visible = _cena.is_empty() and not usos.usando() and mira.modo == "" and _pendente == ""   # na hora da ação a tela é da mesa
@@ -1457,7 +1496,12 @@ func _process(delta: float) -> void:
 		t.mic_level = Settings.mic_level if s == my_seat else voices[s].level
 		if tags[s] != null and s != my_seat and voices[s].talking():
 			tags[s].modulate = Color(0.55, 1, 0.6)
-		Hud.falando(faixa, s, s != my_seat and voices[s].talking())
+		if paineis.has(s):
+			var painel: Node3D = paineis[s]
+			var frente := _cam().global_position - painel.global_position
+			if frente.length_squared() > 0.001:
+				painel.look_at(_cam().global_position, Vector3.FORWARD if absf(frente.normalized().y) > 0.99 else Vector3.UP, true)
+			painel.get_node("Voz").visible = voices[s].talking() if s != my_seat else false
 
 
 ## Quem está com a espingarda na mão agora: atirando ou só apontando.
@@ -1662,7 +1706,7 @@ func _build_hud() -> void:
 	mira = Mira.new()
 	mira.m = self
 	layer.add_child(mira)
-	faixa = Hud.faixa(layer)
+
 	var info := PanelContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_theme_stylebox_override("panel", _panel_box(0.55))
@@ -1681,7 +1725,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
-	preload("res://scripts/ui/sair.gd").livra(faixa, right)
+
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)
 	right.add_child(btn_cam)
 	var info_btn := UITheme.botao_icone("info", "", func(): pass)
@@ -1773,7 +1817,7 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 		for p in game.players:
 			p.truques = ["lupa", "cerveja", "cigarro", "algemas", "serra", "remedio", "telefone", "adrenalina"]
 		_after_change()
-		await get_tree().create_timer(4.5).timeout
+		await get_tree().create_timer(T_CARGA + 0.4).timeout
 	var j := args.find("--joga")   # "--joga 7": partida correndo; a foto sai aos 7 s
 	if j != -1:
 		_add_bot()
