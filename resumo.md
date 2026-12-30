@@ -1,6 +1,6 @@
 # Resumo do projeto: POR-CARIA (Godot)
 
-## Estado em 29/12: versão 0.35.0 (lista completa e detalhada em `PEDIDOS.md`)
+## Estado em 29/12: versão 0.35.0 PUBLICADA (lista completa e detalhada em `PEDIDOS.md`)
 **Feito na 0.35.0**
 - Rede: movimento dos amigos com hora marcada, avisos que insistem, ping que se corrige, voz com menos atraso, vídeo da filmadora leve e que começa antes de chegar inteiro.
 - Desempenho: bonecos longe ou fora da tela animam menos.

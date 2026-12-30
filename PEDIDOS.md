@@ -6,14 +6,19 @@ Feito relendo todas as mensagens de 14/12 a 29/12 e conferindo no código. Risca
 Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat, atualizador, móveis, mãos nas armas, câmeras, TV e controle, personalizar leve, dithering; do bloco 1: itens 1, 1b, 2 e 5.
 
 ## 0.0 SOBROU DA 0.35.0 (fazer primeiro na 0.35.1)
-- [x] Capa do Ziriguidum e rabo do Jubisco entram no corpo no pulo.
+- [x] Rabo do Jubisco no pulo (medido: 0 ruins).
+- [ ] Capas: o manto do Ziriguidum ainda entra até 3 cm no corpo (pulo) e a capa da Loba até 2 cm (virando); `pano_teste` acusa 5 ruins.
 - [ ] Ouvir e conferir os sons das 3 armas novas (torradeira, grampeador, batedeira).
-- [ ] Mão nas armas ao correr: sobrou 1 pose com a costureira (35 mm, correndo).
+- [ ] Mão nas armas ao correr: com a costureira sobrou 1 pose ruim (Jonento, 35 mm no corpo). Conferir de novo o fuzil em todos.
 - [x] Refazer as figurinhas do Personalizar e os retratos com o Pantera de roupão, a Loba ruiva e os calçados (as dos calçados são tiradas na hora, por enquanto).
 - [ ] Chinelo como quinto calçado.
-- [x] Foto grande da fumaça nova, da tela de opções com o caderno e da privada.
+- [x] Fumaça do cigarro, charuto e cachimbo refeita e vista de perto (`fumaca_shot`).
+- [ ] Foto grande da tela de opções com o caderno e da privada.
+- [ ] Gravar a voz de 1 frase do Buldogue ("Se eu ganhar do senhor, saio com o cinturão?").
 - [ ] Falas do Pantera em inglês: conferir se a voz masculina foi gravada em todas.
-- [ ] Bateria de cenas e de online completa (na 0.35.0 rodou só o essencial).
+- [x] Bateria da 0.35.0: regras 348 sem falha; online 18 de 18; cenas sem erro novo (só a voz que falta acima).
+- [ ] Tremor na dança "requebra" em 10 bichos (defeito antigo).
+- [ ] Medir o peso do jogo depois dos horizontes e pisos novos (`peso_teste`).
 - [ ] Reconectar sozinho quando a internet cai; opção de qualidade de luz para PC fraco; medir a abertura do jogo.
 
 ## 0.1 VERSÃO 0.35.0 (ordem aprovada por ele em 29/12; TUDO isto entra nela)
