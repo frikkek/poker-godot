@@ -51,7 +51,7 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - Crédito das curvas do passo: Universal Animation Library, Quaternius (CC0).
 - Publicar versão: aumentar `config/version` em `poker/project.godot` (o atualizador compara com a tag), exportar em `build\novo` e anexar SÓ `PorCaria.exe` + `SHA256SUMS.txt` (sem a cópia `PokerDosAmigos.exe`: o usuário não quer dois).
 - **Pasta de jogar do usuário: `G:\jogos\POR-CARIA`** (só o exe, fotos/vídeos, `musicas` e `sons`). Toda versão nova é copiada para lá, com o jogo fechado; `G:\jogos\GODOT` é só para fazer o jogo. Registros de publicação antigos: `build/registros`.
-- Publicar e testar em lote: `tools/publicar/` (`publica.sh <V> "<título>"`, `envia.sh <V> "<título>" <notas.md>`, `testes_regras.sh`, `testes_cenas.sh`, `testes_online.sh`, `folha.py`). Pedidos em aberto, links e jeito de trabalhar: topo do `resumo.md`.
+- Publicar e testar em lote: `tools/publicar/` (`publica.sh <V> "<título>"`, `envia.sh <V> "<título>" <notas.md>`, `testes_regras.sh`, `testes_cenas.sh`, `testes_online.sh`, `folha.py`). Pedidos em aberto: `PEDIDOS.md`; links e jeito de trabalhar: `resumo.md`.
 - Conferir visual: `Godot_v4.8-stable_win64_console.exe --path poker -- --shot <png> [--reveal]` e olhar a imagem.
 
 ## Documentação (atualizar sempre, sem pedir ao usuário)
