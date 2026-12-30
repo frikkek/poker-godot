@@ -30,7 +30,7 @@ Falhas que não são erro novo: `mole_teste` falha às vezes com o PC ocupado (r
 
 ## Como ele gosta de trabalhar
 - Responder em português simples; ele é iniciante e dita por voz (nomes podem vir trocados).
-- Publicar em lotes: algumas coisas leves e uma grande. A cada versão, mandar o changelog **com imagens** no chat e atualizar `build/PorCaria.exe` (só com o jogo fechado).
+- Priorizar uma publicação verificada antes do fim da sessão, quando possível. Publicar em lotes: algumas coisas leves e uma grande. A cada versão, mandar o changelog **com imagens** no chat e atualizar `build/PorCaria.exe` (só com o jogo fechado).
 - Gastar pouco: foco nas novidades. Jogo novo ou minigame com problema = 5 ou 6 agentes, um assunto cada; fora disso, sem agentes.
 - Modelos detalhados, nunca simples. Nada de mão ou dedo atravessando objeto: medir e olhar de perto antes de mostrar.
 - Pouco texto na tela, ícones pequenos. Nomes, visual e sons originais; só material de licença livre, com crédito nos `CREDITOS_*.md`.

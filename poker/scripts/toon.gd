@@ -1,5 +1,5 @@
 ## Boneco cartoon (bicho ou humano) com "física de desenho animado":
-## respira, pisca, estica e amassa, os olhos saltam, sai fumaça, estrelas giram...
+## respira, pisca, os olhos saltam, sai fumaça, estrelas giram...
 ## Montado só com formas simples + contorno preto (casca invertida), sombreado "toon".
 extends Node3D
 
@@ -126,7 +126,7 @@ var _lugar := Vector3.ZERO
 var emote := ""                     # emote em andamento (roda do B)
 var _emote_t := 0.0   # true = em pé (menu/personalização); false = sentado na mesa
 var layer := 1
-var body: Node3D        # tudo que estica/amassa (pivô no assento da cadeira)
+var body: Node3D        # corpo com proporções fixas (pivô no assento da cadeira)
 var head: Node3D        # pescoço: o main.gd gira para olhar
 var head_fx: Node3D     # efeitos por cima do olhar (tremer, girar, inclinar)
 var eyes: Array = []    # nós dos olhos (piscar / saltar)
@@ -2532,9 +2532,6 @@ func _process(delta: float) -> void:
 	_passa_panos(delta)
 	for q in moles:
 		q.passo(delta)
-	if not _busy:
-		var b := 1.0 + sin(_t * 2.4 + _phase) * 0.025
-		body.scale = Vector3(1.0 + (1.0 - b) * 0.6, b, 1.0 + (1.0 - b) * 0.6)
 	_blink -= delta
 	if _blink <= 0.0:
 		_blink = randf_range(1.8, 4.5) if randf() > 0.18 else 0.28   # de vez em quando, duas seguidas
@@ -3905,10 +3902,8 @@ func _emote_body() -> void:
 		"olho_amor":   # derretido: balança de um lado para o outro
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 3.6) * 0.16
-		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # encolhe e espicha no estalo
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # reação com os olhos
 			var e := smoothstep(0.08, 0.16, t) * (1.0 - smoothstep(1.9, 2.15, t))
-			var c := sin(PI * clampf(t / 0.12, 0.0, 1.0)) * 0.1
-			body.scale = Vector3(1.0 + c - 0.05 * e, 1.0 - c + 0.07 * e, 1.0 + c - 0.05 * e)
 			if head_fx != null:
 				head_fx.rotation.x = 0.0 if emote == "olho_queixo" else 0.12 * e   # queixo no chão: cabeça no prumo
 		"comemorar":
@@ -3916,27 +3911,21 @@ func _emote_body() -> void:
 		"chorar":
 			if head_fx != null:
 				head_fx.rotation.x = 0.4 + sin(t * 14.0) * 0.06
-			body.scale = Vector3.ONE * (1.0 + sin(t * 14.0) * 0.02)
 		"bravo":
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 30.0) * 0.06
-			body.scale = Vector3(1.05, 0.95, 1.05)
-		"mortal":   # mortal para trás: agacha, pula, gira 360° no ar e pousa amassando
+		"mortal":   # mortal para trás: agacha, pula, gira 360° no ar e pousa
 			if t < 0.25:
 				body.position.y = body_y - t / 0.25 * 0.12
-				body.scale = Vector3(1.1, 0.9, 1.1)
 			elif t < 1.05:
 				var u := (t - 0.25) / 0.8
 				body.position.y = body_y + sin(PI * u) * 0.75
 				body.rotation.x = TAU * (u * u * (3.0 - 2.0 * u))
-				body.scale = Vector3(0.95, 1.08, 0.95)
 			elif t < 1.25:
 				body.rotation.x = 0.0
 				body.position.y = body_y - 0.1
-				body.scale = Vector3(1.2, 0.82, 1.2)
 			else:
 				body.position.y = lerpf(body.position.y, body_y, 0.3)
-				body.scale = body.scale.lerp(Vector3.ONE, 0.25)
 		"desmaiar":   # cai de costas devagar e volta num pulo
 			body.rotation.x = -minf(t * 1.4, 1.3) if t < 1.9 else lerpf(-1.3, 0.0, minf((t - 1.9) * 4.0, 1.0))
 		"facepalm", "pensar":
@@ -3945,7 +3934,6 @@ func _emote_body() -> void:
 		"rir":
 			if head_fx != null:
 				head_fx.rotation.x = -0.3 + sin(t * 20.0) * 0.08
-			body.scale = Vector3.ONE * (1.0 + sin(t * 20.0) * 0.04)
 			talk(0.1)
 
 
@@ -4142,32 +4130,27 @@ func _laugh() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(head_fx, "rotation:x", -0.35, 0.15)
 	for k in 6:
-		tw.tween_property(body, "scale", Vector3(1.05, 0.94, 1.05), 0.09)
-		tw.tween_property(body, "scale", Vector3(0.97, 1.04, 0.97), 0.09)
+		tw.tween_property(head_fx, "rotation:x", -0.25, 0.09)
+		tw.tween_property(head_fx, "rotation:x", -0.35, 0.09)
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.25)
-	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.2)
+	tw.parallel().tween_interval(0.2)
 	talk(1.2)
 
 
-func _squash_to(tw: Tween, sy: float, t: float) -> void:
-	var sx := 1.0 / sqrt(maxf(sy, 0.05))
-	tw.tween_property(body, "scale", Vector3(sx, sy, sx), t)
-
-
-func _hop(height: float, stretch: float, spin := false) -> void:
+func _hop(height: float, _stretch: float, spin := false) -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	_squash_to(tw, 0.75, 0.08)   # agacha antes de pular
+	tw.tween_interval(0.08)
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "position:y", body_y + height, 0.16)
-	tw.parallel().tween_property(body, "scale", Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch)), 0.16)
+	tw.parallel().tween_interval(0.16)
 	if spin:
 		tw.parallel().tween_property(head_fx, "rotation:y", TAU, 0.45).from(0.0)
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(body, "position:y", body_y, 0.14)
-	_squash_to(tw, 0.7, 0.06)    # amassa ao cair
+	tw.tween_interval(0.06)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.45)
+	tw.tween_interval(0.45)
 	tw.tween_callback(func():
 		_busy = false
 		head_fx.rotation.y = 0.0)
@@ -4176,10 +4159,10 @@ func _hop(height: float, stretch: float, spin := false) -> void:
 func _smug() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(head_fx, "rotation:x", -0.2, 0.18)
-	tw.parallel().tween_property(body, "scale", Vector3(1.05, 1.05, 1.05), 0.18)
+	tw.parallel().tween_interval(0.18)
 	tw.tween_interval(0.6)
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.3)
-	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
+	tw.parallel().tween_interval(0.3)
 
 
 func _fidget() -> void:
@@ -4239,11 +4222,11 @@ func _pop_eyes(t: float) -> void:
 func _deflate() -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
-	_squash_to(tw, 0.72, 0.35)
+	tw.tween_interval(0.35)
 	tw.parallel().tween_property(head_fx, "rotation:x", 0.45, 0.35)
 	tw.tween_interval(0.7)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.6)
+	tw.tween_interval(0.6)
 	tw.parallel().tween_property(head_fx, "rotation:x", 0.0, 0.6)
 	tw.tween_callback(func(): _busy = false)
 	_drop(Color(0.5, 0.8, 1.0), Vector3(0.13, 0.4, -0.08))   # gota de suor
@@ -4270,22 +4253,22 @@ func _victory() -> void:
 		return func(f: float) -> void:
 			d.position = de.lerp(ate, f) + Vector3(0, sin(f * PI) * alto, 0)
 	var tw := d.create_tween()
-	_estica(tw, d, 0.72, 0.1)
+	tw.tween_interval(0.1)
 	tw.tween_method(pula.call(casa, topo, 0.45), 0.0, 1.0, 0.42)
-	tw.parallel().tween_property(d, "scale", scale * Vector3(0.88, 1.15, 0.88), 0.2)
-	_estica(tw, d, 0.74, 0.07)
-	_estica(tw, d, 1.0, 0.14)
+	tw.parallel().tween_interval(0.2)
+	tw.tween_interval(0.07)
+	tw.tween_interval(0.14)
 	tw.tween_callback(func():
 		d.play_emote("mortal")
 		d._pop_eyes(1.2))
 	tw.tween_interval(Mov.duracao("mortal") * 0.82)
 	tw.tween_callback(d._confetti)
-	_estica(tw, d, 0.78, 0.07)
-	_estica(tw, d, 1.0, 0.2)
+	tw.tween_interval(0.07)
+	tw.tween_interval(0.2)
 	tw.tween_callback(func(): d.play_emote(["comemorar", "flexao", "twist", "requebra", "agachadinho", "cossaco"].pick_random()))
 	tw.tween_interval(1.7)
 	tw.tween_callback(d.stop_emote)
-	_estica(tw, d, 0.78, 0.1)
+	tw.tween_interval(0.1)
 	tw.tween_method(pula.call(topo, casa, 0.3), 0.0, 1.0, 0.36)
 	tw.tween_callback(func():
 		body.visible = true
@@ -4325,13 +4308,13 @@ func emote_na_mesa(nome: String) -> void:
 	d.chao_mole = global_position.y
 	body.visible = false
 	var tw := d.create_tween()
-	_estica(tw, d, 0.76, 0.09)
+	tw.tween_interval(0.09)
 	tw.tween_method(func(f: float): d.position = casa.lerp(topo, f) + Vector3(0, sin(f * PI) * 0.22, 0), 0.0, 1.0, 0.26)
-	tw.parallel().tween_property(d, "scale", scale, 0.2)
+	tw.parallel().tween_interval(0.2)
 	tw.tween_callback(d.play_emote.bind(nome))
 	tw.tween_interval(3.2 if nome == "ragdoll" else 4.2 if nome in DANCES or Mov.repete(nome) else (maxf(Mov.duracao(nome), 1.6) if Mov.tem(nome) else 2.3))
 	tw.tween_callback(d.stop_emote)
-	_estica(tw, d, 0.8, 0.12)
+	tw.tween_interval(0.12)
 	tw.tween_method(func(f: float): d.position = topo.lerp(casa, f) + Vector3(0, sin(f * PI) * 0.1, 0), 0.0, 1.0, 0.2)
 	tw.tween_callback(d.queue_free)
 	d.tree_exiting.connect(func():
@@ -4405,11 +4388,6 @@ const ASSENTO_Y := 0.4
 const MESA_Y := 0.66   # altura do tampo em relação ao boneco sentado
 
 
-## Amassa ou estica o dublê inteiro, a partir dos pés.
-func _estica(tw: Tween, d: Node3D, y: float, secs: float) -> void:
-	tw.tween_property(d, "scale", scale * Vector3(1.0 / sqrt(y), y, 1.0 / sqrt(y)), secs)
-
-
 func _confetti() -> void:
 	for i in 18:
 		var c := Color.from_hsv(randf(), 0.8, 1.0)
@@ -4429,17 +4407,17 @@ func _win() -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
 	for k in 2:
-		_squash_to(tw, 0.75, 0.07)
+		tw.tween_interval(0.07)
 		tw.set_ease(Tween.EASE_OUT)
 		tw.tween_property(body, "position:y", body_y + 0.3, 0.18)
-		tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.3, 0.85), 0.18)
+		tw.parallel().tween_interval(0.18)
 		if k == 1:
 			tw.parallel().tween_property(body, "rotation:y", TAU, 0.36).from(0.0)
 		tw.set_ease(Tween.EASE_IN)
 		tw.tween_property(body, "position:y", body_y, 0.16)
-	_squash_to(tw, 0.7, 0.06)
+	tw.tween_interval(0.06)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.5)
+	tw.tween_interval(0.5)
 	tw.tween_callback(func():
 		_busy = false
 		body.rotation.y = 0.0)
@@ -4461,12 +4439,12 @@ func _win() -> void:
 func _lose() -> void:
 	_busy = true
 	var tw := create_tween()
-	_squash_to(tw, 0.85, 0.1)
+	tw.tween_interval(0.1)
 	for k in 8:   # treme de raiva
 		tw.tween_property(head_fx, "position:x", 0.02 if k % 2 == 0 else -0.02, 0.04)
 	tw.tween_property(head_fx, "position:x", 0.0, 0.04)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
+	tw.tween_interval(0.4)
 	tw.tween_callback(func(): _busy = false)
 	# fumaça saindo pelas orelhas
 	for i in 6:
@@ -4484,9 +4462,9 @@ func _lose() -> void:
 func _wobble() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	for k in 4:
-		tw.tween_property(body, "scale", Vector3(1.15, 0.88, 1.15), 0.1)
-		tw.tween_property(body, "scale", Vector3(0.9, 1.1, 0.9), 0.1)
-	tw.tween_property(body, "scale", Vector3.ONE, 0.15)
+		tw.tween_interval(0.1)
+		tw.tween_interval(0.1)
+	tw.tween_interval(0.15)
 
 
 func _tears() -> void:
@@ -4519,10 +4497,10 @@ func _lose_species() -> void:
 			tw.tween_callback(func(): head_fx.rotation.y = 0.0)
 		"frog":   # derrete numa poça
 			_busy = true
-			tw.tween_property(body, "scale", Vector3(1.6, 0.35, 1.6), 0.4)
+			tw.tween_interval(0.4)
 			tw.tween_interval(1.0)
 			tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(body, "scale", Vector3.ONE, 0.7)
+			tw.tween_interval(0.7)
 			tw.tween_callback(func(): _busy = false)
 		"bulldog", "hippo", "lion":   # murcha e chora
 			tw.set_trans(Tween.TRANS_SINE)
@@ -4627,7 +4605,7 @@ func _bust() -> void:
 			pt.tween_property(p, "scale", Vector3.ONE * randf_range(1.2, 2.0), 0.25)
 			pt.tween_property(p, "scale", Vector3.ZERO, 0.4)
 			pt.tween_callback(p.queue_free))
-	tw.tween_property(body, "scale", Vector3(1.4, 0.02, 1.4), 0.2)
+	tw.tween_interval(0.2)
 	tw.tween_callback(func(): body.visible = false)
 
 
