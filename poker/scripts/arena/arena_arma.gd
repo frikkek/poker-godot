@@ -573,13 +573,15 @@ func _poe(delta := 0.0) -> void:
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := mira.normalized() if mira.length() > 0.05 else -b.z
+		var _bruco := float(t.get("deita")) if t.get("deita") != null else 0.0
 		if correndo > 0.0:
 			d = d.lerp(-b.z, smoothstep(0.0, 1.0, correndo)).normalized()
 		d = Vector3(d.x, clampf(d.y, -0.95, 0.95), d.z).normalized()
-		b = Basis.looking_at(d, Vector3.UP.lerp(t.alto_do_peito(), 0.75).normalized())   # tomba com o peito
+		b = Basis.looking_at(d, Vector3.UP.lerp(t.alto_do_peito(), 0.75 * (1.0 - _bruco)).normalized())   # tomba com o peito (de bruços, não)
 		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
 		var p: Vector3 = po.fora
+		p += Vector3(0.03, 0.15, -0.15) * _bruco   # deitado: na altura do queixo, na frente do rosto
 		p.z += _coice * 0.06 * forca
 		p.y -= (1.0 - sobe) * 0.2
 		p.y += mirando * 0.03

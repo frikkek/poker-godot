@@ -11,6 +11,8 @@ const Teclas := preload("res://scripts/teclas.gd")
 const ANDA := 3.7
 const CORRE := 5.9
 const AGACHA := 1.9
+const RASTEJA := 0.85
+static var RECUA := 0.28
 const PULO := 5.0
 const GRAV := 13.0
 const DEGRAU := 0.38
@@ -39,6 +41,9 @@ var reserva := {}
 var abacaxis := 0
 var mirando := 0.0
 var agachado := 0.0
+var deitado := 0.0
+var quer_deitar := false       # Alt liga e desliga
+var _alt := false
 var correndo := false
 var pende := 0.0                # espiando na quina: -1 esquerda, 1 direita
 var e_ocupado := false          # tem algo para usar com o E aqui perto: ele não inclina
@@ -132,6 +137,8 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 	_golpe_t = -1.0
 	_solta_t = -1.0
 	agachado = 0.0
+	deitado = 0.0
+	quer_deitar = false
 	pende = 0.0
 	derrapa = 0.0
 	derrapada = 0.0
@@ -165,6 +172,7 @@ func morre(golpe: Vector3, onde: Vector3) -> void:
 	arma.some()
 	toon.olhos(false)
 	toon.agacha = 0.0
+	toon.deita = 0.0
 	toon.inclina = 0.0
 	toon.derrapa = 0.0
 	toon.walk_speed = 0.0
@@ -287,7 +295,7 @@ func abertura() -> float:
 	var g := lerpf(float(a[0]), float(a[1]), smoothstep(0.5, 1.0, mirando))
 	var v := Vector2(velocity.x, velocity.z).length()
 	var mexe := (v / ANDA * 0.45 + (1.6 if not is_on_floor() else 0.0)) * lerpf(1.0, 0.35, mirando)
-	return (g * (1.0 + mexe) + _abre * lerpf(1.0, 0.4, mirando)) * lerpf(1.0, 0.75, agachado)
+	return (g * (1.0 + mexe) + _abre * lerpf(1.0, 0.4, mirando)) * lerpf(1.0, 0.75, agachado) * lerpf(1.0, 0.45, deitado)   # deitado, a arma apoiada quase não abre
 
 
 ## Desvio em graus → pixels na tela, para a mira desenhada mostrar a verdade.
@@ -301,7 +309,7 @@ func na_luneta() -> bool:
 
 
 func olho() -> Vector3:
-	return global_position + Vector3(0, lerpf(1.13, 0.91, agachado) - derrapada * 0.1, 0) + _para_o_lado()
+	return global_position + Vector3(0, lerpf(lerpf(1.13, 0.91, agachado) - derrapada * 0.1, 0.45, deitado), 0) + _para_o_lado()
 
 
 func _para_o_lado() -> Vector3:
@@ -328,8 +336,8 @@ func _atira() -> void:
 	pente[atual] -= 1
 	arma.dispara(int(pente[atual]))
 	atirou.emit(atual, camera.global_position, -camera.global_basis.z, int(pente[atual]))
-	var c := float(a.coice) * lerpf(1.0, 0.72, mirando) * lerpf(1.0, 0.8, agachado)
-	var anda := Dados.recuo(atual, int(_rajada)) * lerpf(1.0, 0.85, mirando) * lerpf(1.0, 0.8, agachado)
+	var c := float(a.coice) * lerpf(1.0, 0.72, mirando) * lerpf(1.0, 0.8, agachado) * lerpf(1.0, 0.6, deitado)
+	var anda := Dados.recuo(atual, int(_rajada)) * lerpf(1.0, 0.85, mirando) * lerpf(1.0, 0.8, agachado) * lerpf(1.0, 0.6, deitado)
 	_coice_q += anda + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * anda.length() * 0.06
 	_rajada = floorf(_rajada) + 1.0
 	_firma = float(a.cad) * 0.5 + float(Dados.RECUO[atual].firma)
@@ -416,7 +424,7 @@ func _camera(delta: float) -> void:
 	_desvio_y = lerpf(_desvio_y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 	# os olhos ficam na frente do rosto; olhando para baixo, mais ainda (dá para ver a barriga e os pés)
 	var f := lerpf(0.13, 0.25, smoothstep(-0.25, -1.05, pitch))
-	_pivo.position = Vector3(0, lerpf(OLHO, OLHO - 0.24, agachado) - derrapada * 0.13 - absf(pende) * 0.05 + _desvio_y - _caindo, 0) + Basis(Vector3.UP, yaw) * Vector3(Outro.PENDE * pende, 0, -f)
+	_pivo.position = Vector3(0, lerpf(lerpf(OLHO, OLHO - 0.24, agachado), 0.44, smoothstep(0.0, 1.0, deitado)) - derrapada * 0.13 - absf(pende) * 0.05 + _desvio_y - _caindo, 0) + Basis(Vector3.UP, yaw) * Vector3(Outro.PENDE * pende, 0, -f)
 	_caindo = lerpf(_caindo, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	var tr := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.006
 	_pivo.rotation = Vector3(clampf(pitch + deg_to_rad(_coice.y), -1.5, 1.5), yaw + deg_to_rad(_coice.x), -pende * 0.17 + derrapada * 0.05 + _tranco) + tr
@@ -435,6 +443,11 @@ func _camera(delta: float) -> void:
 	toon.rotation.y = yaw
 	toon.position.y = _desvio_y   # no degrau o corpo sobe junto com a câmera (subia antes e aparecia na cara)
 	toon.agacha = agachado
+	toon.deita = deitado
+	toon.olha_x = pitch * 0.55
+	var atras := Basis(Vector3.UP, yaw) * Vector3(0, -0.02, RECUA) * smoothstep(0.0, 1.0, deitado)   # deitado, o pescoço entrava na câmera
+	toon.position = Vector3(atras.x, _desvio_y + atras.y, atras.z)
+	toon.set_meta("recuo", atras)
 	toon.inclina = pende
 	toon.derrapa = derrapada
 	toon.walk_speed = Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0
@@ -471,7 +484,15 @@ func _physics_process(delta: float) -> void:
 		_derrapa_dir = Vector3(velocity.x, 0, velocity.z).normalized()
 		Outro.arrasta(get_parent(), global_position)
 	_ctrl = ctrl
-	var quer_baixo := ctrl or derrapa > 0.0
+	var alt: bool = teste.get("deita", _tecla(KEY_ALT) and not Input.is_key_pressed(KEY_ENTER))
+	if alt and not _alt and disfarce == null and is_on_floor() and derrapa <= 0.0:
+		quer_deitar = not quer_deitar
+	_alt = alt
+	if quer_deitar and (disfarce != null or not is_on_floor() and velocity.y < -3.0 or bool(teste.get("pula", _tecla(KEY_SPACE))) or bool(teste.get("corre", _tecla(KEY_SHIFT))) and i.y < -0.3):
+		quer_deitar = false   # pular, correr ou cair levanta
+	var preso := deitado > 0.5 and not quer_deitar and _teto_baixo()
+	deitado = move_toward(deitado, 1.0 if quer_deitar or preso else 0.0, delta * 3.2)
+	var quer_baixo := ctrl or derrapa > 0.0 or deitado > 0.05
 	if not quer_baixo and agachado > 0.3 and _teto():
 		quer_baixo = true
 	agachado = move_toward(agachado, 1.0 if quer_baixo else 0.0, delta * 7.0)
@@ -479,15 +500,19 @@ func _physics_process(delta: float) -> void:
 		var lado := 0.0
 		if derrapa <= 0.0:
 			lado = float(teste.get("inclina", (1.0 if _tecla(KEY_E) and not e_ocupado else 0.0) - (1.0 if _tecla(KEY_Q) else 0.0)))
+		if deitado > 0.05:
+			lado = 0.0
 		pende = move_toward(pende, Outro.cabe(self, yaw, lado, lerpf(1.13, 0.91, agachado)), delta * 6.0)
 		derrapada = move_toward(derrapada, 1.0 if derrapa > 0.0 else 0.0, delta * 7.0)
-		Outro.molda(_corpo, _cabeca, agachado + derrapada * 0.35, _para_o_lado())
+		Outro.molda(_corpo, _cabeca, agachado + derrapada * 0.35, _para_o_lado(), deitado)
 	else:
 		pende = 0.0
 		derrapa = 0.0
 		derrapada = 0.0
 	correndo = bool(teste.get("corre", _tecla(KEY_SHIFT))) and absf(pende) < 0.1 and i.y < -0.3 and not quer_baixo and mirando < 0.1 and not _segurando and _rec < 0.0
 	var v := (CORRE if correndo else (AGACHA if quer_baixo else ANDA)) * (float(Dados.ARMAS[atual].peso) if disfarce == null else 0.95) * turbo
+	if deitado > 0.05:
+		v = lerpf(v, RASTEJA * turbo, deitado)
 	if mirando > 0.1:
 		v *= 0.55
 	elif absf(pende) > 0.3:
@@ -508,7 +533,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = h.x
 	velocity.z = h.z
 	if no_chao:
-		if bool(teste.get("pula", _tecla(KEY_SPACE))):
+		if bool(teste.get("pula", _tecla(KEY_SPACE))) and deitado < 0.3:
 			velocity.y = PULO
 			if derrapa > 0.0:
 				derrapa = 0.0
@@ -532,6 +557,11 @@ func _physics_process(delta: float) -> void:
 			_passo = 0.0
 			if not quer_baixo:
 				_pisa(1.0 if correndo else 0.55)
+
+
+## Deitado debaixo de alguma coisa: não cabe nem agachado.
+func _teto_baixo() -> bool:
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position + Vector3(0, 1.15, 0), 1)).is_empty()
 
 
 func _teto() -> bool:
@@ -566,7 +596,7 @@ static func move_subindo(c: CharacterBody3D, delta: float) -> void:
 
 
 func estado(nasc: int) -> Array:
-	return [global_position.x, global_position.y, global_position.z, yaw if disfarce == null else wrapf(giro_objeto, -PI, PI), 0.0, nasc & 15, (1 if correndo else 0) | (2 if pende < -0.3 else 0) | (4 if pende > 0.3 else 0) | (8 if derrapa > 0.0 else 0), "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
+	return [global_position.x, global_position.y, global_position.z, yaw if disfarce == null else wrapf(giro_objeto, -PI, PI), 0.0, nasc & 15, (1 if correndo else 0) | (2 if pende < -0.3 else 0) | (4 if pende > 0.3 else 0) | (8 if derrapa > 0.0 else 0) | (16 if quer_deitar or deitado > 0.6 else 0), "", agachado > 0.5, str(Regras.NOMES.find(atual)), mirando, Vector3(pitch, velocity.x, velocity.z), null]
 
 
 # ---------------------------------------------------------------- disfarce (esconde-esconde)
@@ -588,6 +618,8 @@ func disfarca(no: Node3D, c: AABB, qual: int) -> void:
 	arma.luneta(false)
 	mirando = 0.0
 	agachado = 0.0
+	deitado = 0.0
+	quer_deitar = false
 	velocity.y = 0.0
 
 

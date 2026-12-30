@@ -940,6 +940,7 @@ Clique: canal   Direito: ligar   Rodinha: volume => Click: channel   Right: turn
 Controle da TV => TV remote
 Aponte para a televisão da sala de música: clique troca o canal, direito liga e desliga, rodinha muda o volume. => Point it at the TV in the music room: click changes channel, right click turns it on and off, wheel changes the volume.
 Atualizar para %s => Update to %s
+cripta: deitar e levantar => crypt: lie down and get up
 Mundo => World
 Players => Players
 abrir o chat => open the chat

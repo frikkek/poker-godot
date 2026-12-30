@@ -11,7 +11,7 @@ const Chars := preload("res://scripts/characters.gd")
 const Shot := preload("res://tests/arena_shot.gd")
 ## nome: [andar, agacha, inclina, derrapa, voando, altura da mira]
 const POSES := {"parado": [0.0, 0, 0, 0, false, 0.0], "andando": [3.7, 0, 0, 0, false, 0.0], "correndo": [5.9, 0, 0, 0, false, 0.0], "arrancando": [5.8, 0, 0, 0, false, 0.0], "agachado": [0.0, 1, 0, 0, false, 0.0], "agachado andando": [1.9, 1, 0, 0, false, 0.0],
-	"inclina esq": [0.0, 0, -1, 0, false, 0.0], "inclina dir": [0.0, 0, 1, 0, false, 0.0], "agachado inclina": [0.0, 1, 1, 0, false, 0.0], "derrapa": [7.0, 1, 0, 1, false, 0.0], "pulo": [3.0, 0, 0, 0, true, 0.0], "mira alto": [0.0, 0, 0, 0, false, 0.8], "mira baixo": [0.0, 0, 0, 0, false, -0.7]}
+	"inclina esq": [0.0, 0, -1, 0, false, 0.0], "inclina dir": [0.0, 0, 1, 0, false, 0.0], "agachado inclina": [0.0, 1, 1, 0, false, 0.0], "deitado": [0.0, 0, 0, 0, false, 0.0], "rasteja": [0.85, 0, 0, 0, false, 0.0], "derrapa": [7.0, 1, 0, 1, false, 0.0], "pulo": [3.0, 0, 0, 0, true, 0.0], "mira alto": [0.0, 0, 0, 0, false, 0.8], "mira baixo": [0.0, 0, 0, 0, false, -0.7]}
 var ruim := 0
 var onde := ""
 var fotos: Array[Image] = []
@@ -74,6 +74,7 @@ func _ready() -> void:
 					t.agacha = d[1]
 					t.inclina = d[2]
 					t.derrapa = d[3]
+					t.deita = 1.0 if p in ["deitado", "rasteja"] else 0.0
 					arma.mira = Vector3(0, d[5], -1).normalized()
 					if salao:
 						arma._mira_t = 1.0 if d[0] < 5.0 else 0.0

@@ -33,6 +33,11 @@ static func capsulas(toon: Node3D) -> Array:
 			var om := g * esq.get_bone_global_pose(esq.find_bone("braco_" + lado)).origin
 			var mao := g * esq.get_bone_global_pose(esq.find_bone("mao_" + lado)).origin
 			saida.append([om, mao + (mao - om).normalized() * 0.04 * e, BRACO * e + FOLGA, false])
+	if toon.has_meta("recuo"):   # deitado, quem hospeda desenha o próprio corpo mais para trás; o alvo fica onde os outros veem
+		var r: Vector3 = toon.get_meta("recuo")
+		for c in saida:
+			c[0] -= r
+			c[1] -= r
 	return saida
 
 
