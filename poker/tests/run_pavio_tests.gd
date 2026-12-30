@@ -29,6 +29,12 @@ func novo(n: int, fila: Array, s := 7) -> RefCounted:
 
 
 func _init() -> void:
+	check(novo(2, [true, false]).vidas_max == 6, "seis ferraduras no clássico")
+	var sorteios := {}
+	for seed_id in 100:
+		var partida := PG.new(["A", "B"], seed_id, {"vidas": 0})
+		sorteios[partida.vidas_max] = true
+	check(sorteios.size() == 5 and sorteios.keys().all(func(v): return v >= 2 and v <= 6), "sorteio de duas a seis")
 	for s in 200:   # toda carga tem pelo menos um de cada
 		var g := PG.new(["a", "b"], s)
 		if not (g.fila.has(true) and g.fila.has(false) and g.fila.size() == g.cheios + g.secos and g.players[0].truques.size() == 3):
@@ -37,8 +43,8 @@ func _init() -> void:
 	var g := novo(3, [false, true, true, false])
 	check(g.atira(1, 0) != "", "fora da vez não atira")
 	check(g.atira(0, 0) == "" and g.turn == 0, "seco em si mesmo: joga de novo")
-	check(g.atira(0, 1) == "" and g.players[1].vidas == 3 and g.turn == 1, "cheio tira uma ferradura e passa a vez")
-	check(g.atira(1, 1) == "" and g.players[1].vidas == 2 and g.turn == 2, "cheio em si mesmo passa a vez")
+	check(g.atira(0, 1) == "" and g.players[1].vidas == 5 and g.turn == 1, "cheio tira uma ferradura e passa a vez")
+	check(g.atira(1, 1) == "" and g.players[1].vidas == 4 and g.turn == 2, "cheio em si mesmo passa a vez")
 	var carga: int = g.carga
 	check(g.atira(2, 0) == "" and g.carga == carga + 1 and not g.fila.is_empty() and g.turn == 0, "acabou a fila: carrega de novo")
 	check(g.evento.tipo == "tiro" and g.players[0].truques.size() == 2, "a mesa anima o tiro e todos ganham truques")
@@ -52,7 +58,7 @@ func _init() -> void:
 	check(g.usa(0, "lupa") != "" and g.players[0].truques.has("lupa"), "lupa repetida não gasta")
 	check(g.usa(0, "serra") == "" and g.usa(0, "serra") != "", "não serra duas vezes")
 	g.atira(0, 1)
-	check(g.players[1].vidas == 2 and not g.serrada, "cano serrado tira duas e volta ao normal")
+	check(g.players[1].vidas == 4 and not g.serrada, "cano serrado tira duas e volta ao normal")
 
 	g = novo(3, [true, false, true])
 	g.players[0].truques = ["cerveja", "cigarro", "cigarro", "remedio"]
@@ -78,7 +84,7 @@ func _init() -> void:
 	check(g.usa(0, "algemas") != "" and g.usa(0, "algemas", 0) != "", "algemas precisam de outra pessoa")
 	check(g.usa(0, "algemas", 2) == "" and g.usa(0, "controle") == "" and g.sentido == -1, "prende e inverte o sentido")
 	g.atira(0, 1)
-	check(g.players[1].vidas == 3 and g.turn == 1 and not g.players[2].preso, "a vez anda para trás e pula quem está preso")
+	check(g.players[1].vidas == 5 and g.turn == 1 and not g.players[2].preso, "a vez anda para trás e pula quem está preso")
 	check(g.eram == [false] and g.faltam() == 2, "a conta lembra o que o invertido era")
 
 	g = novo(3, [true, false, true])

@@ -1,10 +1,10 @@
 ## Regras do PAVIO CURTO: uma espingarda, uma fila de cartuchos (cheios e secos) embaralhada e itens em cima da mesa.
 ## Na vez você usa quantos itens quiser e atira em alguém ou no próprio focinho. Seco em você mesmo: joga de novo.
-## Quem perde as 4 ferraduras sai da rodada; o último com ferradura leva. Só o host roda isto; ninguém mais sabe a ordem da fila.
+## Quem perde todas as ferraduras sai da rodada; o último com ferradura leva. Só o host roda isto; ninguém mais sabe a ordem da fila.
 ## Os itens fazem o que fazem os do gênero (lupa, cerveja, cigarro, algemas, serra, remédio, inversor, telefone, adrenalina, controle).
 extends RefCounted
 
-const VIDAS := 4
+const VIDAS := 6
 const MAX_TRUQUES := 8
 const ALVO := 2                 # rodadas para ganhar a partida
 ## O que o dono da mesa pode mudar. vidas 0 = sorteia a cada rodada; itens -1 = 2 por carga (3 quando sobram dois).
@@ -87,7 +87,7 @@ func next_round() -> void:
 	phase = "play"
 	winner = -1
 	sentido = 1
-	vidas_max = int(regras.vidas) if int(regras.vidas) > 0 else rng.randi_range(2, 5)
+	vidas_max = int(regras.vidas) if int(regras.vidas) > 0 else rng.randi_range(2, 6)
 	for p in players:
 		p.vidas = vidas_max
 		p.truques = []
