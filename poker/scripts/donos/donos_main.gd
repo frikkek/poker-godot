@@ -933,6 +933,7 @@ func _build_hud() -> void:
 	right.position = Vector2(-12, 12)
 	right.add_theme_constant_override("separation", 6)
 	layer.add_child(right)
+	preload("res://scripts/ui/sair.gd").livra(tela._faixa, right)
 	btn_modo = UITheme.botao_icone("target", DICAS.olhos, func(): troca_camera())
 	right.add_child(btn_modo)
 	btn_cam = UITheme.botao_icone("eye", "Trocar a câmera: olhos, em volta da mesa e livre (V)\nPara olhar em volta: botão direito, setas do teclado ou o mouse na lateral", _toggle_view)

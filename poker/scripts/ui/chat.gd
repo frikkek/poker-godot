@@ -169,7 +169,10 @@ static func chao(n: Node) -> float:
 	for b in n.get_tree().get_nodes_in_group("barra_de_baixo"):
 		if b.is_visible_in_tree() and b.size.y > 1.0:
 			y = minf(y, b.global_position.y)
-	return maxf(y, n.get_viewport().get_visible_rect().size.y - 110.0)   # (as bandejas de cartas são altas e vazias dos lados)
+	var cena := n.get_tree().current_scene
+	if cena != null and cena.scene_file_path.ends_with("/arena.tscn"):
+		y = minf(y, n.get_viewport().get_visible_rect().size.y - 64.0)
+	return y
 
 
 ## Não abre no menu, com o celular escrevendo ou com outro campo de texto aberto.
