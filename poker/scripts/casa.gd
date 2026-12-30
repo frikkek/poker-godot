@@ -989,7 +989,7 @@ func clipe_na_tv(on: bool) -> void:
 func _corredor() -> void:
 	var s := "corredor"
 	_tapete(s, Vector3(19.5, 0, -1), Vector2(13.4, 1.0), Color(0.46, 0.1, 0.12), Color(0.8, 0.62, 0.3))
-	movel(s, "casa_criado_mudo", Vector3(26.6, 0, -1), -PI / 2)
+	movel(s, "casa_criado_mudo", Vector3(26.6, 0, -1), -PI / 2, 1.2)
 	_abajur(s, "abajur0", Vector3(26.6, 0.5, -1))
 	for k in 3:
 		_quadro(s, [2, 3, 1][k], Vector3([15.5, 21.6, 17.0][k], 1.32, -0.14 if k < 2 else -1.86), PI if k < 2 else 0.0, 0.7)
@@ -1002,13 +1002,13 @@ func _quartos() -> void:
 		var camas: Array = [x0 + 1.2] if q == 0 else [x0 + 1.0, x0 + 4.0]
 		_tapete(s, Vector3(x0 + 2.5, 0, -5.0), Vector2(2.6, 2.0), [Color(0.2, 0.36, 0.62), Color(0.92, 0.62, 0.75)][q], Color(0.96, 0.92, 0.84))
 		for cx in camas:
-			movel(s, "casa_cama" if q == 0 else "casa_cama_rosa", Vector3(cx, 0, -7.6))
+			movel(s, "casa_cama" if q == 0 else "casa_cama_rosa", Vector3(cx, 0, -7.46), 0.0, 1.12)
 			# deitado: os pés ficam no pé da cama e a cabeça no travesseiro
-			lobby.seats.append({"pos": Vector3(cx, 0.72, -6.92), "yaw": PI, "out": Vector3(cx + (1.0 if cx < x0 + 2.5 else -1.0), 0.05, -7.0), "table": false, "who": null, "deita": true})
-		movel(s, "casa_criado_mudo", Vector3(x0 + 2.2 + 0.3 * q, 0, -8.42))
-		_abajur(s, "abajur%d" % (q + 1), Vector3(x0 + 2.2 + 0.3 * q, Medidas.sobre("casa_criado_mudo", 0.5, 0.5), -8.42))
-		var wx := x0 + (4.62 if q == 0 else 0.38)
-		movel(s, "casa_guarda_roupa", Vector3(wx, 0, -4.6), -PI / 2 if q == 0 else PI / 2)
+			lobby.seats.append({"pos": Vector3(cx, 0.785, -6.7), "yaw": PI, "out": Vector3(cx + (1.0 if cx < x0 + 2.5 else -1.0), 0.05, -7.0), "table": false, "who": null, "deita": true})
+		movel(s, "casa_criado_mudo", Vector3(x0 + 2.25 + 0.25 * q, 0, -8.39), 0.0, 1.15)
+		_abajur(s, "abajur%d" % (q + 1), Vector3(x0 + 2.25 + 0.25 * q, Medidas.sobre("casa_criado_mudo", 0.5, 0.5) * 1.15, -8.39))
+		var wx := x0 + (4.585 if q == 0 else 0.415)
+		movel(s, "casa_guarda_roupa", Vector3(wx, 0, -4.6), -PI / 2 if q == 0 else PI / 2, 1.12)
 		ponto(s, Vector3(wx, 0, -4.6), 1.2, "[F] Trocar de roupa", lobby.abre_armario)
 		programa(s, Vector3(wx + (-0.8 if q == 0 else 0.8), 0, -4.6), Vector3(wx, 0, -4.6), "roupa")
 		_janela(s, Vector3(x0 + 3.6 if q == 0 else x0 + 2.5, 1.42, -8.66), 0.0)
@@ -1064,18 +1064,18 @@ func _banheiro() -> void:
 	var s := "banheiro"
 	for k in 2:
 		var z := -4.2 - k * 1.5
-		movel(s, "casa_pia", Vector3(22.36, 0, z), PI / 2, 0.84)
-		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.36, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748) * 0.84), 0.113, "a torneira")
+		movel(s, "casa_pia", Vector3(22.41, 0, z), PI / 2, 1.04)
+		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.41, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748) * 1.04), 0.14, "a torneira")
 		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
 	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
 	assento(Vector3(26.4, 0, -3.3), -PI / 2, Medidas.ASSENTO, {}, "casa_privada")
 	ponto(s, Vector3(26.4, 0, -3.3), 1.0, "[F] Dar descarga", func(): muda("descarga", 1))
 	programa(s, Vector3(25.7, 0, -3.3), Vector3(26.4, 0, -3.3), "descarga")
 	caixa(salas[s], Vector3(1.3, 1.7, 0.06), Vector3(26.2, 0.95, -4.3), _cor(Color(0.35, 0.62, 0.58)), true)
-	movel(s, "casa_banheira", Vector3(23.4, 0, -8.2))
-	_torneira(s, "banheira", Vector3(23.9, 0, -7.7), Vector3(24.08, 0.665, -8.2), 0.25, "a água da banheira")
-	movel(s, "casa_chuveiro", Vector3(26.3, 0, -8.15), 0.0, 1.0, false)
-	_torneira(s, "chuveiro", Vector3(26.3, 0, -7.9), Vector3(26.3, 1.62, -8.28), 1.54, "o chuveiro", 0.13, "chuveiro")
+	movel(s, "casa_banheira", Vector3(23.6, 0, -8.12), 0.0, 1.2)
+	_torneira(s, "banheira", Vector3(24.2, 0, -7.6), Vector3(24.416, 0.798, -8.12), 0.3, "a água da banheira")
+	movel(s, "casa_chuveiro", Vector3(26.22, 0, -8.07), 0.0, 1.15, false)
+	_torneira(s, "chuveiro", Vector3(26.22, 0, -7.8), Vector3(26.22, 1.863, -8.22), 1.77, "o chuveiro", 0.13, "chuveiro")
 	programa(s, Vector3(26.3, 0, -8.0), Vector3(26.3, 0, -6.0), "chuveiro")
 	_tapete(s, Vector3(26.2, 0, -7.0), Vector2(1.0, 0.7), Color(0.95, 0.95, 0.9), Color(0.3, 0.7, 0.65))
 	# espelho de verdade: outra câmera filma do outro lado da parede
@@ -1118,18 +1118,17 @@ func _reflexo(cam: Vector3) -> void:
 
 func _cozinha() -> void:
 	var s := "cozinha"
-	_gel = movel(s, "casa_geladeira", Vector3(26.66, 0, 1.0), -PI / 2, 0.88)
+	_gel = movel(s, "casa_geladeira", Vector3(26.59, 0, 1.0), -PI / 2, 1.08)
 	ponto(s, Vector3(26.4, 0, 1.0), 1.15, "[F] Pegar algo na geladeira", _abre_geladeira)
 	programa(s, Vector3(25.7, 0, 1.0), Vector3(26.6, 0, 1.0), "geladeira")
-	movel(s, "casa_bancada", Vector3(26.66, 0, 2.29), -PI / 2, 0.84)
-	movel(s, "casa_fogao", Vector3(26.66, 0, 3.4), -PI / 2, 0.84)
-	movel(s, "casa_bancada", Vector3(26.66, 0, 4.51), -PI / 2, 0.84)
-	for z in [2.29, 4.51]:
-		movel(s, "casa_armario", Vector3(26.74, 1.25, z), -PI / 2, 0.84, false)
-	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.29), _no_movel(Vector3(26.66, 0, 2.29), -PI / 2, Vector3(0.45, 0.06, 0.918) * 0.84), 0.16, "a torneira")
+	movel(s, "casa_bancada", Vector3(26.615, 0, 2.33), -PI / 2, 1.0)
+	movel(s, "casa_fogao", Vector3(26.61, 0, 3.6), -PI / 2, 1.0)
+	movel(s, "casa_bancada", Vector3(26.615, 0, 4.87), -PI / 2, 1.0)
+	for z in [2.33, 4.87]:
+		movel(s, "casa_armario", Vector3(26.71, 1.42, z), -PI / 2, 1.0, false)
+	_torneira(s, "pia_coz", Vector3(26.4, 0, 2.33), _no_movel(Vector3(26.615, 0, 2.33), -PI / 2, Vector3(0.45, 0.06, 0.918)), 0.19, "a torneira")
 	var fogo := Node3D.new()
-	fogo.position = Vector3(26.66, 0.0, 3.4)
-	fogo.scale = Vector3.ONE * 0.84
+	fogo.position = Vector3(26.61, 0.0, 3.6)
 	salas[s].add_child(fogo)
 	for b in [Vector3(-0.15, 0.12, 0.742), Vector3(0.15, -0.12, 0.742)]:   # as bocas que têm panela
 		var c := CylinderMesh.new()
@@ -1156,8 +1155,8 @@ func _cozinha() -> void:
 	azul.shadow_enabled = false
 	fogo.visible = false
 	_aguas["fogao"] = [fogo, _laco(salas[s], "fritura", fogo.position + Vector3(0, 0.9, 0), -6.0)]
-	ponto(s, Vector3(26.4, 0, 3.4), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
-	programa(s, Vector3(25.8, 0, 3.4), Vector3(26.6, 0, 3.4), "fogao")
+	ponto(s, Vector3(26.4, 0, 3.6), 0.85, func() -> String: return "[F] Desligar o fogão" if estado.get("fogao", 0) == 1 else "[F] Acender o fogão", func(): muda("fogao", 1 - int(estado.get("fogao", 0))))
+	programa(s, Vector3(25.8, 0, 3.6), Vector3(26.6, 0, 3.6), "fogao")
 	movel(s, "casa_mesa_jantar", Vector3(23.6, 0, 4.0), PI / 2)
 	for k in 4:
 		var lado := -1.0 if k < 2 else 1.0

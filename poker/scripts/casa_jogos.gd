@@ -395,7 +395,7 @@ func _porao() -> void:
 	casa.movel("deposito", "casa_barril", Vector3(23.4, 0, -17.1), 0.4)
 	casa.movel("deposito", "casa_barril", Vector3(22.75, 0, -17.25), 1.4)
 	casa.movel("deposito", "casa_caixote", Vector3(23.45, 0, -16.2), 0.2)
-	casa.movel("deposito", "casa_estante_livros", Vector3(23.62, 0, -14.2), -PI / 2, 0.9)
+	casa.movel("deposito", "casa_estante_livros", Vector3(23.58, 0, -14.2), -PI / 2, 1.1)
 	casa.movel("deposito", "poltrona", Vector3(22.9, 0, -9.9), -2.4, 0.8)
 	casa.lobby._seat(Vector3(22.9, 0, -9.9) / 0.8, -2.4, Vector3(0, 0, Medidas.FRENTE.poltrona / 0.8), false, "poltrona")
 	_placa(dep, "NÃO DESÇA SOZINHO", Vector3(17.14, 1.72, -15.3), PI / 2, Color(0.86, 0.82, 0.74), 40)
@@ -473,7 +473,7 @@ func _quintal() -> void:
 	casa.programa(s, fog + Vector3(0, 0, 1.3), fog, "fogo")
 	casa.programa(s, fog + Vector3(1.3, 0, 0), fog, "fogo")
 	# churrasco e mesa de piquenique
-	casa.movel(s, "casa_churrasqueira", Vector3(-21.0, 0, -16.8), PI)
+	casa.movel(s, "casa_churrasqueira", Vector3(-21.0, 0, -16.8), PI, 1.15)
 	casa.programa(s, Vector3(-21.0, 0, -15.9), Vector3(-21.0, 0, -16.8), "churrasco")
 	var brasa: Node3D = casa._luzinha(pai, Vector3(-21.0, 1.0, -16.8), Color(1, 0.45, 0.15), 0.7, 1.8)
 	brasa.add_child(casa._gotas(6, 2.2, Vector3(0.12, 0, 0.12), Vector3.UP, 0.15, 0.3, Vector3(0, 0.1, 0), 0.05, casa._cor(Color(1, 1, 1, 0.12), 0.0, 1.0), 12.0, true))
