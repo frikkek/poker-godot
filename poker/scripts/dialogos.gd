@@ -394,7 +394,7 @@ const LISTA := [
 		"Ô, xerife! Esse braço aí é de academia ou de queijo?",
 		"De queijo, uai. Carregando peça de vinte quilo.",
 		"Então encosta o cotovelo na mesa.",
-		"Se eu ganhar da senhora, saio com o cinturão?",
+		"Se eu ganhar do senhor, saio com o cinturão?",
 		"Sai com o braço no gesso, meu. Mas sai bonito.",
 	]],
 	["pantera", "rato", [

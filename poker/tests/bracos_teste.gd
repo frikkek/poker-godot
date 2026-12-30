@@ -27,7 +27,7 @@ func _run() -> void:
 	var fim := Time.get_ticks_msec() + int(seg * 1000)
 	var pior := {}      # gesto → [comprimento, vão, vezes, quem]
 	await get_tree().create_timer(2.0).timeout
-	while Time.get_ticks_msec() < fim:
+	while Time.get_ticks_msec() < fim:   # (com --fixed-fps 60 o tempo do jogo não depende do PC)
 		await get_tree().process_frame
 		for t in get_tree().get_nodes_in_group("boneco"):
 			if not t.is_visible_in_tree() or not t.body.visible or t.duble != null or t.esq == null or t._arms.size() < 2 or t.mole != null:

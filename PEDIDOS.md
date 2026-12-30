@@ -192,3 +192,5 @@ Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundC
 
 ## Jogos novos para depois (não entram na 0.35.0)
 - [ ] **Xadrez e damas** (29/12): os dois na MESMA mesa, na mesma salinha; ao sentar, escolhe qual jogar. 2 jogadores (amigo ou bicho do computador) e os outros assistem. Host manda na partida, como nos outros jogos. Regras completas (xadrez: roque, en passant, promoção, xeque-mate e empates; damas: regra brasileira, a confirmar com ele). Estudar referência antes; peças e tabuleiro originais. Atualizar o Manual da Casa nas duas línguas, o mapa e os testes.
+- **Boca do Pantera de novo** (29/12): "melhora a boca da pantera tambem, ta bem bugada": vermelho vazando com a boca fechada (0.35.0, passo 4).
+- **Olhos do Pantera** (29/12): "o jeito que os olhos tão encaixados tambem": afundar na cara, não duas bolas coladas (0.35.0, passo 4).

@@ -13,7 +13,7 @@ const PASTA := "user://ouvido3"
 const VELHA := "user://ouvido"   # versões até a 0.20.0
 # dica do whisper: os nomes que ele vai ouvir
 const DICA := {"pt": "Conversa com os bichos do jogo: Juca, Vó Cida, Jubisco, Dona Cocota, Valdir, Lindalva, Pitoco, Cartolino, DJ Coaxo, Jonento, Ziriguidum, Mestre Capi, Doutor Jumêncio, Méri Lã, Barão Toicinho, Madame Felina, Comandante Bicudo, Bento, Bruna, Zeca, Tião Gambiarra, Rosa Choque, Caramelo, Seu Lagoa, guaxinim. Macaco, me segue aí, por favor.",
-	"en": "Talking to the animals in the game: Juca the raccoon, Granny Cida, Jubisco, Miss Cluck, Valdir, Lindalva the sloth, Tiny, Hatley Hopper, DJ Croak, Jonento the hippo, Ziriguidum, Master Capy, Doctor Donkey, Mary Wool, Baron Bacon, Madame Felina, Commander Bill, Bento, Bruna, Zeke, Sparky Ducttape, Roxy Knockout, Caramelo, Mr. Lagoon. Monkey, follow me, please."}
+	"en": "Talking to the animals in the game: Juca the raccoon, Granny Cida, Jubisco, Miss Cluck, Valdir, Lindalva the sloth, Tiny, Hatley Hopper, DJ Croak, Jonento the hippo, Ziriguidum, Master Capy, Doctor Donkey, Mary Wool, Baron Bacon, Madame Felina, Commander Bill, Bento, Bruna, Zeke, Sparky Ducttape, Rocky Knockout, Caramelo, Mr. Lagoon. Monkey, follow me, please."}
 # o que o whisper inventa quando só há chiado
 const INVENTA := ["se inscreva", "inscreva se", "obrigado por assistir", "legendas pela", "legenda por", "amara org", "thanks for watching", "thank you for watching", "subscribe", "subtitles by", "musica de fundo"]
 const VERSAO := "3"

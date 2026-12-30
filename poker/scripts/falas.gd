@@ -223,7 +223,7 @@ const EXTRA := {
 		"lose": ["Doeu. Mas eu não mostro.", "Esse resultado foi combinado! Eu conheço telecatch!"],
 		"shock": ["Entrou gente no ringue sem convite!"],
 		"taunt": ["Tá tremendo, meu? O gongo nem tocou.", "Bonita sua aposta. Pena que vai pro chão."],
-		"idle": ["Rosa é cor de braba. Quem discordou tá de gesso.", "Nasci preta. Caí num tonel de groselha. Gostei e fiquei.", "Domingo tem macarronada na nonna. Lá quem apanha sou eu."]},
+		"idle": ["Rosa é cor de brabo. Quem discordou tá de gesso.", "Nasci preto. Caí num tonel de groselha. Gostei e fiquei.", "Domingo tem macarronada na nonna. Lá quem apanha sou eu."]},
 	"maca": {
 		"greet": ["Cheguei. Não precisa levantar. Eu também não levantaria.", "Que alegria estar do outro lado da mesa. Esta é a minha cara de alegria."],
 		"call": ["Pago. Tanto faz, tanto fruta."], "raise": ["Sobe. Eu também já estive lá em cima."],
