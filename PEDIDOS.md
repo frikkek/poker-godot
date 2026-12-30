@@ -7,6 +7,8 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 - Falta: conferir Rosto, Pescoço, Desenho, Boneco e o boneco humano (`aba_shot.tscn --teste -- <png> "<aba>" <bicho>`), nos outros bichos também, e **publicar**: quem tem a 0.35.2 ainda vê errado.
 - Peça nova no Personalizar = refazer as folhas (`tests/miniaturas.tscn`) e o mapa juntos.
 
+**0b. Cavalo andando afundado: consertado no código em 30/12, falta publicar.** Era o calçado: duro, girava e entrava até 5 cm no chão (7 cm na gata de tênis), em todos os bichos. `_ponta_do_pe` em `toon.gd`; medir com `sola_teste` (`-- <bichos,>`, em mm). Sobra até 3 cm em alguns (correndo de tênis, Jonento). Se ele ainda vir o cavalo afundado, perguntar em que lugar e com que calçado.
+
 **1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
 
 **2. Interface do Pavio Curto: O PRÓXIMO A FAZER** (pedido de novo em 30/12; nada editado ainda, plano pronto)

@@ -2868,6 +2868,14 @@ func desliza(de: Transform3D, gira := true, secs := 0.34) -> void:
 	_desliza.tween_callback(func(): _peito_v.x -= 2.2)   # pousou: o peito dá uma molinha
 
 
+## Quanto a ponta do pé desce quando o calcanhar sobe. Descalço ela dobra; casco e calçado são duros e giram inteiros.
+func _ponta_do_pe() -> float:
+	if not str(look.get("calcado", "")) in ["", "descalco"] and preload("res://scripts/pernas.gd").T.has(species()):
+		var p: Array = preload("res://scripts/pernas.gd").T[species()]
+		return maxf(p[2].z - p[1].z, 0.215) + 0.015   # o calçado é maior que os pés curtos
+	return 0.135 if species() in ["pig", "horse", "donkey", "sheep"] else 0.085
+
+
 ## Um pé no passo: pisa de calcanhar, fica no chão, rola na ponta e volta por cima.
 func _pisa(i: int, amp: float, k: float) -> void:
 	var side := -1.0 if i == 0 else 1.0
@@ -2891,7 +2899,7 @@ func _pisa(i: int, amp: float, k: float) -> void:
 		pz = -larga * Passada.mistura("frente", w, corre)
 		py = Passada.mistura("sobe", w, corre) * 2.0 * PERNA * forca
 		rola = Passada.mistura("ponta", w, corre)
-	py = maxf(py, sin(maxf(0.0, -rola * forca)) * (0.135 if species() in ["pig", "horse", "donkey", "sheep"] else 0.085))   # com o calcanhar no alto, a ponta do pé encosta no chão em vez de entrar nele
+	py = maxf(py, sin(maxf(0.0, -rola * forca)) * _ponta_do_pe())   # com o calcanhar no alto, a ponta do pé encosta no chão em vez de entrar nele
 	var lugar := Vector3(leg.position.x * lerpf(1.0, 0.7, amp), body_y - TORNOZELO + py, 0) - _rumo * pz
 	lugar.x = side * maxf(lugar.x * side, -0.055 * absf(_rumo.x))   # de lado, uma perna passa pela frente da outra, sem atravessar
 	lugar.z += side * 0.055 * absf(_rumo.x)
