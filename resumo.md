@@ -12,7 +12,7 @@
 - Horizontes em 360° (cidade, deserto, vegas, castelo) que mudam com a hora; chãos e tetos com relevo.
 
 **Falta** (detalhe em `PEDIDOS.md`)
-1. Sobras da 0.35.0: ver seção 0.0 do `PEDIDOS.md`.
+1. Sobras da 0.35.0: ver seção 0.0 do `PEDIDOS.md`. **Antes delas:** cabeça do Cavalo como era e calças padrão como na 0.34.0 (Pato, Tucano e conferir todos); calça comprida só como opção (fim do `PEDIDOS.md`).
 2. Mata-mata e Noite dos Ossos: animação de mirar; volante da costureira girando no sentido certo.
 3. Personagens: corpos do Buldogue e do Jonento, rosto e juba do Leão, susto do queixo até o chão, orelhas, tecidos e paletas.
 4. Xadrez e damas na mesma mesa, na mesma salinha.

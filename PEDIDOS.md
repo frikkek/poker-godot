@@ -220,3 +220,7 @@ Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundC
 - **Cadeiras e jeito de sentar: horrível** (29/12): "cadeiras e jeito de sentar horrivel, personagens enfiados e clipando dentro das almofadas, não é pra ser assim": corpo APOIADO em cima da almofada, medir o afundamento em mm em todos os bichos (0.35.0, passo 5).
 - **Pantera: a boca antiga estava boa** (29/12): "a boca antiga da pantera tava boa, o que eu quis dizer pra ajustar é que tem uma coisa rosa dentro da boca dela bugando": voltar a forma antiga e só tirar a coisa rosa de dentro.
 - **Boca de animalzinho** (29/12): "a boca da loba não parece uma boca de animalzinho"; "faz mais sensual pra loba e mais masculino pro jubisco": almofadinhas do focinho, risco do nariz, linha em ω, queixo recuado; Loba com olhar de diva; Jubisco com queixo quadrado e sobrancelha grossa.
+
+## RELATOS DELE DEPOIS DA 0.35.0 (30/12; fazer primeiro na 0.35.1)
+- [ ] **Cabeça do Cavalo:** voltar a ser como era antes (comparar as versões de `cabeca_cavalo.glb` no git e confirmar qual é a boa por foto).
+- [ ] **Calça comprida era SÓ uma opção do Personalizar:** não era para mudar a roupa padrão de ninguém. A 0.35.0 mudou a calça do Pato e a do General Tucano: voltar as duas como eram e conferir TODOS os outros bichos. Padrão ("Do personagem") = igual à 0.34.0; comprida só quando o jogador escolher.
