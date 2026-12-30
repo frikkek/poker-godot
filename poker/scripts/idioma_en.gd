@@ -353,6 +353,7 @@ Cartada Maluca (até 8) => Crazy Cards (up to 8)
 Sinuca (1x1 ou 2x2) => Pool (1v1 or 2v2)
 Pavio Curto (até 4) => Short Fuse (up to 4)
 [C] Sentar => [C] Sit
+[Espaço] Levantar => [Space] Get up
 Clique: jogar => Click: throw
 Clique: atirar o dardo => Click: throw the dart
 Direito: beber (%d)   Clique: arremessar => Right: drink (%d)   Click: throw

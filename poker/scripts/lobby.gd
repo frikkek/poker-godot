@@ -1192,7 +1192,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match Teclas.de(event):
 			KEY_V: _toggle_view()
-			KEY_SPACE: _jump()
+			KEY_SPACE:
+				if stunned:
+					_levanta_me()
+				else:
+					_jump()
 			KEY_C: _toggle_sit()
 			KEY_R:
 				if russa.minha_vez():
@@ -1324,6 +1328,8 @@ func _nome_embaixo() -> void:
 
 
 func _held_hint() -> String:
+	if stunned:
+		return "[Espaço] Levantar" if _posso_levantar else ""
 	var ru: String = russa.dica()
 	if ru != "":
 		return ru
@@ -2090,6 +2096,7 @@ func _play_voice(id: int, data: PackedByteArray) -> void:
 func _mic_tick(delta: float) -> void:
 	if mic_icone == null:
 		return
+	toon.mic_level = Settings.mic_level   # a minha boca mexe também: aparece em 3ª pessoa e nas selfies
 	_mic_silent = 0.0 if Settings.mic_peak > 0.002 else _mic_silent + delta
 	var mudo := not Settings.mic_aberto() or _mic_silent > 6.0
 	mic_icone.get_child(0).visible = mudo   # a barra cortando o ícone
@@ -2111,6 +2118,8 @@ func _knock_me(impulse: Vector3, onde := Vector3.INF) -> void:
 	if toys.holding >= 0:
 		toys.drop(impulse * 0.5)
 	stunned = true
+	_posso_levantar = false
+	Net.after(self, 0.9, func(): _posso_levantar = true)
 	var antes := vista
 	if not third:
 		_poe_vista(1)
@@ -2121,6 +2130,29 @@ func _knock_me(impulse: Vector3, onde := Vector3.INF) -> void:
 		stunned = false
 		if antes == 0 and third:
 			_poe_vista(0))
+
+
+## No chão eu fico até apertar Espaço (os bichos levantam sozinhos).
+var _posso_levantar := false
+func _levanta_me() -> void:
+	if not _posso_levantar or toon.mole == null:
+		return
+	_posso_levantar = false
+	_de_pe(toon, player)
+	if Net.is_host() or Net.is_client():
+		Net.lobby_event_send("plevanta", [])
+
+
+func _de_pe(t: Node3D, holder: Node3D) -> void:
+	if t.mole == null or not is_instance_valid(holder):
+		return
+	if holder == player:
+		var fora: Array[RID] = [player.get_rid()]
+		holder.global_position = lugar_livre(t.onde_caiu(), holder.global_position, fora)
+	t.levanta()
+	var pronto: Callable = t.get_meta("de_pe", Callable())
+	if pronto.is_valid():
+		Net.after(t, Toon.LEVANTA, pronto)
 
 
 ## O ponto do golpe viaja como distância até os pés (cada tela tem o boneco um pouquinho fora do lugar).
@@ -2142,13 +2174,7 @@ func _ragdoll(t: Node3D, holder: Node3D, impulse: Vector3, onde: Vector3, done: 
 	cai_mole(t, impulse, onde, fora, holder.global_position.y)
 	if impulse.length() > 3.0 and not onde.is_finite():
 		_play_at(Sfx.glass(), holder.global_position + Vector3(0, 1, 0))
-	Net.after(t, 2.6, func():
-		if not is_instance_valid(holder):   # o amigo saiu enquanto estava no chão
-			return
-		if holder == player:
-			holder.global_position = lugar_livre(t.onde_caiu(), holder.global_position, fora)
-		t.levanta()
-		Net.after(t, Toon.LEVANTA, done))
+	t.set_meta("de_pe", done)   # gente levanta quando quer: ver _levanta_me e o aviso "plevanta"
 
 
 ## Impulso → velocidade, com o som de cada parte batendo no chão. Os bichos (lobby_npc) usam também.
@@ -2245,6 +2271,9 @@ func _on_event(kind: String, data: Array, _from: int) -> void:
 				var r: Dictionary = remotes[_from]
 				r["down"] = true
 				_ragdoll(r.toon, r.node, Vector3(data[0], data[1], data[2]).limit_length(26.0), _do_ponto(data, 3, r.node.global_position), func(): r["down"] = false)
+		"plevanta":
+			if remotes.has(_from) and remotes[_from].get("down", false):
+				_de_pe(remotes[_from].toon, remotes[_from].node)
 		"gun":   # alguém atirou (os dados vêm de quem atirou)
 			if data.size() == 9:   # [de, até, quem, qual, extra]: extra = outro bago do mesmo tiro (sem som)
 				var from_pos := Vector3(data[0], data[1], data[2])

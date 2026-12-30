@@ -433,6 +433,7 @@ func _camera(delta: float) -> void:
 	arma.luneta(l)
 	toon.visible = not l
 	toon.rotation.y = yaw
+	toon.position.y = _desvio_y   # no degrau o corpo sobe junto com a câmera (subia antes e aparecia na cara)
 	toon.agacha = agachado
 	toon.inclina = pende
 	toon.derrapa = derrapada

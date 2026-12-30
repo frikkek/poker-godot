@@ -1,4 +1,4 @@
-## Revólver e escopeta na mão, visto de fora (lado, 3/4 e frente), para ver o braço. res://tests/arma_corpo_shot.tscn --teste -- <png> bichos, [arma]
+## Revólver e escopeta na mão, visto de fora (lado, 3/4 e frente), para ver o braço. res://tests/arma_corpo_shot.tscn --teste -- <png> bichos, [arma|nada] [roupa]
 extends Node3D
 const Toon := preload("res://scripts/toon.gd")
 const Chars := preload("res://scripts/characters.gd")
@@ -31,10 +31,13 @@ func _ready() -> void:
 	for r in ids.size():
 		var t: Node3D = Toon.new()
 		t.standing = true
-		t.setup(Chars.by_id(ids[r]), 1)
+		var look: Dictionary = Chars.by_id(ids[r]).duplicate()
+		if a.size() > 3:
+			look["roupa"] = a[3]
+		t.setup(look, 1)
 		t.scale = Vector3.ONE * Toon.EM_PE
 		add_child(t)
-		var g: Node3D = ArmaMao.nova(t, a[2] if a.size() > 2 else "pistola")
+		var g: Node3D = ArmaMao.nova(t, a[2]) if a.size() > 2 and a[2] != "nada" else Node3D.new()
 		await get_tree().create_timer(1.3).timeout
 		for v in cols:
 			var de: Vector3 = [Vector3(3.6, 1.0, -0.25), Vector3(2.3, 1.1, -2.9), Vector3(0.0, 1.0, -3.7)][v]

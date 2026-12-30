@@ -180,7 +180,7 @@ var face_quad: MeshInstance3D   # só humanos: o rosto desenhado pela pessoa
 var mic_level := 0.0
 var mouth_wide := 1.0          # boca mais larga (sapo, hipopótamo...)
 var smoke_from := Vector3.ZERO  # ponta do cigarro (solta fumacinha)
-var _smoke_t := 0.0
+var _fumaca: Node3D
 
 var _t := 0.0
 var _phase := 0.0
@@ -2518,14 +2518,11 @@ func _process(delta: float) -> void:
 		var b3 := global_basis.orthonormalized() * Basis(Vector3.RIGHT, carry_tilt)
 		if esq == null: carry.global_transform = Transform3D(b3.scaled(Vector3.ONE * 1.15), palm(1) - b3.y * carry_grip * 1.15)
 	if smoke_from != Vector3.ZERO and body.visible:
-		_smoke_t -= delta
-		if _smoke_t <= 0.0:
-			_smoke_t = randf_range(0.5, 1.1)
-			var p := _fx_mesh(_sphere_mesh(0.015), Color(0.85, 0.85, 0.88), smoke_from)
-			var st := create_tween()
-			st.tween_property(p, "position", smoke_from + Vector3(randf_range(-0.03, 0.03), 0.22, 0.02), 1.4)
-			st.parallel().tween_property(p, "scale", Vector3.ONE * 2.5, 1.4)
-			st.tween_callback(p.queue_free)
+		if _fumaca == null:
+			_fumaca = preload("res://scripts/fumaca.gd").new()
+			head_fx.add_child(_fumaca)
+		_fumaca.position = smoke_from
+		_fumaca.mostra(not nos_olhos and mole == null, layer)   # nos meus olhos a fumaça tapava a tela
 
 
 ## A fala gravada que começou agora: "env" é o volume dela (0..255, 25 por segundo no tom normal).

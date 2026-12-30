@@ -365,6 +365,10 @@ def enfeites(o, J, gr, larg, fat):
     ouro, bot = mat("ouro", (1, 0.76, 0.18)), mat("botao", GREY)
     T = [disco(bot, 0, z, 0.0085) for z in (0.133, 0.098)]
     lx = -0.088 * k   # peito esquerdo de quem veste
+    for _q in range(14):   # peito estreito: o lenço vem para dentro até as três pontas acharem pano virado para a frente
+        if all((h := t.ray_cast(Vector((lx + a, 0.6, 0.226)), Vector((0, -1, 0))))[0] is not None and h[1].y > 0.55 for a in (-0.014, 0.0, 0.014)):
+            break
+        lx += 0.004
     for a in (-0.012, 0.0, 0.012):   # lenço de três pontas
         c, n = frente(lx + a, 0.226)
         T.append(prende(C.ball(mat("lenco", GREY), tuple(c + n * 0.001), (0.007, 0.004, 0.011 if a else 0.015), (0, a * 900, 0), seg=10)))
