@@ -1,27 +1,21 @@
 # Tudo o que falta (30/12/2026, depois da 0.35.3)
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
+## Fila curta
+- Fechar os testes e a publicação da 0.35.4. Sempre atualizar resumo, log, GitHub e o executável local a cada versão.
+- Prioridade solicitada para a sequência: mãos nas armas e corpo entrando na câmera em primeira pessoa (8, item 25), celular flip, falas (13), efeitos sonoros (10, item 45). Depois retomar a fila. Mata-mata completo por último.
+- A Oficina é local. Manter a lista detalhada por assunto, sem copiar pedidos concluídos de volta para a fila.
+
 ## 1. PRÓXIMA VERSÃO, 0.35.4 (o que sobrou da lista de 30/12; começar pelo item 2)
 **0. Ícones do Personalizar e cavalo afundado: consertados em 30/12, vão na 0.35.3.** Sobras: o calçado ainda entra até 3 cm no chão em alguns casos (`sola_teste`; pior: Jonento e quem corre de tênis). `passo_teste` acusa pulo do corpo ao sentar (12 cm) e ao deitar na cama (34 cm): defeito antigo, consertar. Peça nova no Personalizar = refazer folhas e `mapa.json` juntos (`tests/miniaturas.tscn`).
 
 **1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
 
-**2. Interface do Pavio Curto: O PRÓXIMO A FAZER** (pedido de novo em 30/12; nada editado ainda, plano pronto)
-Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos.gd`, `regras.gd`.
-- Conferir na tela as seis vidas e a migração das regras antigas. Estudar o vídeo local em referencias/videos armas recarregando, comparar fotos grandes e salvar cada parte no Git, sem agentes.
-- **Pedido atualizado** painel digital estampado no tampo, sem plaquinhas levantadas. Nome, seis ferraduras âmbar, vitórias, vez, FORA e voz. Conferir em foto grande de cada lado.
-- **Itens na mesa, sem a barra de baixo**: tirar `truques_box`/`_desenha_truques` e `_desenha_roubo`. 8 lugares de giz por pessoa, 2x2 de cada lado das mãos (x = ±0,23 e ±0,36; z = -0,56 e -0,69), trocando `_vaga`. O item fica no lugar dele quando outro sai (guardar o lugar de cada um; o jogo sempre tira o primeiro daquele tipo). Mouse em cima levanta o item e mostra nome e o que faz; clique usa (em `mira.gd`, como já é com a espingarda). Adrenalina = clicar no item do outro, na mesa dele. Ficam só os botões "Pegar a espingarda", "Em mim mesmo" e "Voltar".
-- A mão tem que chegar no item (hoje faltam até 40 cm; `bracos_teste -- pavio 30 ver`).
-- **Maleta**: uma por pessoa desce na mesa (`pavio_maleta.glb`, a peça `Tampa` abre), os itens saltam para os lugares e ela vai embora. Troca `_caem_itens`.
-- **Escopeta**: no começo da carga ela aparece flutuando no meio, a câmera chega perto (câmera só dessa cena; não mexer se estiver em 3ª pessoa), os cartuchos (2 a 8) ficam em fila à vista, entram todos de uma vez (ninguém vê a ordem), ela fecha e começa. Depois disso, nunca mostrar quantos faltam. Troca `_cena_carga`; `T_CARGA` (o host espera por ela) passa de 5,4 para uns 7 s, com prazo para não travar o online.
-- Luz e imagem do Pavio não mudam. Referência: Buckshot Roulette (wiki e fotos da Steam). Testes: `run_pavio_tests`, `clique_pavio`, `online_pavio`, foto `scenes/pavio.tscn --teste -- --shot <png> --deal`.
+**2. Pavio Curto** interface implementada localmente. Pendem a medição final dos braços, a verificação de poses e o teste completo. Painel digital estampado no tampo, sem placa elevada. Ver seção 14.
 
 **3 a 5. Fonte, texturas das casinhas e escada do Pavio: feitos em 30/12** (água em `shaders/agua_fonte.gdshader`, colisão em `_fonte` de `casa_jogos.gd`; `faces_coladas` lista faces no mesmo plano; fundo da escada em `_alcapao` de `casa.gd`). O modelo de mármore da fonte é o mesmo: remodelar só se ele ainda quiser. Se alguma textura ainda tremer, pedir print do lugar.
 
-**6. Voltar sozinho quando a internet cai**
-- Já existe (visto em 30/12): `_reconnect` em `net.gd` tenta 12 vezes (uns 60 s) com aviso, e poker, blackjack, cartada, dominó, donos, pavio, roleta e sinuca guardam o lugar (`keep_seat`/`take_seat`). Falta: botão de desistir, a arena guardar pontos, e o lugar só voltar pelo código secreto (`uid`), hoje também volta pelo nome.
-- Quem hospeda guarda o lugar, as fichas e as cartas de quem caiu por um prazo, e devolve só para a mesma pessoa (código secreto por jogador, nunca só pelo nome). Se quem hospeda fechou de propósito, não tentar.
-- Pronto quando: um teste com 3 cópias derruba uma no meio da mão e ela volta com as mesmas fichas, no poker e em pelo menos outro jogo.
+**6. Reconexão** testar o botão Desistir e a recuperação do placar da arena. Repetir as quedas de poker e dominó depois dos ajustes de teste.
 
 **7. Medir o peso**
 - `peso_teste` (`-- lobby` e `-- main`), `fps_teste` e `peso_luz`, com o PC livre, duas vezes, com e sem os horizontes e pisos novos. Anotar os números no log e cortar o que pesar. Depois, opção de luz baixa, média e alta.
@@ -90,6 +84,8 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 23. Andar próprio de cada bicho (Gata desfilando, mão na cintura); corrida melhor; mais poses paradas.
 24. Poses uma por uma: sentar, levantar, inclinar, braços cruzados, cumprimento sem mão dura.
 25. A mão certa em cada coisa de todos os jogos: cartas, dominó, taco, copo, celular, livro, instrumentos, armas. Seis poses de arma ainda encostam no corpo.
+25a. Estudar a pegada antes de editar. Conferir palma, gatilho, mão de apoio e corpo entrando na câmera em primeira pessoa. Ver também a câmera de outro jogador, recarga, corrida, mira, deitar e rastejar. Registrar fotos grandes e distâncias por pose.
+25b. Celular flip: o polegar não acerta as teclas. Vincular movimento à posição de cada botão, conferir contato, retorno e as duas câmeras.
 26. Rabo do Jubisco no pulo; rabo e capa sem se atravessar.
 27. Joinha e todos os gestos bonitos. (conferir)
 
@@ -137,14 +133,12 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 64. Mapa da tecla M atualizado com tudo isso.
 
 ## 13. Bichos: conversa e voz
-65. Conversas de verdade, com assunto, usando o seu diário de conversas; falas naturais, por região.
+65. Priorizar falas que respondam ao que foi dito, evitem repetição e mantenham personalidade. Investigar resmungos sem trocar as vozes aprovadas. Conversas de verdade, com assunto, usando o seu diário de conversas; falas naturais, por região.
 66. Vozes em inglês com sotaque por personagem.
 67. Mais eventos aleatórios e variados.
 
 ## 14. Pavio Curto
-68. Oito lugares marcados na mesa; itens chegam numa maleta; clicar no item e a mão pega (a mão tem que alcançar).
-69. A arma aparece no meio, a câmera chega perto, mostra os cartuchos, fecha e começa.
-70. Até 6 de vida, com painel analógico na mesa.
+68. Conferir a mão chegando ao item em todas as poses. Já implementados oito lugares, maletas, câmera de carga e seis ferraduras digitais no tampo.
 71. A cadeira se desmonta no tiro e volta.
 72. Mão mexida por você, tipo Hand Simulator.
 73. Tela estudada do Buckshot (câmeras fixas, escuro no tiro, item perto do olho).
@@ -161,7 +155,7 @@ Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos
 79. Classes com ícone e descrição; itens iniciais; várias pistolas; mais armas; arma de manivela; arma suprema rara; todos os prêmios.
 80. Tipos misturados, chefe melhor, tênis e chapéu em poucos; ondas equilibradas; vida baixa no começo.
 81. Escopeta em cone que desmonta o esqueleto; terceira pessoa; recargas variadas.
-82. Alt para deitar; botão de inspecionar a arma. (vale também no mata-mata)
+82. Botão de inspecionar a arma. (vale também no mata-mata)
 83. Ideias de CRUEL e Mullet MadJack; ler as wikis inteiras antes.
 84. Armas novas: pistola de cola, furadeira, secador, rolo de fita.
 
