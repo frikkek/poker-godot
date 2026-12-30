@@ -1,5 +1,25 @@
 # Resumo do projeto: POR-CARIA (Godot)
 
+## Estado em 29/12: versão 0.35.0 (lista completa e detalhada em `PEDIDOS.md`)
+**Feito na 0.35.0**
+- Rede: movimento dos amigos com hora marcada, avisos que insistem, ping que se corrige, voz com menos atraso, vídeo da filmadora leve e que começa antes de chegar inteiro.
+- Desempenho: bonecos longe ou fora da tela animam menos.
+- Bugs: braço reto com o revólver; braços sentados sem esticar; corpo fora da câmera na escada; no chão até apertar Espaço; fumaça nova e fora da 1ª pessoa; ver a própria boca falando; mãos fora das mesas.
+- Caderno de conversas (texto do que se fala com os bichos); tela e som do celular para quem está perto.
+- Personagens: Loba ruiva, rosto e boca novos (aprovados); Jubisco com a boca antiga; Pantera homem, voz masculina, roupão vinho e pantufa, sem bandana.
+- Assentos refeitos com vão para o rabo; vestidos e capas com forma de sentado; móveis da casa no tamanho dos bonecos; mesas de poker e blackjack iguais às do salão.
+- Personalizar: aba "Calça e pés" (tênis, bota, social, pantufa, descalço; calça comprida ou curta).
+- Horizontes em 360° (cidade, deserto, vegas, castelo) que mudam com a hora; chãos e tetos com relevo.
+
+**Falta** (detalhe em `PEDIDOS.md`)
+1. Sobras da 0.35.0: ver seção 0.0 do `PEDIDOS.md`.
+2. Mata-mata e Noite dos Ossos: animação de mirar; volante da costureira girando no sentido certo.
+3. Personagens: corpos do Buldogue e do Jonento, rosto e juba do Leão, susto do queixo até o chão, orelhas, tecidos e paletas.
+4. Xadrez e damas na mesma mesa, na mesma salinha.
+5. Analisar as 8 ferramentas (`referencias/ferramentas_para_analisar.md`).
+6. Os outros itens numerados do `PEDIDOS.md` (reconexão, qualidade de luz, novos jogos).
+
+
 _Última atualização: 2026-12-29_
 
 > **Chat novo? Comece por aqui.** Leia esta parte de cima até "Histórico", depois o `CLAUDE.md` (regras, testes e ferramentas) e o log mais recente em `logs/`. O histórico mais abaixo é só consulta: descreve cada versão como era na época.
