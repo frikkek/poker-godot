@@ -8,6 +8,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Chars := preload("res://scripts/characters.gd")
 const Idioma := preload("res://scripts/idioma.gd")
 const Fala := preload("res://scripts/fala.gd")
+const Chat := preload("res://scripts/ui/chat.gd")
 const MAX := 9
 const CANTO := Vector2(14, 92)      # embaixo do enfeite do canto e das fichas de quem joga
 const PERTO := Rect2(0, 0, 190, 190)
@@ -77,6 +78,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var quer := _preso or (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and PERTO.has_point(_botao.get_global_mouse_position()))
+	quer = quer and (_preso or Chat.eu == null or Chat.guardado)
 	_botao.modulate.a = move_toward(_botao.modulate.a, 0.9 if quer else 0.0, delta * 5.0)
 	_botao.visible = _botao.modulate.a > 0.01
 	_espia.position.x = CANTO.x + (46.0 if _botao.visible else 0.0)
@@ -123,10 +125,11 @@ func _linha(l: Array) -> String:
 func entra(look: String, texto: String, vivo := false) -> void:
 	var nome := "Maçã" if look == "maca" else str(Chars.by_id(look).get("name", look))
 	linhas.append([Idioma.t(nome), Idioma.t(texto)])
-	preload("res://scripts/ui/chat.gd").bicho(linhas[-1][0], linhas[-1][1])
+	Chat.bicho(linhas[-1][0], linhas[-1][1])
 	if linhas.size() > MAX:
 		linhas.pop_front()
-	if not _painel.visible:
+	var no_chat: bool = Chat.eu != null and not Chat.guardado   # já está escrito no chat de baixo
+	if not _painel.visible and not no_chat:
 		novas += 1
 		if vivo:
 			_ultimas.append([linhas[-1], Time.get_ticks_msec()])

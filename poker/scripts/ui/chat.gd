@@ -1,17 +1,19 @@
 ## Chat de digitar, no canto de baixo, à esquerda, em todas as cenas (fica na raiz; quem cria é o Settings). "/" abre, Enter manda, Tab troca a aba,
-## Esc fecha. Mundo = gente e bichos (e os bichos escutam o que se escreve ali); Players = só gente.
+## Esc fecha. O ícone da esquerda (ou "/" duas vezes) guarda o chat; o microfone fica na mesma linha. Mundo = gente e bichos (e os bichos escutam o que se escreve ali); Players = só gente.
 extends CanvasLayer
 
 const UITema := preload("res://scripts/ui/ui_theme.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Teclas := preload("res://scripts/teclas.gd")
 const Idioma := preload("res://scripts/idioma.gd")
-const LUGAR := Vector2(14, 48)   # da esquerda e de baixo: em cima do microfone
+const LUGAR := Vector2(14, 8)   # da esquerda e de baixo
 const MAX := 60
 const MOSTRA := 8
 const LETRAS := 160
 const CORES := ["ffcf6b", "8fd3ff", "ffa28f", "b6e88a", "d9b0ff", "ffb7dc", "9fe8d2", "f2e08a"]
 
 static var aberto := false      # digitando: ninguém anda nem usa atalho (teclas.gd, lobby.gd)
+static var guardado := false    # só o ícone e o microfone à mostra
 static var linhas: Array = []   # [nome, texto, é gente]
 static var eu: CanvasLayer
 
@@ -21,7 +23,11 @@ var _painel: PanelContainer
 var _abas: Array = []
 var _corpo: RichTextLabel
 var _campo: Label
-var _some := 0.0
+var _icone: TextureRect
+var _mic: TextureRect
+var _corte: Line2D
+var _mic_txt: Label
+var _calado := 0.0
 var _pisca := 0.0
 
 
@@ -46,6 +52,14 @@ func _ready() -> void:
 	h.add_theme_constant_override("separation", 14)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(h)
+	_icone = UITema.figura("chat-circle", 18)
+	_icone.mouse_filter = Control.MOUSE_FILTER_STOP
+	_icone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_icone.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_icone.accept_event()
+			_guarda(not guardado))
+	h.add_child(_icone)
 	for t in ["Mundo", "Players"]:
 		var l := Hud.texto(t, 13, Color.WHITE)
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -55,6 +69,15 @@ func _ready() -> void:
 				_desenha())
 		h.add_child(l)
 		_abas.append(l)
+	_mic = UITema.figura("microphone", 18)
+	_mic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_mic)
+	_corte = Line2D.new()   # cortado = ninguém te ouve
+	_corte.points = PackedVector2Array([Vector2(1, 1), Vector2(17, 17)])
+	_corte.width = 2.5
+	_mic.add_child(_corte)
+	_mic_txt = Hud.texto("", 13, Color(1, 1, 1, 0.75))
+	h.add_child(_mic_txt)
 	_corpo = RichTextLabel.new()
 	_corpo.bbcode_enabled = true
 	_corpo.fit_content = true
@@ -75,22 +98,43 @@ func _ready() -> void:
 	Net.lobby_event.connect(func(kind: String, d: Array, _de: int):
 		if kind == "chat" and d.size() == 2:
 			entra(str(d[1]).left(16), str(d[0]).left(LETRAS), true))
+	_desenha()
 
 
 func _process(delta: float) -> void:
 	var r := get_parent()
 	if get_index() != r.get_child_count() - 1:   # a última da raiz recebe a tecla primeiro
 		r.move_child(self, -1)
+	_painel.visible = aberto or _no_jogo()
+	_painel.modulate.a = 1.0 if aberto else 0.8
 	if _painel.visible:   # cresce para cima
+		_mic_tick(delta)
 		_painel.position = Vector2(LUGAR.x, chao(self) - LUGAR.y - _painel.size.y)
 	if aberto:
 		_pisca += delta
 		_campo.text = texto + ("|" if fmod(_pisca, 1.0) < 0.55 else " ")
-	elif _some > 0.0:
-		_some -= delta
-		_painel.modulate.a = clampf(_some, 0.0, 1.0)
-		if _some <= 0.0:
-			_painel.visible = false
+
+
+func _no_jogo() -> bool:
+	var c := get_tree().current_scene
+	return c != null and not c.scene_file_path.ends_with("menu.tscn")
+
+
+func _mic_tick(delta: float) -> void:
+	_calado = 0.0 if Settings.mic_peak > 0.002 else _calado + delta
+	var ouve: bool = Settings.mic_aberto() and _calado < 6.0
+	_corte.visible = not ouve
+	_mic.modulate = Color(0.5, 1, 0.6) if ouve and Settings.talking else (Color(1, 1, 1, 0.7) if ouve else Color(1, 0.45, 0.38, 0.9))
+	var antes := _mic_txt.text
+	_mic_txt.text = "%s  %s" % [Teclas.nome(KEY_Z), tr("falar" if Settings.modo_mic == 1 else ("mutar" if Settings.mic_aberto() else "abrir"))]
+	if antes != _mic_txt.text:
+		_painel.reset_size()
+
+
+func _guarda(sim: bool) -> void:
+	guardado = sim
+	aberto = false
+	_desenha()
 
 
 func _input(e: InputEvent) -> void:
@@ -103,6 +147,9 @@ func _input(e: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if not e.pressed:
+		return
+	if texto == "" and e.unicode == 47:   # "/" de novo, sem ter escrito nada: guarda
+		_guarda(true)
 		return
 	match e.keycode:
 		KEY_ENTER, KEY_KP_ENTER: _manda()
@@ -128,7 +175,7 @@ static func chao(n: Node) -> float:
 ## Não abre no menu, com o celular escrevendo ou com outro campo de texto aberto.
 func _pode() -> bool:
 	var c := get_tree().current_scene
-	if c == null or c.scene_file_path.ends_with("menu.tscn"):
+	if not _no_jogo():
 		return false
 	var cel: Variant = c.get("celular")
 	if cel is Object and is_instance_valid(cel) and cel.get("digitando") == true:
@@ -139,16 +186,15 @@ func _pode() -> bool:
 
 func _abre() -> void:
 	aberto = true
+	guardado = false
 	texto = ""
 	_pisca = 0.0
-	_painel.modulate.a = 1.0
 	_desenha()
 
 
 func _fecha() -> void:
 	aberto = false
-	_some = 0.0
-	_painel.visible = false
+	_desenha()
 
 
 func _manda() -> void:
@@ -173,22 +219,16 @@ func entra(nome: String, t: String, gente: bool) -> void:
 	linhas.append([nome, t.replace("\n", " "), gente])
 	if linhas.size() > MAX:
 		linhas.pop_front()
-	if aberto:
-		_desenha()
-	elif gente:   # chegou recado: mostra um instante
-		_some = 8.0
-		_painel.modulate.a = 1.0
-		_desenha()
+	_desenha()
 
 
 func _desenha() -> void:
-	var l := linhas.filter(func(x): return x[2] or (aberto and not so_gente)).slice(-MOSTRA if aberto else -4)
+	var l := linhas.filter(func(x): return x[2] or not so_gente).slice(-MOSTRA if aberto else -4)
 	_corpo.text = "\n".join(l.map(func(x): return "[color=#%s]%s[/color]  %s" % [CORES[absi(hash(x[0])) % CORES.size()], str(x[0]).replace("[", "[lb]"), str(x[1]).replace("[", "[lb]")]))
-	if l.is_empty():
-		_corpo.text = Idioma.t("Ninguém falou nada ainda.")
-	_abas[0].get_parent().visible = aberto
+	_corpo.visible = not guardado and not l.is_empty()
+	for x in _abas:
+		x.visible = not guardado
 	_campo.visible = aberto
 	_abas[0].modulate = Color("ffcf6b") if not so_gente else Color(1, 1, 1, 0.5)
 	_abas[1].modulate = Color("ffcf6b") if so_gente else Color(1, 1, 1, 0.5)
-	_painel.visible = true
 	_painel.reset_size()

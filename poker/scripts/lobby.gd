@@ -3089,6 +3089,7 @@ func _hud() -> void:
 	barra.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	barra.end_cap_mode = Line2D.LINE_CAP_ROUND
 	mic_icone.add_child(barra)
+	mic_icone.visible = false   # agora aparece na linha do chat (ui/chat.gd)
 	layer.add_child(mic_icone)
 	# suas fichas, no canto (as mesmas em todos os jogos)
 	var cart := HBoxContainer.new()

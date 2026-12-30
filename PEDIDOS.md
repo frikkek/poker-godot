@@ -39,7 +39,7 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 - Causa achada e corrigida: a frase de quem leva um dardo não tinha gravação. Pode haver outras: perguntar a ele qual bicho e onde.
 - A partir da 0.35.2 o jogo dele anota sozinho em `falas_sem_voz.txt` (pasta `user://` do jogo) quem resmungou e a frase: ler, pôr em `falas.gd` e gravar.
 
-**9. Chat: falta só testar a troca de recados entre 2 ou 3 cópias** (feito em 30/12: `poker/scripts/ui/chat.gd`, tecla `/`, abas Mundo e Players, embaixo à esquerda em cima da barra do jogo, com o microfone logo abaixo; `chat_teste` e `chat_lugar`).
+**9. Chat: falta só testar a troca de recados entre 2 ou 3 cópias** (feito em 30/12: `poker/scripts/ui/chat.gd`, tecla `/`, abas Mundo e Players, embaixo à esquerda em cima da barra do jogo, com ícone para guardar e o microfone na mesma linha; `chat_teste` e `chat_lugar`).
 
 ## 2. Sobras pequenas
 - [ ] Capas: o manto do Ziriguidum ainda entra até 3 cm no corpo (pulo) e a capa da Loba até 2 cm (virando); `pano_teste` acusa 5 ruins.

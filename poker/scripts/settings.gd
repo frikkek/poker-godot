@@ -173,7 +173,6 @@ var eco_voz := true       # a voz ecoa conforme a sala (acustica.gd)
 var modo_mic := 0          # 0 = aberto (a tecla liga e desliga o mudo), 1 = só enquanto segura a tecla
 var mudo := false          # mutado pela tecla (não fica salvo)
 var _segura_mic := false
-var _mic_aviso: CanvasLayer
 var mic_peak := 0.0        # volume bruto do microfone (medidor)
 var talking := false       # está mandando voz agora
 var voice_loopback := false  # teste: ouvir a própria voz (não fica salvo)
@@ -909,15 +908,6 @@ func mic_aberto() -> bool:
 func _tecla_mic() -> void:
 	if _segura_mic and (not Input.is_key_pressed(_teclas_mic() as Key) or not get_window().has_focus()):
 		_segura_mic = false
-	var cena := get_tree().current_scene
-	# o salão já tem o microfone dele no canto
-	var mostra: bool = voice_chat and cena != null and not cena.scene_file_path.ends_with("lobby.tscn") and (Net.is_client() or Net.is_host() and not multiplayer.get_peers().is_empty())
-	if _mic_aviso == null:
-		if not mostra:
-			return
-		_mic_aviso = preload("res://scripts/ui/mic_aviso.gd").new()
-		add_child(_mic_aviso)
-	_mic_aviso.visible = mostra
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
