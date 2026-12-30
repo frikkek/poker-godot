@@ -35,7 +35,7 @@ const MAO := {"solta": [0.22, 0.35, 0.32, 0.45, 0.42, 0.55, 0.35, 0.2, 0.0], "ab
 	"arma": [0.5, 0.9, 1.15, 1.35, 1.2, 1.4, 0.7, 0.4, 0.2], "tecla": [0.2, 0.55, 0.2, 0.57, 0.2, 0.6, 0.2, 0.3, 0.15], "fino": [0.95, 1.05, 1.0, 1.1, 1.05, 1.15, 0.7, 0.4, 0.0],
 	"telha": [0.85, 0.75, 0.88, 0.78, 0.92, 0.8, 0.1, 0.35, 0.3], "taco": [1.05, 1.25, 1.08, 1.28, 1.12, 1.3, 0.75, 0.5, 0.1], "paz": [0.0, 0.03, 0.0, 0.03, 1.5, 1.6, 1.0, 0.8, -0.2], "rock": [0.0, 0.03, 1.5, 1.6, 0.0, 0.03, 1.0, 0.8, -0.2], "ok": [0.95, 0.95, 0.12, 0.12, 0.02, 0.06, 0.75, 0.55, 0.05],
 	"ponte": [0.3, 0.62, 0.22, 0.5, 0.3, 0.6, 0.05, 0.1, 0.35],
-	"tubo": [0.5, 0.7, 0.52, 0.72, 0.55, 0.75, 0.55, 0.3, 0.1], "mesa": [0.02, 0.08, 0.03, 0.09, 0.05, 0.12, 0.15, 0.1, 0.15], "cartas": [0.12, 0.2, 0.14, 0.24, 0.2, 0.3, 1.0, 0.45, 0.1], "concha": [0.28, 0.42, 0.3, 0.45, 0.34, 0.5, 0.35, 0.25, 0.25]}
+	"tubo": [0.5, 0.7, 0.52, 0.72, 0.55, 0.75, 0.55, 0.3, 0.1], "mesa": [0.0, 0.03, 0.0, 0.03, 0.0, 0.04, -0.22, -0.16, 0.2], "cartas": [0.12, 0.2, 0.14, 0.24, 0.2, 0.3, 1.0, 0.45, 0.1], "concha": [0.28, 0.42, 0.3, 0.45, 0.34, 0.5, 0.35, 0.25, 0.25]}
 var _dedos: Array = [MAO.solta.duplicate(), MAO.solta.duplicate()]
 var _juntas: Array = [{}, {}]        # junta → posição de descanso, no espaço da mão
 var _firme := [0.0, 0.0]              # 0 a 1: há quanto tempo a mão segura (1 = grudada no objeto)
@@ -840,6 +840,9 @@ static func altura_mesa(m: Dictionary, p: Vector3) -> float:
 		return m.y if x < a and z < b else m.y + m.topo
 	if Vector2(x / (a + f), z / (b + f)).length() > 1.0:
 		return -INF
+	var tab: Array = m.get("tabuleiro", [])   # [meio lado, altura]: tabuleiro em cima do tampo
+	if not tab.is_empty() and x < tab[0] and z < tab[0]:
+		return m.y + tab[1]
 	return m.y if Vector2(x / (a - m.dentro), z / (b - m.dentro)).length() < 1.0 else m.y + m.topo
 
 

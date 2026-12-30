@@ -1352,7 +1352,7 @@ func _set_look(s: int, id: String) -> void:
 		old.queue_free()
 	var t := Toon.new()
 	t.setup(Chars.by_id(id), OWN_LAYER if s == my_seat else 1)
-	t.mesa = {"y": TABLE_Y, "a": TABLE_R, "b": TABLE_R, "dentro": 0.0, "fora": 0.12, "topo": 0.014, "quadrada": true}
+	t.mesa = {"y": TABLE_Y, "a": TABLE_R - 0.02, "b": TABLE_R - 0.02, "dentro": 0.0, "fora": 0.14, "topo": 0.016, "quadrada": true}
 	t.sem_mortal = true
 	t.auto_olhos = s == my_seat   # na 1ª pessoa vejo meu corpo e minhas mãos
 	t.set_meta("key", id)

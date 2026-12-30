@@ -42,4 +42,21 @@ func _run() -> void:
 		im.resize(960, 540, Image.INTERPOLATE_LANCZOS)
 		folha.blit_rect(im, Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
 	folha.save_png(a[0])
+	# de perto: as mãos de dois bichos, rente ao tampo (<base>_maos.png)
+	var maos := Image.create(1920, 540, false, Image.FORMAT_RGB8)
+	var quem: Array = S.find_children("*", "Node3D", true, false).filter(func(n): return n.get_script() == preload("res://scripts/toon.gd") and n.is_visible_in_tree() and not n.mesa.is_empty() and n.arm_pivots.size() > 1)
+	cam.fov = 32
+	for i in mini(2, quem.size()):
+		var t: Node3D = quem[quem.size() - 1 - i]
+		var c: Vector3 = (t.centro_mao(0) + t.centro_mao(1)) * 0.5
+		var b := t.global_basis.orthonormalized()
+		cam.look_at_from_position(c - b.z * 0.75 + b.x * 0.45 + Vector3.UP * 0.28, c)
+		for k in 2:
+			cam.make_current()
+			await RenderingServer.frame_post_draw
+		var im: Image = cam.get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		im.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		maos.blit_rect(im, Rect2i(0, 0, 960, 540), Vector2i(i * 960, 0))
+	maos.save_png(a[0].get_basename() + "_maos.png")
 	get_tree().quit()

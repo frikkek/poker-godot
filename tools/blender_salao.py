@@ -223,7 +223,7 @@ def jukebox():
 
 # ---------------------------------------------------------------- mesa da roleta
 
-RX, RY, TY = 1.5, 1.05, .76   # iguais aos do roulette_main.gd (o pano, a roda e as fichas são postos lá)
+RX, RY, TY = 1.5, 1.05, .64   # iguais aos do roulette_main.gd (o pano, a roda e as fichas são postos lá)
 
 
 def oval(k, z, n=112, dx=0.0):
