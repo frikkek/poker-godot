@@ -25,6 +25,7 @@ func _run() -> void:
 		sc._deal()
 	var seg := float(a[1]) if a.size() > 1 and a[1].is_valid_float() else 25.0
 	var fim := Time.get_ticks_msec() + int(seg * 1000)
+	var maior := 0.06
 	var pior := {}      # gesto → [comprimento, vão, vezes, quem]
 	await get_tree().create_timer(2.0).timeout
 	while Time.get_ticks_msec() < fim:   # (com --fixed-fps 60 o tempo do jogo não depende do PC)
@@ -39,7 +40,8 @@ func _run() -> void:
 				var vao := 0.0
 				if t.hold[i] != null and float(t._firme[i]) > 0.99:
 					vao = ((t.body.global_transform * (p[2] as Vector3)) as Vector3).distance_to(t.hold[i])
-				if vao > 0.06 and a.size() > 2 and a[2] == "ver" and Engine.get_process_frames() % 40 == 0:
+				if vao > maior and a.size() > 2 and a[2] == "ver":
+					maior = vao
 					var inv: Transform3D = t.body.global_transform.affine_inverse()
 					print("VAO %s mao %d %3.0f mm alvo %s ombro %s dobra %.2f cena %s" % [t.look.get("id"), i, vao * 1000, (inv * (t.hold[i] as Vector3)).snapped(Vector3.ONE * 0.01), (p[0] as Vector3).snapped(Vector3.ONE * 0.01), t._debruca, [sc.get("_cena"), sc.get("usos").qual if sc.get("usos") != null and "qual" in sc.get("usos") else ""]])
 				var g := "%s%s%s" % ["olhos " if t.nos_olhos else "", "em pe " if t.standing else "sentado ", t.gesture if t.gesture != "" else ("segura" if t.hold[i] != null else "solto")]

@@ -61,6 +61,7 @@ var _grosso := Vector3.ONE           # engrossa/estica o corpo
 var _normal := true                  # corpo nas medidas de quem está em pé; na mesa também (só os modelos antigos têm o corpo de mesa desenhado à parte)
 var _fino := 1.0                     # braços e pernas um pouco mais finos (os gordinhos não)
 var _pernas: Array = []              # sentado: [quadril, joelho, pé] fixos
+var _solas: Array[AABB] = []
 var _pe_nos: Array = []              # calçado no lugar do pé
 var _joelhos: Array = []             # calça comprida de ave e boca de sino: bola de pano que fecha a dobra
 var _barras: Array = []              # barra da calça comprida, uma em cada tornozelo
@@ -691,6 +692,12 @@ func _ossos() -> void:
 			_osso("canela_" + n, Transform3D(kb, kn), Vector3(_fino, PERNA_K, _fino))
 			# o tornozelo compensa: o pé tenta ficar paralelo ao chão
 			pes = Transform3D(_tornozelo(i, kb, kn - ft, ft) * Basis(Vector3.RIGHT, _pe_rola[i]), ft)
+			if not _pe_nos.is_empty() and not sitting and emote == "" and _ar < 0.01:
+				# Inclinação real do tornozelo e escala individual do calçado.
+				var sapato: Node3D = _pe_nos[i].get_child(0)
+				var caixa: AABB = (body.transform * pes * sapato.transform) * _solas[i]
+				var sobe := clampf(-caixa.position.y, 0.0, 0.045)
+				pes.origin += body.basis.inverse() * Vector3.UP * sobe
 		else:
 			var q: Array = _pernas[i]
 			_osso("coxa_" + n, _eixo(q[0], q[1] - q[0]), Vector3(g.x * _fino, (q[0] as Vector3).distance_to(q[1]) / OSSO_PERNA, g.z * _fino))
@@ -1972,6 +1979,7 @@ func _build_body() -> void:
 				var kx := clampf(gr / 0.036, 0.95, 1.4)
 				sh.scale = Vector3(kx, ((perna[2] as Vector3).y - (perna[1] as Vector3).y) / 0.078, lerpf(1.0, kx, 0.5))
 				sh.rotation.y = -0.13 * s   # ponta um pouco para fora, como o pé
+				_solas.append(sh.get_aabb())
 				_pe_nos.append(pn)
 			if str(look.get("barra", "")) in ["comprida", "sino"] and kind != "saia" and (calcado != "bota" or bird or sp == "owl" or str(look.barra) == "sino") and not (kind == "padrao" and sp in Roupas.SEM_BARRA) and not (naked and not look.has("calca")):
 				var sino := str(look.barra) == "sino"
@@ -2480,10 +2488,10 @@ func _process(delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		olhos(cam != null and cam.cull_mask & 2 == 0 and cam.global_position.distance_to(head.global_position) < 0.75)
 	if emote == "dormir":   # deitado de costas: os pés ficam no ponto do boneco
-		rotation.x = move_toward(rotation.x, PI / 2, delta * 4.5)
+		rotation.x = move_toward(rotation.x, PI / 2, delta * 1.0)
 		_deitou = true
 	elif _deitou:
-		rotation.x = move_toward(rotation.x, 0.0, delta * 5.5)
+		rotation.x = move_toward(rotation.x, 0.0, delta * 1.15)
 		_deitou = rotation.x != 0.0
 	_passo_dt = delta
 	if _cru.size() == 4:   # volta ao ponto da animação (sem o desvio da colisão)
@@ -2847,6 +2855,7 @@ func desliza(de: Transform3D, gira := true, secs := 0.34) -> void:
 	var a := pai.global_transform.affine_inverse() * de.origin
 	if a.distance_to(_lugar) > 2.6 or a.distance_to(_lugar) < 0.01:
 		return
+	secs = maxf(secs, 0.68 + a.length() * 0.27)
 	var y1 := rotation.y
 	var y0 := (pai.global_basis.orthonormalized().inverse() * de.basis.orthonormalized()).get_euler().y
 	position = a
