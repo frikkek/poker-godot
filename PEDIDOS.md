@@ -16,15 +16,7 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 - A arma aparece no meio, a câmera chega perto, mostra os cartuchos (2 a 8), fecha e começa. Depois disso, nunca mostrar quantos faltam.
 - Luz e imagem do Pavio não mudam. Referência: Buckshot Roulette (wiki e fotos da Steam). Testes: `run_pavio_tests`, `clique_pavio`, `online_pavio`.
 
-**3. Fonte da praça**
-- Remodelar (`chafariz()` em `tools/blender_vegas.py`), colidir inteira (bacia, pratos e coluna; hoje a peça entra em `poker/scripts/casa_jogos.gd`, perto da linha 127) e melhorar a água: jato, queda entre os pratos, ondas e respingos, na placa de vídeo.
-- Pronto quando: foto de perto por 4 lados e ninguém atravessa andando nem pulando.
-
-**4. Texturas tremendo nas casas dos jogos da praça**
-- Provável causa: duas faces no mesmo lugar (parede, chão, rodapé, fachada). Ainda não investigado. Olhar cada casinha de dentro e de fora com a câmera andando. Onde: `casa_jogos.gd`, `tools/gerar_praca.py`, `tools/blender_vegas.py`.
-
-**5. Vazio atrás da escada do Pavio**
-- A parte de trás da escada mostra um limbo; fechar com parede e teto. Onde: `casa.gd` perto da linha 376 (`porao_escada`), `poker/scripts/pavio/porao.gd`, `escada()` em `tools/blender_porao.py`. Testes: `porao_teste`, `perto_shot`.
+**3 a 5. Fonte, texturas das casinhas e escada do Pavio: feitos em 30/12** (água em `shaders/agua_fonte.gdshader`, colisão em `_fonte` de `casa_jogos.gd`; `faces_coladas` lista faces no mesmo plano; fundo da escada em `_alcapao` de `casa.gd`). O modelo de mármore da fonte é o mesmo: remodelar só se ele ainda quiser. Se alguma textura ainda tremer, pedir print do lugar.
 
 **6. Voltar sozinho quando a internet cai**
 - Hoje `_on_server_gone` (`poker/scripts/net.gd`) termina a sessão e a pessoa entra de novo na mão. Fazer: guardar endereço e jogo, tentar de novo sozinho por um tempo com aviso na tela e botão de desistir.

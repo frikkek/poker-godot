@@ -380,7 +380,8 @@ func _alcapao(i: int) -> void:
 		caixa(_vao, Vector3(0.1, -FUNDO - 0.2, comp), Vector3(topo.x + s * (VAO.size.x / 2 + 0.05), FUNDO / 2 - 0.1, topo.z - comp / 2), tij, true)
 	var fosco := Mat.wood(Color(0.2, 0.11, 0.06))
 	caixa(_vao, Vector3(VAO.size.x, 0.04, 1.4), Vector3(topo.x, -0.1, VAO.position.y - 0.7), fosco)   # o chão do depósito visto de baixo
-	caixa(_vao, Vector3(VAO.size.x, 0.5, 0.1), Vector3(topo.x, -0.45, topo.z + 0.05), tij)
+	caixa(_vao, Vector3(VAO.size.x + 0.2, -FUNDO - 0.2, 0.1), Vector3(topo.x, FUNDO / 2 - 0.1, topo.z + 0.05), tij)   # o fundo, atrás da escada: por entre os degraus via-se o vazio
+	caixa(_vao, Vector3(VAO.size.x + 0.2, 0.1, comp + 0.1), Vector3(topo.x, FUNDO - 0.06, topo.z - comp / 2), tij)   # e o chão embaixo dela
 	for q in [[Vector3(0.1, 0.07, VAO.size.y + 0.2), Vector3(-0.8, 0, -VAO.size.y / 2)], [Vector3(0.1, 0.07, VAO.size.y + 0.2), Vector3(0.8, 0, -VAO.size.y / 2)],
 			[Vector3(1.7, 0.07, 0.1), Vector3(0, 0, 0.05)], [Vector3(1.7, 0.07, 0.1), Vector3(0, 0, -VAO.size.y - 0.05)]]:   # moldura
 		caixa(_vao, q[0], topo + q[1] + Vector3(0, -0.012, 0), fosco)

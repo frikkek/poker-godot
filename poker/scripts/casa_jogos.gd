@@ -33,6 +33,38 @@ var _no_gol := {}
 var _t := 0.0
 
 
+## A água da fonte (na placa de vídeo) e a colisão de tudo: espelho d'água, borda, coluna e os dois pratos.
+func _fonte(pai: Node3D, n: Node3D) -> void:
+	var agua := ShaderMaterial.new()
+	agua.shader = preload("res://shaders/agua_fonte.gdshader")
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			if str(m.mesh.surface_get_material(i).resource_name).begins_with("agua"):
+				m.set_surface_override_material(i, agua)
+	var cai := agua.duplicate() as ShaderMaterial
+	cai.set_shader_parameter("queda", true)
+	for q in [[0.86, 1.0, 1.31, 0.42], [0.485, 0.56, 1.81, 1.29]]:   # cortina: raio em cima, raio embaixo, de onde, até onde
+		var c := CylinderMesh.new()
+		c.top_radius = q[0]
+		c.bottom_radius = q[1]
+		c.height = q[2] - q[3]
+		c.cap_top = false
+		c.cap_bottom = false
+		c.radial_segments = 40
+		c.rings = 1
+		var mi := _malha(n, c, cai, Vector3(0, (q[2] + q[3]) / 2.0, 0), 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var e := n.scale
+	for q in [[1.6, 0.0, 0.42], [0.42, 0.42, 0.6], [0.2, 0.6, 1.1], [0.5, 1.08, 1.2], [0.85, 1.2, 1.34], [0.14, 1.34, 1.66], [0.47, 1.66, 1.83], [0.12, 1.83, 2.22]]:   # raio, de baixo, até em cima
+		var s := CylinderShape3D.new()
+		s.radius = q[0] * e.x
+		s.height = (q[2] - q[1]) * e.y
+		casa.parede_fis(pai, Vector3.ONE, n.position + Vector3(0, (q[1] + q[2]) / 2.0 * e.y, 0)).get_child(0).shape = s
+	for k in 20:   # a borda, em volta da água
+		var a := k * TAU / 20.0
+		casa.parede_fis(pai, Vector3(0.54 * e.x, 0.54 * e.y, 0.25 * e.x), n.position + Vector3(sin(a) * 1.53 * e.x, 0.27 * e.y, cos(a) * 1.53 * e.x), a)
+
+
 ## O lugar da casinha: origem no meio da entrada, +Z para o chafariz, a casa vai para -Z.
 static func lugar(j: String) -> Transform3D:
 	var a := deg_to_rad(CASINHAS[j][0])
@@ -126,9 +158,7 @@ func _praca() -> void:
 	_malha(pai, disco, mos, CENTRO + Vector3(0, 0.016, 0), 0.0).rotation.x = -PI / 2
 	# chafariz
 	var f := CENTRO
-	casa._peca(pai, "vegas_chafariz", f, 0.0, 1.3)
-	for k in 4:
-		casa.parede_fis(pai, Vector3(4.1, 0.75, 1.7), f + Vector3(0, 0.37, 0), k * PI / 4)
+	_fonte(pai, casa._peca(pai, "vegas_chafariz", f, 0.0, 1.3))
 	var agua: Material = casa._cor(Color(0.75, 0.93, 1.0, 0.55), 0.35, 0.1)
 	var jato: GPUParticles3D = casa._gotas(140, 1.0, Vector3(0.03, 0, 0.03), Vector3.UP, 3.0, 3.8, Vector3(0, -8.5, 0), 0.024, agua, 16.0)
 	jato.position = f + Vector3(0, 2.85, 0)
@@ -241,15 +271,15 @@ func _casinha(j: String) -> void:
 	var h := 3.5
 	var m := Vector3(0, 0, -3.2)
 	casa._peca(g, "fachada_" + j, Vector3.ZERO).scale = Vector3(ESC, 1, 0.86)
-	casa.caixa(g, Vector3(LARG - 0.1, 0.03, FUNDO), Vector3(0, 0, -FUNDO / 2), casa._papel(c[1], c[2], 0.55 if c[1] != "carpete" else 1.0))
-	casa.caixa(g, Vector3(3.7, 0.036, 0.1), Vector3(0, 0, -0.02), ouro)
+	casa.caixa(g, Vector3(LARG - 0.1, 0.05, FUNDO), Vector3(0, 0, -FUNDO / 2), casa._papel(c[1], c[2], 0.55 if c[1] != "carpete" else 1.0))
+	casa.caixa(g, Vector3(3.7, 0.062, 0.1), Vector3(0, 0, -0.02), ouro)
 	var pm: Material = casa._papel(c[3], 1.6)
 	var fora: Material = casa._cor(c[4], 0.0, 0.85)
 	var lam := Mat.wood(Color(0.26, 0.12, 0.06))
 	for s in [-1.0, 1.0]:
 		casa.caixa(g, Vector3(0.1, h + 0.15, FUNDO - 0.26), Vector3(s * (LARG / 2 - 0.05), (h + 0.15) / 2, -FUNDO / 2 - 0.13), fora)
-		casa.caixa(g, Vector3(0.1, h, FUNDO - 0.26), Vector3(s * (LARG / 2 - 0.15), h / 2, -FUNDO / 2 - 0.13), pm)
-		casa.caixa(g, Vector3(0.04, 0.9, FUNDO - 0.3), Vector3(s * (LARG / 2 - 0.21), 0.45, -FUNDO / 2 - 0.13), lam)
+		casa.caixa(g, Vector3(0.1, h, FUNDO - 0.36), Vector3(s * (LARG / 2 - 0.15), h / 2, -FUNDO / 2 - 0.08), pm)   # acaba antes da parede de fora: no mesmo plano as duas tremiam
+		casa.caixa(g, Vector3(0.04, 0.88, FUNDO - 0.3), Vector3(s * (LARG / 2 - 0.21), 0.46, -FUNDO / 2 - 0.13), lam)
 		casa.caixa(g, Vector3(0.06, 0.05, FUNDO - 0.3), Vector3(s * (LARG / 2 - 0.22), 0.92, -FUNDO / 2 - 0.13), ouro)
 		casa.parede_fis(g, Vector3(0.24, h, FUNDO), Vector3(s * (LARG / 2 - 0.12), h / 2, -FUNDO / 2))
 		casa.parede_fis(g, Vector3(1.55, h, 0.4), Vector3(s * 2.64, h / 2, -0.1))
@@ -257,10 +287,10 @@ func _casinha(j: String) -> void:
 			casa.parede_fis(g, Vector3(0.45, h, 0.5), Vector3(s * 2.09, h / 2, 0.3))
 	casa.caixa(g, Vector3(LARG, h + 0.15, 0.1), Vector3(0, (h + 0.15) / 2, -FUNDO + 0.05), fora)
 	casa.caixa(g, Vector3(LARG - 0.2, h, 0.1), Vector3(0, h / 2, -FUNDO + 0.15), pm)
-	casa.caixa(g, Vector3(LARG - 0.3, 0.9, 0.04), Vector3(0, 0.45, -FUNDO + 0.21), lam)
+	casa.caixa(g, Vector3(LARG - 0.3, 0.88, 0.04), Vector3(0, 0.46, -FUNDO + 0.21), lam)
 	casa.caixa(g, Vector3(LARG - 0.3, 0.05, 0.06), Vector3(0, 0.92, -FUNDO + 0.22), ouro)
 	casa.parede_fis(g, Vector3(LARG, h, 0.24), Vector3(0, h / 2, -FUNDO + 0.12))
-	casa.caixa(g, Vector3(LARG, 0.12, FUNDO), Vector3(0, h + 0.06, -FUNDO / 2 - 0.02), casa._cor(Color(0.2, 0.12, 0.09))).layers = 1 << 18
+	casa.caixa(g, Vector3(LARG - 0.08, 0.12, FUNDO - 0.08), Vector3(0, h + 0.07, -FUNDO / 2), casa._cor(Color(0.2, 0.12, 0.09))).layers = 1 << 18
 	casa._luzinha(g, Vector3(0, 2.7, -4.6), Color(1, 0.84, 0.66), 1.6, 7.0)
 	Luz.sonda(g, Vector3(0, h / 2, -FUNDO / 2 - 0.1), Vector3(LARG - 0.1, h + 0.1, FUNDO), (c[5] as Color).lerp(Color(1, 0.86, 0.72), 0.7), 0.5)
 	# a placa de neon, pendurada na entrada

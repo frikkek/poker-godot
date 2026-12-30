@@ -6,7 +6,7 @@ _Atualizado em 30/12/2026. Versão publicada: **0.35.1**. `PROTOCOL` 25 (joga on
 Detalhe de pedidos antigos e história das versões: `logs/resumo_antigo_ate_0.35.1.md` (só procurar nele quando precisar).
 
 ## Onde parou
-- **Já no código, ainda NÃO publicado (parte da 0.35.2):** chat de digitar (tecla `/`, abas Mundo e Players; no Mundo os bichos escutam) e microfone embaixo à esquerda; quatro assuntos novos na conversa (mapa, conta, briga, escolher jogo), com vozes e inglês; "quatro" não é mais entendido como o Guaxinim; bicho que leva dardo fala em vez de resmungar.
+- **Já no código, ainda NÃO publicado (parte da 0.35.2):** chat de digitar (tecla `/`, abas Mundo e Players; no Mundo os bichos escutam) e microfone embaixo à esquerda; quatro assuntos novos na conversa (mapa, conta, briga, escolher jogo), com vozes e inglês; "quatro" não é mais entendido como o Guaxinim; bicho que leva dardo fala em vez de resmungar; fonte da praça com água nova e colisão inteira; casinhas dos jogos sem texturas tremendo; escada do Pavio fechada por trás.
 - A 0.35.1 está publicada, conferida e copiada para `G:\jogos\POR-CARIA`.
 - **O próximo trabalho é a 0.35.2**, com os itens que faltam na seção 1 do `PEDIDOS.md`, com o que fazer, em que arquivo e quando está pronto.
 - 30/12: o e-mail dele foi tirado de todos os commits e marcações do GitHub (histórico reescrito; os arquivos ficaram idênticos). Cópia de antes: `build/backup/antes_email_2026-12-30.bundle` (só no PC, nunca enviar). O git desta pasta já usa o endereço anônimo: **não trocar o `user.email`**. Códigos de commit citados em textos antigos não valem mais no GitHub.
