@@ -223,4 +223,4 @@ Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundC
 
 ## RELATOS DELE DEPOIS DA 0.35.0 (30/12; fazer primeiro na 0.35.1)
 - [ ] **Cabeça do Cavalo:** voltar a ser como era antes (comparar as versões de `cabeca_cavalo.glb` no git e confirmar qual é a boa por foto).
-- [ ] **Calça comprida era SÓ uma opção do Personalizar:** não era para mudar a roupa padrão de ninguém. A 0.35.0 mudou a calça do Pato e a do General Tucano: voltar as duas como eram e conferir TODOS os outros bichos. Padrão ("Do personagem") = igual à 0.34.0; comprida só quando o jogador escolher.
+- [ ] **Calça comprida era SÓ uma opção do Personalizar:** não era para mudar a roupa padrão de ninguém. A 0.35.0 mudou a calça do Pato, a do General Tucano e a da Coruja: voltar as três como eram e conferir TODOS os outros bichos. Padrão ("Do personagem") = igual à 0.34.0; comprida só quando o jogador escolher.
