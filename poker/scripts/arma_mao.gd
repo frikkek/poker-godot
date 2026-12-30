@@ -174,7 +174,7 @@ func _poe(delta := 0.0) -> void:
 		b = Basis.looking_at(d, Vector3.UP.lerp(t.alto_do_peito(), 0.75).normalized())
 		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
-		var p := Vector3(0.0, -0.01, -0.38)
+		var p := Vector3(-0.02, -0.05, -0.48)
 		if dois:   # na altura das costelas, com a coronha debaixo do braço
 			p = Vector3(0.045, -0.15, -0.13)
 		p += j[0]
@@ -207,6 +207,8 @@ func _maos(x: Transform3D) -> void:
 	var e := x.basis.get_scale().x
 	if tipo != "escopeta":
 		t.agarra_gatilho(1, x * Vector3(0, -0.047, 0.029), b * Vector3(0, -0.8, -1), b * Vector3(-1, 0, 0), 0.031 * e, CABO, _coice * 0.25)
+		if not (olhos and cam != null):   # de fora: braço quase reto, cotovelo caído; quem inclina no cabo é o pulso
+			t._agarra[1].polo = Vector3(0.45, -0.9, 0.1)
 		return
 	t.agarra_gatilho(1, x * Vector3(0, -0.042, 0.041), b * Vector3(0, -0.65, -1), b * Vector3(-1, 0, 0), 0.047 * e, CABO, _coice * 0.25)
 	var c := x * modelo.transform * _canos.transform   # a mão da telha acompanha os canos abrindo

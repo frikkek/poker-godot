@@ -57,7 +57,8 @@ var pose_idle := true                # pose parada própria (desliga na 1ª pess
 var sem_braco := false               # some com o braço direito (na 1ª pessoa quem aparece é o braço da arma)
 var _shoulder: Array = []            # ombros, quadris e cabeça em repouso
 var _head0 := Vector3.ZERO
-var _grosso := Vector3.ONE           # engrossa/estica o corpo (sentado na mesa é mais comprido)
+var _grosso := Vector3.ONE           # engrossa/estica o corpo
+var _normal := true                  # corpo nas medidas de quem está em pé; na mesa também (só os modelos antigos têm o corpo de mesa desenhado à parte)
 var _fino := 1.0                     # braços e pernas um pouco mais finos (os gordinhos não)
 var _pernas: Array = []              # sentado: [quadril, joelho, pé] fixos
 var _pe_nos: Array = []              # sapato escolhido por cima da pata
@@ -275,13 +276,16 @@ func setup(l: Dictionary, lyr: int) -> void:
 	_outline.shader = preload("res://shaders/contorno.gdshader")
 	_outline.next_pass = _cel()
 	body = Node3D.new()
-	body_y = (0.338 + SOBE if _chibi() != null else 0.3) if standing else 0.45
+	_normal = standing or _chibi() != null
+	body_y = (0.338 + SOBE if _chibi() != null else 0.3) if standing else (QUADRIL_MESA / EM_PE if _normal else 0.45)
+	if _normal and not standing:
+		scale = Vector3.ONE * EM_PE
 	body.position = Vector3(0, body_y, 0)
 	_fino = 0.93 if str(FORMA.get(species(), ["normal"])[0]) in ["fina", "normal", "forte", "pera"] else 1.0
 	add_child(body)
 	_build_body()
 	head = Node3D.new()
-	head.position = Vector3(0, 0.6 * CHIBI - 0.05 if standing else 0.53, 0)   # cabeça encostada no tronco, sem pescoço
+	head.position = Vector3(0, 0.6 * CHIBI - 0.05 if _normal else 0.53, 0)   # cabeça encostada no tronco, sem pescoço
 	body.add_child(head)
 	head_fx = Node3D.new()
 	head.add_child(head_fx)
@@ -338,6 +342,7 @@ const L2 := 0.146
 const EM_PE := 1.25                  # escala de quem está em pé, em qualquer modo do jogo
 const BRACO_K := 1.13                # braço mais comprido que o do modelo: a mão chega nas coisas sem virar borracha
 const PERNA_K := 1.12
+const QUADRIL_MESA := 0.54           # sentado na mesa de jogo: o ombro fica na altura certa para o tampo (a cadeira tem apoio para os pés)
 const BRACO_SENTADO := 0.86          # sentado o tronco é um pouco maior que o de pé: o braço acompanha, sem passar disso
 const ESTICA := 1.06                 # o braço quase não estica: quem chega mais perto é o corpo
 const OSSO_PERNA := 0.16             # coxa (e canela) no modelo
@@ -684,8 +689,8 @@ func _ossos() -> void:
 			pes = Transform3D(_tornozelo(i, kb, kn - ft, ft) * Basis(Vector3.RIGHT, _pe_rola[i]), ft)
 		else:
 			var q: Array = _pernas[i]
-			_osso("coxa_" + n, _eixo(q[0], q[1] - q[0]), Vector3(g.x, (q[0] as Vector3).distance_to(q[1]) / OSSO_PERNA, g.z))
-			_osso("canela_" + n, _eixo(q[1], q[2] - q[1]), Vector3(g.x, (q[1] as Vector3).distance_to(q[2]) / OSSO_PERNA, g.z))
+			_osso("coxa_" + n, _eixo(q[0], q[1] - q[0]), Vector3(g.x * _fino, (q[0] as Vector3).distance_to(q[1]) / OSSO_PERNA, g.z * _fino))
+			_osso("canela_" + n, _eixo(q[1], q[2] - q[1]), Vector3(g.x * _fino, (q[1] as Vector3).distance_to(q[2]) / OSSO_PERNA, g.z))
 			pes = Transform3D(Basis.IDENTITY, q[2])
 		var pesc := Vector3.ONE if _pe_nos.is_empty() else Vector3(0.72, 0.8, 0.62)
 		_osso("pe_" + n, pes, pesc)
@@ -1765,7 +1770,7 @@ func _build_body() -> void:
 			if Roupas.mafioso(look):
 				cols["lenco"] = Color(0.86, 0.1, 0.14)
 				cols["lapela"] = Color(0.075, 0.075, 0.1)
-		if not standing:
+		if not _normal:
 			_grosso = Vector3(1.14, 1.4, 1.14)
 		_build_chibi(cols)
 		chest = Node3D.new()
@@ -1773,7 +1778,7 @@ func _build_body() -> void:
 		body.add_child(chest)
 		trunk = Node3D.new()
 		trunk.position.y = -chest.position.y
-		trunk.scale = Vector3(0.95, CHIBI, 0.95) if standing else Vector3(1.08, 0.97, 1.08)
+		trunk.scale = Vector3(0.95, CHIBI, 0.95) if _normal else Vector3(1.08, 0.97, 1.08)
 		chest.add_child(trunk)
 		med = [Vector3(PEITO[sp][0], 1, PEITO[sp][1]), 1.0, 1.0]
 	elif standing:
@@ -1813,20 +1818,20 @@ func _build_body() -> void:
 		var hand := Vector3(0.17 * s, 0.4, -0.36)
 		var ap: Node3D = body        # pai do braço
 		var o := Vector3.ZERO        # origem do pai
-		if standing:   # em pé: pivô no ombro (balança, levanta com Q/E) e no cotovelo (dobra)
+		if _normal:   # pivô no ombro (balança, levanta com Q/E) e no cotovelo (dobra)
 			shoulder = Vector3(0.125 * s, 0.43 * CHIBI, 0)
 			elbow = Vector3(0.2 * s, 0.18, -0.01)
 			hand = Vector3(0.21 * s, 0.04, -0.04)
 		shoulder.x *= med[1]   # corpo largo: braços mais para fora
 		elbow.x += (float(med[1]) - 1.0) * 0.2 * s
 		hand.x += (float(med[1]) - 1.0) * 0.23 * s
-		if soft and not standing:   # sentado: o mesmo braço do boneco em pé (o desenho antigo saía 30% mais comprido)
+		if soft and not _normal:   # sentado: o mesmo braço do boneco em pé (o desenho antigo saía 30% mais comprido)
 			var se := (elbow - shoulder) * BRACO_SENTADO
 			hand = shoulder + se + (hand - elbow) * BRACO_SENTADO
 			elbow = shoulder + se
 		if soft:   # juntas no lugar dos ossos do modelo
 			var omb := absf(esq.get_bone_global_rest(esq.find_bone("braco_E")).origin.x)
-			if standing:
+			if _normal:
 				shoulder.x = omb * s
 				elbow = shoulder + Vector3(0.38 * omb * s, -0.12, -0.01) * BRACO_K
 				hand = elbow + Vector3((0.01 + (omb - 0.145) * 0.4) * s, -0.14, -0.035) * BRACO_K
@@ -1878,14 +1883,14 @@ func _build_body() -> void:
 			_limb(hp, hand - ho + fd * 0.045 + Vector3(0, 0, -0.03), hand - ho + fd * 0.045 + Vector3(0, 0, -0.115), 0.019, arm if sp != "frog" else Color(1.0, 0.45, 0.1))]
 		for f in fingers[fi]:
 			f.visible = false
-		hand_points.append(hand - o)
+		hand_points.append(hand - o if standing or not _normal else Vector3(0.03 * s, -0.17, -0.3))   # na mesa: onde a mão descansa, na borda do tampo
 		var kids: Array = []
 		for c in hp.get_children():
 			if c != inf:
 				kids.append([c, (c as Node3D).position])
 		_arms.append({"sup": sup, "sup_b": sup.basis, "inf": inf, "inf_b": inf.basis, "kids": kids, "elbow": elbow - o, "hand": hand - ho, "f": 1.0})
 		# pernas e sapatões
-		var hip := Vector3(0.085 * s * lerpf(1.0, med[1], 0.75), 0.08 * (CHIBI if standing else 1.0), 0)
+		var hip := Vector3(0.085 * s * lerpf(1.0, med[1], 0.75), 0.08 * (CHIBI if _normal else 1.0), 0)
 		if soft:
 			var hr := esq.get_bone_global_rest(esq.find_bone("coxa_" + ("E" if s < 0 else "D"))).origin
 			hip = hr
@@ -1899,7 +1904,7 @@ func _build_body() -> void:
 				lp.add_child(kp)
 				knee_pivots.append(kp)
 			else:
-				_pernas.append([Vector3(hip.x * 1.1, 0.075, 0), Vector3(hip.x * 1.2, 0.06, -0.32), Vector3(hip.x * 1.2, -0.31, -0.35)])
+				_pernas.append([hip, hip + Vector3(0.012 * s, -0.012, -PERNA), hip + Vector3(0.016 * s, -0.012 - PERNA, -PERNA - 0.012)] if _normal else [Vector3(hip.x * 1.1, 0.075, 0), Vector3(hip.x * 1.2, 0.06, -0.32), Vector3(hip.x * 1.2, -0.31, -0.35)])
 			if look.has("sapato") and sp not in ["human", "bulldog"]:
 				var pn := Node3D.new()
 				body.add_child(pn)
@@ -1949,7 +1954,7 @@ func _build_body() -> void:
 				rabo.monta(cena, self, sp, Silhueta.em(sp, 0.06).z * _grosso.z - 0.115)   # a raiz encosta no fim da coluna deste corpo
 			else:   # penas e pompom: peça dura, só balança
 				var rb := _part(tail, "rabo_" + sp, cols, Vector3.ZERO)
-				rb.position = Vector3(0, 0.0 if standing else 0.02, maxf(0.0, Silhueta.em(sp, 0.1).z * _grosso.z - 0.13))
+				rb.position = Vector3(0, 0.0 if _normal else 0.02, maxf(0.0, Silhueta.em(sp, 0.1).z * _grosso.z - 0.13))
 			if Roupas.peca(look, "costas") in ["manto", "capa"] and (rabo == null or sp in Rabo.SOB_A_CAPA and sp != "wolf"):   # cheio demais: fica guardado embaixo do pano
 				tail.visible = false
 				rabo = null
@@ -2093,7 +2098,7 @@ func _build_head() -> void:
 			_glasses(ex, ey, er)
 			# gravata borboleta: no colarinho, logo abaixo do queixo (o tronco em pé é mais curto que o sentado)
 			var tie := Node3D.new()
-			tie.position = Vector3(0, 0.455 * (CHIBI if standing else 1.0), -0.118)
+			tie.position = Vector3(0, 0.455 * (CHIBI if _normal else 1.0), -0.118)
 			tie.rotation.x = 0.35   # acompanha a curva do peito
 			body.add_child(tie)
 			for s in [-1.0, 1.0]:
