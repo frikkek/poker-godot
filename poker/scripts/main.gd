@@ -314,7 +314,7 @@ func _open_room() -> void:
 ## Cadeira livre, preferindo as de frente para quem hospeda (aparecem melhor na tela).
 func _free_seat() -> int:
 	for s in [4, 3, 5, 2, 6, 1, 7]:
-		if kinds[s] == "empty":
+		if kinds[s] == "empty" and not Net.reservado(s):
 			return s
 	return -1
 
@@ -442,7 +442,14 @@ func _run_bots() -> void:
 		return
 	bots_running = true
 	while not table.hand_over and (kinds[table.to_act] == "bot" or kinds[table.to_act] == "gone"):
-		var wait := 0.6 if kinds[table.to_act] == "gone" else randf_range(BOT_MIN, BOT_MAX)
+		var wait := randf_range(BOT_MIN, BOT_MAX)
+		if kinds[table.to_act] == "gone":
+			var lugar: int = table.to_act
+			while not table.hand_over and table.to_act == lugar and kinds[lugar] == "gone" and Net.reservado(lugar):
+				await get_tree().create_timer(0.25).timeout
+				if not is_inside_tree():
+					return
+			wait = 0.05
 		if table.street != _bot_street:
 			if _bot_street != -1:
 				wait += STREET_PAUSE

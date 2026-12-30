@@ -268,6 +268,9 @@ func _gente_de_verdade() -> int:
 	return R.gente.values().filter(func(f): return not f.bicho).size()
 
 
+var partida_id := 0
+
+
 func _on_entrou(id: int, nome: String, face: PackedByteArray, look: String) -> void:
 	if not R.gente.has(id) and _gente_de_verdade() >= Regras.LOTACAO:
 		Net.send_reject(id, "a arena está cheia")
@@ -277,9 +280,13 @@ func _on_entrou(id: int, nome: String, face: PackedByteArray, look: String) -> v
 	if R.gente.size() >= Regras.LOTACAO or (R.fase == "jogo" and R.gente.size() >= _lotacao):
 		_tira_bicho()
 	var f := R.entra(id, nome, look)
+	var salvo: Variant = Net.take_seat(id, nome)
 	if R.fase == "jogo":
 		f.volta = INF   # nasce quando a cena dele carregar
 		f.time = _time_que_falta(id) if not E.ativa else 0
+		if salvo is Dictionary and salvo.partida == partida_id:
+			for campo in ["pontos", "abates", "ajudas", "quedas", "time"]:
+				f[campo] = salvo[campo]
 	_sem_repetir()
 	faces[id] = face
 	Net.send_welcome(id, 0)
@@ -301,6 +308,11 @@ func _on_saiu(id: int) -> void:
 	if not R.gente.has(id):
 		return
 	var time: int = R.gente[id].time
+	if R.fase == "jogo":
+		var dados := {"partida": partida_id}
+		for campo in ["pontos", "abates", "ajudas", "quedas", "time"]:
+			dados[campo] = R.gente[id][campo]
+		Net.keep_seat(id, "", dados)
 	_tira(id)
 	if R.fase == "jogo":
 		if R.gente.size() < _lotacao and bichos.size() < int(R.regras.bichos):
@@ -395,6 +407,7 @@ func comeca() -> void:
 		aviso("Falta alguém para enfrentar")
 		return
 	troca_mapa((Regras.MAPAS.slice(0, 3) + (["ossos"] if not R.esconde() else ["casa"])).pick_random() if R.regras.mapa == "sorteio" else str(R.regras.mapa))
+	partida_id += 1
 	R.comeca()
 	_fim_t = 0.0
 	_lotacao = R.gente.size()

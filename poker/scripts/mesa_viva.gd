@@ -48,7 +48,7 @@ static func mostra(m: Node) -> void:
 static func _bicho(m: Node) -> int:   # cadeira de um bicho de verdade (não a de alguém que saiu para o lado)
 	var l: Array = []
 	for s in m.kinds.size():
-		if m.kinds[s] == "bot" and not ausentes(m).has(s) and (m.game == null or m.order.has(s)):
+		if m.kinds[s] == "bot" and not Net.reservado(s) and not ausentes(m).has(s) and (m.game == null or m.order.has(s)):
 			l.append(s)
 	return -1 if l.is_empty() else int(l[-1])
 
@@ -108,7 +108,7 @@ static func entre_rodadas(m: Node, com_bichos := true) -> void:
 	if com_bichos:
 		var n: int = 0
 		for s in m.kinds.size():
-			n += 1 if m.kinds[s] == "bot" and not ausentes(m).has(s) else 0
+			n += 1 if m.kinds[s] == "bot" and not Net.reservado(s) and not ausentes(m).has(s) else 0
 		var vaga: int = m._free_seat()
 		if n > 0 and vaga != -1 and randf() < CHEGA:
 			senta_bicho(m, vaga)
