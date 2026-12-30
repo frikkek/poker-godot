@@ -14,6 +14,8 @@ var _p := Vector2()              # onde a mira está desenhada
 var _fecha := 0.0                # 1 = acabou de grudar (os cantos fecham)
 var _desde := 0.0
 var usos := 0                    # quantas vezes já peguei (a dica some depois de aprender)
+var destaque: Node3D
+var dica := ""
 var _na_arma := false            # mouse em cima da espingarda da mesa
 var _aperta := Vector2(-1, -1)
 
@@ -81,7 +83,40 @@ func pontos() -> Array:
 	return l
 
 
+func _item(p: Vector2) -> Array:
+	var cam: Camera3D = m._cam()
+	var eu: int = m.order.find(m.my_seat)
+	var roubo: bool = m._pendente == "adrenalina"
+	var melhor := INF
+	var achou := []
+	for gi in m.state.players.size():
+		var jogador: Dictionary = m.state.players[gi]
+		if (gi == eu) == roubo or jogador.vidas <= 0:
+			continue
+		for k in jogador.truques.size():
+			var t: String = jogador.truques[k]
+			if roubo and (t == "adrenalina" or not m._serve(t)):
+				continue
+			var obj := m.center.get_node_or_null("J%d/I%d" % [gi, k]) as Node3D
+			if obj == null:
+				continue
+			var centro: Vector3 = m.lugar_item(gi, k).origin + Vector3.UP * 0.025
+			if cam.is_position_behind(centro):
+				continue
+			var q := cam.unproject_position(centro)
+			var raio := maxf(16, q.distance_to(cam.unproject_position(centro + cam.global_basis.x * 0.074)))
+			var d := q.distance_to(p)
+			if d < raio and d < melhor:
+				melhor = d
+				achou = [gi, t, obj]
+	return achou
+
+
 func _process(delta: float) -> void:
+	if is_instance_valid(destaque):
+		destaque.position.y = m.TABLE_Y
+	destaque = null
+	dica = ""
 	if _na_arma and not _livre():
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_na_arma = false
@@ -93,8 +128,14 @@ func _process(delta: float) -> void:
 		return
 	var rato := _rato()
 	if modo == "":
-		_na_arma = _perto_da_arma(rato)
-		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if _na_arma else Input.CURSOR_ARROW)
+		var item := _item(rato)
+		if not item.is_empty():
+			destaque = item[2]
+			destaque.position.y += 0.032
+			var dados: Array = m.PG.TRUQUES[item[1]]
+			dica = tr(dados[0]) + "  ·  " + tr(dados[1])
+		_na_arma = item.is_empty() and _perto_da_arma(rato)
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if _na_arma or destaque != null else Input.CURSOR_ARROW)
 		queue_redraw()
 		return
 	_desde += delta
@@ -156,11 +197,22 @@ func _input(e: InputEvent) -> void:
 		return
 	if modo != "":
 		_confirma()
-	elif _na_arma:
-		liga("arma")
+	else:
+		var item := _item(e.position)
+		if not item.is_empty():
+			m.clicar_item(item[0], item[1])
+			get_viewport().set_input_as_handled()
+		elif _perto_da_arma(e.position):
+			liga("arma")
 
 
 func _draw() -> void:
+	if dica != "":
+		var fonte := UITheme.title_font()
+		var tam := mini(21, int(20 * (size.x - 40) / fonte.get_string_size(dica, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x))
+		var pos := Vector2(0, size.y * 0.22)
+		draw_string_outline(fonte, pos, dica, HORIZONTAL_ALIGNMENT_CENTER, size.x, tam, 10, Color.BLACK)
+		draw_string(fonte, pos, dica, HORIZONTAL_ALIGNMENT_CENTER, size.x, tam, Color("ffda8a"))
 	if m._prazo > 0.0 and _livre():   # tempo da vez acabando
 		var falta := ceili(m._prazo - m._relogio)
 		if falta <= 10 and falta >= 0:

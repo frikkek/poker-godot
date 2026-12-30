@@ -38,6 +38,24 @@ func _ready() -> void:
 	m._bots_running = true   # bicho não joga sozinho
 	m._start_match()
 	var eu: int = m._gi(m.my_seat)
+	await livre(m)
+	var outro: int = (eu + 1) % m.order.size()
+	m.game.turn = eu
+	m.game.players[eu].truques = ["lupa", "adrenalina", "serra"]
+	m.game.players[eu].vagas = [0, 1, 7]
+	m.game.players[outro].truques = ["inversor"]
+	m.game.players[outro].vagas = [3]
+	m._after_change()
+	await livre(m)
+	for par in [[eu, 0], [eu, 0], [outro, 0]]:
+		await get_tree().create_timer(0.25).timeout
+		var pos: Vector3 = m.lugar_item(par[0], par[1]).origin
+		m.mira.teste = m._cam().unproject_position(pos)
+		await get_tree().process_frame
+		await clica(m.mira.teste)
+		await livre(m)
+	ok(m.game.players[eu].truques == ["serra"] and m.game.players[eu].vagas == [7], "lupa e adrenalina por clique preservam a posição da serra")
+	ok(m.game.players[outro].truques.is_empty() and m.game.invertido, "adrenalina por clique no inversor do outro")
 	for alvo in m.order.size():
 		if alvo == eu:
 			continue

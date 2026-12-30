@@ -20,7 +20,7 @@ var presos := {}                  # cadeira → algemas no pulso
 
 static func dura(ev: Dictionary) -> float:
 	var k := str(ev.truque)
-	return ADRENALINA + float(SECS[str(ev.levou)]) if k == "adrenalina" else float(SECS[k])
+	return 0.16 + (ADRENALINA + float(SECS[str(ev.levou)]) if k == "adrenalina" else float(SECS[k]))
 
 
 func usando() -> bool:
@@ -212,6 +212,17 @@ func _busca(g: Node3D, longe: bool, i: int, ponto: Vector3, dedos: Vector3, palm
 		m._som("sacar", g.global_position, -8.0)
 		if not await _esp(0.22):
 			return false
+	else:
+		# A peça desliza até o alcance da mão antes de fechar os dedos.
+		var ombro: Vector3 = t.ombro_mundo(i)
+		var pega: Vector3 = g.global_transform * ponto
+		var limite: float = t.body.global_basis.get_scale().x * 0.38
+		var ajuste := ombro + (pega - ombro).limit_length(limite) - pega
+		if ajuste.length() > 0.01:
+			ajuste.y = maxf(0, ajuste.y)
+			g.create_tween().tween_property(g, "position", g.position + ancora.global_basis.inverse() * ajuste, 0.16).set_trans(Tween.TRANS_SINE)
+			if not await _esp(0.16):
+				return false
 	if raio >= 0.0:
 		_envolve(i, g, ponto, raio, dedos, palma, pose)
 	else:

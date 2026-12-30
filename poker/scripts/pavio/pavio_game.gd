@@ -91,6 +91,7 @@ func next_round() -> void:
 	for p in players:
 		p.vidas = vidas_max
 		p.truques = []
+		p.vagas = []
 		p.preso = false
 	cargas = 0
 	turn = _next_starter if _next_starter >= 0 and _next_starter < players.size() else rng.randi() % players.size()
@@ -128,6 +129,10 @@ func _carrega() -> void:
 			for k in da:
 				var it := _sorteia()
 				if it != "" and p.truques.size() < MAX_TRUQUES:
+					for pos in MAX_TRUQUES:
+						if not p.vagas.has(pos):
+							p.vagas.append(pos)
+							break
 					p.truques.append(it)
 					p.novos += 1
 	_conta("carga", turn, turn)
@@ -210,12 +215,16 @@ func usa(gi: int, truque: String, alvo := -1) -> String:
 		mais["levou"] = leva
 		mais["dono"] = alvo
 		mais["vaga2"] = players[alvo].truques.find(leva)
+		if players[alvo].vagas.size() == players[alvo].truques.size():
+			players[alvo].vagas.remove_at(mais.vaga2)
 		players[alvo].truques.erase(leva)
 	else:
 		var nao := impede(gi, t, alvo)
 		if nao != "":
 			return nao
 	mais["vaga"] = p.truques.find(t)   # de que lugar da mesa a mão pega
+	if p.vagas.size() == p.truques.size():
+		p.vagas.remove_at(mais.vaga)
 	p.truques.erase(t)
 	var faz: String = mais.get("levou", t)
 	_diz("%s usou: %s%s" % [p.name, TRUQUES[t][0], " e pegou: " + TRUQUES[faz][0] if faz != t else (" em " + str(players[em].name) if t == "algemas" else "")])
@@ -410,7 +419,7 @@ func tiro(gi: int) -> Array:
 func snapshot(gi: int) -> Dictionary:
 	var ps: Array = []
 	for p in players:
-		ps.append({"name": p.name, "vidas": p.vidas, "truques": p.truques.duplicate(), "preso": p.preso, "score": p.score, "novos": p.get("novos", 0)})
+		ps.append({"name": p.name, "vidas": p.vidas, "vagas": p.vagas.duplicate(), "truques": p.truques.duplicate(), "preso": p.preso, "score": p.score, "novos": p.get("novos", 0)})
 	var eu: Dictionary = players[gi] if gi >= 0 and gi < players.size() else {}
 	return {"players": ps, "phase": phase, "turn": turn, "sentido": sentido, "round_number": round_number, "winner": winner, "restam": fila.size(), "gastos": gastos.duplicate(),
 		"cheios": cheios if regras.conta else 0, "secos": secos if regras.conta else 0, "faltam": faltam() if regras.conta else 0, "invertido": invertido, "carga": carga, "subita": subita(), "serrada": serrada, "evento": evento.duplicate(), "log": log.duplicate(), "target": int(regras.rodadas), "vidas_max": vidas_max,
