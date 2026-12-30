@@ -297,9 +297,9 @@ func _folga() -> int:
 	if cam == null:
 		return 1
 	var v := global_position - cam.global_position
-	if v.length_squared() > 4.0 and v.dot(-cam.global_basis.z) < -0.5:
+	if v.length_squared() > 4.0 and v.length_squared() < 9.0 and v.dot(-cam.global_basis.z) < -0.5:
 		return 3
-	return 2 if v.length_squared() > 196.0 else 1
+	return 1   # de longe o corpo inteiro já pula quadros (_descansa em toon.gd)
 
 
 func _exit_tree() -> void:   # saindo no meio da conta: espera ela acabar

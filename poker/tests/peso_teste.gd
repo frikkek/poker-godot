@@ -1,4 +1,4 @@
-## Quem pesa na CPU: desliga uma parte por vez e mede o quadro. Uso (com janela, sozinho): res://tests/peso_teste.tscn --teste -- lobby|main|arena...
+## Quem pesa na CPU: desliga uma parte por vez e mede o quadro. Uso (com janela, sozinho): res://tests/peso_teste.tscn --teste -- lobby|main|arena... [curto]
 extends Node
 var sc: Node
 var telas: Array = []
@@ -38,7 +38,7 @@ func _ready() -> void:
 				por[k] = []
 			por[k].append(n)
 	var base := await _mede("tudo de novo")
-	for k: String in por:
+	for k: String in (por if not "curto" in OS.get_cmdline_user_args() else {}):
 		var era: Array = por[k].map(func(n: Node) -> Array: return [n, n.is_processing(), n.is_physics_processing()])
 		for n in por[k]:
 			n.set_process(false)

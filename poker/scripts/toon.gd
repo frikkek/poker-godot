@@ -298,7 +298,8 @@ func setup(l: Dictionary, lyr: int) -> void:
 	for par in pintar_depois:
 		Roupas.tingir(par[0], par[1])
 	_apply_layer(self)
-	Leve.malhas(head_fx, 0.22)   # olho, sobrancelha, boca: sem sombra própria
+	Leve.malhas(head_fx, 0.27)   # olho, pálpebra, sobrancelha, boca: sem sombra própria
+	Leve.malhas(body, 0.12)      # joia, botão, fivela
 	_ossos()
 
 
@@ -2332,26 +2333,34 @@ func _volta_panos() -> void:
 	_na_conta.clear()
 
 
-var _dorme := 0
-var _dorme_dt := 0.0
+var _dorme_dt := randf() * 0.03   # cada bicho cai num quadro diferente
+static var pula_longe := true   # só os testes de peso desligam
 
-## Longe (mais de 16 m) ou bem atrás da câmera: anima um quadro sim, um não. De perto e na tela, sempre.
+## O corpo não precisa ser refeito em todo quadro. Pertinho, sempre. Dali em diante há um tempo mínimo entre uma pose e outra (segundos):
+## parado na tela, umas 60 poses por segundo até 7 m e menos conforme a distância; fora da tela, menos ainda (espelho e sombra continuam vivos).
+## Andando, o pé tem que acompanhar o chão: só começa a pular longe.
 func _descansa() -> bool:
-	if not is_processing() or mole != null or not is_inside_tree():
+	if not pula_longe or not is_processing() or mole != null or not is_inside_tree():
 		return false
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return false
-	var v := global_position - cam.global_position
-	if v.length_squared() < 256.0 and not (v.length_squared() > 9.0 and v.dot(-cam.global_basis.z) < -1.5):
+	var d2 := global_position.distance_squared_to(cam.global_position)
+	if d2 < 9.0:
 		return false
-	_dorme += 1
-	return _dorme % 2 == 0
+	var anda := walk_speed > 0.05
+	var espera := (0.0 if d2 < 81.0 else 0.015 if d2 < 256.0 else 0.03) if anda else (0.015 if d2 < 49.0 else 0.028 if d2 < 196.0 else 0.045)
+	var meio := global_position + Vector3(0, 0.8, 0)
+	for pl in cam.get_frustum():
+		if (pl as Plane).distance_to(meio) > 1.6:
+			espera = 0.028 if d2 < 64.0 else 0.06
+			break
+	return _dorme_dt < espera
 
 
 func _process(delta: float) -> void:
 	_dorme_dt += delta
-	if _dorme_dt < 0.05 and _descansa():
+	if _dorme_dt < 0.06 and _descansa():
 		return
 	delta = _dorme_dt
 	_dorme_dt = 0.0
