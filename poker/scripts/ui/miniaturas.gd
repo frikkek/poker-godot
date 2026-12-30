@@ -7,7 +7,7 @@ const Roupas := preload("res://scripts/roupas.gd")
 const LADO := 112
 const COLUNAS := 12
 const PASTA := "res://assets/miniaturas/"
-const CAMPOS := ["hat", "rosto", "boca", "pescoco", "costas", "roupa", "casaco", "estampa"]
+const CAMPOS := ["hat", "rosto", "boca", "pescoco", "costas", "roupa", "casaco", "estampa", "calcado", "barra"]
 static var _mapa := {}
 static var _leu := false
 static var _folhas := {}
@@ -17,7 +17,7 @@ static var _rodando := false
 
 
 static func vista(campo: String) -> String:
-	return "cabeca" if campo in ["hat", "rosto", "boca"] else ("costas" if campo == "costas" else "corpo")
+	return "cabeca" if campo in ["hat", "rosto", "boca"] else ("costas" if campo == "costas" else ("pes" if campo in ["calcado", "barra"] else "corpo"))
 
 
 ## O boneco que aparece na figura: o bicho só com aquela peça.
@@ -109,7 +109,7 @@ static func cabine(chave: String, view: String) -> SubViewport:
 		t.face_quad.material_override = Settings.rosto_mat(null)
 	var cam := Camera3D.new()
 	vp.add_child(cam)
-	var y: float = {"cabeca": 0.95, "corpo": 0.52, "costas": 0.62}[view]
+	var y: float = {"cabeca": 0.95, "corpo": 0.52, "costas": 0.62, "pes": 0.17}[view]
 	cam.fov = 30
-	cam.look_at_from_position(Vector3(0, y + 0.03, {"cabeca": -1.45, "corpo": -1.35, "costas": -1.7}[view]), Vector3(0, y, 0))
+	cam.look_at_from_position(Vector3(0, y + 0.03, {"cabeca": -1.45, "corpo": -1.35, "costas": -1.7, "pes": -0.95}[view]), Vector3(0, y, 0))
 	return vp

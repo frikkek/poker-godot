@@ -12,7 +12,7 @@ const TECIDO := {
 ## corte: até onde dá a volta (rad, 0 = costas), altura de cima e da barra, colunas, linhas, quanto abre embaixo, linha em que começa a fenda (99 = não tem)
 const CORTE := {
 	"manto": [1.5, 0.35, -0.3, 9, 9, 0.13, 99], "capa": [1.35, 0.35, -0.2, 9, 8, 0.09, 99],
-	"vestido": [3.1416, 0.092, -0.3, 17, 8, 0.075, 99], "vidente": [3.1416, 0.092, -0.3, 17, 8, 0.07, 99], "vidente_cima": [3.1416, 0.098, -0.1, 17, 6, 0.082, 99], "xale": [1.5, 0.35, 0.1, 11, 6, 0.06, 99], "tunica": [3.1416, 0.092, -0.12, 14, 5, 0.05, 1], "sobretudo": [2.98, 0.092, -0.185, 14, 6, 0.055, 2], "jaleco": [2.9, 0.092, -0.14, 14, 5, 0.04, 1], "paleto": [2.75, 0.092, -0.035, 12, 4, 0.02, 1]}
+	"vestido": [3.1416, 0.092, -0.3, 17, 8, 0.075, 99], "vidente": [3.1416, 0.092, -0.3, 17, 8, 0.07, 99], "vidente_cima": [3.1416, 0.098, -0.1, 17, 6, 0.082, 99], "xale": [1.5, 0.35, 0.1, 11, 6, 0.06, 99], "tunica": [3.1416, 0.092, -0.12, 14, 5, 0.05, 1], "roupao": [3.06, 0.092, -0.175, 14, 6, 0.045, 2], "sobretudo": [2.98, 0.092, -0.185, 14, 6, 0.055, 2], "jaleco": [2.9, 0.092, -0.14, 14, 5, 0.04, 1], "paleto": [2.75, 0.092, -0.035, 12, 4, 0.02, 1]}
 const Roupas := preload("res://scripts/roupas.gd")
 const Rabo := preload("res://scripts/rabo.gd")
 const Pernas := preload("res://scripts/pernas.gd")

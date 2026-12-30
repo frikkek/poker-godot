@@ -2022,35 +2022,6 @@ def pantera():
         ear(s, [o, mi], (0.125 * s, -0.045, 0.32))
         eye(s, (0.061 * s, 0.128, 0.297), 0.052, iris=mat("iris", (0.1, 0.72, 0.6)), sc=(1.08, 0.74, 0.98), lid=sk, lid_c=0.38, pupil=0.42, ir=0.7, gordo=1.04)   # fundo na cara, embaixo do osso da testa
         brow(s, (0.064 * s, 0.158, 0.35), 0.038, 0.0165, bk, -15)
-    # testeira de luta com um raio
-    fx, ra = mat("testeira", (0.12, 0.13, 0.2)), mat("raio", (1.0, 0.8, 0.15))
-    t = arvore(c)
-    cam = []
-    for k in range(37):
-        a = math.tau * k / 36
-        g = Vector((math.sin(a), math.cos(a), 0))
-        o_ = Vector((0, -0.03, 0.368 - 0.045 * max(0.0, -g.y)))   # por trás das sobrancelhas
-        q = t.ray_cast(o_ + g * 0.4, -g)[0] or (o_ + g * 0.12)
-        cam.append(q + g * 0.001)
-    c0 = Vector((0, -0.03, 0))   # faixa esticada: não afunda entre os ossos da testa
-    ra_ = [(Vector((q.x, q.y, 0)) - c0).length for q in cam[:36]]
-    for _ in range(12):
-        ra_ = [max(ra_[k], (ra_[k - 1] + ra_[(k + 1) % 36]) / 2) for k in range(36)]
-    cam = [Vector((0, -0.03, q.z)) + Vector((math.sin(math.tau * k / 36), math.cos(math.tau * k / 36), 0)) * ra_[k % 36] for k, q in enumerate(cam)]
-    H = [tube(fx, [tuple(q + Vector((0, 0, dz))) for q in cam], 0.0088) for dz in (-0.013, 0.0, 0.013)]
-    z0, y0 = cam[0].z, cam[0].y + 0.0095
-    bm = bmesh.new()
-    vs = [bm.verts.new((x, 0, z)) for x, z in ((0.008, 0.026), (-0.015, -0.004), (-0.002, -0.004), (-0.009, -0.027), (0.015, 0.005), (0.003, 0.005), (0.016, 0.026))]
-    fr = bm.faces.new(vs)
-    ex = bmesh.ops.extrude_face_region(bm, geom=[fr])
-    for v in [g for g in ex["geom"] if isinstance(g, bmesh.types.BMVert)]:
-        v.co.y += 0.008
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.transform(Matrix.Translation((0, y0 - 0.003, z0)) @ Euler((math.radians(22), 0, 0)).to_matrix().to_4x4())
-    H.append(link("p", bm, ra, False))
-    H.append(blob("no", fx, chain([tuple(cam[18]), tuple(cam[18] + Vector((0.03, -0.03, -0.05))), tuple(cam[18] + Vector((0.05, -0.035, -0.11)))], [0.018, 0.014, 0.017], 6)
-                  + chain([tuple(cam[18]), tuple(cam[18] + Vector((-0.02, -0.035, -0.045))), tuple(cam[18] + Vector((-0.03, -0.045, -0.085)))], [0.018, 0.013, 0.015], 6), voxel=0.006, it=2))
-    join("Chapeu", H, (0, 0, 0.36))
     S = mandibula(S, 0.118, 0.114, 0.012, 0.06, yf=0.255, corta=S[:1], lingua=(0.19, 0.034, 0.042), ang=30, bx=0.088, curva=[(0, 0.014), (0.055, 0.0), (0.1, 0.02)])
     mouth((0, 0.25, 0.108), 1.0)
     finish("pantera", S)

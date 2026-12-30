@@ -19,13 +19,21 @@ const PESCOCOS := {
 const COSTAS := {
 	"": "Do personagem", "nada": "Nada", "manto": "Manto de rei", "capa": "Capa", "mochila": "Mochila", "asas": "Asas", "morcego": "Asas de morcego", "jato": "Mochila a jato",
 	"xale": "Manto de estrelas", "violao": "Violão", "baloes": "Balões", "casco": "Casco", "peixe": "Peixe", "corda": "Corda de boneco"}
-const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo", "vidente": "Vestido de vidente"}
+const CASACOS := {"": "Do personagem", "nada": "Sem casaco", "sobretudo": "Sobretudo", "jaleco": "Jaleco", "paleto": "Paletó", "tunica": "Túnica real", "vestido": "Vestido longo", "vidente": "Vestido de vidente", "roupao": "Roupão"}
+## O pé some e o calçado entra no lugar (modelos: tools/blender_sapatos.py).
+const CALCADOS := {"": "Do personagem", "descalco": "Descalço", "tenis": "Tênis", "bota": "Bota", "social": "Sapato social", "pantufa": "Pantufa"}
+const COR_CALCADO := {"tenis": Color(0.84, 0.13, 0.15), "bota": Color(0.55, 0.3, 0.12), "social": Color(0.09, 0.07, 0.065), "pantufa": Color(0.36, 0.05, 0.13)}
+## Barra da calça: comprida cobre o tornozelo e encosta no sapato.
+const BARRAS := {"": "Comprida", "curta": "Curta"}
+## Trajes que não levam barra: vestido, calção, calça rasgada ou com barra própria.
+const SEM_BARRA := ["cat", "wolf", "tortoise", "chicken", "dog", "gator", "hippo", "panther"]
 ## O que cada personagem já traz (dá para tirar com "nada" ou trocar por outro).
-const TRAZ := {"ziriguidum": {"costas": "manto", "casaco": "tunica"}, "jubisco": {"casaco": "sobretudo"}, "burro": {"casaco": "jaleco"}, "loba": {"costas": "capa", "casaco": "vestido"}, "gata": {"costas": "xale", "casaco": "vidente"}}
+const TRAZ := {"ziriguidum": {"costas": "manto", "casaco": "tunica"}, "jubisco": {"casaco": "sobretudo"}, "burro": {"casaco": "jaleco"}, "loba": {"costas": "capa", "casaco": "vestido"}, "gata": {"costas": "xale", "casaco": "vidente"},
+	"pantera": {"casaco": "roupao", "calcado": "pantufa"}}
 ## O que aparece por baixo quando a pessoa tira o casaco que o personagem traz.
 const POR_BAIXO := {"jubisco": {"roupa": "longa", "camisa": "f2f2f0", "calca": "33384d", "pescoco": "gravata"}, "burro": {"roupa": "camiseta", "camisa": "74c9a0", "calca": "2f6b57"}}
 ## casaco: [tecido, cor, forro]
-const CASACO := {"sobretudo": ["sarja", "b88f5c", "8f6940"], "jaleco": ["algodao", "f4f5f7", "dfe5ea"], "paleto": ["la", "", ""], "tunica": ["veludo", "800d21", "540819"], "vestido": ["cetim", "261a30", "5c0a1c"], "vidente": ["cetim", "6b2f86", "3a1650"]}
+const CASACO := {"sobretudo": ["sarja", "b88f5c", "8f6940"], "jaleco": ["algodao", "f4f5f7", "dfe5ea"], "paleto": ["la", "", ""], "tunica": ["veludo", "800d21", "540819"], "vestido": ["cetim", "261a30", "5c0a1c"], "vidente": ["cetim", "6b2f86", "3a1650"], "roupao": ["veludo", "5c0d21", "3a0815"]}
 const Pano := preload("res://scripts/pano.gd")
 const ROUPAS := {
 	"": "Do personagem", "camiseta": "Camiseta", "regata": "Regata", "longa": "Manga longa", "macacao": "Macacão", "saia": "Saia", "terno": "Terno", "mafia": "Terno de mafioso", "farda": "Farda de general", "sem": "Sem camisa", "nu": "Ao natural"}
@@ -39,7 +47,7 @@ const CORES := {
 
 ## Ordem dos campos na chave de rede "bicho#chapeu#rosto#...". Campo novo entra sempre no fim.
 const CAMPOS := ["hat", "rosto", "pescoco", "costas", "roupa", "estampa", "camisa", "calca", "sapato",
-	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca", "casaco"]
+	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca", "casaco", "calcado", "barra"]
 const DE_COR := ["camisa", "calca", "sapato", "pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas"]
 
 ## Desenho da camisa: LADO x LADO pontos, 16 cores (0 = transparente), compactado em texto para viajar na chave.
@@ -59,6 +67,16 @@ static func peca(look: Dictionary, campo: String) -> String:
 		if campo == "casaco" and (mafioso(look) or not padrao(look)):   # outra roupa: o casaco do traje padrão vai embora junto com ele
 			v = "paleto" if tipo(look) == "terno" else ""
 	return "" if v == "nada" else v
+
+
+## Calçado que está valendo ("" = o pé do personagem). Quem só escolheu a cor do sapato ganha o social.
+static func calcado(look: Dictionary) -> String:
+	var v := str(look.get("calcado", ""))
+	if v == "" and padrao(look):
+		v = str(TRAZ.get(str(look.get("id", "")), {}).get("calcado", ""))
+	if v == "" and look.has("sapato") and not str(look.get("species", "")) in ["human", "bulldog", "apple"]:
+		v = "social"
+	return "" if v == "descalco" else v
 
 
 ## Acerta o visual com o casaco: posto, ele veste o corpo de paletó na cor dele; tirado, aparece o que tem por baixo.
@@ -90,7 +108,7 @@ static func panos(t: Node3D, corpo_: Node3D, atras: Node3D) -> void:
 		var forro := Color.html(CASACO[c][2]) if proprio else tinta.darkened(0.3)
 		var s: Node3D = Pano.new()
 		corpo_.add_child(s)
-		s.monta(t, c, CASACO[c][0], esp, t._grosso, tinta, forro, Color(0.8, 0.54, 0.1) if c in ["tunica", "vidente"] else null)
+		s.monta(t, c, CASACO[c][0], esp, t._grosso, tinta, forro, Color(0.8, 0.54, 0.1) if c in ["tunica", "vidente"] else Color(0.97, 0.93, 0.85) if c == "roupao" else null)
 		t.panos.append(s)
 		if c == "vidente":   # sobressaia de céu estrelado por cima, com barra de ouro
 			var s2: Node3D = Pano.new()
@@ -155,6 +173,8 @@ static func opcoes(campo: String) -> Dictionary:
 		"casaco": return CASACOS
 		"roupa": return ROUPAS
 		"estampa": return ESTAMPAS
+		"calcado": return CALCADOS
+		"barra": return BARRAS
 	return CORES
 
 
