@@ -88,7 +88,7 @@ var _bot_street := -1
 var tournament := false
 var tournament_over := false
 var t_level := 0
-var felt_mesh: MeshInstance3D
+var mesa_mod: Node3D
 var end_panel: PanelContainer
 var log_label: Label
 var lobby_label: Label
@@ -739,7 +739,7 @@ func _on_settings_changed() -> void:
 	_clear_cards()
 	_apply_faces()
 	_apply_retro()
-	(felt_mesh.material_override as StandardMaterial3D).albedo_color = Settings.FELT_COLORS[Settings.felt_color]
+	Moveis.Mat.felt_of(mesa_mod, Settings.FELT_COLORS[Settings.felt_color])
 	refresh(false)
 
 
@@ -1316,43 +1316,9 @@ func _build_room() -> void:
 
 
 func _build_table() -> void:
-	var rail := CylinderMesh.new()
-	rail.top_radius = 1.0
-	rail.bottom_radius = 1.0
-	rail.height = 0.08
-	rail.radial_segments = 32
-	var r := _mesh(rail, Color(0.12, 0.07, 0.04), Vector3(0, TABLE_Y - 0.06, 0))
-	r.scale = Vector3(TABLE_A + 0.18, 1, TABLE_B + 0.18)
-	r.material_override = Moveis.Mat.wood(Color(0.3, 0.12, 0.05))
-	var felt := CylinderMesh.new()
-	felt.top_radius = 1.0
-	felt.bottom_radius = 1.0
-	felt.height = 0.02
-	felt.radial_segments = 32
-	var f := _mesh(felt, Settings.FELT_COLORS[Settings.felt_color], Vector3(0, TABLE_Y - 0.01, 0))
-	f.material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
-	felt_mesh = f
-	f.scale = Vector3(TABLE_A, 1, TABLE_B)
-	var pad := TorusMesh.new()
-	pad.inner_radius = 0.93
-	pad.outer_radius = 1.07
-	pad.rings = 32
-	pad.ring_segments = 8
-	var p := _mesh(pad, Color(0.05, 0.05, 0.05), Vector3(0, TABLE_Y, 0))
-	p.scale = Vector3(TABLE_A + 0.1, 0.35, TABLE_B + 0.1)
-	Moveis.leather(p, Color(0.08, 0.05, 0.04))
-	var line := TorusMesh.new()
-	line.inner_radius = 0.985
-	line.outer_radius = 1.0
-	line.rings = 48
-	var l := _mesh(line, Color(0.95, 0.85, 0.2), Vector3(0, TABLE_Y + 0.001, 0))
-	l.scale = Vector3(TABLE_A * 0.62, 0.05, TABLE_B * 0.55)
-	if not Moveis.pedestal(world, TABLE_Y - 0.06, 1.0):   # pé torneado do Blender
-		var leg := CylinderMesh.new()
-		leg.top_radius = 0.15
-		leg.bottom_radius = 0.35
-		leg.height = TABLE_Y - 0.06
-		_mesh(leg, Color(0.1, 0.06, 0.04), Vector3(0, (TABLE_Y - 0.06) / 2, 0))
+	mesa_mod = Moveis.model("jogo_mesa_poker")   # tools/blender_mobilia.py, nas medidas daqui
+	world.add_child(mesa_mod)
+	Moveis.Mat.felt_of(mesa_mod, Settings.FELT_COLORS[Settings.felt_color])
 
 
 func _build_deck_pile() -> void:

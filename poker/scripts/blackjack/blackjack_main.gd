@@ -951,29 +951,9 @@ func _build_room() -> void:
 
 ## Mesa oval de feltro verde com borda acolchoada e a faixa "BLACKJACK PAGA 3 PARA 2".
 func _build_table() -> void:
-	var top := CylinderMesh.new()
-	top.top_radius = 1.0
-	top.bottom_radius = 1.0
-	top.height = 0.04
-	top.radial_segments = 64
-	var felt := MeshInstance3D.new()
-	felt.mesh = top
-	felt.material_override = Moveis.Mat.felt(Settings.FELT_COLORS[Settings.felt_color])
-	felt.scale = Vector3(RX, 1, RZ)
-	felt.position = Vector3(0, TABLE_Y - 0.02, 0)
-	world.add_child(felt)
-	var rail := TorusMesh.new()
-	rail.inner_radius = 0.96
-	rail.outer_radius = 1.08
-	rail.rings = 64
-	var rm := MeshInstance3D.new()
-	rm.mesh = rail
-	rm.material_override = _mat(Color(0.18, 0.08, 0.05), 0.4)
-	rm.scale = Vector3(RX, 1.4, RZ)
-	rm.position = Vector3(0, TABLE_Y, 0)
-	world.add_child(rm)
-	Moveis.leather(rm)
-	Moveis.pedestal(world, TABLE_Y - 0.04, 0.9)   # pé torneado do Blender
+	var m: Node3D = Moveis.model("jogo_mesa_blackjack")   # tools/blender_mobilia.py, nas medidas daqui
+	world.add_child(m)
+	Moveis.Mat.felt_of(m, Settings.FELT_COLORS[Settings.felt_color])
 	# sapato (a caixa das cartas), do lado da banca
 	var caixa := _box(Vector3(0.15, 0.085, 0.2), Color(0.1, 0.07, 0.07), SAPATO + Vector3(0, -0.006, -0.1))
 	caixa.rotation.y = -0.25

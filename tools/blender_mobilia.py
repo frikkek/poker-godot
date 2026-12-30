@@ -854,6 +854,50 @@ def jogo_mesa_domino():
     exporta("jogo_mesa_domino")
 
 
+def jogo_mesa_poker():
+    """A mesa de dentro do poker: o mesmo desenho da do salão, com o pano (1,40 x 0,80) e a borda baixa nas medidas de main.gd."""
+    md, d2, co, la, fe = mats()
+    T, A, B = .64, 1.4, .8
+    cl = mat("madeira_clara", (.77, .58, .38))
+    tampa(fe, elipse(A + .02, B + .02), T)
+    ct = elipse(A + .1, B + .1)
+    volta(cl, ct, [(-.185, T + .0004), (-.183, T + .0016), (-.1, T + .0016)])   # pista de madeira rente ao pano
+    volta(la, ct, [(-.19, T + .0004), (-.189, T + .0024), (-.184, T + .0024), (-.183, T + .0004)])
+    volta(co, ct, [(-.104, T - .02), (-.106, T + .002), (-.097, T + .014), (-.072, T + .021), (-.03, T + .0245), (.02, T + .025), (.06, T + .02), (.09, T + .008), (.104, T - .012), (.104, T - .036), (.09, T - .055), (.06, T - .062)])
+    for d, h in ((-.07, .0212), (.055, .0212)):
+        q = fora(ct, d)
+        fio(mat("costura", (.93, .82, .6)), [(x, y, T + h + .001) for x, y in q + q[:1]], .0019, 5)
+    for x, y, nx, ny in igual(fora(ct, .105), 132):
+        ball(la, (x, y, T - .024), .0058, seg=8)
+    volta(mat("linha", (.98, .9, .58)), elipse(A * .62, B * .55), [(0, T + .0004), (.003, T + .0014), (.008, T + .0014), (.011, T + .0004)])
+    for i in range(8):   # porta-copos entre os lugares
+        a = TAU * (i + .5) / 8
+        x, y = math.cos(a) * (A + .1), math.sin(a) * (B + .1)
+        lathe(la, [(.034, T + .012), (.035, T + .0265), (.042, T + .029), (.047, T + .026), (.047, T + .015)], (x, y, 0), steps=28)
+        lathe(liso("fundo_copo", (.06, .05, .045), .6), [(0, T + .0255), (.0345, T + .0255), (.035, T + .027)], (x, y, 0), steps=24)
+    saia(fora(ct, .03), T - .055, T - .19, md, d2, la, 20)
+    pedestal_(T - .185, md, d2, la, .56)
+    exporta("jogo_mesa_poker")
+
+
+def jogo_mesa_blackjack():
+    """A mesa de dentro do blackjack: oval de 1,50 x 1,05 com a borda gorda, os lugares bordados e a bandeja da banca (blackjack_main.gd)."""
+    md, d2, co, la, fe = mats()
+    T, A, B = .64, 1.5, 1.05
+    cl = mat("madeira_clara", (.77, .58, .38))
+    tampa(fe, elipse(A, B), T)
+    ct = elipse(A + .035, B + .035)
+    volta(cl, ct, [(-.112, T + .0004), (-.11, T + .0016), (-.08, T + .0016)])
+    volta(la, ct, [(-.117, T + .0004), (-.116, T + .0024), (-.111, T + .0024), (-.11, T + .0004)])
+    acolchoado(ct, T + .015, .092, co, la, tachas=130)
+    saia(fora(ct, .035), T - .035, T - .18, md, d2, la, 20)
+    ou = liso("linha", (.98, .9, .58), .4)
+    for k, w in ((.44, .0032), (.52, .0032)):   # arcos bordados em volta dos dizeres
+        fio(ou, [(math.cos(t) * A * k, -math.sin(t) * B * k, T + .0012) for t in [.35 + (math.pi - .7) * i / 40 for i in range(41)]], w, 5)
+    pedestal_(T - .175, md, d2, la, .62)
+    exporta("jogo_mesa_blackjack")
+
+
 def plafon():
     """Luz de teto: vidro leitoso em gomos com aro e florão de latão (z = 0 no teto, desce)."""
     md, d2, co, la, fe = mats()
@@ -866,7 +910,7 @@ def plafon():
     exporta("casa_plafon")
 
 
-TUDO = {f.__name__: f for f in (mesa_poker, mesa_domino, mesa_cartada, mesa_blackjack, pe_mesa, perna, luminaria, luminaria_mesa, lustre, vaso_planta, coluna, mesinha, banqueta, balcao, cortina, plafon, jogo_mesa_domino)}
+TUDO = {f.__name__: f for f in (jogo_mesa_poker, jogo_mesa_blackjack, mesa_poker, mesa_domino, mesa_cartada, mesa_blackjack, pe_mesa, perna, luminaria, luminaria_mesa, lustre, vaso_planta, coluna, mesinha, banqueta, balcao, cortina, plafon, jogo_mesa_domino)}
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for n, f in TUDO.items():
