@@ -118,18 +118,49 @@ static func eco(texto: String, ditas: Array) -> bool:
 	return false
 
 
-const DIARIO := "user://conversas.jsonl"
+const CADERNO := "Conversas com os bichos.txt"
+static var _linha := {}          # a minha fala à espera da resposta do bicho
 
-## Diário para melhorar as respostas: só com a opção ligada, só a minha fala, só texto, só neste PC (nada vai pela rede).
-static func anota(d: Dictionary) -> void:
-	if not Settings.anota_papo:
+static func caderno() -> String:
+	return Settings.fotos.base().path_join(CADERNO)
+
+
+## Caderno para criar respostas novas: só com a opção ligada, só a MINHA fala com os bichos, só texto, só neste PC.
+## Uma linha por fala; a resposta entra na mesma linha. "FALTOU RESPOSTA" = nenhum assunto combinou.
+static func anota(cena: Node, texto: String, e: Array) -> void:
+	if not Settings.anota_papo or "pavio" in str(cena.scene_file_path):
 		return
-	var f := FileAccess.open(DIARIO, FileAccess.READ_WRITE if FileAccess.file_exists(DIARIO) else FileAccess.WRITE)
-	if f == null or f.get_length() > 4000000:
+	var l := {"texto": texto, "assunto": str(e[0]), "chamou": str(e[1])}
+	_linha = l
+	Net.after(cena, 2.5, func(): _escreve(l))
+
+
+static func anota_resposta(bicho: String, r: String) -> void:
+	if not _linha.is_empty():
+		_linha["bicho"] = bicho
+		_linha["resposta"] = r
+		_escreve(_linha)
+
+
+static func _escreve(l: Dictionary) -> void:
+	if l.has("feito") or not Settings.anota_papo:
+		return
+	l["feito"] = true
+	if is_same(l, _linha):
+		_linha = {}
+	var arq := caderno()
+	DirAccess.make_dir_recursive_absolute(arq.get_base_dir())
+	var novo := not FileAccess.file_exists(arq)
+	var f := FileAccess.open(arq, FileAccess.WRITE if novo else FileAccess.READ_WRITE)
+	if f == null or f.get_length() > 2000000:
 		return
 	f.seek_end()
-	d["quando"] = Time.get_datetime_string_from_system()
-	f.store_line(JSON.stringify(d))
+	var d := Time.get_datetime_dict_from_system()
+	var t := "%02d/%02d/%d %02d:%02d | Você: %s" % [d.day, d.month, d.year, d.hour, d.minute, l.texto]
+	if l.has("resposta"):
+		t += " | %s: %s" % [Chars.by_id(l.bicho).name, l.resposta]
+	t += " | " + ("FALTOU RESPOSTA" if l.assunto == "" else "assunto: " + str(l.assunto))
+	f.store_line(t)
 
 
 ## Liga a conversa numa cena. bichos = func(de_quem) -> Array de [referência, id do bicho] (o primeiro é o preferido);
@@ -187,13 +218,12 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		Net.after(cena, randf_range(0.25, 0.6), func():
 			var r := resposta(str(alvo[1]), assunto)
 			if de == 0:
-				anota({"bicho": str(alvo[1]), "assunto": assunto, "respondeu": r})
+				anota_resposta(str(alvo[1]), r)
 			falar.call(alvo[0], reacao(assunto), r))
 	Net.hook(cena, Settings.ouvido.ouvi, func(texto: String):
 		if pausa or not Settings.bichos_ouvem or eco(texto, preload("res://scripts/fala.gd").ditas):
 			return
 		var e := entende(texto)
-		anota({"eu": texto, "assunto": e[0], "chamou": e[1]})
 		var agora := Time.get_ticks_msec() / 1000.0
 		var solo := Net.mode == Net.Mode.SOLO
 		if e[0] == "" and e[1] == "":
@@ -201,6 +231,7 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 				e[3] = "segue"   # no meio da conversa, mas ele não entendeu
 			elif not solo or not e[2] or randf() > 0.4:
 				return   # papo entre amigos: os bichos só entram quando entendem ou são chamados
+		anota(cena, texto, e)
 		if e[1] != "" or agora < _meu and e[0] != "" or solo and e[0] != "":
 			_meu = agora + PAPO
 		if Net.is_client():

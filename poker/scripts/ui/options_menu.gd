@@ -8,6 +8,7 @@ const Customize := preload("res://scripts/ui/customize.gd")
 const T := preload("res://scripts/ui/ui_theme.gd")
 const ABAS := [["Áudio", "speaker-high"], ["Jogadores", "users-three"], ["Microfone", "microphone"], ["Tela", "monitor"],
 	["Mesa", "cards"], ["Bichos", "smiley"], ["Controles", "game-controller"], ["Teclas", "keyboard"], ["Mira", "target"]]
+const Papo := preload("res://scripts/conversa.gd")
 const Mira := preload("res://scripts/mira_desenho.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 const GRUPOS := [["salao", "No salão"], ["mesa", "Nas mesas"]]
@@ -307,6 +308,22 @@ func _microfone() -> void:
 			if not on:
 				Settings.ouvido.desliga())
 		_liga("Guardar as conversas com os bichos", "só o texto do que você fala, num arquivo deste PC", Settings.anota_papo, func(on): Settings.anota_papo = on)
+		var cad := _linha("Caderno de conversas", "o que você disse, o que o bicho respondeu e onde faltou resposta")
+		var abre := T.botao("Abrir", "", Color(0.36, 0.34, 0.39), 15)
+		abre.pressed.connect(func(): if FileAccess.file_exists(Papo.caderno()): OS.shell_open(Papo.caderno()))
+		cad.add_child(abre)
+		var apaga := T.botao("Apagar", "", Color(0.5, 0.2, 0.2), 15)
+		apaga.pressed.connect(func():   # pede de novo antes de apagar
+			if not apaga.has_meta("certeza"):
+				apaga.set_meta("certeza", true)
+				apaga.text = "Apagar mesmo?"
+				return
+			for q in [Papo.caderno(), "user://conversas.jsonl"]:
+				if FileAccess.file_exists(q):
+					DirAccess.remove_absolute(q)
+			apaga.remove_meta("certeza")
+			apaga.text = "Apagar")
+		cad.add_child(apaga)
 		ouvi_label = _nota("")
 
 

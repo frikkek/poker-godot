@@ -1,0 +1,29 @@
+## Caderno de conversas: anota no salão, não anota no Pavio nem desligado. res://tests/caderno_teste.tscn --teste
+extends Node
+const Papo := preload("res://scripts/conversa.gd")
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	reparent(get_tree().root)
+	get_tree().current_scene = null
+	Settings.bichos_ouvem = true
+	Settings.bot_voice = 0
+	if FileAccess.file_exists(Papo.caderno()):
+		DirAccess.remove_absolute(Papo.caderno())
+	var n := [0, 0, 0]
+	for k in 3:
+		Settings.anota_papo = k != 0
+		get_tree().change_scene_to_file("res://scenes/%s.tscn" % ["lobby", "lobby", "pavio"][k])
+		await get_tree().scene_changed
+		await get_tree().create_timer(2.5).timeout
+		for f in ["Jubisco, tudo bem?", "Jubisco, me conta da sua bicicleta quântica"]:
+			Settings.ouvido.ouvi.emit(f)
+			await get_tree().create_timer(3.4).timeout
+		n[k] = FileAccess.get_file_as_string(Papo.caderno()).split("\n", false).size() if FileAccess.file_exists(Papo.caderno()) else 0
+	print(FileAccess.get_file_as_string(Papo.caderno()))
+	print("OK" if n[0] == 0 and n[1] == 2 and n[2] == 2 else "FALHOU", " linhas: desligado %d, salão %d, depois do Pavio %d" % n)
+	get_tree().quit()
