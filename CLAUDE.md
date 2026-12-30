@@ -60,3 +60,5 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - `resumo.md` — estado atual, decisões, próximos passos. Atualizar ao fim de cada etapa.
 - `logs/AAAA-MM-DD.md` — diário: pedido, feito, problemas, decisões.
 - Ao começar uma sessão: ler `resumo.md` e o log mais recente.
+
+- 0.35.4 em desenvolvimento. Pavio usa painel digital plano no tampo. Fotos com --deal --etapas --cartuchos 8 ou 2, opcional --third. Teste clique_pavio inclui uso de item e adrenalina. Salvar cada parte no Git, sem agentes.

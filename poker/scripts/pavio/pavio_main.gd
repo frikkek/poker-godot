@@ -32,7 +32,7 @@ const NEXT_ROUND := 7.0
 const IDLE_SECS := 45.0          # online: quem some por tanto tempo tem a vez jogada sozinha
 const T_TIRO := 3.4              # quanto dura cada cena na mesa (as dos itens: usos.gd)
 const T_QUEDA := 1.35            # a mais quando o tiro pega: cair para trás, levantar e sentar de novo
-const T_CARGA := 5.4
+const T_CARGA := 7.0
 const JA_MIROU := 1.05            # quem já estava apontando atira logo: a cena é mais curta
 const CHEIO := Color(0.86, 0.16, 0.13)
 const SECO := Color(0.78, 0.76, 0.69)
@@ -286,6 +286,15 @@ func _start_match() -> void:
 		status_label.text = "Precisa de pelo menos 2 na mesa"
 		return
 	game = PG.new(ns, -1, regras)
+	var args := OS.get_cmdline_user_args()
+	if args.has("--shot") and args.has("--cartuchos"):
+		var n := clampi(int(args[args.find("--cartuchos") + 1]), 2, 8)
+		game.cheios = n / 2
+		game.secos = n - game.cheios
+		game.fila.clear()
+		for k in n:
+			game.fila.append(k < game.cheios)
+		game._mistura(game.fila)
 	_after_change()
 
 
@@ -633,7 +642,7 @@ func _consome() -> void:
 		if not is_inside_tree():
 			return
 		_escondido = {}
-		var cena: bool = carregou and _chegando.size() < 3
+		var cena: bool = carregou and s.get("phase") == "play" and _chegando.size() < 3 and s.get("gastos", []).is_empty()
 		_ja_tinha = []
 		if cena:
 			for p in s.players:   # os itens novos ficam guardados até caírem na mesa
@@ -812,7 +821,13 @@ static func _vaga(k: int) -> Transform3D:
 func _pos_item(gi: int, k: int) -> Transform3D:
 	var p: Dictionary = state.players[gi]
 	var vagas: Array = p.get("vagas", [])
-	return _vaga(vagas[k] if vagas.size() == p.truques.size() and k < vagas.size() else k)
+	var lugar := _vaga(vagas[k] if vagas.size() == p.truques.size() and k < vagas.size() else k)
+	var tipo := str(p.truques[k])
+	if tipo in Usos.DE_FRENTE:
+		lugar.basis = Basis(Vector3.UP, PI)
+	if tipo in ["lupa", "serra"]:
+		lugar.basis = Basis(Vector3.UP, -0.42 * signf(lugar.origin.x)).scaled(Vector3.ONE * 0.78)
+	return lugar
 
 
 func lugar_item(gi: int, k: int) -> Transform3D:
@@ -842,108 +857,101 @@ func vira_setas(sentido: int) -> void:
 		tq.tween_property(q, "scale:x", float(sentido), 0.25)
 
 
-## Carga nova: os cartuchos aparecem em pé, todo mundo conta, e quem começa enche a espingarda um por um (na mão fechada: ninguém vê a ordem).
+## Uma linha do tempo local, sem esperar confirmações dos clientes.
+var apresentando := false
+var camera_carga: Camera3D
+
+
 func _cena_carga(s: Dictionary) -> void:
-	var l: Array = []
-	var n: int = int(s.cheios) + int(s.secos)
-	if n == 0:   # mesa sem contagem: ninguém recebe os números
-		n = 5
-	var conta: bool = bool(regras.conta)
-	if not conta:
-		Net.toast("Carregada. Ninguém sabe com o quê.", 2.6)
+	apresentando = true
+	arma.visible = false
+	var malas := []
+	var entregas := []
+	for gi in s.players.size():
+		if _ja_tinha[gi] >= s.players[gi].truques.size():
+			continue
+		var cadeira: Node3D = seat_nodes[order[gi]]
+		var mala := _modelo("maleta", cadeira, 0.94)
+		mala.position = Vector3(0, TABLE_Y + 0.85, -0.85)
+		malas.append([mala, mala.find_child("Tampa", true, false)])
+		for k in range(_ja_tinha[gi], s.players[gi].truques.size()):
+			var item := _modelo(s.players[gi].truques[k], cadeira)
+			item.visible = false
+			entregas.append([item, _pos_item(gi, k), k - _ja_tinha[gi]])
+	var eixo: Basis = seat_nodes[my_seat].global_basis.orthonormalized() if my_seat >= 0 else Basis.IDENTITY
+	var foco := Vector3(0, TABLE_Y + 0.32, 0)
+	var pose := Transform3D(eixo * Basis(Vector3.UP, PI / 2), foco + eixo * Vector3(0.075, 0.07, 0))
+	var perto := Transform3D(eixo, foco + eixo * Vector3(0, 0.27, 0.60)).looking_at(foco, Vector3.UP)
+	var cartuchos := []
+	if regras.conta:
+		var total := int(s.cheios) + int(s.secos)
+		for k in total:
+			var c := _modelo("cheio" if k < int(s.cheios) else "seco", world)
+			c.visible = false
+			cartuchos.append([c, foco + eixo * Vector3((k - (total - 1) * 0.5) * 0.072, -0.145, 0.09)])
 	else:
-		Net.toast("%d %s e %d %s" % [int(s.cheios), "CHEIO" if int(s.cheios) == 1 else "CHEIOS", int(s.secos), "SECO" if int(s.secos) == 1 else "SECOS"], 2.6)
+		Net.toast("Carregada. Ninguém sabe com o quê.", 2.6)
 	if s.get("subita", false):
 		Net.toast("MORTE SÚBITA: ninguém mais se cura", 3.4)
-	for k in (n if conta else 0):
-		var c := _modelo("cheio" if k < int(s.cheios) else "seco", world, 1.9)
-		var a := -PI / 2 + (k + 0.5) * TAU / n
-		c.global_position = Vector3(cos(a) * 0.27, TABLE_Y, sin(a) * 0.27)
-		c.scale = Vector3.ONE * 0.01
-		var tw := c.create_tween()
-		tw.tween_interval(k * 0.1)
-		tw.tween_property(c, "scale", Vector3.ONE * 1.9, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_callback(func(): _som("pedra", c.global_position, -4.0))
-		l.append(c)
-	await _espera(1.9)
-	if not is_inside_tree():
-		return
-	var quem: int = order[int(s.turn)]
-	var t: Node3D = toons[quem]
-	if t == null:
-		for c in l:
-			c.queue_free()
-		return
-	usos.comeca(quem)
-	usos.arma = usos.POSE_CARGA
-	usos.mao_guarda()
-	var punho := Node3D.new()
-	usos.ancora.add_child(punho)
-	punho.position = Vector3(0.12, -0.3, -0.62)
-	usos.mao[1] = [punho, Vector3.ZERO, Vector3(-0.4, -0.1, -1), Vector3(-0.3, -1, 0), "concha"]
-	l.shuffle()
-	for k in l.size():   # vão todos para a mão
-		var c: Node3D = l[k]
-		var tw := c.create_tween()
-		tw.tween_interval(0.1 + k * 0.05)
-		tw.tween_method(func(f: float): c.global_position = c.global_position.lerp(punho.global_position, f), 0.0, 1.0, 0.2)
-		tw.parallel().tween_property(c, "scale", Vector3.ONE * 0.4, 0.2)
-		tw.tween_callback(c.queue_free)
-	await _espera(0.65)
-	if not is_inside_tree():
-		return
-	usos.mao[1][4] = "punho"
-	for k in n:   # empurra um por um por baixo
+	camera_carga = Camera3D.new()
+	world.add_child(camera_carga)
+	camera_carga.cull_mask = camera.cull_mask
+	camera_carga.fov = camera.fov
+	var bomba := arma.find_child("Bomba", true, false) as Node3D
+	var fechado := bomba.position.z
+	var inicio := _relogio
+	var antes := -1.0
+	var destino := _descanso()
+	while _relogio - inicio < T_CARGA and _chegando.size() < 3:
+		var t := _relogio - inicio
+		if t >= 0.44 and antes < 0.44 and not malas.is_empty():
+			_som("pedra", foco)
+		for par in malas:
+			var mala: Node3D = par[0]
+			mala.position.y = TABLE_Y + 0.006 + 0.84 * (1.0 - smoothstep(0, 0.46, t) + smoothstep(2.05, 2.57, t))
+			mala.visible = t < 2.57
+			par[1].rotation.x = -1.85 * (smoothstep(0.48, 0.88, t) - smoothstep(1.72, 2.04, t))
+		for entrega in entregas:
+			var obj: Node3D = entrega[0]
+			var fim: Transform3D = entrega[1]
+			var u := smoothstep(0.87, 1.45, t - 0.075 * int(entrega[2]))
+			obj.visible = u > 0
+			obj.position = Vector3(0, TABLE_Y + 0.06, -0.85).lerp(fim.origin, u) + Vector3.UP * sin(PI * u) * 0.22
+			obj.basis = fim.basis.scaled(Vector3.ONE * maxf(0.01, smoothstep(0, 0.42, u)))
+		var zoom := smoothstep(2.42, 3.49, t) - smoothstep(5.98, 6.91, t)
+		if zoom > 0 and not third_person:
+			camera_carga.global_transform = camera.global_transform.orthonormalized().interpolate_with(perto, zoom)
+			camera_carga.current = true
+		elif camera_carga.current:
+			_cam_normal().current = true
+		arma.visible = t > 2.37
+		arma.global_transform = destino.interpolate_with(pose, zoom)
+		bomba.position.z = fechado + 0.07 * (smoothstep(3.1, 3.42, t) - smoothstep(5.77, 5.94, t))
+		if antes < 3.35 and t >= 3.35:
+			_som("clique", foco)
+		for par in cartuchos:
+			var c: Node3D = par[0]
+			var entra := smoothstep(5.35, 5.77, t)
+			c.visible = t >= 3.32 and t < 5.77
+			c.global_position = (par[1] as Vector3).lerp(pose.origin, entra)
+			c.scale = Vector3.ONE * maxf(0.01, 1.9 * smoothstep(3.32, 3.58, t) * (1.0 - entra))
+		if antes < 5.85 and t >= 5.85:
+			_som("bomba", foco, 3.0)
+		antes = t
+		await get_tree().process_frame
 		if not is_inside_tree():
 			return
-		var alvo: Vector3 = usos.ancora.global_transform.affine_inverse() * (arma.global_transform * Vector3(0.0, -0.012, -0.03))
-		var tw := punho.create_tween()
-		tw.tween_property(punho, "position", alvo + Vector3(0.02, -0.075, 0.03), 0.07)
-		tw.tween_property(punho, "position", alvo + Vector3(0.0, -0.005, 0.0), 0.06)
-		tw.tween_callback(func():
-			_som("clique", arma.global_position, 1.0)
-			arma_treme = 0.12)
-		await _espera(0.15)
-	if not is_inside_tree():
-		return
-	usos.gatilho()
-	await _espera(0.25)
-	if not is_inside_tree():
-		return
-	_som("bomba", arma.global_position, 3.0)
-	var bo := arma.find_child("Bomba", true, false) as Node3D
-	var tb := bo.create_tween()
-	tb.tween_property(bo, "position:z", -0.1, 0.11)
-	tb.tween_property(bo, "position:z", -0.17, 0.12).set_delay(0.06)
-	await _espera(0.4)
-	if not is_inside_tree():
-		return
-	punho.queue_free()
-	usos._acaba()
-	_caem_itens()
-	await _espera(maxf(0.3, T_CARGA - 1.9 - 0.65 - 0.65 - n * 0.15 - 0.4))
-
-
-## Itens novos caem da escuridão em cima da mesa, um depois do outro.
-func _caem_itens() -> void:
-	_na_carga = false
-	_draw_center()
-	for gi in state.players.size():
-		var base := center.get_node_or_null("J%d" % gi)
-		if base == null:
-			continue
-		for k in range(int(_ja_tinha[gi]) if gi < _ja_tinha.size() else 99, state.players[gi].truques.size()):
-			var i := base.get_node_or_null("I%d" % k) as Node3D
-			if i == null:
-				continue
-			var y := i.position.y
-			i.position.y = y + 1.5
-			var tw := i.create_tween()
-			tw.tween_interval(0.12 * (k - int(_ja_tinha[gi])) + 0.04 * gi)
-			tw.tween_property(i, "position:y", y, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_callback(func(): _som("pedra", i.global_position, -7.0))
-			tw.tween_property(i, "position:y", y + 0.03, 0.06)
-			tw.tween_property(i, "position:y", y, 0.06)
+	for grupo in [malas, entregas, cartuchos]:
+		for par in grupo:
+			par[0].queue_free()
+	bomba.position.z = fechado
+	arma.visible = true
+	_pos_arma = destino
+	arma.global_transform = destino
+	if camera_carga.current:
+		_cam_normal().current = true
+	camera_carga.queue_free()
+	apresentando = false
 
 
 func _som(nome: String, em: Vector3, db := 0.0) -> void:
@@ -1199,7 +1207,7 @@ func _draw_center() -> void:
 				continue
 			var m := _modelo(str(p.truques[k]), base)
 			m.name = "I%d" % k
-			m.transform = _pos_item(gi, k) * Transform3D(Basis(Vector3.UP, PI if str(p.truques[k]) in Usos.DE_FRENTE else 0.0), Vector3.ZERO)
+			m.transform = _pos_item(gi, k)
 	(arma.find_child("Ponta", true, false) as Node3D).visible = not state.serrada
 	usos.confere_presos(state.players)
 	_setas.visible = state.players.filter(func(p): return int(p.vidas) > 0).size() > 2
@@ -1436,6 +1444,8 @@ func _vista_roubo() -> void:
 
 
 func _cam() -> Camera3D:
+	if is_instance_valid(camera_carga) and camera_carga.current:
+		return camera_carga
 	if is_instance_valid(vista_mesa) and vista_mesa.current:
 		return vista_mesa
 	return _cam_normal()
@@ -1465,7 +1475,8 @@ func _process(delta: float) -> void:
 	head_pivot.rotation = Vector3(head_pitch, head_yaw, 0)
 	_camera_caida(delta)
 	_vista_roubo()
-	_anda_arma(delta)
+	if not apresentando:
+		_anda_arma(delta)
 	var alvo := -1   # todo mundo olha para quem está jogando; quem joga olha para o alvo
 	var actor := -1
 	var ce := _na_mao()
@@ -1804,6 +1815,8 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 	regras = PG.limpa({})
 	if args.has("--regras"):
 		regras_painel.abre()
+	if args.has("--third"):
+		_toggle_view()
 	if args.has("--deal") and not Net.is_client():
 		seed(5)
 		_add_bot()
@@ -1814,7 +1827,14 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			p.truques = ["lupa", "cerveja", "cigarro", "algemas", "serra", "remedio", "telefone", "adrenalina"]
 			p.vagas = range(8)
 		_after_change()
-		await get_tree().create_timer(T_CARGA + 0.4).timeout
+		if args.has("--etapas"):
+			var anterior := 0.0
+			for tempo in [0.4, 1.19, 1.7, 3.05, 4.3, 5.64, 6.3]:
+				await _espera(tempo - anterior)
+				anterior = tempo
+				get_viewport().get_texture().get_image().save_png(path.replace(".png", "_%d.png" % roundi(tempo * 100)))
+		while _mostrando:
+			await get_tree().process_frame
 	var j := args.find("--joga")   # "--joga 7": partida correndo; a foto sai aos 7 s
 	if j != -1:
 		_add_bot()
@@ -1826,8 +1846,6 @@ func _screenshot_mode(path: String, args: PackedStringArray) -> void:
 			game.turn = 1
 			_run_bots()
 		await get_tree().create_timer(float(args[j + 1])).timeout
-	if args.has("--third"):
-		_toggle_view()
 	var u := args.find("--usa")   # "--usa serra 0 1.5 [2.5 ...]": quem (0 = eu) usa; uma foto em cada segundo pedido
 	if u != -1:
 		var quem := int(args[u + 2])

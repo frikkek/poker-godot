@@ -9,7 +9,7 @@ Detalhe de pedidos antigos e história das versões: `logs/resumo_antigo_ate_0.3
 - **0.35.2:** publicada e conferida em 30/12 (deitar no Alt, chat de digitar, assuntos novos, fonte, casinhas, escada do Pavio, voz do dardo).
 - **0.35.3:** publicada e conferida em 30/12, exe já em `G:\jogos\POR-CARIA`. Só consertos: ícones do Personalizar trocados, quadrinho "Você" preto e calçado que entrava no chão (o cavalo afundado).
 - **Não testado:** recado de chat entre duas cópias; andar e pular na fonte nova; `esbarra_teste` e os bichos desviando dela; `online_ondas` depois do deitar. O changelog com imagens da 0.35.2 e da 0.35.3 não foi mandado no chat.
-- **Próximo trabalho: interface do Pavio Curto** (item 2 da seção 1 do `PEDIDOS.md`; regras de 6 vidas feitas localmente, faltam painéis, itens e animações). Depois: o que falta da reconexão (item 6), medir o peso (item 7) e publicar a 0.35.4.
+- **Próximo trabalho: interface do Pavio Curto** (item 2 da seção 1 do `PEDIDOS.md`; seis vidas, painéis digitais embutidos, itens, maleta e carga feitos localmente. Conferir braços e testes finais). Depois: o que falta da reconexão (item 6), medir o peso (item 7) e publicar a 0.35.4.
 - 30/12: o e-mail dele foi tirado de todos os commits e marcações do GitHub (histórico reescrito; os arquivos ficaram idênticos). Cópia de antes: `build/backup/antes_email_2026-12-30.bundle` (só no PC, nunca enviar). O git desta pasta já usa o endereço anônimo: **não trocar o `user.email`**. Códigos de commit citados em textos antigos não valem mais no GitHub.
 
 ## Regras aprovadas que não mudam
