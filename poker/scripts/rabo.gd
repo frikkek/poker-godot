@@ -16,6 +16,7 @@ const TIPOS := {
 	"horse": [0.034, 0.05, 0.02, 0.32, 0.1, 0.35, "mosca"],
 	"donkey": [0.022, 0.018, 0.04, 0.26, 0.07, 0.5, "mosca"], "gator": [0.062, 0.045, 0.012, 0.6, 0.16, 0.5, "jacare"]}
 const PASSO := 1.0 / 60.0
+const Medidas := preload("res://scripts/medidas.gd")
 const ENCOSTO := 0.15   # distância do quadril ao encosto dos assentos (medida do corpo; ver FRENTE em medidas.gd)
 const MARCHA := {"toco": 0.4, "esquilo": 0.35, "abana": 0.8, "jacare": 1.5, "mosca": 0.7}   # quanto balança no passo
 const ESTICA := {"toco": 0.0, "esquilo": 0.15, "jacare": 0.25}   # quanto estica na corrida
@@ -41,7 +42,13 @@ var _tipo: Array = TIPOS["cat"]
 const SOB_A_CAPA := ["wolf", "critter", "raccoon", "squirrel", "snowleopard", "chihuahua", "dog"]   # rabo cheio: guardado embaixo do pano
 var _folgas := false
 var _parede := INF
+var _onde := ""                  # em que assento está: "vao", "cheio", "banco" ou "" (em pé); ver Medidas.encosto
+var _movel := ""
+const COSTAS := [0.125, 0.25]     # vão da cadeira: onde o encosto começa e termina atrás do quadril
+const VAO := [-0.03, 0.095]       # e entre que alturas o rabo passa
 var _giro0: Array[Quaternion] = []
+var _solto: Array = []           # direções, giros e pontos sem a capa: sentado, o rabo sai pelo vão da cadeira em vez de furar o assento
+var _preso: Array = []
 
 
 ## recua = quanto a raiz anda para trás, para nascer na superfície deste corpo.
@@ -60,6 +67,7 @@ func monta(cena: Node, boneco: Node3D, especie: String, recua: float) -> void:
 	for i in ult:
 		_dir.append((_base[i + 1] - _base[i]).normalized())
 		_comp.append(_base[i + 1].distance_to(_base[i]))
+	_solto = [_dir.duplicate(), _rest.duplicate(), _base.duplicate(), [] as Array[Quaternion]]
 	if dono.Roupas.peca(dono.look, "costas") in ["manto", "capa"]:   # debaixo da capa o rabo fica pendurado junto das pernas
 		for i in ult:
 			var velho := _dir[i]
@@ -70,6 +78,7 @@ func monta(cena: Node, boneco: Node3D, especie: String, recua: float) -> void:
 			_rest[i] = _giro0[i] * _rest[i]
 			_base[i + 1] = _base[i] + _dir[i] * _comp[i]
 		_rest[ult] = _giro0[ult - 1] * _rest[ult]
+		_preso = [_dir, _rest, _base, _giro0]
 	_t = randf() * 20.0
 	solta()
 	_poe()
@@ -162,10 +171,11 @@ func passo(delta: float) -> void:
 
 
 func _simula() -> void:
-	_parede = ENCOSTO if sentado() else INF
+	_ve_assento()
+	_parede = ENCOSTO if _onde == "cheio" else INF
 	var era := _p.duplicate()
 	var giro := Quaternion.IDENTITY
-	if sentado() and _tipo[6] != "toco":   # o bicho senta e o rabo vai para o lado da coxa, em vez de furar o encosto
+	if _onde == "cheio" and _tipo[6] != "toco":   # o bicho senta e o rabo vai para o lado da coxa, em vez de furar o encosto
 		giro = Quaternion(Vector3.UP, 1.05)
 	var alvo := _p[0]
 	var estica: float = _anda * dono._corre * float(ESTICA.get(_tipo[6], 0.55)) * (1.0 if _giro0.is_empty() else 0.0)
@@ -175,6 +185,9 @@ func _simula() -> void:
 		var dir := _dir[i]
 		if estica > 0.01:   # correndo: o rabo se alinha com o corpo, esticado para trás
 			dir = dir.lerp(Vector3(dir.x * 0.3, clampf(dir.y, -0.25, 0.3), 1.0).normalized(), estica).normalized()
+		if _onde == "vao" and _giro0.is_empty() and _p[i].z < COSTAS[1] + _r[i] * 0.6:   # sai reto pelo vão do encosto e só depois faz a curva dele
+			dir = Vector3(-_p[i].x, (VAO[0] + VAO[1]) * 0.5 - _p[i].y, 0.12).normalized()
+			giro = Quaternion.IDENTITY
 		alvo = _p[i] + giro * dir * _comp[i]
 		var k := lerpf(_tipo[3], _tipo[4], float(i) / ult)
 		var v := (_p[i + 1] - _ant[i + 1]) * 0.5   # mais solto que isto (era 0.86) a corrente se realimenta e o rabo roda para sempre
@@ -201,6 +214,29 @@ func _simula() -> void:
 ## Cada junta de vértebra dobra pouco (uns 23°): a curva se espalha pelo rabo em vez de quebrar num lugar só.
 func sentado() -> bool:
 	return dono.sitting or not dono.standing
+
+
+## Descobre o assento quando o boneco senta. Fora do salão todas as mesas têm cadeira de encosto aberto.
+func _ve_assento() -> void:
+	if not _preso.is_empty() and sentado() == (_giro0.size() > 0):
+		var q: Array = _solto if sentado() else _preso
+		_dir = q[0]
+		_rest = q[1]
+		_base = q[2]
+		_giro0 = q[3]
+	if not sentado():
+		_onde = ""
+		return
+	if _onde != "":
+		return
+	_movel = "cadeira"
+	var cena := dono.get_tree().current_scene
+	if cena != null and "seats" in cena:
+		for s in cena.seats:
+			if s is Dictionary and s.has("movel") and (s.pos as Vector3).distance_to(dono.global_position) < 0.3:
+				_movel = s.movel
+				break
+	_onde = Medidas.encosto(_movel)
 
 
 func _dobra(quer: Vector3, foi: Vector3) -> Vector3:
@@ -235,6 +271,17 @@ func _fora(p: Vector3, r: float, pecas: Array) -> Vector3:
 			p.z = minf(p.z, 0.16)
 	if p.z < 0.04 and absf(p.x) < 0.4:   # nunca dá a volta para a frente do quadril
 		p.z = 0.04
+	if _onde != "" and _giro0.is_empty():
+		var alto: float = VAO[0] - dono.body.position.y + dono.body_y   # topo da almofada
+		if _onde == "vao" and p.z > COSTAS[0] and p.z < COSTAS[1] + r:   # dentro do encosto: só pelo vão
+			var folga := maxf(0.0, (VAO[1] - VAO[0]) * 0.5 - r)
+			var meio: float = (VAO[0] + VAO[1]) * 0.5
+			p.x = clampf(p.x, -0.1, 0.1)
+			p.y = clampf(p.y, meio - folga, meio + folga)
+		elif p.z < (0.13 if _onde == "banco" else COSTAS[1]) and (absf(p.x) < 0.17 or _onde == "cheio"):
+			p.y = maxf(p.y, alto + r)   # pousado na almofada
+		if _movel == "poltrona" and p.y < 0.14 + r:   # entre os braços
+			p.x = clampf(p.x, r - 0.2, 0.2 - r)
 	if p.z > _parede - r:   # encosto da cadeira: rente a ele e saindo pelo lado do corpo
 		p.z = maxf(_parede - r, 0.035)
 		if p.y > -0.05 and p.y < 0.5:

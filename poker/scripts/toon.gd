@@ -339,6 +339,7 @@ static func _eixo(at: Vector3, dir: Vector3) -> Transform3D:
 const L1 := 0.133
 const L2 := 0.146
 ## Corpo padrão, igual para todos os bichos (os modelos têm braço e perna mais curtos; os ossos esticam aqui, sem refazer malha):
+const ASSENTA := {"hippo": Vector3(0, 0.024, -0.02), "tortoise": Vector3(0, 0, -0.075), "lion": Vector3(0, 0.004, -0.015), "wolf": Vector3(0, 0, -0.02)}   # quem é mais fundo ou leva coisa nas costas senta mais à frente ou mais alto
 const EM_PE := 1.25                  # escala de quem está em pé, em qualquer modo do jogo
 const BRACO_K := 1.13                # braço mais comprido que o do modelo: a mão chega nas coisas sem virar borracha
 const PERNA_K := 1.12
@@ -2931,6 +2932,9 @@ func _animate_standing(delta: float) -> void:
 		if not assento.is_empty() and goal == null and int(arm_pose[i]) == 0 and pose_idle and not armado and arm_kick <= 0.0:
 			var h: Vector3 = assento.maos[i]
 			var po: Vector3 = assento.polo[i]
+			for w in panos:
+				if w.no_colo > 0.0:   # a mão pousa por cima do vestido ou do casaco
+					h.y = maxf(h.y, w.no_colo + 0.055)
 			_set_stretch(i, lerpf(_arms[i].f, 1.0, k))
 			_reach(arm_pivots[i], elbow_pivots[i], _arms[i].elbow, _arms[i].hand, fora_do_corpo(Vector3(h.x * side, h.y, h.z), 0.03), Vector3(po.x * side, po.y, po.z), clampf(delta * 9.0, 0.0, 1.0))
 			continue
@@ -2995,7 +2999,7 @@ func _animate_standing(delta: float) -> void:
 			qd = Vector3(-cos(_walk_phase) * lerpf(0.017 * anda, 0.01, corre) * float(passo[0]), 0, 0)
 		if _dobrado(moving):   # o quadril vai para trás e equilibra o peso
 			qd = Vector3(0, -0.02, 0.16) * minf(maxf(0.0, lean) + _debruca, 1.0)
-		body.position = body.position.lerp(Vector3(0, body_y + bob - (SOBE if sitting else 0.0), 0) + qd, k if not moving else clampf(delta * 26.0, 0.0, 1.0))   # sentado, o quadril fica no assento de sempre
+		body.position = body.position.lerp(Vector3(0, body_y + bob - (SOBE if sitting else 0.0), 0) + (ASSENTA.get(species(), Vector3.ZERO) if sitting else Vector3.ZERO) + qd, k if not moving else clampf(delta * 26.0, 0.0, 1.0))   # sentado, o quadril fica no assento de sempre
 		var tonto := Vector2(sin(_t * 1.7 + _phase) + sin(_t * 2.9) * 0.4, sin(_t * 1.2) * 0.7) * bebado * 0.17
 		body.rotation.y = lerpf(body.rotation.y, 0.0 if esq == null else sw * 0.2 * maxf(amp, 0.6 * clampf(_larga / 0.14, 0.0, 1.0)) * float(passo[2]), k)
 		body.rotation.z = lerpf(body.rotation.z, (sw if esq == null else -cos(_walk_phase)) * (0.07 * float(passo[0]) + bebado * 0.16) * maxf(amp, 0.0 if esq == null else 0.7 * clampf(_larga / 0.14, 0.0, 1.0) * (1.0 - _corre)) + tonto.x, k)

@@ -6,6 +6,10 @@ extends RefCounted
 
 const ASSENTO := 0.262
 const TAMPO := 0.50
+const FOLGA := 0.038                # o quadril fica isto acima do topo da almofada: o corpo pousa nela em vez de entrar (tests/afunda_teste.tscn)
+## Altura real do topo de cada assento no salão (m; tests/altura_assentos.tscn confere). As cadeiras novas são todas em ASSENTO.
+const TOPO := {"banqueta": 0.438, "sofa": 0.252, "poltrona": 0.241, "disco_sofa": 0.258, "casa_banco_praca": 0.276, "casa_banco_piano": 0.265,
+	"casa_feno": 0.428, "casa_tronco_banco": 0.244, "casa_mesa_piquenique": 0.290, "casa_balanco": 0.437, "casa_espreguicadeira": 0.251, "casa_privada": 0.262}
 const BANQUETA := 0.44               # assento da banqueta de balcão
 const ALTURA := {
 	"cadeira": 0.63, "pavio_cadeira": 0.63, "sofa": 0.585, "poltrona": 0.565, "casa_cadeira": 0.61, "rest_cadeira": 0.6,
@@ -17,7 +21,7 @@ const ALTURA := {
 
 
 ## Quanto o boneco senta à frente do meio do móvel (m), para a canela descer por fora dele. Conferir com tests/canela_teste.tscn.
-const FRENTE := {"cadeira": 0.085, "sofa": 0.148, "poltrona": 0.158, "casa_cadeira": 0.04, "rest_cadeira": 0.04, "casa_feno": 0.10, "casa_banco_praca": 0.135}
+const FRENTE := {"cadeira": 0.055, "pavio_cadeira": 0.055, "sofa": 0.148, "poltrona": 0.17, "casa_cadeira": 0.05, "rest_cadeira": 0.055, "banqueta": 0.05, "casa_feno": 0.10, "disco_sofa": 0.07, "casa_banco_praca": 0.135}
 
 
 ## Bancos e outros sem modelo baixo que ficavam pequenos para dois bonecos: [largura e fundo, altura].
@@ -25,6 +29,18 @@ const MAIOR := {"casa_banco_praca": [1.2, 1.0], "casa_tronco_banco": [1.4, 1.0],
 const BAIXOS := ["cadeira", "pavio_cadeira", "casa_cadeira", "rest_cadeira", "casa_banco_piano", "sofa", "poltrona", "casa_piano", "casa_espreguicadeira",
 	"banqueta", "disco_sofa", "balcao", "mesinha", "mesa_poker", "mesa_domino", "mesa_blackjack", "mesa_cartada", "donos_mesa", "pavio_mesa", "rest_mesa",
 	"casa_mesa_jantar", "casa_mesa_russa"]
+
+
+## Altura do quadril de quem senta neste móvel.
+static func quadril(nome: String) -> float:
+	return float(TOPO.get(nome, ASSENTO)) + FOLGA
+
+
+## Por onde o rabo sai: "vao" (cadeira de encosto aberto), "cheio" (estofado de encosto fechado) ou "banco" (sem encosto).
+static func encosto(nome: String) -> String:
+	if nome in ["", "cadeira", "pavio_cadeira", "casa_cadeira", "rest_cadeira"]:
+		return "vao"
+	return "cheio" if nome in ["sofa", "poltrona", "disco_sofa", "casa_banco_praca", "casa_privada"] else "banco"
 
 
 ## Arquivo do móvel no salão e quanto esticar a altura dele.

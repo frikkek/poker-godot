@@ -13,7 +13,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA = os.path.join(RAIZ, "poker", "assets", "models")
 # altura do assento ou tampo no modelo, grossura que não encolhe (estofado, saia da mesa) e quanto sobra do que fica acima (encosto)
 CORTE = {
-    "cadeira": (0.43, 0.09, 0.88), "pavio_cadeira": (0.48, 0.06, 0.88), "casa_cadeira": (0.36, 0.07, 0.88), "rest_cadeira": (0.415, 0.05, 0.88),
+    # as cadeiras já nascem nas duas alturas: tools/blender_cadeiras.py
     "casa_banco_piano": (0.40, 0.14, 1), "sofa": (0.50, 0.19, 0.9), "poltrona": (0.51, 0.19, 0.9), "casa_piano": (0.66, 0.21, 0.9),
     "casa_espreguicadeira": (0.37, 0.10, 0.9), "banqueta": (0.85, 0.12, 1), "disco_sofa": (0.42, 0.17, 0.85), "balcao": (1.09, 0.17, 1),
     "mesinha": (0.53, 0.08, 1), "mesa_poker": (0.84, 0.22, 0.9), "mesa_domino": (0.84, 0.18, 0.9), "mesa_blackjack": (0.83, 0.17, 0.9),
@@ -21,8 +21,8 @@ CORTE = {
     "casa_mesa_jantar": (0.60, 0.08, 1), "casa_mesa_russa": (0.60, 0.16, 1)}
 # estofados: só baixar deixava largo, fundo e com encosto na cintura. (largura, fundo, até onde vai o braço acima do assento, quanto o encosto cresce dali para cima)
 # (29/12: tudo maior. Regra: assento 1,25x a largura do quadril, encosto no ombro, uns 58 cm de sofá por pessoa)
-PROPOR = {"sofa": (1.2, 0.98, 0.18, 1.85), "poltrona": (1.06, 1.02, 0.19, 1.8), "disco_sofa": (1.12, 1.1, 0.1, 1.75), "cadeira": (1.2, 1.04, 0.05, 1.3), "pavio_cadeira": (1.22, 1.12, 0.05, 1.3),
-          "casa_cadeira": (1.26, 1.14, 0.05, 1.4), "rest_cadeira": (1.3, 1.16, 0.05, 1.4), "casa_espreguicadeira": (1.08, 1.02, 0.05, 1.25), "mesinha": (1.06, 1.06, 1, 1),
+PROPOR = {"sofa": (1.2, 0.98, 0.18, 1.3), "poltrona": (1.06, 1.02, 0.19, 1.15), "disco_sofa": (1.12, 1.1, 0.1, 1.2),
+          "casa_espreguicadeira": (1.08, 1.02, 0.05, 1.25), "mesinha": (1.06, 1.06, 1, 1),
           "banqueta": (1.32, 1.32, 1, 1), "casa_banco_piano": (1.12, 1.2, 1, 1), "rest_mesa": (1.12, 1.12, 1, 1), "casa_mesa_jantar": (1.08, 1.08, 1, 1), "casa_mesa_russa": (1.06, 1.06, 1, 1)}
 FATOR = {k: float(v) for k, v in re.findall(r'"(\w+)": ([\d.]+)', open(os.path.join(RAIZ, "poker", "scripts", "medidas.gd"), encoding="utf8").read().split("const ALTURA")[1].split("}")[0])}
 

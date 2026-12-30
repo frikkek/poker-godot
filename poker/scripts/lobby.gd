@@ -726,7 +726,7 @@ func _bar(at: Vector3) -> void:
 	for k in 5:
 		_model("banqueta", at + Vector3(1.75, 0, -2.4 + k * 1.2))
 		_collider(Vector3(0.36, 0.55, 0.36), at + Vector3(1.75, 0.275, -2.4 + k * 1.2))
-		_seat(at + Vector3(1.75, 0, -2.4 + k * 1.2), -PI / 2, Vector3(0, Medidas.BANQUETA / SET, 0), true)
+		_seat(at + Vector3(1.75, 0, -2.4 + k * 1.2), -PI / 2, Vector3(0, 0, Medidas.FRENTE.banqueta / SET), true, "banqueta")
 
 
 ## Mesa com cadeiras, tapete redondo, pendente de vidro verde e feixe de luz volumétrico.
@@ -795,7 +795,7 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 		# cadeira de frente para a mesa (o encosto do modelo fica no -Z)
 		var cr := atan2(cos(a), sin(a)) + PI
 		cp += Vector3(cos(a), 0, sin(a)) * {"domino": 0.38, "cartada": 0.28}.get(game, 0.15)   # cadeira um pouco afastada: o joelho não entra na mesa
-		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr)
+		_model("pavio_cadeira" if game == "pavio" else "cadeira", cp, cr, 1.0 / SET)   # na medida do boneco, não na do cenário
 		_collider(Vector3(0.52, 0.65, 0.46), cp + Vector3(0, 0.325, 0))
 		_seat(cp, cr, Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.cadeira / SET), true)
 	if game == "pavio":   # a luz e o resto são do porão (pavio/porao.gd)
@@ -848,14 +848,14 @@ func _table_spot(pos: Vector3, game: String, title: String) -> void:
 
 ## Guarda um lugar para sentar. at/rot_y = posição e giro do móvel (antes de encolher o cenário);
 ## local = (x, altura do assento, z) no móvel, cuja frente é +Z. table: levanta para trás (a mesa fica na frente).
-func _seat(at: Vector3, rot_y: float, local: Vector3, table := false) -> void:
+func _seat(at: Vector3, rot_y: float, local: Vector3, table := false, movel := "cadeira") -> void:
 	var b := Basis(Vector3.UP, rot_y)
 	var fwd := b * Vector3(0, 0, 1)
 	var p := (at + b * Vector3(local.x, 0, local.z)) * SET
-	p.y = (at.y + local.y) * SET - 0.4   # o quadril do boneco (escala 1.25) fica ~0.4 acima dos pés
+	p.y = at.y * SET + Medidas.quadril(movel) - 0.4   # o quadril do boneco (escala 1.25) fica ~0.4 acima dos pés
 	var out := p + fwd * (-0.55 if table else 0.6)
 	out.y = Casa.chao(out) + 0.05
-	seats.append({"pos": p, "yaw": atan2(-fwd.x, -fwd.z), "out": out, "table": table, "who": null})
+	seats.append({"pos": p, "yaw": atan2(-fwd.x, -fwd.z), "out": out, "table": table, "who": null, "movel": movel})
 
 
 ## Tapete redondo com borda e desenho (textura por código).
@@ -924,13 +924,13 @@ func _decor() -> void:
 	_model("sofa", lounge + Vector3(1.2, 0, 0), -PI / 2)
 	_collider(Vector3(0.86, 0.7, 2.75), lounge + Vector3(1.2, 0.35, 0))
 	for sx in [-0.72, 0.0, 0.72]:
-		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, Medidas.ASSENTO / SET, Medidas.FRENTE.sofa / SET))
+		_seat(lounge + Vector3(1.2, 0, 0), -PI / 2, Vector3(sx, 0, Medidas.FRENTE.sofa / SET), false, "sofa")
 	_model("mesinha", lounge + Vector3(-0.4, 0, 0))
 	_collider(Vector3(1.0, 0.38, 1.0), lounge + Vector3(-0.4, 0.19, 0))
 	for p in [[lounge + Vector3(-1.9, 0, -1.0), PI * 0.35], [lounge + Vector3(-1.9, 0, 1.0), PI * 0.65], [Vector3(-ROOM.x / 2 + 3.0, 0, ROOM.y / 2 - 3.0), PI * 0.75]]:
 		_model("poltrona", p[0], p[1])
 		_collider(Vector3(1.0, 0.7, 0.86), p[0] + Vector3(0, 0.35, 0))
-		_seat(p[0], p[1], Vector3(0, Medidas.ASSENTO / SET, Medidas.FRENTE.poltrona / SET))
+		_seat(p[0], p[1], Vector3(0, 0, Medidas.FRENTE.poltrona / SET), false, "poltrona")
 	var lamps := [lounge + Vector3(1.3, 0, -1.6), lounge + Vector3(1.3, 0, 1.6), Vector3(ROOM.x / 2 - 1.0, 0, -ROOM.y / 2 + 1.0), Vector3(-ROOM.x / 2 + 1.5, 0, ROOM.y / 2 - 1.5)]
 	for lp in lamps:
 		_model("luminaria", lp)

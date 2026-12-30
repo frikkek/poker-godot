@@ -449,7 +449,7 @@ func _camarotes() -> void:
 			var g := atan2(-fora.x, -fora.z)
 			casa.parede_fis(self, Vector3(0.72, 0.26, 0.6), em + fora * 1.26 + Vector3(0, 0.13, 0), g)
 			casa.parede_fis(self, Vector3(0.84, 0.7, 0.12), em + fora * 1.56 + Vector3(0, 0.35, 0), g)
-			casa.assento(em + fora * 1.17 + Vector3(0, casa.FUNDO, 0), g, casa.Medidas.ASSENTO)
+			casa.assento(em + fora * 1.17 + Vector3(0, casa.FUNDO, 0), g, casa.Medidas.ASSENTO, {}, "disco_sofa")
 			var s: Dictionary = casa.lobby.seats[-1]   # sai pela boca do sofá, sem atravessar a mesinha
 			var saida := em + Basis(Vector3.UP, giro) * Vector3(cos(a) * 1.0, 0, 0.62)
 			s.out = Vector3(saida.x, casa.FUNDO + 0.05, saida.z)
@@ -473,7 +473,7 @@ func _bar() -> void:
 		var p := em + Vector3(x, 0, -0.95)
 		casa._peca(self, "banqueta", p, 0.0, 0.8)
 		casa.parede_fis(self, Vector3(0.3, 0.44, 0.3), p + Vector3(0, 0.22, 0))
-		casa.assento(p + Vector3(0, casa.FUNDO, 0), 0.0, casa.Medidas.BANQUETA)
+		casa.assento(p + Vector3(0, casa.FUNDO, 0), 0.0, casa.Medidas.BANQUETA, {}, "banqueta")
 		casa.lobby.seats[-1].out = Vector3(p.x, casa.FUNDO + 0.05, p.z - 0.5)
 
 

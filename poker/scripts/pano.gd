@@ -43,6 +43,11 @@ var _pula := 0
 var _f_peito := Transform3D.IDENTITY
 var _f_corpo := Transform3D.IDENTITY
 var _f_sentado := false
+var _b: Array[Vector3] = []           # a forma que o pano procura agora: _base em pé, no colo quando sentado
+var no_colo := -1.0                   # altura do pano no colo, para a mão pousar em cima dele (-1 = não há)
+var _senta := 0.0                     # 0 em pé, 1 sentado (segue a coxa levantando)
+var _colo := []                       # coxas juntas: [altura de cima, z da frente do joelho, meia largura, altura do joelho]
+var _f_costas := INF                 # sentado: até onde a capa vai para trás (o encosto)
 var _f_pecas: Array = []
 var _f_rabo: Array = []               # [pontos, grossuras] do rabo
 var _f_giro: Array[Quaternion] = []
@@ -322,8 +327,9 @@ func prepara(delta: float) -> bool:
 	tira_retrato()
 	var g: Transform3D = (dono.body as Node3D).global_transform
 	if _antes == null or g.origin.distance_to((_antes as Transform3D).origin) > 0.9:
-		_p = _base.duplicate()
-		_ant = _base.duplicate()
+		_ve_colo()
+		_p = _b.duplicate()
+		_ant = _b.duplicate()
 	else:   # o corpo andou: o pano queria ficar onde estava no mundo
 		var m := g.affine_inverse() * (_antes as Transform3D)
 		for k in range(_nu, _p.size()):
@@ -345,12 +351,15 @@ func tira_retrato(folga := 0.008) -> void:
 	_f_sentado = dono.sitting
 	_f_pecas = _corpo(folga)
 	_f_rabo = []
-	if dono.rabo != null and _no_peito and not _solto_do_rabo:
+	var onde: String = dono.rabo._onde if dono.rabo != null else "vao" if _f_sentado else ""
+	_f_costas = 0.14 if _f_sentado and _no_peito and onde in ["vao", "cheio"] else INF
+	if dono.rabo != null and _no_peito and not _solto_do_rabo and onde != "vao":   # na cadeira o rabo sai pelo vão; a capa fica na frente do encosto
 		_f_rabo = [dono.rabo._p.duplicate(), dono.rabo._r]
 
 
 ## Em qualquer núcleo: só números, nenhum nó.
 func conta() -> void:
+	_ve_colo()
 	for _n in _passos:
 		_rel += PASSO
 		_simula()
@@ -361,15 +370,106 @@ func conta() -> void:
 
 ## De volta na linha principal: põe o resultado no desenho.
 func aplica() -> void:
+	no_colo = float(_colo[0]) if _senta > 0.5 and not _no_peito else -1.0
 	for k in _p.size():
 		_sk.set_bone_pose_position(k, _p[k])
 		_sk.set_bone_pose_rotation(k, _f_giro[k])
 
 
+## Sentado o pano muda de forma: a frente deita no colo e cai pelos joelhos, os lados e as costas acabam na almofada, e a capa
+## encurta até ela. Sem isto sobrava pano embolado no assento e o vestido virava um barril.
+func _ve_colo() -> void:
+	_senta = 0.0
+	if _f_sentado:
+		var alto := -1.0
+		var frente := 0.0
+		var largo := 0.0
+		var joelho := -1.0
+		var deita := 1.0
+		var pe_z := 0.0
+		var pe_y := 0.0
+		for n in range(0, _f_pecas.size(), 4 if _f_pecas.size() > 3 and _f_pecas[3][0] is Transform3D else 3):
+			var c: Array = _f_pecas[n]
+			if c.size() > 4 or n > 4:
+				break
+			var a: Vector3 = c[0]
+			var j: Vector3 = c[1]
+			alto = maxf(alto, maxf(a.y, j.y) + maxf(c[2], c[3]) * 0.68)
+			frente = minf(frente, j.z - float(c[3]))
+			largo = maxf(largo, maxf(absf(a.x), absf(j.x)) + float(c[3]))
+			joelho = maxf(joelho, j.y)
+			var t: Array = _f_pecas[n + 2]
+			pe_z = minf(pe_z, (t[1] as Vector3).z - float(t[3]))
+			pe_y = minf(pe_y, (t[1] as Vector3).y)
+			deita = minf(deita, -(j - a).normalized().z)
+		_colo = [alto + 0.008, frente - 0.008, largo + 0.006, joelho, pe_z - 0.008, pe_y]
+		_senta = smoothstep(0.45, 0.95, deita)
+	if _senta <= 0.0:
+		_b = _base
+		return
+	_b = _base.duplicate()
+	for i in _nu:
+		var topo := _base[i]
+		var barra := _base[(_nv - 1) * _nu + i]
+		if _no_peito:
+			var k := minf(1.0, (topo.y - 0.004) / maxf(topo.y - barra.y, 0.01))
+			for j in range(1, _nv):
+				var n := j * _nu + i
+				var p := _base[n]
+				p.y = topo.y + (p.y - topo.y) * k
+				p.z = minf(p.z, _f_costas)
+				_b[n] = _base[n].lerp(p, _senta)
+			continue
+		var r := _rumo[i]
+		var w := smoothstep(0.05, -0.45, r.y)   # 1 = coluna da frente
+		var tras := minf(1.0, (topo.y + 0.01) / maxf(topo.y - barra.y, 0.01))
+		var x := clampf(r.x * 1.16, -1.0, 1.0) * float(_colo[2])
+		var linha := [topo, Vector3(lerpf(topo.x, x, 0.7), maxf(_colo[0], topo.y - 0.05), topo.z - 0.02), Vector3(x, _colo[0], float(_colo[1]) + 0.03), Vector3(x, float(_colo[0]) - 0.035, _colo[1]), Vector3(x, _colo[5], _frente_em(_colo[5]))]
+		var anda := 0.0
+		for j in range(1, _nv):
+			var n := j * _nu + i
+			anda += _base[n].distance_to(_base[n - _nu])
+			var atras := Vector3(_base[n].x, topo.y + (_base[n].y - topo.y) * tras, _base[n].z)
+			var p := atras
+			if w > 0.0:
+				var falta := anda
+				var frente := Vector3(x, _colo[5], _frente_em(_colo[5]))
+				for q in 4:
+					var d: float = (linha[q] as Vector3).distance_to(linha[q + 1])
+					if falta <= d:
+						frente = (linha[q] as Vector3).lerp(linha[q + 1], falta / d)
+						break
+					falta -= d
+				p = atras.lerp(frente, w)
+			_b[n] = _base[n].lerp(p, _senta)
+
+
+## No colo: por cima das coxas (as fileiras de cima) ou pela frente das canelas (as de baixo). Cada fileira tem o seu lado fixo: com
+## a escolha feita pela posição, o pano ficava trocando de lado na quina do joelho a cada quadro.
+func _no_colo(p: Vector3, k: int) -> Vector3:
+	var w := smoothstep(0.05, -0.45, _rumo[k % _nu].y) * _senta
+	var sobra := absf(p.x) - float(_colo[2])
+	if w <= 0.0 or sobra > 0.03:
+		return p
+	w *= 1.0 - smoothstep(0.0, 0.03, sobra)
+	var alto: float = _colo[0]
+	if _b[k].y > alto - 0.02:
+		var q := smoothstep(-0.02, -0.07, p.z) * smoothstep(float(_colo[1]) - 0.03, float(_colo[1]) + 0.02, p.z)
+		p.y = maxf(p.y, lerpf(p.y, alto, w * q))
+	else:
+		p.z = minf(p.z, lerpf(p.z, _frente_em(p.y), w))
+	return p
+
+
+## Até onde as canelas chegam para a frente nesta altura.
+func _frente_em(y: float) -> float:
+	return lerpf(_colo[1], minf(_colo[1], _colo[4]), clampf((float(_colo[3]) - y) / maxf(float(_colo[3]) - float(_colo[5]), 0.05), 0.0, 1.0))
+
+
 func _simula() -> void:
 	var m := _f_peito * _peito0.affine_inverse() if _no_peito else Transform3D.IDENTITY
 	for i in _nu:
-		_p[i] = m * _base[i]
+		_p[i] = m * _b[i]
 		_ant[i] = _p[i]
 	var cai := Vector3(0, -0.0026 * float(_t[0]), 0)
 	for j in range(1, _nv):
@@ -380,7 +480,10 @@ func _simula() -> void:
 			v *= smoothstep(0.0, 0.0012, v.length())   # atrito do tecido: quase parado, para de vez
 			_ant[k] = _p[k]
 			var brisa := sin(_rel * 1.3 + i * 0.7 - j * 0.8) * 0.00003 * j
-			_p[k] += v + cai + (m * _base[k] - _p[k]) * firme + Vector3(brisa, 0, brisa)
+			_p[k] += v + cai + (m * _b[k] - _p[k]) * maxf(firme, 0.16 * _senta) + Vector3(brisa, 0, brisa)
+			if _p[k].z > _f_costas:
+				_p[k].z = _f_costas
+				_ant[k].z = minf(_ant[k].z, _f_costas)
 	var pecas := _f_pecas
 	if not _no_peito:
 		_mede_alca(pecas)
@@ -390,7 +493,7 @@ func _simula() -> void:
 			for i in _nu:
 				var k := j * _nu + i
 				var c := k - _nu   # o fio de cima segura o de baixo
-				_p[k] = _p[c] + (_p[k] - _p[c]).limit_length(_base[k].distance_to(_base[c]) * 1.02)
+				_p[k] = _p[c] + (_p[k] - _p[c]).limit_length(_b[k].distance_to(_b[c]) * 1.02)
 				if i == 0:
 					continue
 				var e := k - 1
@@ -399,7 +502,7 @@ func _simula() -> void:
 						_p[k] = (_p[k] + _p[e]) * 0.5
 						_p[e] = _p[k]
 					continue
-				var h := _base[k].distance_to(_base[e])
+				var h := _b[k].distance_to(_b[e])
 				var d := _p[k] - _p[e]
 				var q := d.length()
 				if q > 0.0001:
@@ -419,6 +522,8 @@ func _simula() -> void:
 		var d: Vector3 = _p[k] - era[k]
 		var q := smoothstep(0.0, 0.008, d.length())
 		_p[k] = era[k] + d * lerpf(0.35, 1.0, q)
+		if _p[k].z > _f_costas:
+			_p[k].z = _f_costas
 
 
 ## Pernas, braços (só para a capa) e rabo: [a, b, raio]. O pano passa por cima de tudo.
@@ -506,7 +611,7 @@ func _das_pernas(p: Vector3, pecas: Array) -> Vector3:
 		if d.length_squared() < raio * raio:
 			if _no_peito and d.z < 0.0:   # capa sempre por trás da perna, mesmo girando depressa
 				d.z *= -0.6
-			d += Vector3(n.x, 0, n.z + 0.03) * 0.4 if _no_peito else Vector3(n.x, 0, n.z) * 0.25   # para longe do meio do corpo
+			d += Vector3(n.x, 0, n.z + 0.03) * 0.4 if _no_peito else (Vector3(n.x, 0, n.z) * 0.25 if _senta < 0.5 else Vector3(n.x * 0.5, 0, 0))   # para longe do meio do corpo
 			p = n + (d.normalized() if d.length() > 0.001 else Vector3.BACK) * raio
 	return p
 
@@ -583,15 +688,22 @@ func _fora(p: Vector3, pecas: Array, k := -1) -> Vector3:
 		var d := Vector2(p.x, p.z) / e
 		if d.length() < 1.0:
 			p.z = maxf(p.z, e.y * sqrt(maxf(0.0, 1.0 - d.x * d.x)))
-	if k >= 0 and not _no_peito:
+	if k >= 0 and not _no_peito and _senta > 0.5:
+		p = _no_colo(p, k)
+	elif k >= 0 and not _no_peito:
 		var n := _rumo[k % _nu]
 		var falta := _na_alca(k % _nu, p.y) - (p.x * n.x + p.z * n.y)
 		if falta > 0.0:
 			p += Vector3(n.x, 0, n.y) * falta
-	p = _das_pernas(p, pecas)
+	if k < 0 or _no_peito or _senta < 0.5 or _rumo[k % _nu].y > -0.3:   # no colo as pernas já estão contadas
+		p = _das_pernas(p, pecas)
 	var b := _f_corpo   # chão ou assento
 	var w := b * p
-	var piso: float = b.origin.y + 0.02 if _f_sentado else 0.012
+	var piso: float = 0.012
+	if _f_sentado:   # almofada; na frente dela o pano cai solto até perto do chão
+		piso = b.origin.y - lerpf(0.015, 0.235, smoothstep(-0.12, -0.16, p.z))
+	if p.z > _f_costas and p.y < 0.34:
+		p.z = _f_costas
 	if w.y < piso:
 		w.y = piso
 		p = b.affine_inverse() * w

@@ -30,7 +30,7 @@ static func chair(seat: Node3D, modelo := "cadeira") -> bool:
 	if c == null:
 		return false
 	c.rotation.y = PI
-	c.scale = Vector3.ONE * 0.96   # assento a ~0,45 m, como as cadeiras antigas
+	c.position.z = 0.055   # o quadril fica um pouco à frente do meio (tools/blender_cadeiras.py)
 	seat.add_child(c)
 	return true
 

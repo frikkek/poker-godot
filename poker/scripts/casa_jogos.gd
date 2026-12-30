@@ -328,7 +328,7 @@ func _assistir(j: String, nome: String, onde: Array) -> void:
 			for lx in [-0.38, 0.38]:
 				casa.assento(p + Basis(Vector3.UP, a) * Vector3(lx, 0, 0), a, BANCO_H, {}, "casa_banco_praca")
 		else:
-			casa.lobby._seat(p / 0.8, a, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.poltrona / 0.8) if nome == "poltrona" else Vector3(0, Medidas.BANQUETA / 0.8, 0))
+			casa.lobby._seat(p / 0.8, a, Vector3(0, 0, Medidas.FRENTE.get(nome, 0.0) / 0.8), false, "poltrona" if nome == "poltrona" else "banqueta")
 
 
 func _quadros(g: Node3D, j: String, k: int) -> void:
@@ -397,7 +397,7 @@ func _porao() -> void:
 	casa.movel("deposito", "casa_caixote", Vector3(23.45, 0, -16.2), 0.2)
 	casa.movel("deposito", "casa_estante_livros", Vector3(23.62, 0, -14.2), -PI / 2, 0.9)
 	casa.movel("deposito", "poltrona", Vector3(22.9, 0, -9.9), -2.4, 0.8)
-	casa.lobby._seat(Vector3(22.9, 0, -9.9) / 0.8, -2.4, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.poltrona / 0.8))
+	casa.lobby._seat(Vector3(22.9, 0, -9.9) / 0.8, -2.4, Vector3(0, 0, Medidas.FRENTE.poltrona / 0.8), false, "poltrona")
 	_placa(dep, "NÃO DESÇA SOZINHO", Vector3(17.14, 1.72, -15.3), PI / 2, Color(0.86, 0.82, 0.74), 40)
 	_tabua(dep, "SAÍDA", Vector3(17.14, 2.35, -16.9), PI / 2, 0.07)
 	casa.movel("deposito", "porao_caixotes", Vector3(19.4, 0, -9.7), 0.2)
@@ -469,7 +469,7 @@ func _quintal() -> void:
 		var g := atan2(-cos(a), -sin(a))
 		casa.movel(s, "casa_tronco_banco", p, g)
 		for lx in [-0.38, 0.38]:
-			casa.assento(p + Basis(Vector3.UP, g) * Vector3(lx, 0, 0), g, BANCO_H)
+			casa.assento(p + Basis(Vector3.UP, g) * Vector3(lx, 0, 0), g, BANCO_H, {}, "casa_tronco_banco")
 	casa.programa(s, fog + Vector3(0, 0, 1.3), fog, "fogo")
 	casa.programa(s, fog + Vector3(1.3, 0, 0), fog, "fogo")
 	# churrasco e mesa de piquenique
@@ -481,7 +481,7 @@ func _quintal() -> void:
 	casa.movel(s, "casa_mesa_piquenique", mp, 0.0)
 	for q in [[-0.4, 1.0], [0.4, 1.0], [-0.4, -1.0], [0.4, -1.0]]:
 		var g := PI if q[1] > 0.0 else 0.0
-		casa.assento(mp + Vector3(q[0] * 0.85, 0, q[1] * 0.55), g, BANCO_H)
+		casa.assento(mp + Vector3(q[0] * 0.85, 0, q[1] * 0.55), g, BANCO_H, {}, "casa_mesa_piquenique")
 		casa.lobby.seats[-1].out = mp + Vector3(q[0], 0.05, q[1] * 1.25)
 	# gol com bola
 	casa._peca(pai, "casa_gol", GOL, 0.0)
@@ -493,7 +493,7 @@ func _quintal() -> void:
 	# descanso: espreguiçadeiras e guarda-sol
 	for x in [-34.6, -32.6]:
 		casa.movel(s, "casa_espreguicadeira", Vector3(x, 0, -14.0), 0.0)
-		casa.assento(Vector3(x, 0, -14.0), 0.0, BANCO_H)
+		casa.assento(Vector3(x, 0, -14.0), 0.0, BANCO_H, {}, "casa_espreguicadeira")
 		casa.lobby.seats[-1].out = Vector3(x, 0.05, -12.7)
 	casa._peca(pai, "casa_guarda_sol", Vector3(-33.6, 0, -14.5))
 	casa.parede_fis(pai, Vector3(0.2, 2, 0.2), Vector3(-33.6, 1, -14.5))
@@ -507,7 +507,7 @@ func _quintal() -> void:
 		for x in [-0.7, 0.7]:
 			casa.parede_fis(pai, Vector3(0.12, 1.2, 0.12), bal + Vector3(x, 0.6, z))
 	for z in [-0.5, 0.5]:
-		casa.assento(bal + Vector3(0, 0, z), PI / 2, 0.44)
+		casa.assento(bal + Vector3(0, 0, z), PI / 2, 0.44, {}, "casa_balanco")
 		for q in 2:
 			var no := arma.find_child("Assento%d" % q, true, false) as Node3D
 			if absf((arma.transform * no.transform).origin.z - (bal.z + z)) < 0.1:
@@ -686,7 +686,7 @@ func _conversa() -> void:
 				var g := atan2(-cos(a), -sin(a))
 				casa._peca(pai, "rest_cadeira", p, g)
 				casa.parede_fis(pai, Vector3(0.48, 0.6, 0.44), p + Vector3(0, 0.3, 0), g)
-				casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.rest_cadeira / 0.8), true)
+				casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.rest_cadeira / 0.8), true, "rest_cadeira")
 			continue
 		casa._peca(pai, "mesinha", c, 0.0, 0.8)
 		casa.parede_fis(pai, Vector3(0.75, 0.31, 0.75), c + Vector3(0, 0.155, 0))
@@ -696,7 +696,7 @@ func _conversa() -> void:
 			var g := atan2(-cos(a), -sin(a))
 			casa._peca(pai, "poltrona", p, g, 0.8)
 			casa.parede_fis(pai, Vector3(0.86, 0.6, 0.74), p + Vector3(0, 0.25, 0), g)
-			casa.lobby._seat(p / 0.8, g, Vector3(0, BANCO_H / 0.8, Medidas.FRENTE.poltrona / 0.8))
+			casa.lobby._seat(p / 0.8, g, Vector3(0, 0, Medidas.FRENTE.poltrona / 0.8), false, "poltrona")
 	# vasos ao lado da passadeira
 	for x in [-1.75, 1.75]:
 		for z in [-2.6]:

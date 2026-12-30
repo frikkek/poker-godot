@@ -380,10 +380,10 @@ static func sentado(id: String, t: float) -> Dictionary:
 			r.coxa = [-0.06, -0.04]
 			r.canela = [0.03, 0.05 + (0.06 * absf(sin(t * 13.0)) if sin(t * 0.7) > 0.2 else 0.0)]
 			r.maos = [Vector3(0.022, 0.15, -0.16), Vector3(0.026, 0.155, -0.165)]
-		"apoio":   # mãos apoiadas no assento, tronco para trás, balançando os pés
+		"apoio":   # mãos apoiadas nas coxas, braço esticado, tronco para trás, balançando os pés
 			r.tomba = 0.1
 			r.coxa = [0.08, 0.05]
 			r.canela = [0.16 + 0.14 * sin(t * 2.1), 0.16 - 0.14 * sin(t * 2.1)]
-			r.maos = [Vector3(0.2, 0.05, 0.03), Vector3(0.2, 0.05, 0.03)]
-			r.polo = [Vector3(1, 0, 1), Vector3(1, 0, 1)]
+			r.maos = [Vector3(0.115, 0.075, -0.1), Vector3(0.115, 0.075, -0.1)]
+			r.polo = [Vector3(1, 0.1, 0.8), Vector3(1, 0.1, 0.8)]
 	return r

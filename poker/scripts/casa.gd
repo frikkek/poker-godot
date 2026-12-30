@@ -549,7 +549,7 @@ func assento(em: Vector3, giro: float, alto: float, extra := {}, movel_nome := "
 	var fora := em + f * 0.62
 	em += f * float(Medidas.FRENTE.get(movel_nome, 0.0))
 	fora.y = chao(fora) + 0.05
-	var s := {"pos": Vector3(em.x, em.y + alto - 0.4, em.z), "yaw": atan2(-f.x, -f.z), "out": fora, "table": false, "who": null}
+	var s := {"pos": Vector3(em.x, em.y + (Medidas.quadril(movel_nome) if movel_nome != "" else alto + Medidas.FOLGA) - 0.4, em.z), "yaw": atan2(-f.x, -f.z), "out": fora, "table": false, "who": null, "movel": movel_nome}
 	s.merge(extra, true)
 	lobby.seats.append(s)
 
@@ -1068,7 +1068,7 @@ func _banheiro() -> void:
 		_torneira(s, "pia%d" % k, Vector3(22.5, 0, z), _no_movel(Vector3(22.36, 0, z), PI / 2, Vector3(0.25, 0.085, 0.748) * 0.84), 0.113, "a torneira")
 		programa(s, Vector3(23.2, 0, z), Vector3(22.2, 0, z), "pia%d" % k)
 	movel(s, "casa_privada", Vector3(26.44, 0, -3.3), -PI / 2)
-	assento(Vector3(26.4, 0, -3.3), -PI / 2, 0.375 * Medidas.fator("casa_privada"))
+	assento(Vector3(26.4, 0, -3.3), -PI / 2, Medidas.ASSENTO, {}, "casa_privada")
 	ponto(s, Vector3(26.4, 0, -3.3), 1.0, "[F] Dar descarga", func(): muda("descarga", 1))
 	programa(s, Vector3(25.7, 0, -3.3), Vector3(26.4, 0, -3.3), "descarga")
 	caixa(salas[s], Vector3(1.3, 1.7, 0.06), Vector3(26.2, 0.95, -4.3), _cor(Color(0.35, 0.62, 0.58)), true)
