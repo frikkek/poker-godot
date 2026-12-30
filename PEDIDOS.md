@@ -1,12 +1,23 @@
 # Tudo o que falta (30/12/2026, depois da 0.35.3)
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
-## Fila curta
-- Fechar os testes e a publicação da 0.35.4. Sempre atualizar resumo, log, GitHub e o executável local a cada versão.
-- Prioridade solicitada para a sequência: mãos nas armas e corpo entrando na câmera em primeira pessoa (8, item 25), celular flip, falas (13), efeitos sonoros (10, item 45). Depois retomar a fila. Mata-mata completo por último.
-- A Oficina é local. Manter a lista detalhada por assunto, sem copiar pedidos concluídos de volta para a fila.
+## Ordem dos lotes
+Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a ordem de execução. As seções numeradas abaixo guardam os detalhes. Cada lote grande pode levar várias versões. Salvar cada parte no Git. Em toda versão, testar, atualizar resumo e log, publicar no GitHub, copiar para o PC com o jogo fechado e mostrar fotos.
 
-## 1. PRÓXIMA VERSÃO, 0.35.4 (o que sobrou da lista de 30/12; começar pelo item 2)
+| Ordem | Começar por | Como conferir antes de avançar | Seções |
+|---|---|---|---|
+| A · Fechar a 0.35.4 | Pavio, reconexão, peso, transições e calçados. Fotografar interfaces. | Regras, cenas, rede, fotos e executável verificado. | 1 |
+| B · Consertos leves | Botões escondidos, chat sobreposto, recados cortados, falas sem voz e volumes destoantes. | Fotos de espera e partida com chat aberto e fechado. Testar os cliques e ouvir as falas. | 2, 9, 10, 13 |
+| C · Câmera e mãos | Primeiro reproduzir em uma arma curta e uma longa. Corrigir o corpo na câmera e o alcance das mãos. Depois celular flip e demais objetos. | Medir dedos, palma e distância ao corpo em cada pose. Comparar 1ª pessoa, 3ª e visão do amigo. Reaproveitar a medição na Oficina local. | 2, 5, 8, 9, 18 |
+| D · Falas e som | Conversa com continuidade, variedade e personalidade. Revisar primeiro os efeitos das armas e o atraso do microfone. | Repetir conversas, conferir legendas e voz. Ouvir tiro, impacto e recarga perto e longe. | 10, 13 |
+| E · Rede e desempenho | Medir com 3 e 5 cópias, tráfego, atraso e perda. Reduzir trabalho distante comprovadamente caro. | Comparar antes e depois na mesma cena. Nenhuma ação perdida nem piora na mira. | 2, 3, 8, 10 |
+| F · Noite dos Ossos | Testar um andar, entrada de fora, barreiras e escada paga. Depois expandir a mansão e adaptar os mapas. | Nenhum inimigo nasce dentro. Comparar duração, dificuldade e dinheiro por onda sozinho e em grupo. | 16 |
+| G · Personagens e mesas | Ajustes pequenos da sinuca e do salão, gestos e roupas. Depois anatomia, tecido e animações por bicho. | Conferir em fotos por personagem e manter os visuais aprovados. | 2, 6–9, 14 |
+| H · Casa e lazer | TV, livros, instrumentos, mídia e fliperama. Depois prédios, praça, casa, bar e mapa. | Conferir cada ambiente, colisões e desempenho antes de ampliar. | 10–12, 15 |
+| I · Modos novos | Xadrez e damas, blefe, esconde-esconde e novos modos. | Uma regra e seu teste por vez, manual nas duas línguas e partida online. | 4, 14, 17 |
+| J · Final | Pendências adiadas e Oficina particular. Mata-mata completo por último entre os modos de combate. Kart, Trello e skate no fim. | Conferir o escopo antes de publicar. Oficina e referências privadas ficam no PC. | 5, 18–21 |
+
+## 1. PRÓXIMA VERSÃO, 0.35.4
 **0. Ícones do Personalizar e cavalo afundado: consertados em 30/12, vão na 0.35.3.** Sobras: o calçado ainda entra até 3 cm no chão em alguns casos (`sola_teste`; pior: Jonento e quem corre de tênis). `passo_teste` acusa pulo do corpo ao sentar (12 cm) e ao deitar na cama (34 cm): defeito antigo, consertar. Peça nova no Personalizar = refazer folhas e `mapa.json` juntos (`tests/miniaturas.tscn`).
 
 **1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
@@ -25,7 +36,6 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 - Causa achada e corrigida: a frase de quem leva um dardo não tinha gravação. Pode haver outras: perguntar a ele qual bicho e onde.
 - A partir da 0.35.2 o jogo dele anota sozinho em `falas_sem_voz.txt` (pasta `user://` do jogo) quem resmungou e a frase: ler, pôr em `falas.gd` e gravar.
 
-**9. Chat: falta só testar a troca de recados entre 2 ou 3 cópias** (feito em 30/12: `poker/scripts/ui/chat.gd`, tecla `/`, abas Mundo e Players, embaixo à esquerda em cima da barra do jogo, com ícone para guardar e o microfone na mesma linha; `chat_teste` e `chat_lugar`).
 
 ## 2. Sobras pequenas
 - [ ] Capas: o manto do Ziriguidum ainda entra até 3 cm no corpo (pulo) e a capa da Loba até 2 cm (virando); `pano_teste` acusa 5 ruins.
@@ -105,6 +115,7 @@ Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no l
 40. Luz natural, noite que pareça noite, céu melhor, nuvens.
 41. Texturas de chão e parede: nem lisas, nem pesadas.
 42. Água com física: fonte, pia que enche e transborda, respingos. Fogo que espalha e apaga.
+43a. Analisar e mostrar em fotos os elementos mal posicionados e sobrepostos nas interfaces de cada jogo. Conferir partida, sala de espera, chat e botões, em mais de uma proporção de tela.
 43. Telas de todos os jogos simples, com ícones e pouco texto (PEAK, R.E.P.O.); vida e munição no estilo poker; fonte nova.
 44. Configurações refeitas; volume de cada som; ajuda de tecla.
 45. Som: lista para você trocar, sons melhores, mixagem, sons das 3 armas novas conferidos com os vídeos.
