@@ -2,24 +2,22 @@
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
 ## 1. VERSÃO 0.35.2 (escolhida por ele em 30/12; fazer nesta ordem)
-**1. Deitar no Alt, no mata-mata e na Noite dos Ossos**
-- Pose de bruços com a arma apoiada; câmera baixa; precisão máxima; anda devagar rastejando; Alt de novo, pular ou correr levanta; não levanta embaixo de teto baixo.
-- Acerto de tiro deita junto, e os amigos veem deitado.
-- Onde: `poker/scripts/arena/arena_jogador.gd` (`agachado`, `quer_baixo`, `_teto`, câmera em `_pivo.position`, precisão e recuo), `arena_outro.gd` (`agacha`, `molda`, estado da rede), `arena_alvo.gd` (cilindros), `arena_bicho.gd`. Campo novo na rede = também em `rede_salao.gd` e subir `PROTOCOL`.
-- Pronto quando: foto de lado e de frente em 3 corpos diferentes, `alvo_teste`, `run_arena_tests`, `online_arena` e `online_ondas` sem falha.
+**1. Deitar no Alt: feito em 30/12** (`deitado` em `arena_jogador.gd` e `arena_outro.gd`, bit 16 dos sinais; `deita_teste`, `encaixe_armas` poses "deitado" e "rasteja"). Sobra: fuzil e costureira entram 5 a 8 cm na barriga do Jonento deitado; os bichos ainda não deitam sozinhos.
 
-**2. Interface do Pavio Curto** (`poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `usos.gd`, `regras.gd`)
-- Tirar a barra de itens de baixo. 8 lugares marcados por pessoa na mesa; clicar no item e a mão pega; adrenalina = clicar no item do outro, na mesa dele.
-- A mão tem que chegar ao item no meio da mesa (hoje faltam até 40 cm; `bracos_teste -- pavio 30 ver`).
-- Itens chegam numa maleta (`pavio_maleta.glb`, a peça `Tampa` abre), com prazo para não travar o online.
-- Até 6 de vida num painel analógico na mesa, no lugar dos nomes de cima.
-- A arma aparece no meio, a câmera chega perto, mostra os cartuchos (2 a 8), fecha e começa. Depois disso, nunca mostrar quantos faltam.
-- Luz e imagem do Pavio não mudam. Referência: Buckshot Roulette (wiki e fotos da Steam). Testes: `run_pavio_tests`, `clique_pavio`, `online_pavio`.
+**2. Interface do Pavio Curto: O PRÓXIMO A FAZER** (pedido de novo em 30/12; nada editado ainda, plano pronto)
+Arquivos: `poker/scripts/pavio/pavio_main.gd`, `pavio_game.gd`, `mira.gd`, `usos.gd`, `regras.gd`.
+- **Vida de 4 para 6**: `VIDAS := 6` em `pavio_game.gd`, sorteio de 2 a 6 em `next_round`, conferir os números de `run_pavio_tests` e as regras já salvas no PC dele (`Settings.pavio_regras` com vidas 4 passa para 6 uma vez).
+- **Vidas na mesa, não no topo**: apagar a faixa de cima (`Hud.jogador(faixa...)` em `_update_hud`). Um painel analógico por pessoa em cima da mesa (na cadeira, z = -0,86; uns 0,36 x 0,16 m, inclinado): nome em cima e 6 ferraduras acesas embaixo (modelo `ferradura` menor, âmbar aceso, escuro quando perde, piscando ao perder). Vitórias, vez (nome dourado), FORA e quem está falando também nele. Em cada tela, os painéis viram para quem está olhando. Substitui as ferraduras soltas de `_draw_center`.
+- **Itens na mesa, sem a barra de baixo**: tirar `truques_box`/`_desenha_truques` e `_desenha_roubo`. 8 lugares de giz por pessoa, 2x2 de cada lado das mãos (x = ±0,23 e ±0,36; z = -0,56 e -0,69), trocando `_vaga`. O item fica no lugar dele quando outro sai (guardar o lugar de cada um; o jogo sempre tira o primeiro daquele tipo). Mouse em cima levanta o item e mostra nome e o que faz; clique usa (em `mira.gd`, como já é com a espingarda). Adrenalina = clicar no item do outro, na mesa dele. Ficam só os botões "Pegar a espingarda", "Em mim mesmo" e "Voltar".
+- A mão tem que chegar no item (hoje faltam até 40 cm; `bracos_teste -- pavio 30 ver`).
+- **Maleta**: uma por pessoa desce na mesa (`pavio_maleta.glb`, a peça `Tampa` abre), os itens saltam para os lugares e ela vai embora. Troca `_caem_itens`.
+- **Escopeta**: no começo da carga ela aparece flutuando no meio, a câmera chega perto (câmera só dessa cena; não mexer se estiver em 3ª pessoa), os cartuchos (2 a 8) ficam em fila à vista, entram todos de uma vez (ninguém vê a ordem), ela fecha e começa. Depois disso, nunca mostrar quantos faltam. Troca `_cena_carga`; `T_CARGA` (o host espera por ela) passa de 5,4 para uns 7 s, com prazo para não travar o online.
+- Luz e imagem do Pavio não mudam. Referência: Buckshot Roulette (wiki e fotos da Steam). Testes: `run_pavio_tests`, `clique_pavio`, `online_pavio`, foto `scenes/pavio.tscn --teste -- --shot <png> --deal`.
 
 **3 a 5. Fonte, texturas das casinhas e escada do Pavio: feitos em 30/12** (água em `shaders/agua_fonte.gdshader`, colisão em `_fonte` de `casa_jogos.gd`; `faces_coladas` lista faces no mesmo plano; fundo da escada em `_alcapao` de `casa.gd`). O modelo de mármore da fonte é o mesmo: remodelar só se ele ainda quiser. Se alguma textura ainda tremer, pedir print do lugar.
 
 **6. Voltar sozinho quando a internet cai**
-- Hoje `_on_server_gone` (`poker/scripts/net.gd`) termina a sessão e a pessoa entra de novo na mão. Fazer: guardar endereço e jogo, tentar de novo sozinho por um tempo com aviso na tela e botão de desistir.
+- Já existe (visto em 30/12): `_reconnect` em `net.gd` tenta 12 vezes (uns 60 s) com aviso, e poker, blackjack, cartada, dominó, donos, pavio, roleta e sinuca guardam o lugar (`keep_seat`/`take_seat`). Falta: botão de desistir, a arena guardar pontos, e o lugar só voltar pelo código secreto (`uid`), hoje também volta pelo nome.
 - Quem hospeda guarda o lugar, as fichas e as cartas de quem caiu por um prazo, e devolve só para a mesma pessoa (código secreto por jogador, nunca só pelo nome). Se quem hospeda fechou de propósito, não tentar.
 - Pronto quando: um teste com 3 cópias derruba uma no meio da mão e ela volta com as mesmas fichas, no poker e em pelo menos outro jogo.
 

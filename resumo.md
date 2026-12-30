@@ -1,5 +1,7 @@
 # POR-CARIA (Godot 4.8): resumo para continuar em qualquer conta
 
+> **Onde parou (30/12):** 0.35.2 publicada com chat, fonte, escada do Pavio, assuntos novos e deitar no Alt. **Próximo passo: interface do Pavio Curto** (6 vidas num painel na mesa, itens clicáveis, maleta, escopeta mostrando os cartuchos); o plano pronto está no item 2 do `PEDIDOS.md`. Depois: resto da reconexão e medir o peso (não medido ainda).
+
 _Atualizado em 30/12/2026. Versão publicada: **0.35.1**. `PROTOCOL` 25 (joga online com a 0.35.0)._
 
 **Conta nova? Leia nesta ordem:** este arquivo, `CLAUDE.md` (regras, testes e ferramentas), `PEDIDOS.md` (tudo o que falta) e o log mais recente em `logs/`. Abrir sempre a pasta `G:\jogos\GODOT` neste mesmo PC.
