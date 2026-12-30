@@ -1105,10 +1105,12 @@ static func _modelo(nome: String, pai: Node3D, tam := 1.0) -> Node3D:
 
 func _placa(pai: Node3D, tam: Vector3, pos: Vector3, cor: Color) -> MeshInstance3D:
 	var caixa := MeshInstance3D.new()
-	var forma := BoxMesh.new()
-	forma.size = tam
+	var forma := QuadMesh.new()
+	forma.size = Vector2(tam.x, tam.y)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = cor
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	caixa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	forma.material = mat
 	caixa.mesh = forma
 	pai.add_child(caixa)
@@ -1120,31 +1122,41 @@ func _painel(base: Node3D, gi: int, p: Dictionary) -> void:
 	var tela := Node3D.new()
 	base.add_child(tela)
 	paineis[order[gi]] = tela
-	tela.position = Vector3(0, TABLE_Y + 0.076, -0.77)
-	_placa(tela, Vector3(0.36, 0.15, 0.036), Vector3.ZERO, Color("936239"))
-	_placa(tela, Vector3(0.348, 0.138, 0.01), Vector3(0, 0, 0.019), Color("231811"))
-	var voz := _placa(tela, Vector3(0.012, 0.045, 0.01), Vector3(-0.16, 0.03, 0.026), Color.GREEN)
+	tela.position = Vector3(0, TABLE_Y + 0.002, -0.83)
+	tela.rotation.x = -PI / 2
+	_placa(tela, Vector3(0.432, 0.184, 0), Vector3.ZERO, Color("b58447"))
+	_placa(tela, Vector3(0.424, 0.176, 0), Vector3(0, 0, 0.0004), Color("100f0d"))
+	var voz := _placa(tela, Vector3(0.009, 0.052, 0), Vector3(-0.199, 0.04, 0.001), Color.GREEN)
 	voz.name = "Voz"
 	voz.visible = false
 	var nome := Label3D.new()
 	tela.add_child(nome)
-	nome.position = Vector3(0, 0.032, 0.026)
+	nome.position = Vector3(0, 0.041, 0.001)
 	nome.font = UITheme.title_font()
 	nome.font_size = 64
 	nome.text = str(p.name).left(15) + "  " + (tr("FORA") if p.vidas <= 0 else (tr("PRESO") if p.preso else "★%d" % int(p.score)))
-	nome.pixel_size = minf(0.0008, 0.30 / nome.font.get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)
+	nome.pixel_size = minf(0.001, 0.375 / nome.font.get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)
 	nome.modulate = Color("ffba33") if gi == state.turn and state.phase == "play" else Color("ffebcc")
 	var anterior := int(vida_anterior.get(gi, p.vidas))
 	vida_anterior[gi] = p.vidas
 	for k in 6:
-		var f := _modelo("ferradura", tela, 0.53)
-		f.position = Vector3((k - 2.5) * 0.054, -0.031, 0.026)
-		f.rotation.x = PI / 2
+		var f := MeshInstance3D.new()
+		tela.add_child(f)
+		f.position = Vector3((k - 2.5) * 0.067, -0.041, 0.001)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var arco := ImmediateMesh.new()
+		arco.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for j in 25:
+			var ang := lerpf(-2.42, 2.42, j / 24.0)
+			for raio in [0.028, 0.017]:
+				arco.surface_add_vertex(Vector3(sin(ang), -cos(ang), 0) * raio)
+		arco.surface_end()
+		f.mesh = arco
 		var mat := StandardMaterial3D.new()
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = Color("ffac32") if k < p.vidas else Color("503928")
-		for parte in f.find_children("*", "MeshInstance3D", true, false):
-			parte.material_overlay = mat
+		f.material_override = mat
 		if k >= p.vidas and k < anterior:
 			var tw := f.create_tween().set_loops(3)
 			tw.tween_property(mat, "albedo_color", Color("ff6422"), 0.09)
@@ -1484,8 +1496,8 @@ func _process(delta: float) -> void:
 		if paineis.has(s):
 			var painel: Node3D = paineis[s]
 			var frente := _cam().global_position - painel.global_position
-			if frente.length_squared() > 0.001:
-				painel.look_at(_cam().global_position, Vector3.FORWARD if absf(frente.normalized().y) > 0.99 else Vector3.UP, true)
+			var base: Node3D = painel.get_parent()
+			painel.basis = Basis(Vector3.UP, PI if frente.dot(base.global_basis.z) < 0 else 0.0) * Basis(Vector3.RIGHT, -PI / 2)
 			painel.get_node("Voz").visible = voices[s].talking() if s != my_seat else false
 
 
