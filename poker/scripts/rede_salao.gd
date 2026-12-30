@@ -1,12 +1,13 @@
 ## Empacota as posições do salão em poucos bytes (~20 por pessoa, em vez de ~120).
 ## Assim um mundo cheio (12 amigos + bichos) cabe num pacote só e não engasga a conexão.
 ## Quem usa é o net.gd; o resto do jogo continua vendo listas normais.
-## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD, cara dos olhos (bits)]  (mãos: Vector3 a partir dos pés, ou null)
+## Jogador: [x, y, z, giro, passo, braçoE, braçoD, emote, sentado, item, bêbado, mãoE, mãoD, cara dos olhos (bits), hora em que foi tirada (ms)]  (mãos: Vector3 a partir dos pés, ou null)
 ## Bicho:   [x, z, giro, passo, emote, falando, y, sentado, bêbado, o que leva (0 nada, 1 caneca, 2 bandeja, 3+ bandeja com o item do cardápio)]
 ## Brinquedo: [x, y, z, quatérnio]
 ## Esqueletos (ondas): [número, x, y, z, giro] em fila
 extends RefCounted
 
+const Relogio := preload("res://scripts/relogio_rede.gd")
 const POS := 400.0   # 2,5 mm de precisão, até ±80 m
 
 
@@ -46,6 +47,7 @@ static func _write_player(b: StreamPeerBuffer, s: Array) -> void:
 			_put_pos(b, h.x)
 			_put_pos(b, h.y)
 			_put_pos(b, h.z)
+	b.put_u16(int(s[14]) if s.size() > 14 else Relogio.agora_ms())   # quando foi tirada: quem recebe desenha no ritmo certo
 
 
 static func _read_player(b: StreamPeerBuffer) -> Array:
@@ -71,7 +73,9 @@ static func _read_player(b: StreamPeerBuffer) -> Array:
 			if b.get_available_bytes() < 6:
 				return []
 			hands[i] = Vector3(b.get_16(), b.get_16(), b.get_16()) / POS
-	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, item, drunk, hands[0], hands[1], (sit_cara >> 1) & 63]
+	if b.get_available_bytes() < 2:
+		return []
+	return [x, y, z, yaw, walk, arms & 15, arms >> 4, emote, sit, item, drunk, hands[0], hands[1], (sit_cara >> 1) & 63, b.get_u16()]
 
 
 static func pack_player(state: Array) -> PackedByteArray:
@@ -91,6 +95,7 @@ static func pack_world(states: Dictionary) -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	var p: Dictionary = states.get("p", {})
 	var n: Array = states.get("n", [])
+	b.put_u16(Relogio.agora_ms())
 	b.put_u8(p.size())
 	for id in p:
 		b.put_32(int(id))
@@ -129,8 +134,9 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 	b.data_array = data
 	var p := {}
 	var n: Array = []
-	if data.is_empty():
+	if data.size() < 3:
 		return {"p": p, "n": n}
+	var hora := b.get_u16()
 	for _k in b.get_u8():
 		if b.get_available_bytes() < 4:
 			break
@@ -170,5 +176,5 @@ static func unpack_world(data: PackedByteArray) -> Dictionary:
 			if b.get_available_bytes() < 12:
 				break
 			z.append_array([float(b.get_32()), b.get_16() / POS, b.get_16() / POS, b.get_16() / POS, b.get_16() / 10000.0])
-		return {"p": p, "n": n, "o": o, "z": z}
-	return {"p": p, "n": n, "o": o}
+		return {"p": p, "n": n, "o": o, "z": z, "t": hora}
+	return {"p": p, "n": n, "o": o, "t": hora}

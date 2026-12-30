@@ -92,6 +92,8 @@ var puppet := false              # cliente: só segue a posição que o host man
 var net_pos := Vector3.ZERO
 var net_yaw := 0.0
 var net_walk := 0.0
+var net_hora := -1
+var _trilho := preload("res://scripts/relogio_rede.gd").new()
 var net_emote := ""
 var net_talk := false
 var salao: Node3D                # o lobby.gd (gole, brindes)
@@ -798,8 +800,14 @@ func _physics_process(delta: float) -> void:
 	if not puppet:
 		toon.bebado = maxf(0.0, toon.bebado - delta * 0.006)
 	if puppet:
-		global_position = global_position.lerp(net_pos, clampf(delta * 10.0, 0.0, 1.0))
-		toon.rotation.y = lerp_angle(toon.rotation.y, net_yaw, delta * 10.0)
+		if net_hora >= 0:
+			_trilho.guarda(net_hora, Time.get_ticks_msec() / 1000.0, net_pos, net_yaw)
+			net_hora = -1
+		var ja: Array = _trilho.onde(Time.get_ticks_msec() / 1000.0, delta)
+		if ja.is_empty():
+			ja = [net_pos, net_yaw]
+		global_position = ja[0] if global_position.distance_to(ja[0]) < 0.6 else global_position.lerp(ja[0], clampf(delta * 10.0, 0.0, 1.0))
+		toon.rotation.y = lerp_angle(toon.rotation.y, ja[1], clampf(delta * 20.0, 0.0, 1.0))
 		toon.walk_speed = net_walk
 		if net_emote != toon.emote and net_emote != "":
 			toon.play_emote(net_emote)

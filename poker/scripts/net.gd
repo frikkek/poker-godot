@@ -5,7 +5,7 @@ extends Node
 
 const Chars := preload("res://scripts/characters.gd")
 const Salao := preload("res://scripts/rede_salao.gd")
-const PROTOCOL := 23   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
+const PROTOCOL := 24   # muda quando as mensagens da rede mudam: versões diferentes não se misturam
 
 signal joined(seat: int)                         # cliente: o host aceitou e deu uma cadeira
 signal join_failed(reason: String)
@@ -127,6 +127,7 @@ func join(address: String, p := DEFAULT_PORT) -> String:
 
 func _open_client(address: String, p: int) -> String:
 	_close()
+	_vez = 0
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, p)
 	if err != OK:
@@ -144,10 +145,11 @@ func _open_client(address: String, p: int) -> String:
 ## Sai da rede de propósito (o host avisa os amigos, para eles não ficarem tentando reconectar).
 func leave() -> void:
 	if is_host() and _online():
-		_xau.rpc()
-		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.flush()
-		if not members.is_empty():   # dá tempo do tchau chegar antes do corte
-			OS.delay_msec(120)
+		for k in 3 if not members.is_empty() else 1:   # três vezes, com um respiro: com a rede perdendo pacote, um só não chegava
+			_xau.rpc()
+			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.flush()
+			if not members.is_empty():
+				OS.delay_msec(55)
 	_attempt += 1
 	_regroup_game = ""
 	_welcomed = false
@@ -160,6 +162,7 @@ func _close() -> void:
 	last_faces = {}
 	members.clear()
 	uids.clear()
+	_lugar.clear()
 	for pair in [
 		[multiplayer.peer_connected, _on_peer_connected], [multiplayer.peer_disconnected, _on_peer_disconnected],
 		[multiplayer.connected_to_server, _on_connected], [multiplayer.connection_failed, _on_failed],
@@ -186,6 +189,11 @@ func _tune(id: int) -> void:
 	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if e != null and e.get_peer(id) != null:
 		e.get_peer(id).set_timeout(32, 8000, 20000)
+		# de fábrica, quando o ping treme o ENet começa a jogar fora voz e posições ANTES de mandar (piora justo quem joga de longe)
+		e.get_peer(id).throttle_configure(5000, 32, 0)
+		# carregar uma sala trava a leitura da rede e o ENet passa a achar que o ping é de segundos: um aviso perdido só voltava
+		# depois de 5, 10, 18 s. Medindo 8 vezes por segundo ele se corrige logo
+		e.get_peer(id).ping_interval(125)
 
 
 ## Ida e volta até o host, em milissegundos (-1 = não se aplica).
@@ -193,7 +201,7 @@ func ping_ms() -> int:
 	if not is_client() or not _online():
 		return -1
 	var e := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
-	return int(e.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if e != null else -1
+	return int(minf(e.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), e.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME))) if e != null else -1
 
 
 ## Aviso no alto da tela, em qualquer cena (conexão caiu, voltou, mesa cheia...).
@@ -240,6 +248,9 @@ func _broadcast_targets() -> Array:
 
 
 func _process(delta: float) -> void:
+	if mode != Mode.SOLO:
+		_mede_saude(delta)
+		_insiste(delta)
 	if _announce != null and is_host():
 		_announce_timer -= delta
 		if _announce_timer <= 0.0:
@@ -382,16 +393,64 @@ func _on_connected() -> void:
 	_send_hello()
 
 
+var _vez := 0               # número da troca de sala: chamada repetida ou atrasada não vale
+var _lugar := {}            # host: cadeira que dei a cada um nesta cena
+var _insiste_t := 0.0
+
+
+## Os três avisos de trocar de sala ("venham", "oi", "sua cadeira é...") vão pelo caminho garantido, mas esse caminho PARA quando
+## um pacote se perde. Enquanto falta resposta, eles vão também soltos, de tempo em tempo: o que chegar primeiro vale.
+func _insiste(delta: float) -> void:
+	_insiste_t += delta
+	if _insiste_t < 0.7:
+		return
+	_insiste_t = 0.0
+	if is_client() and _regroup_game != "" and _online():
+		var rosto := Settings.load_face().save_png_to_buffer()
+		if rosto.size() < 12000:
+			_hello2.rpc_id(1, Settings.player_name, rosto, Settings.look_key(), PROTOCOL, _uid)
+	elif is_host() and world and not _switching and _online() and _vez > 0:
+		for id in multiplayer.get_peers():
+			if not members.has(id) and uids.has(id):
+				_go2.rpc_id(id, game, _vez)
+
+
+@rpc("any_peer", "unreliable", "call_remote", 4)
+func _hello2(name: String, face_png: PackedByteArray, look: String, protocol := 1, uid := "") -> void:
+	_hello(name, face_png, look, protocol, uid)
+
+
+@rpc("authority", "unreliable", "call_remote", 4)
+func _go2(g: String, vez: int) -> void:
+	_go(g, vez)
+
+
+@rpc("authority", "unreliable", "call_remote", 4)
+func _welcome2(seat: int, g: String, vez: int) -> void:
+	_welcome(seat, g, vez)
+
+
 func _send_hello() -> void:
 	_hello.rpc_id(1, Settings.player_name, Settings.load_face().save_png_to_buffer(), Settings.look_key(), PROTOCOL, _uid)
+
+
+## O motivo mais provável de não ter conectado, em vez de uma lista de coisas para conferir.
+func _por_que_falhou(ip: String) -> String:
+	var rede := virtual_network()
+	if ip.begins_with("26.") and not str(rede.get("ip", "")).begins_with("26."):
+		return "esse endereço é do Radmin, e o Radmin deste PC está desligado. Ligue ele e tente de novo"
+	if (ip.begins_with("192.168.") or ip.begins_with("10.")) and not local_addresses().any(func(a: String) -> bool: return a.get_slice(".", 0) + a.get_slice(".", 1) == ip.get_slice(".", 0) + ip.get_slice(".", 1)):
+		return "esse endereço só funciona dentro da casa de quem hospeda. Peça o endereço do Radmin (começa com 26)"
+	return "ninguém respondeu nesse endereço. Quem hospeda já está com o mundo aberto? O Windows dele deu Permitir para o jogo?"
 
 
 func _on_failed() -> void:
 	if _regroup_game != "":   # tentando reconectar: o laço tenta de novo
 		_try_failed = true
 		return
+	var por := _por_que_falhou(join_address)
 	leave()
-	join_failed.emit("não conectou. Confira: o IP está certo? o host clicou em Hospedar? o Radmin está ligado nos dois? o firewall do host deu Permitir?")
+	join_failed.emit(por)
 
 
 func _on_server_gone() -> void:
@@ -411,8 +470,8 @@ func _reconnect() -> void:
 	_attempt += 1
 	var mine := _attempt
 	_welcomed = false
-	for k in 6:
-		toast("A conexão caiu. Reconectando... (%d de 6)" % (k + 1), 6.0)
+	for k in 12:   # uns 60 s: dá tempo de o roteador ou o Radmin voltarem
+		toast("A conexão caiu. Reconectando... (%d de 12)" % (k + 1), 6.0)
 		_try_failed = false
 		_regroup_game = game
 		_open_client(join_address, port)
@@ -423,7 +482,7 @@ func _reconnect() -> void:
 			if _welcomed:
 				toast("Voltou!", 2.5)
 				return
-			if _try_failed:
+			if _try_failed and _t >= 11:   # recusou na hora: espera um pouco antes de bater de novo
 				break
 	leave()
 	disconnected.emit("a conexão caiu e não deu para voltar")
@@ -443,6 +502,8 @@ func _xau() -> void:
 @rpc("any_peer", "reliable")
 func _hello(name: String, face_png: PackedByteArray, look: String, protocol := 1, uid := "") -> void:
 	var id := multiplayer.get_remote_sender_id()
+	if is_host() and not _switching and members.has(id) and _lugar.has(id):   # repetiu o "oi": a minha resposta ainda não chegou lá
+		_welcome2.rpc_id(id, _lugar[id], game, _vez)
 	if not is_host() or _switching or members.has(id):
 		return   # trocando de cena: daqui a pouco eu chamo todo mundo de novo
 	if protocol != PROTOCOL:
@@ -492,11 +553,15 @@ func _look_up(face_png: PackedByteArray, look: String) -> void:
 
 func send_welcome(peer_id: int, seat: int) -> void:
 	members[peer_id] = true
-	_welcome.rpc_id(peer_id, seat, game)
+	_lugar[peer_id] = seat
+	_welcome.rpc_id(peer_id, seat, game, _vez)
 
 
 @rpc("authority", "reliable")
-func _welcome(seat: int, g: String) -> void:
+func _welcome(seat: int, g: String, vez := 0) -> void:
+	if vez < _vez or _welcomed and _regroup_game == "":   # de uma troca antiga, ou repetida
+		return
+	_vez = vez
 	game = g
 	_welcomed = true
 	if _regroup_game != "":   # o host trocou de cena (ou eu reconectei): vou junto
@@ -629,10 +694,51 @@ func _faces(faces: Dictionary) -> void:
 # ---------------------------------------------------------------- voz (canal 2, para não atrasar o jogo)
 
 ## cliente → host: pedaço da minha voz
+var _voz_antes := PackedByteArray()
+var _voz_de := {}           # host: último pedaço de voz de cada um
+var _saude := {}            # {conexão: [ida e volta (ms), tremida (ms), parte perdida (0..1)]}, medido uma vez por segundo
+var _saude_t := 0.0
+var _ruim := 0              # segundos seguidos de conexão ruim
+var _avisei := -100000
+
+
+func _perda(id: int) -> float:
+	return _saude[id][2] if _saude.has(id) else 0.0
+
+
+## Mede cada conexão uma vez por segundo e conta para a pessoa quando a dela está ruim (é a internet, não o jogo).
+func _mede_saude(delta: float) -> void:
+	_saude_t += delta
+	if _saude_t < 1.0:
+		return
+	_saude_t = 0.0
+	_saude.clear()
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e == null or not _online():
+		return
+	for id in multiplayer.get_peers() if is_host() else PackedInt32Array([1]):
+		var c := e.get_peer(id)
+		if c != null:
+			# (a média demora a esquecer a travadinha de carregar uma sala: vale a menor das duas)
+			_saude[id] = [minf(c.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME), c.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME)), c.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE),
+				c.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / 65536.0]
+	if not is_client() or not _welcomed or not _saude.has(1):
+		_ruim = 0
+		return
+	var s: Array = _saude[1]
+	_ruim = _ruim + 1 if s[0] > 300.0 or s[1] > 130.0 or s[2] > 0.08 else 0
+	if _ruim >= 5 and Time.get_ticks_msec() - _avisei > 60000:
+		_avisei = Time.get_ticks_msec()
+		toast("Conexão ruim com quem hospeda (%d ms)" % int(s[0]), 6.0, true)
+
+
 func send_voice(data: PackedByteArray) -> void:
 	if not _online():
 		return
+	if _perda(1) > 0.02 and not _voz_antes.is_empty():   # rede perdendo pacote: o pedaço de voz anterior vai de novo, junto
+		_voice_up.rpc_id(1, _voz_antes)
 	_voice_up.rpc_id(1, data)
+	_voz_antes = data
 
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 2)
@@ -647,7 +753,10 @@ func _voice_up(data: PackedByteArray) -> void:
 func broadcast_voice(seat: int, data: PackedByteArray, except_peer: int) -> void:
 	for id in members:
 		if id != except_peer:
+			if _perda(id) > 0.02 and _voz_de.has(seat):
+				_voice_down.rpc_id(id, seat, _voz_de[seat])
 			_voice_down.rpc_id(id, seat, data)
+	_voz_de[seat] = data
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 2)
@@ -799,7 +908,8 @@ func _porta() -> CanvasLayer:
 func rechama(id: int) -> void:
 	if is_host() and _online() and multiplayer.get_peers().has(id):
 		members.erase(id)
-		_go.rpc_id(id, game)
+		_vez += 1
+		_go.rpc_id(id, game, _vez)
 
 
 func _call_friends(g: String) -> void:
@@ -807,12 +917,16 @@ func _call_friends(g: String) -> void:
 	await get_tree().process_frame
 	_switching = false
 	if is_host() and _online():
-		_go.rpc(g)
+		_vez += 1
+		_go.rpc(g, _vez)
 
 
 ## host → todos: "mudei de cena, venham".
 @rpc("authority", "reliable")
-func _go(g: String) -> void:
+func _go(g: String, vez := 0) -> void:
+	if vez <= _vez:   # chamada repetida (ver _insiste)
+		return
+	_vez = vez
 	world = true
 	_regroup_game = g
 	last_state = {}

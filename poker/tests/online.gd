@@ -15,6 +15,14 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+var _antes := ""
+func _process(_d: float) -> void:   # cada mudança de estado da rede vai para o registro
+	var a := "sala %s modo %d aceito %s indo '%s' tentativa %d porta '%s'" % [here(), Net.mode, Net._welcomed, Net._regroup_game, Net._attempt, "" if Net.porta == null else Net.porta.indo.get_file()]
+	if a != _antes:
+		_antes = a
+		say("   " + a)
+
+
 func say(s: String) -> void:
 	print("[%s %.1f] %s" % [me, Time.get_ticks_msec() / 1000.0 - t0, s])
 

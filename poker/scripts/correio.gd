@@ -1,6 +1,6 @@
 ## Correio de arquivos entre amigos: fotos e clipes. Vai aos poucos, por um canal separado, para não travar a voz nem o jogo.
 ## O amigo manda para o host e o host repassa. Mora dentro do "Net" (autoload), então trocar de sala não interrompe.
-## Nada do que chega é executado: só imagem .png/.jpg e vídeo .avi, com nome escolhido por este PC e tamanho limitado.
+## Nada do que chega é executado: só imagem .png/.jpg e vídeo leve do jogo (clipe_leve.gd), com nome escolhido por este PC e tamanho limitado.
 extends Node
 
 signal chegou(chave: String, arquivo: String, autor: int, tipo: String, dados: Array)
@@ -8,14 +8,17 @@ signal andou(chave: String, quanto: float)          # recebendo: 0 a 1
 signal enviado(chave: String, para: int, quanto: float)
 signal falhou(chave: String)
 
-const PEDACO := 24000
-const JANELA := 12                                   # pedaços no ar antes de esperar o "recebi"
+const PEDACO := 8000                                 # pequeno: a voz não fica esperando um pedação passar
+const JANELA := 60                                   # no máximo tantos pedaços no ar antes de esperar o "recebi" (quem manda é o freio, em _recebi)
+const DEMORA := 0.22                                 # se a volta demorar mais que isto além do normal, a internet encheu: manda menos
 const RITMO := 3_000_000.0                           # bytes por segundo, somando todos os amigos
-const TIPOS := {"foto": ["png", 25_000_000], "video": ["avi", 300_000_000]}
+const TIPOS := {"foto": ["png", 25_000_000], "video": ["pcv", 60_000_000]}
 
 var _indo: Array = []        # {chave, arq, tam, para, i, conf, n}
 var _vindo := {}             # "de/chave" → {arq, caminho, tam, tem, tipo, autor, para, dados}
 var _cota := 0.0
+var _lixo: Array = []        # sobras para apagar quando ninguém mais estiver lendo
+var _lixo_t := 0.0
 
 
 func _ready() -> void:
@@ -59,7 +62,8 @@ func _envia(id: int, chave: String, arquivo: String, tam: int, tipo: String, par
 	var a := FileAccess.open(arquivo, FileAccess.READ)
 	if a == null:
 		return
-	_indo.append({"chave": chave, "arq": a, "tam": tam, "para": id, "i": 0, "conf": 0, "ms": Time.get_ticks_msec(), "n": ceili(float(tam) / PEDACO)})
+	_indo.append({"chave": chave, "arq": a, "tam": tam, "para": id, "i": 0, "conf": 0, "ms": Time.get_ticks_msec(), "n": ceili(float(tam) / PEDACO),
+		"jan": 12.0, "mal": 0.0, "foi": {}, "base": INF})
 	_oferta.rpc_id(id, chave, tam, tipo, para, autor, dados)
 
 
@@ -67,14 +71,26 @@ func mandando(chave := "") -> bool:
 	return _indo.any(func(e): return chave == "" or e.chave == chave)
 
 
+## Arquivo que ainda está chegando (para começar a ver antes do fim), ou "".
+func pela_metade(chave: String) -> String:
+	return _vindo[chave].caminho if _vindo.has(chave) else ""
+
+
 func _process(delta: float) -> void:
+	_lixo_t += delta
+	if _lixo_t > 5.0:
+		_lixo_t = 0.0
+		for c in _lixo.duplicate():
+			if not _indo.any(func(e): return e.arq.get_path_absolute() == c) and (not FileAccess.file_exists(c) or DirAccess.remove_absolute(c) == OK):
+				_lixo.erase(c)
 	if not _vindo.is_empty():   # quem mandava saiu no meio
 		var ligados := multiplayer.get_peers() if Net.mode != Net.Mode.SOLO else PackedInt32Array()
 		for k in _vindo.keys():
-			if not ligados.has(_vindo[k].de):
+			if not ligados.has(_vindo[k].de) or Time.get_ticks_msec() - int(_vindo[k].ms) > 40000:
 				_vindo[k].arq.close()
-				DirAccess.remove_absolute(_vindo[k].caminho)
+				_lixo.append(_vindo[k].caminho)
 				_vindo.erase(k)
+				_indo = _indo.filter(func(e): return e.chave != k)   # o que eu repassava pela metade também acaba
 				falhou.emit(k)
 	if _indo.is_empty():
 		return
@@ -93,7 +109,8 @@ func _process(delta: float) -> void:
 	while _cota > 0.0 and foi:   # um pedaço para cada um, em rodízio
 		foi = false
 		for e in _indo:
-			if e.i < e.n and e.i - e.conf < JANELA and _cota > 0.0:
+			if e.i < e.n and e.i - e.conf < int(e.jan) and _cota > 0.0 and (not _vindo.has(e.chave) or e.i < int(_vindo[e.chave].i)):
+				e.foi[e.i] = Time.get_ticks_msec()
 				e.arq.seek(e.i * PEDACO)
 				var b: PackedByteArray = e.arq.get_buffer(mini(PEDACO, e.tam - e.i * PEDACO))
 				_pedaco.rpc_id(e.para, e.chave, e.i, b)
@@ -119,7 +136,10 @@ func _oferta(chave: String, tam: int, tipo: String, para: Array, autor: int, dad
 	var a := FileAccess.open(c, FileAccess.WRITE)
 	if a == null:
 		return
-	_vindo[chave] = {"de": de, "arq": a, "caminho": c, "tam": tam, "tem": 0, "i": 0, "tipo": tipo, "autor": autor, "para": para, "dados": dados}
+	_vindo[chave] = {"de": de, "arq": a, "caminho": c, "tam": tam, "tem": 0, "i": 0, "tipo": tipo, "autor": autor, "para": para, "dados": dados, "ms": Time.get_ticks_msec()}
+	if Net.is_host():   # repassa enquanto recebe: não espera o arquivo inteiro para começar
+		for id in _destinos(para, autor):
+			_envia(id, chave, c, tam, tipo, para, autor, dados)
 
 
 @rpc("any_peer", "reliable", "call_remote", 3)
@@ -129,10 +149,12 @@ func _pedaco(chave: String, i: int, b: PackedByteArray) -> void:
 	if v.is_empty() or v.de != de or i != v.i or b.is_empty() or b.size() > PEDACO or v.tem + b.size() > v.tam:
 		return
 	v.arq.store_buffer(b)
+	v.arq.flush()
+	v.ms = Time.get_ticks_msec()
 	v.i += 1
 	v.tem += b.size()
 	_recebi.rpc_id(de, chave, v.i)
-	if v.i % 8 == 0:
+	if v.i % 16 == 0:
 		andou.emit(chave, float(v.tem) / v.tam)
 	if v.tem >= v.tam:
 		v.arq.close()
@@ -147,27 +169,38 @@ func _recebi(chave: String, n: int) -> void:
 		if e.chave == chave and e.para == de and n > e.conf and n <= e.i:
 			e.conf = n
 			e.ms = Time.get_ticks_msec()
-			if n % 8 == 0 or n == e.n:
+			if e.foi.has(n - 1):   # freio: a volta demorou mais que o normal = a internet encheu, e a voz sofreria junto
+				var volta := (Time.get_ticks_msec() - int(e.foi[n - 1])) / 1000.0
+				e.foi.erase(n - 1)
+				e.base = minf(e.base * 1.002, volta)
+				e.mal = lerpf(e.mal, 1.0 if volta > e.base + DEMORA else 0.0, 0.06)   # um pacote perdido atrasa alguns; internet cheia atrasa todos
+				e.jan = clampf(e.jan * 0.97 if e.mal > 0.75 else e.jan + 0.4, 6.0, JANELA)
+			if n % 16 == 0 or n == e.n:
 				enviado.emit(chave, de, float(n) / e.n)
 
 
 func _completo(chave: String, v: Dictionary) -> void:
 	var meu: bool = (v.para as Array).is_empty() or _eu() in v.para
 	var final := ""
-	if meu or Net.is_host():   # (o host guarda uma cópia temporária enquanto repassa)
-		final = Settings.fotos.pasta_de("Recebidos").path_join(_nome(v, chave)) if meu else _tmp().path_join(chave + "_%d_repassa.part" % _eu())
-		if DirAccess.rename_absolute(v.caminho, final) != OK and DirAccess.copy_absolute(v.caminho, final) != OK:
+	if meu and v.tipo == "video":   # quem está vendo pode estar lendo: fica onde está, e o tv_clipes guarda um AVI na pasta
+		final = v.caminho
+	elif meu:
+		final = Settings.fotos.pasta_de("Recebidos").path_join(_nome(v, chave))
+		if DirAccess.copy_absolute(v.caminho, final) != OK:
 			falhou.emit(chave)
 			return
-	if FileAccess.file_exists(v.caminho):
-		DirAccess.remove_absolute(v.caminho)
-	if Net.is_host():
-		for id in _destinos(v.para, v.autor):
-			_envia(id, chave, final, v.tam, v.tipo, v.para, v.autor, v.dados)
+	if final != v.caminho:
+		_lixo.append(v.caminho)
 	if meu:
 		chegou.emit(chave, final, v.autor, v.tipo, v.dados)
 
 
+## Já não preciso deste arquivo temporário.
+func joga_fora(c: String) -> void:
+	if c.begins_with(_tmp()):
+		_lixo.append(c)
+
+
 func _nome(v: Dictionary, chave: String) -> String:
 	var d := Time.get_datetime_dict_from_system()
-	return "%s_%04d-%02d-%02d_%02dh%02dm%02ds_%s.%s" % ["foto" if v.tipo == "foto" else "video", d.year, d.month, d.day, d.hour, d.minute, d.second, chave.right(4), TIPOS[v.tipo][0]]
+	return "%s_%04d-%02d-%02d_%02dh%02dm%02ds_%s.%s" % ["foto", d.year, d.month, d.day, d.hour, d.minute, d.second, chave.right(4), "png"]

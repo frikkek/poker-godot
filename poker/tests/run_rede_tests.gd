@@ -23,9 +23,9 @@ func near(a: float, b: float, e := 0.01) -> bool:
 func _init() -> void:
 	var st := [3.21, 0.05, -7.4, 2.5, 5.0, 2, 4, "sapateado", true, "pistola"]
 	var back: Array = Salao.unpack_player(Salao.pack_player(st))
-	check(back.size() == 14, "estado do jogador volta com os 14 campos")
+	check(back.size() == 15, "estado do jogador volta com os 15 campos")
 	var cheio: Array = Salao.unpack_player(Salao.pack_player([1.0, 0.0, 2.0, 0.5, 1.0, 0, 0, "", false, "garrafa_3", 0.6, Vector3(0.3, 0.9, -0.4), null]))
-	check(cheio.size() == 14 and near(cheio[10], 0.6, 0.02) and cheio[11] is Vector3 and near(cheio[11].y, 0.9, 0.02) and cheio[12] == null, "bêbado e mãos soltas viajam pela rede")
+	check(cheio.size() == 15 and near(cheio[10], 0.6, 0.02) and cheio[11] is Vector3 and near(cheio[11].y, 0.9, 0.02) and cheio[12] == null, "bêbado e mãos soltas viajam pela rede")
 	check(near(back[0], 3.21) and near(back[1], 0.05) and near(back[2], -7.4), "posição")
 	check(near(back[3], 2.5) and near(back[4], 5.0, 0.05), "giro e passo")
 	check(back[5] == 2 and back[6] == 4, "poses dos dois braços")
@@ -85,5 +85,45 @@ func _init() -> void:
 	check(s3 == [0, 1, 2, 1], "3 jogadores: %s" % [s3])
 	check(g3.shoot(g3.turn, NAN, 0.5) != "", "tacada com número inválido é recusada")
 
+	_ritmo()
 	print("%d passaram, %d falharam" % [ok, bad])
 	quit(1 if bad > 0 else 0)
+
+
+## Um amigo anda em curva a 3 m/s e a internet treme e perde pacotes: quanto a velocidade na tela foge da certa (jeito antigo × novo)?
+func _ritmo() -> void:
+	for caso in [["boa", 0.02, 0.005, 0.0], ["média", 0.06, 0.04, 0.03], ["ruim", 0.12, 0.09, 0.08]]:
+		seed(5)
+		var r: RefCounted = load("res://scripts/relogio_rede.gd").new()
+		var caixa: Array = []
+		var fora := [0.0, 0.0]
+		var pos := [Vector3(3, 0, 0), Vector3(3, 0, 0)]
+		var alvo := Vector3(3, 0, 0)
+		var manda := 0.0
+		var ultima := 0.0
+		var n := 0
+		var t := 10.0
+		while t < 40.0:
+			t += 1.0 / 60.0
+			if t >= manda:
+				manda += 0.05
+				if randf() >= caso[3]:
+					var chega: float = t + caso[1] + absf(randfn(0.0, caso[2]))
+					caixa.append([chega, int(t * 1000.0) + 60000, Vector3(cos(t), 0, sin(t)) * 3.0])
+			caixa.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			while not caixa.is_empty() and float(caixa[0][0]) <= t:
+				var q: Array = caixa.pop_front()
+				if q[1] > ultima:   # a rede joga fora o que chega fora de ordem
+					ultima = q[1]
+					alvo = q[2]
+					r.guarda(int(q[1]) & 65535, t, q[2], 0.0)
+			var velho: Vector3 = (pos[0] as Vector3).lerp(alvo, 12.0 / 60.0)
+			var onde: Array = r.onde(t, 1.0 / 60.0)
+			var novo: Vector3 = onde[0] if not onde.is_empty() else pos[1]
+			if t > 13.0:
+				fora[0] += absf(velho.distance_to(pos[0]) * 60.0 - 3.0)
+				fora[1] += absf(novo.distance_to(pos[1]) * 60.0 - 3.0)
+				n += 1
+			pos = [velho, novo]
+		print("internet %-6s  a velocidade foge %.2f m/s no jeito antigo e %.2f no novo (atraso %d ms)" % [caso[0], fora[0] / n, fora[1] / n, r.atraso * 1000.0])
+		check(fora[1] < fora[0] * 0.6, "movimento mais liso com internet " + caso[0])

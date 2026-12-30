@@ -16,6 +16,7 @@ var level := 0.0           # 0..1, cai sozinho quando a pessoa para de falar
 var last_heard := -10.0    # segundos (Time) do último pedaço recebido
 var folga := FOLGA_MIN     # respiro atual, em segundos
 var pulados := 0           # pedaços jogados fora para não ficar atrasado (diagnóstico)
+var fila := 0.0            # quanto som está esperando a vez: é o atraso que este PC põe na voz (diagnóstico)
 var falhas := 0            # vezes que faltou som no meio da fala (diagnóstico)
 var _fim := PackedFloat32Array()      # sobra do pedaço anterior, para emendar
 var _ultimo := PackedFloat32Array()
@@ -45,6 +46,10 @@ func _ready() -> void:
 func push(data: PackedByteArray, volume: float) -> void:
 	if volume <= 0.001:
 		return
+	if _num >= 0 and Time.get_ticks_msec() / 1000.0 - last_heard < 0.4:   # com a rede ruim cada pedaço vem duas vezes
+		var d := (VoiceCodec.numero(data) - _num) & 255
+		if d == 0 or d > 200:
+			return
 	var x := VoiceCodec.decode(data)
 	if x.is_empty():
 		return
@@ -58,6 +63,7 @@ func push(data: PackedByteArray, volume: float) -> void:
 	if _total == 0:
 		_total = pb.get_frames_available()
 	var na_fila := float(_total - pb.get_frames_available()) / VoiceCodec.RATE
+	fila = na_fila
 	var seguida := agora - last_heard < 0.4
 	var n := VoiceCodec.numero(data)
 	var pulou := (n - _num - 1) & 255 if _num >= 0 and seguida else 0
@@ -67,9 +73,10 @@ func push(data: PackedByteArray, volume: float) -> void:
 			folga = minf(folga * 1.5 + 0.02, FOLGA_MAX)
 		else:
 			folga = maxf(folga * 0.92, FOLGA_MIN)
-		_silencio(pb, folga)
+		# quem começa a falar manda junto o 0,12 s de antes (para não cortar a palavra): isso já é quase todo o respiro
+		_silencio(pb, folga if seguida else maxf(folga - 0.06, 0.02))
 		_fim = PackedFloat32Array()
-	elif na_fila > folga + 0.2 or (na_fila > folga + 0.08 and _baixinho(x)):   # acumulou (a internet engasgou e soltou tudo): pula um pedaço, de preferência numa pausa da fala
+	elif na_fila > folga + 0.22 or (na_fila > folga + 0.05 and _baixinho(x)):   # acumulou (o começo da fala, ou a internet engasgou e soltou tudo): pula um pedaço, de preferência numa pausa da fala
 		_num = n
 		pulados += 1
 		return
@@ -80,7 +87,7 @@ func push(data: PackedByteArray, volume: float) -> void:
 		_toca(pb, r)
 	_num = n
 	_ultimo = x
-	_toca(pb, x)
+	_toca(pb, x, 1.0 if na_fila < folga + 0.035 else (1.04 if na_fila < folga + 0.1 else 1.08))   # sobrando fila: um tico mais rápido até alcançar a pessoa
 	var soma := 0.0
 	for v in x:
 		soma += v * v
@@ -101,7 +108,7 @@ func _silencio(pb: AudioStreamGeneratorPlayback, s: float) -> void:
 	pb.push_buffer(z)
 
 
-func _toca(pb: AudioStreamGeneratorPlayback, x: PackedFloat32Array) -> void:
+func _toca(pb: AudioStreamGeneratorPlayback, x: PackedFloat32Array, pressa := 1.0) -> void:
 	var f := PackedVector2Array()
 	f.resize(VoiceCodec.PEDACO)
 	for i in VoiceCodec.PEDACO:
@@ -115,6 +122,14 @@ func _toca(pb: AudioStreamGeneratorPlayback, x: PackedFloat32Array) -> void:
 			var v := lerpf(_fim[i], x[i], k)
 			f[i] = Vector2(v, v)
 	_fim = x.slice(VoiceCodec.PEDACO)
+	if pressa > 1.0:
+		var g := PackedVector2Array()
+		g.resize(int(f.size() / pressa))
+		for i in g.size():
+			var q := float(i) * (f.size() - 1) / (g.size() - 1)
+			var k := int(q)
+			g[i] = f[k].lerp(f[mini(k + 1, f.size() - 1)], q - k)
+		f = g
 	if pb.can_push_buffer(f.size()):
 		pb.push_buffer(f)
 

@@ -4,6 +4,7 @@
 ## luminárias de pé, estátua, jukebox e luz volumétrica em cima das mesas.
 extends Node3D
 const Luz := preload("res://scripts/luz.gd")
+const Relogio := preload("res://scripts/relogio_rede.gd")
 const Teclas := preload("res://scripts/teclas.gd")
 
 const Toon := preload("res://scripts/toon.gd")
@@ -1883,13 +1884,16 @@ func _my_state() -> Array:
 		_hand_l if toon.hold[0] != null else null, _hand_r if toon.hold[1] != null else null, RodaEmotes.cara]
 
 
+var _vez_bichos := false
+
+
 func _net_tick(delta: float) -> void:
 	if Net.mode == Net.Mode.SOLO:
 		return
 	_send_t -= delta
 	if _send_t > 0.0:
 		return
-	_send_t = 1.0 / 15.0
+	_send_t = 1.0 / 20.0
 	if Net.is_client():
 		Net.lobby_send(_my_state())
 		return
@@ -1898,7 +1902,10 @@ func _net_tick(delta: float) -> void:
 		p[id] = up_states[id]
 	var n: Array = []
 	for npc in npcs:
+		if _vez_bichos:   # os bichos vão um pacote sim, um não: metade do peso para quem hospeda
+			break
 		n.append([npc.global_position.x, npc.global_position.z, npc.toon.rotation.y, npc.toon.walk_speed, npc.toon.emote, npc.talking, npc.global_position.y, npc.toon.sitting, npc.toon.bebado, npc.levando])
+	_vez_bichos = not _vez_bichos
 	Net.lobby_broadcast({"p": p, "n": n, "o": toys.pack()})
 	_on_states({"p": p})
 
@@ -1993,7 +2000,7 @@ func _make_remote(pname: String, look: String, pos: Vector3) -> Dictionary:
 	var vo: Node3D = preload("res://scripts/voice_out.gd").new()   # voz do amigo sai da cabeça dele
 	vo.position = Vector3(0, 1.7, 0)
 	body.add_child(vo)
-	return {"node": body, "toon": t, "voice": vo, "tag": tag, "alto": alto, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": ""}
+	return {"node": body, "toon": t, "voice": vo, "tag": tag, "alto": alto, "name": pname, "look": look, "target": pos, "yaw": 0.0, "walk": 0.0, "emote": "", "ritmo": Relogio.new()}
 
 
 func _on_states(states: Dictionary) -> void:
@@ -2006,6 +2013,7 @@ func _on_states(states: Dictionary) -> void:
 		var r: Dictionary = remotes[id]
 		r.target = Vector3(st[0], st[1], st[2])
 		r.yaw = float(st[3])
+		r.ritmo.guarda(int(st[14]) if st.size() > 14 else Relogio.agora_ms(), Time.get_ticks_msec() / 1000.0, r.target, r.yaw)
 		r.walk = float(st[4])
 		r.toon.arm_pose = [int(st[5]), int(st[6])]
 		r.toon.sitting = st.size() > 8 and bool(st[8])
@@ -2049,6 +2057,7 @@ func _on_states(states: Dictionary) -> void:
 		for i in mini(n.size(), npcs.size()):
 			npcs[i].net_pos = Vector3(n[i][0], 0.05, n[i][1])
 			npcs[i].net_yaw = float(n[i][2])
+			npcs[i].net_hora = int(states.get("t", 0))
 			npcs[i].net_walk = float(n[i][3])
 			if n[i].size() >= 6:
 				npcs[i].net_emote = str(n[i][4])
@@ -2182,11 +2191,14 @@ func _move_remotes(delta: float) -> void:
 	var k := clampf(delta * 12.0, 0.0, 1.0)
 	for r in remotes.values():
 		var node: Node3D = r.node
-		node.global_position = node.global_position.lerp(r.target, k)
+		var ja: Array = r.ritmo.onde(Time.get_ticks_msec() / 1000.0, delta)
+		if ja.is_empty():
+			ja = [r.target, r.yaw]
+		node.global_position = ja[0] if node.global_position.distance_to(ja[0]) < 0.6 or r.get("down", false) else node.global_position.lerp(ja[0], k)
 		if r.get("down", false):
 			continue
 		Npc.molda(r.node.get_child(0), r.toon)
-		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, r.yaw, k)
+		r.toon.rotation.y = lerp_angle(r.toon.rotation.y, ja[1], clampf(delta * 25.0, 0.0, 1.0))
 		r.toon.walk_speed = r.walk
 		if r.toon.emote == "":
 			r.toon.mira_olhos(r.toon.olhos_mundo(), Basis.from_euler(Vector3(float(r.get("olhar", 0.0)), r.yaw, 0)) * Vector3.FORWARD)

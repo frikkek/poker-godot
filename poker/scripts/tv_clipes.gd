@@ -4,6 +4,7 @@
 extends Node
 
 const Clipe := preload("res://scripts/clipe.gd")
+const Leve := preload("res://scripts/clipe_leve.gd")
 const UITema := preload("res://scripts/ui/ui_theme.gd")
 const TELA := Vector2(854, 480)
 const Fita := preload("res://scripts/fita.gd")
@@ -27,6 +28,7 @@ var _lista: VBoxContainer
 var _faltam := {}                     # quem ainda não tem (só quem escolheu o clipe conta)
 var _parte := {}
 var _limite := 0.0
+var _vem_ms := 0
 var _toca_ms := 0                     # quando o clipe começou (chegou atrasado: entra no meio)
 var _tarefa := -1
 var _pronta: Array = [null, -1]       # [Image, índice] que a tarefa leu
@@ -89,7 +91,8 @@ func setup(l: Node3D, c: Node3D, tela: MeshInstance3D, em: Vector3, rack: Node3D
 	Net.hook(self, Net.correio.chegou, _chegou)
 	Net.hook(self, Net.correio.andou, func(k, q):
 		if k == chave:
-			progresso = q)
+			progresso = q
+			_da_para_comecar(k, q))
 	Net.hook(self, Net.correio.enviado, _enviado)
 	Net.hook(self, Net.correio.falhou, func(k):
 		if k == chave:
@@ -300,11 +303,24 @@ func passa(a: String, de := Vector3.INF) -> void:
 		fase = "entra"
 		_liga()
 		return
-	chave = Net.correio.manda(a, [], "video", [Settings.player_name])
+	nome = ""
+	fase = "aperta"   # faz a cópia leve antes de mandar
+	chave = "a%d" % randi()
+	progresso = 0.0
+	_limite = 60.0
+	_liga()
+	var minha := chave
+	Leve.faz(a, Net.correio._tmp().path_join(minha + ".part"), func(c: String) -> void:
+		if is_inside_tree() and chave == minha:
+			_manda_leve(c))
+
+
+func _manda_leve(c: String) -> void:
+	chave = Net.correio.manda(c, [], "video", [Settings.player_name]) if c != "" else ""
+	Net.correio.joga_fora(c)
 	if chave == "":
 		_apaga("Não deu para mandar este vídeo.")
 		return
-	nome = ""
 	fase = "manda"
 	progresso = 0.0
 	_limite = 240.0
@@ -323,6 +339,7 @@ func evento(d: Array, de: int) -> void:
 			fase = "recebe"
 			progresso = 0.0
 			_limite = 260.0
+			_vem_ms = Time.get_ticks_msec()
 			_engole(lobby.remotes[de].node.global_position + Vector3(0, 1.0, 0) if lobby.remotes.has(de) else maquina.to_global(Vector3(0, 0.3, 0.25)))
 			_liga()
 		"tirou":
@@ -343,7 +360,15 @@ func evento(d: Array, de: int) -> void:
 
 
 func _chegou(k: String, a: String, _autor: int, tipo: String, _dados: Array) -> void:
-	if tipo != "video" or k != chave:
+	if tipo != "video":
+		return
+	if k != chave:   # já tiraram a fita
+		Net.correio.joga_fora(a)
+		return
+	_guarda_avi(a)
+	if fase == "passa":   # já estava vendo pela metade
+		return
+	if fase == "espera":
 		return
 	arquivo = a
 	fase = "espera"
@@ -351,6 +376,30 @@ func _chegou(k: String, a: String, _autor: int, tipo: String, _dados: Array) -> 
 	if _antigos.has(k):   # já começou sem mim: entra no ponto certo
 		_toca_ms = _antigos[k]
 		_comeca()
+
+
+## Dá para começar a ver? Só se, no ritmo de agora, o resto chega antes de a cena precisar dele (com folga).
+func _da_para_comecar(k: String, q: float) -> void:
+	if fase != "recebe" or q < 0.12:
+		return
+	var foi := (Time.get_ticks_msec() - _vem_ms) / 1000.0
+	var c: String = Net.correio.pela_metade(k)
+	var l := Leve.Leitor.new()
+	if c == "" or foi < 1.0 or not l.abre(c) or l.imagens.size() < l.fps * 2 or foi * (1.0 - q) / q * 1.4 > l.dura() * 0.9:
+		return
+	arquivo = c
+	fase = "espera"
+	Net.lobby_event_send("tv", ["tenho", k])
+	if _antigos.has(k):
+		_toca_ms = _antigos[k]
+		_comeca()
+
+
+## O que veio de um amigo fica também em "Recebidos", num AVI que o Windows abre.
+func _guarda_avi(c: String) -> void:
+	var d := Time.get_datetime_dict_from_system()
+	var para: String = Settings.fotos.pasta_de("Recebidos").path_join("video_%04d-%02d-%02d_%02dh%02dm%02ds.avi" % [d.year, d.month, d.day, d.hour, d.minute, d.second])
+	Leve.vira_avi(c, para, func(_ok: bool) -> void: Net.correio.joga_fora(c))
 
 
 func _enviado(k: String, para: int, q: float) -> void:
@@ -368,7 +417,7 @@ func _liga() -> void:
 
 
 func _comeca() -> void:
-	leitor = Clipe.Leitor.new()
+	leitor = Leve.Leitor.new() if arquivo.ends_with(".part") else Clipe.Leitor.new()
 	if not leitor.abre(arquivo):
 		_apaga("Não consegui abrir este vídeo.")
 		return
@@ -394,7 +443,7 @@ func _apaga(motivo := "") -> void:
 		_tarefa = -1
 	if _dentro:
 		_cospe()
-		fita_fora = arquivo if fase in ["entra", "manda", "espera", "passa"] else ""
+		fita_fora = arquivo if fase in ["entra", "aperta", "manda", "espera", "passa"] and not arquivo.ends_with(".part") else ""
 		if fita_fora == "":   # não tenho o vídeo: a fita volta para a caixa
 			_tw.tween_interval(1.0)
 			_tw.tween_callback(_some_fita)
@@ -421,7 +470,7 @@ func _process(delta: float) -> void:
 		return
 	quadro.queue_redraw()
 	var ja := Time.get_ticks_msec() >= _entra_ate
-	var volta := ja and fase in ["manda", "recebe", "espera"]
+	var volta := ja and fase in ["aperta", "manda", "recebe", "espera"]
 	if volta != _rebob.playing:
 		_rebob.playing = volta
 	var seg := (Time.get_ticks_msec() - _toca_ms) / 1000
@@ -431,7 +480,7 @@ func _process(delta: float) -> void:
 			_toca_ms = 0
 			_comeca()
 		return
-	if fase in ["manda", "recebe", "espera"]:
+	if fase in ["aperta", "manda", "recebe", "espera"]:
 		_limite -= delta
 		if fase == "manda":
 			for id in _faltam.keys():   # saiu do salão: não espera por ele
@@ -459,6 +508,8 @@ func _process(delta: float) -> void:
 				_tex = ImageTexture.create_from_image(img)
 			else:
 				_tex.update(img)
+	if leitor is Leve.Leitor and leitor.imagens.size() < leitor.total:
+		leitor.cresce()
 	var i := clampi(int(t * leitor.fps), 0, leitor.imagens.size() - 1)
 	if _tarefa == -1 and i != _pedido and lobby.camera.global_position.distance_to(onde) < 18.0:
 		_pedido = i
@@ -482,7 +533,7 @@ func _desenha() -> void:
 			quadro.draw_string(f, Vector2(60, 90), "PLAY  ►", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color.WHITE)
 		return
 	quadro.draw_string(f, Vector2(60, 70), "REW  ◄◄", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1, 1, 1, 0.75))
-	var a := {"manda": "Rebobinando para todos", "recebe": "Rebobinando a fita", "espera": "Pronto! Esperando os outros"}.get(fase, "") as String
+	var a := {"aperta": "Rebobinando para todos", "manda": "Rebobinando para todos", "recebe": "Rebobinando a fita", "espera": "Pronto! Esperando os outros"}.get(fase, "") as String
 	quadro.draw_string(f, Vector2(0, 200), tr(a), HORIZONTAL_ALIGNMENT_CENTER, TELA.x, 38, Color.WHITE)
 	if nome != "" and fase == "recebe":
 		quadro.draw_string(f, Vector2(0, 150), nome, HORIZONTAL_ALIGNMENT_CENTER, TELA.x, 30, UITema.GOLD)

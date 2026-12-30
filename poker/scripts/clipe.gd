@@ -4,11 +4,13 @@ extends RefCounted
 
 const TAM := Vector2i(854, 480)
 const FPS := 30
-const QUALIDADE := 0.78
+const QUALIDADE := 0.64     # com 0,78 um minuto passava de 120 MB e na TV ninguém via a diferença
 
 
 class Gravador:
 	var arq: FileAccess
+	var tam := TAM
+	var qualidade := QUALIDADE
 	var taxa := 44100
 	var quadros := 0            # quadros já escritos
 	var amostras := 0           # amostras de som já escritas
@@ -36,6 +38,12 @@ class Gravador:
 	func quadro(rgba: PackedByteArray, vezes: int, som: PackedVector2Array, voz: PackedFloat32Array) -> void:
 		_mutex.lock()
 		_fila.append([rgba, vezes, som, voz])
+		_mutex.unlock()
+		_sinal.post()
+
+	func repete(vezes: int) -> void:
+		_mutex.lock()
+		_fila.append([PackedByteArray(), vezes, PackedVector2Array(), PackedFloat32Array(), true])
 		_mutex.unlock()
 		_sinal.post()
 
@@ -78,10 +86,14 @@ class Gravador:
 				_voz = _voz.slice(maxi(tem, _voz.size() - taxa / 5))   # (a voz nunca fica mais de 0,2 s para trás)
 				_pedaco("01wb", pcm)
 				amostras += som.size()
-			if not (q[0] as PackedByteArray).is_empty():
-				var img := Image.create_from_data(TAM.x, TAM.y, false, Image.FORMAT_RGBA8, q[0])
+			if q.size() > 4:   # quadro igual ao anterior
+				for _i in int(q[1]):
+					_pedaco("00dc", PackedByteArray())
+					quadros += 1
+			elif not (q[0] as PackedByteArray).is_empty():
+				var img := Image.create_from_data(tam.x, tam.y, false, Image.FORMAT_RGBA8, q[0])
 				img.convert(Image.FORMAT_RGB8)
-				_pedaco("00dc", img.save_jpg_to_buffer(QUALIDADE))
+				_pedaco("00dc", img.save_jpg_to_buffer(qualidade))
 				quadros += 1
 				for _i in int(q[1]) - 1:   # o jogo engasgou: o quadro anterior continua na tela
 					_pedaco("00dc", PackedByteArray())
@@ -110,10 +122,10 @@ class Gravador:
 			for v in l: b.put_u32(v)
 		t.call("RIFF"); n.call([arq.get_length()]); t.call("AVI LIST")
 		n.call([4 + 64 + (12 + 64 + 48) + (12 + 64 + 24)]); t.call("hdrlavih")
-		n.call([56, 1000000 / FPS, _maior * FPS, 0, 0x110, quadros, 0, 2, _maior, TAM.x, TAM.y, 0, 0, 0, 0])
+		n.call([56, 1000000 / FPS, _maior * FPS, 0, 0x110, quadros, 0, 2, _maior, tam.x, tam.y, 0, 0, 0, 0])
 		t.call("LIST"); n.call([4 + 64 + 48]); t.call("strlstrh"); n.call([56]); t.call("vidsMJPG")
-		n.call([0, 0, 0, 1, FPS, 0, quadros, _maior, 0xFFFFFFFF, 0]); b.put_u16(0); b.put_u16(0); b.put_u16(TAM.x); b.put_u16(TAM.y)
-		t.call("strf"); n.call([40, 40, TAM.x, TAM.y]); b.put_u16(1); b.put_u16(24); t.call("MJPG"); n.call([TAM.x * TAM.y * 3, 0, 0, 0, 0])
+		n.call([0, 0, 0, 1, FPS, 0, quadros, _maior, 0xFFFFFFFF, 0]); b.put_u16(0); b.put_u16(0); b.put_u16(tam.x); b.put_u16(tam.y)
+		t.call("strf"); n.call([40, 40, tam.x, tam.y]); b.put_u16(1); b.put_u16(24); t.call("MJPG"); n.call([tam.x * tam.y * 3, 0, 0, 0, 0])
 		t.call("LIST"); n.call([4 + 64 + 24]); t.call("strlstrh"); n.call([56]); t.call("auds")
 		n.call([0, 0, 0, 0, 1, taxa, 0, amostras, taxa * 2, 0xFFFFFFFF, 2, 0, 0])
 		t.call("strf"); n.call([16]); b.put_u16(1); b.put_u16(1); n.call([taxa, taxa * 2]); b.put_u16(2); b.put_u16(16)

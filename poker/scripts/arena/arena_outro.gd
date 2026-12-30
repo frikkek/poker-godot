@@ -1,4 +1,4 @@
-## Quem eu vejo na arena: um amigo (segue o que chega pela rede, 100 ms atrás, sem tranco) ou o corpo de um bicho.
+## Quem eu vejo na arena: um amigo (segue o que chega pela rede, um tiquinho atrás, sem tranco) ou o corpo de um bicho.
 ## Leva tiro em duas formas: 0 = corpo, 1 = cabeça. O host usa o mesmo corpo para os bichos dele (arena_bicho.gd manda).
 extends CharacterBody3D
 
@@ -6,7 +6,7 @@ const Arma := preload("res://scripts/arena/arena_arma.gd")
 const Regras := preload("res://scripts/arena/arena_regras.gd")
 const Chars := preload("res://scripts/characters.gd")
 const ESCALA := 1.25
-const ATRASO := 0.1
+const Ritmo := preload("res://scripts/relogio_rede.gd")
 const CAMADA := 8
 const OBJETO := 64
 const PENDE := 0.34          # quanto a cabeça vai para o lado ao espiar (Q/E)
@@ -88,7 +88,8 @@ var _casco: StaticBody3D
 var _anda_t := 0.0
 var alvo_pos := Vector3.ZERO   # último lugar que chegou (o host confere tiro com ele)
 var _fila: Array = []       # [hora, pos, giro, altura, andar, agachado, mirando]
-var _relogio := 0.0
+var _relogio := Time.get_ticks_msec() / 1000.0
+var _ritmo := Ritmo.new()
 var _corpo: CollisionShape3D
 var _cabeca: CollisionShape3D
 var _passo := 0.0
@@ -247,10 +248,10 @@ func recebe(st: Array) -> void:
 	if not _fila.is_empty() and (_fila[-1][1] as Vector3).distance_to(p) > 4.0:
 		_fila.clear()
 		global_position = p
-	# a hora é a de chegada, mas espaçada certinho: pacote embolado não vira tranco
-	var hora := _relogio
-	if not _fila.is_empty():
-		hora = clampf(_relogio, float(_fila[-1][0]) + 0.02, float(_fila[-1][0]) + 0.5)
+	# a hora é a de quando ele estava lá: pacote atrasado ou embolado não vira tranco
+	var hora := _ritmo.hora(int(st[14]) if st.size() > 14 else Ritmo.agora_ms(), _relogio)
+	if hora < 0.0:
+		return
 	_fila.append([hora, p, float(st[3]), clampf(v.x, -1.5, 1.5), Vector3(v.y, 0, v.z), 1.0 if bool(st[8]) else 0.0, clampf(float(st[10]), 0.0, 1.0)])
 	if _fila.size() > 20:
 		_fila.pop_front()
@@ -269,13 +270,13 @@ func recebe(st: Array) -> void:
 func _segue() -> void:
 	if _fila.is_empty():
 		return
-	var h := _relogio - ATRASO
+	var h := _relogio - _ritmo.atraso
 	while _fila.size() > 2 and float(_fila[1][0]) <= h:
 		_fila.pop_front()
 	var a: Array = _fila[0]
 	var b: Array = _fila[1] if _fila.size() > 1 else a
 	var f := clampf((h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0) if b != a else 1.0
-	global_position = (a[1] as Vector3).lerp(b[1], f)
+	global_position = (a[1] as Vector3).lerp(b[1], Ritmo.limita((h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), a[0], b[0]) if b != a else 1.0)
 	olhar = Vector2(lerp_angle(a[2], b[2], f), lerpf(a[3], b[3], f))
 	andar = (a[4] as Vector3).lerp(b[4], f)
 	quer_agachar = float(b[5]) > 0.5
@@ -283,7 +284,8 @@ func _segue() -> void:
 
 
 func _process(delta: float) -> void:
-	_relogio += delta
+	_relogio = Time.get_ticks_msec() / 1000.0
+	_ritmo.anda(delta)
 	toon.mic_level = voz.level
 	if not vivo:
 		rotulo.visible = false
