@@ -6,12 +6,12 @@ Feito relendo todas as mensagens de 14/12 a 29/12 e conferindo no código. Risca
 Luz, céu com dia e noite, interruptores, filtros de imagem, nome e fala no chat, atualizador, móveis, mãos nas armas, câmeras, TV e controle, personalizar leve, dithering; do bloco 1: itens 1, 1b, 2 e 5.
 
 ## 0.0 SOBROU DA 0.35.0 (fazer primeiro na 0.35.1)
-- [ ] Capa do Ziriguidum e rabo do Jubisco entram no corpo no pulo.
+- [x] Capa do Ziriguidum e rabo do Jubisco entram no corpo no pulo.
 - [ ] Ouvir e conferir os sons das 3 armas novas (torradeira, grampeador, batedeira).
-- [ ] Mão nas armas ao correr: encosta 3 cm no corpo em 6 poses (costureira e fuzil).
-- [ ] Refazer as figurinhas do Personalizar e os retratos com o Pantera de roupão, a Loba ruiva e os calçados (as dos calçados são tiradas na hora, por enquanto).
+- [ ] Mão nas armas ao correr: sobrou 1 pose com a costureira (35 mm, correndo).
+- [x] Refazer as figurinhas do Personalizar e os retratos com o Pantera de roupão, a Loba ruiva e os calçados (as dos calçados são tiradas na hora, por enquanto).
 - [ ] Chinelo como quinto calçado.
-- [ ] Foto grande da fumaça nova, da tela de opções com o caderno e da privada.
+- [x] Foto grande da fumaça nova, da tela de opções com o caderno e da privada.
 - [ ] Falas do Pantera em inglês: conferir se a voz masculina foi gravada em todas.
 - [ ] Bateria de cenas e de online completa (na 0.35.0 rodou só o essencial).
 - [ ] Reconectar sozinho quando a internet cai; opção de qualidade de luz para PC fraco; medir a abertura do jogo.
