@@ -175,6 +175,28 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
+		if ver == "inspecao":
+			var tecla := InputEventKey.new()
+			tecla.keycode = KEY_H
+			tecla.physical_keycode = KEY_H
+			tecla.pressed = true
+			j.entrada(tecla)
+			if j.arma.inspecao < 0.0:
+				push_error("H não iniciou a inspeção")
+				get_tree().quit(1)
+				return
+			for instante in [0.55, 1.65]:
+				j.arma.inspecao = instante
+				await _q(3)
+				await _foto(Rect2(0, 0, 1, 1), Vector2i(560, 350))
+			j.teste = {"mira": true}
+			await _q(10)
+			if j.arma.inspecao >= 0.0 and q != "frigideira":
+				push_error("Mira não cancelou inspeção")
+				get_tree().quit(1)
+				return
+			j.teste = {}
+			continue
 		if ver == "angulos":
 			for pose in [{}, {"agacha":true}, {"inclina":1.0}, {"deita":true}]:
 				j.teste = pose

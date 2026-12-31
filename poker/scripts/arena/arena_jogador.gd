@@ -282,6 +282,7 @@ func entrada(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: roda(1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match Teclas.de(e):
+			KEY_H: arma.inspeciona()
 			KEY_1: pega(principal)
 			KEY_2: pega("pistola")
 			KEY_3: pega("frigideira")

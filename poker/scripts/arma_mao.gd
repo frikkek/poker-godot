@@ -39,6 +39,12 @@ var _cart0: Array = []
 var _novos: Array = []            # cartuchos na mão que recarrega
 
 
+var inspecao := -1.0
+
+func inspeciona() -> void:
+	if olhos and visible and inspecao < 0.0:
+		inspecao = 0.0
+
 static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3D:
 	var a: Node3D = load("res://scripts/arma_mao.gd").new()
 	a.t = boneco
@@ -166,6 +172,14 @@ func _poe(delta := 0.0) -> void:
 			p = p.lerp(Vector3(-linha.x, -linha.y, 0) * esc + Vector3(0, 0, linha.z) + solta, mirando)
 			r = r.lerp(Vector3(coice * 0.16, 0, 0), mirando)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (1.0 if dois else 1.12)), p)
+		if inspecao >= 0.0:
+			inspecao += delta
+			if inspecao >= 2.3 or not pronta() or mirando > 0.0 or _coice > 0.0 or correndo > 0.0 or _saque < 1.0:
+				inspecao = -1.0
+			else:
+				var pose := preload("res://scripts/arena/arena_arma.gd").examina(p, r, inspecao)
+				pose.basis = pose.basis.scaled(Vector3.ONE * (1.0 if dois else 1.12))
+				x = cam.global_transform.orthonormalized() * pose
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := (-b.z).lerp(mira, clampf(mira.length(), 0.0, 1.0)).normalized() if mira.length() > 0.05 else -b.z

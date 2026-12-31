@@ -1199,6 +1199,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if parque.jogando() and Teclas.de(event) not in [KEY_F, KEY_ESCAPE]:
 			return
 		match Teclas.de(event):
+			KEY_H:
+				if is_instance_valid(arma): arma.inspeciona()
 			KEY_V: _toggle_view()
 			KEY_SPACE:
 				if stunned:

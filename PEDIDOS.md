@@ -199,3 +199,4 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundCloud por link.
 
 Prioridade de 30/12 — conferir mãos, dedos, câmera e animações em todas as armas do salão e dos modos. Melhorar recargas e efeitos sonoros. Para depois, oferecer downloads separados PT e EN e deixar ambos juntos na mesma versão do PC do dono.
+31/12 — Inspecionar arma com H em primeira pessoa, sem bloquear tiro ou recarga.

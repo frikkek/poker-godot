@@ -1138,6 +1138,7 @@ bicho => critter
 olhar => look
 mochila => backpack
 recarregar => reload
+inspecionar arma em primeira pessoa => inspect weapon in first person
 atirar => shoot
 agachar => crouch
 Me segue => Follow me

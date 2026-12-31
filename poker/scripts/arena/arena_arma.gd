@@ -83,6 +83,20 @@ var _na_mao: Node3D               # pente novo ou abacaxi na mão esquerda
 var _ultimo_cart := 0
 
 
+var inspecao := -1.0
+
+func inspeciona() -> void:
+	if olhos and visible and inspecao < 0.0:
+		inspecao = 0.0
+
+static func examina(p: Vector3, r: Vector3, tempo: float) -> Transform3D:
+	var peso := smoothstep(0.0, 0.42, tempo) * (1.0 - smoothstep(1.85, 2.3, tempo))
+	var vira := smoothstep(0.75, 1.55, tempo)
+	var lado := 1.0 - 1.55 * vira
+	var alvo := Vector3(0.105 * lado + 0.04, -0.13 - 0.035 * sin(PI * vira), -0.43)
+	var giro := Vector3(0.08, 0.83 * lado, -0.28 * lado)
+	return Transform3D(Basis.from_euler(r.lerp(giro, peso)), p.lerp(alvo, peso))
+
 static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3D:
 	var a: Node3D = load("res://scripts/arena/arena_arma.gd").new()
 	a.t = boneco
@@ -283,6 +297,7 @@ func doura() -> void:
 
 
 func cancela() -> void:
+	inspecao = -1.0
 	_para_de_beber()
 	rec = -1.0
 	rara = 0
@@ -579,6 +594,14 @@ func _poe(delta := 0.0) -> void:
 			r.z -= 0.045 * arco
 		p += Vector3(0.0, -0.06, 0.24) * encosta * (1.0 - mirando * 0.6)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * float(po.esc)), p)
+		if inspecao >= 0.0:
+			inspecao += delta
+			if inspecao >= 2.3 or ocupada() or _golpe >= 0.0 or mirando > 0.0 or _coice > 0.0 or correndo > 0.0 or _saque < 1.0:
+				inspecao = -1.0
+			else:
+				var pose := examina(p, r, inspecao)
+				pose.basis = pose.basis.scaled(Vector3.ONE * float(po.esc))
+				x = cam.global_transform.orthonormalized() * pose
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := mira.normalized() if mira.length() > 0.05 else -b.z

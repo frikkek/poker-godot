@@ -218,6 +218,8 @@ func entrada(e: InputEvent) -> bool:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = 0.002 + Settings.mouse_sensitivity * 0.008
 		olha(-e.relative.x * k, -e.relative.y * k)
+	elif e is InputEventKey and e.pressed and not e.echo and Teclas.de(e) == KEY_H:
+		if is_instance_valid(armas.get(m.my_seat)): armas[m.my_seat].inspeciona()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		atira()
 	return true
