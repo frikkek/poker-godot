@@ -499,6 +499,7 @@ def corpo(nome, traje=False, roupa=False):
         md = min(1, kb * 1.05) * musc   # músculo do ombro: bola por fora do peito, afinando até o cotovelo; o antebraço volta a engrossar
         if nome == "wolf":
             # Curvas do corpete e ombro redondo. Mantém o pivô do braço no lugar.
+            parts.append((I, (0.048*s, 0.060, 0.255), (0.059, 0.060, 0.066)))
             perfil = [Vector((0.032*s, 0, 0.318)), om, om+d*0.046, om.lerp(co, 0.63), co, co.lerp(pu, 0.32), co.lerp(pu, 0.73), pu]
             parts += [(I, tuple(c), r) for c,r in ch([tuple(v) for v in perfil], [0.041, 0.044, 0.038, 0.031, 0.022, 0.029, 0.024, 0.022], 9)]
         else:
@@ -550,22 +551,6 @@ def corpo(nome, traje=False, roupa=False):
     chao = -0.264 - 0.075
     for v in o.data.vertices:
         v.co.z = max(v.co.z, chao)
-
-    if nome == "wolf":
-        # Relevo contínuo sobre a mesma superfície, com a parte alta em declive suave.
-        for v in o.data.vertices:
-            x, y, z = v.co
-            if y <= 0 or z <= 0.16 or z >= 0.35 or abs(x) >= 0.113:
-                continue
-            def transicao_lola(t):
-                t = min(1.0, max(0.0, t))
-                return t*t*(3.0 - 2.0*t)
-            faixa = transicao_lola(y/0.059) * transicao_lola((0.113-abs(x))/0.044)
-            altura = transicao_lola((z-0.165)/0.071) * transicao_lola((0.349-z)/0.101)
-            arco = sum(math.exp(-((x-lado*0.045)/0.046)**2) for lado in (-1, 1))
-            centro = math.exp(-((x/0.019)**2 + ((z-0.244)/0.035)**2))
-            v.co.y += faixa * altura * (0.009 + 0.041*arco - 0.008*centro)
-        o.data.update()
 
     def dtorso(p):
         z = max(0.0, min(0.39, p.z))
