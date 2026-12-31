@@ -109,7 +109,6 @@ func prepara(look: String) -> void:
 	camera.near = 0.03
 	camera.cull_mask = 0xFFFFF & ~2
 	_pivo.add_child(camera)
-	toon.olho = camera
 	arma = Arma.nova(toon, "pistola", camera)
 	arma.tranquinho.connect(func(q: float):   # as do fim (encaixou, fechou) batem mais forte
 		var forte := 0.35 if q < 0.55 else 0.75
@@ -282,7 +281,6 @@ func entrada(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: roda(1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match Teclas.de(e):
-			KEY_H: arma.inspeciona()
 			KEY_1: pega(principal)
 			KEY_2: pega("pistola")
 			KEY_3: pega("frigideira")

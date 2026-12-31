@@ -1,5 +1,5 @@
-## Pegar o revólver e apontar: o mouse passeia, a mira gruda em quem está mais perto e o clique atira.
-## Atirar em si mesmo é no botão (e ninguém vê antes da hora). Serve também para escolher quem vai de algema (sem o revólver).
+## Pegar a espingarda e apontar: o mouse passeia, a mira gruda em quem está mais perto e o clique atira.
+## Atirar em si mesmo é no botão (e ninguém vê antes da hora). Serve também para escolher quem vai de algema (sem a espingarda).
 extends Control
 
 const UITheme := preload("res://scripts/ui/ui_theme.gd")
@@ -16,7 +16,7 @@ var _desde := 0.0
 var usos := 0                    # quantas vezes já peguei (a dica some depois de aprender)
 var destaque: Node3D
 var dica := ""
-var _na_arma := false            # mouse em cima do revólver da mesa
+var _na_arma := false            # mouse em cima da espingarda da mesa
 var _aperta := Vector2(-1, -1)
 
 
@@ -33,7 +33,7 @@ func _rato() -> Vector2:
 
 
 func _livre() -> bool:
-	return m.minha_vez() and m._cena.is_empty() and not m.options.visible
+	return m.minha_vez() and not m.options.visible
 
 
 func liga(qual: String) -> void:
@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_na_arma = false
 	if not _livre():
-		if modo != "" and not (modo == "arma" and m.minha_vez()):
+		if modo != "":
 			m._pendente = ""
 			desliga(m.minha_vez())
 		queue_redraw()
@@ -164,8 +164,8 @@ func _perto_da_arma(p: Vector2) -> bool:
 	if m._pendente != "" or cam.is_position_behind(m.arma.global_position) or get_viewport().gui_get_hovered_control() is BaseButton:
 		return false
 	var g: Transform3D = m.arma.global_transform
-	var a := cam.unproject_position(m._boca())
-	var b := cam.unproject_position(g * Vector3(0, -0.07, 0.1))
+	var a := cam.unproject_position(g * Vector3(0, 0, -0.42))
+	var b := cam.unproject_position(g * Vector3(0, 0, 0.22))
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < 34.0
 
 
@@ -227,7 +227,7 @@ func _draw() -> void:
 			var em2: Vector2 = bt.get_global_rect().position + Vector2(-w2 - 18, bt.size.y / 2 + 14)   # ao lado do botão da vez
 			draw_string_outline(fo, em2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 12, Color(0, 0, 0, 0.8))
 			draw_string(fo, em2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, VERMELHO if falta <= 5 else Color.WHITE)
-	if modo != "prende" or alvo < 0 or not _livre():   # com o revólver na mão, quem mostra o alvo é o cano
+	if modo != "prende" or alvo < 0 or not _livre():   # com a espingarda na mão, quem mostra o alvo é o cano
 		return
 	var cor := AZUL
 	var eu: bool = m.order[alvo] == m.my_seat

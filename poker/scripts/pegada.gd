@@ -97,7 +97,7 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 	if not eixo.is_equal_approx(Vector3.UP):
 		w = w * Basis(Quaternion(eixo, cima))
 	var rel := (base.inverse() * w).orthonormalized()
-	var k := float(p.get("escala", ESCALA)) / e
+	var k := ESCALA / e
 	var f: Array = (p.formas as Array).map(func(q): return [rel * (q[0] as Vector3) * k, rel * (q[1] as Vector3) * k, float(q[2]) * k])
 	var meio := Vector3.ZERO
 	var maior := 0.0
@@ -106,12 +106,6 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 		maior = maxf(maior, q[2])
 	# centro da pegada na linha da palma; objeto grosso vai um pouco para os dedos
 	var em := Vector3(lado * 0.3, -0.05 - maior * 0.22, 0.0) - Vector3(0, meio.y, meio.z)
-	if p.has("indicador") and j.has("d1a") and j.has("d0a"):
-		var ponto: Vector3 = j.d0a - rel * (p.indicador as Vector3) * k
-		em.y = ponto.y
-		em.z = ponto.z
-	for q in p.get("obstaculos", []):
-		f.append([rel * (q[0] as Vector3) * k, rel * (q[1] as Vector3) * k, float(q[2]) * k])
 	var passo := 0.0
 	var toca := INF   # chega pela frente da palma até encostar
 	for y in [-0.02, -0.035, -0.05, -0.062]:
@@ -126,7 +120,7 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 	var pose: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	if p.has("pose"):
 		em.x += lado * float(p.get("folga", 0.0))
-		return {"pose": p.pose, "x": Transform3D(rel.scaled(Vector3.ONE * float(p.get("escala", ESCALA))), em * e), "formas": f}
+		return {"pose": p.pose, "x": Transform3D(rel.scaled(Vector3.ONE * ESCALA), em * e), "formas": f}
 	var casco := not j.has("d1a")
 	var gp := 0.0195 if casco else DEDO   # polegar
 	var gr := CASCO if casco else DEDO
@@ -168,7 +162,7 @@ static func resolve(p: Dictionary, j: Dictionary, g: float, e: float, base: Basi
 						pose[6] = x * 0.1
 						pose[7] = z * 0.1
 						pose[8] = y * 0.12
-	return {"pose": pose, "x": Transform3D(rel.scaled(Vector3.ONE * float(p.get("escala", ESCALA))), em * e), "formas": f}
+	return {"pose": pose, "x": Transform3D(rel.scaled(Vector3.ONE * ESCALA), em * e), "formas": f}
 
 
 ## Igual ao resolve, guardando a conta (a mão muda pouco de tamanho).

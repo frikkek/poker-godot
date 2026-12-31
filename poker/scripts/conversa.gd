@@ -38,8 +38,6 @@ static func entende(texto: String, lingua := "") -> Array:
 	var tab: GDScript = BancoEn if en else Banco
 	var nomes_: Dictionary = tab.NOMES
 	var t := limpa(texto)
-	if t.strip_edges() in (["another one", "tell me another", "what else", "tell me more", "go on"] if en else ["manda outra", "e mais", "conta mais", "fala mais", "continua"]):
-		return ["", "", true, "mais"]
 	var nome := ""
 	for id in nomes_:
 		for n: String in nomes_[id]:
@@ -76,15 +74,6 @@ static func entende(texto: String, lingua := "") -> Array:
 	return [melhor, quem, palavras >= 2, "xingo" if nome in tab.XINGA_BICHO else "comum" if nome in tab.COMUNS else ""]
 
 
-# Apenas assuntos com respostas independentes. Nunca repita uma ordem.
-static func continuacao(papo: Array, agora: float, ids: Array) -> String:
-	if papo.size() < 3 or agora >= float(papo[1]) or papo[0] not in ids:
-		return ""
-	if papo[2] in ["piada", "mapa", "escolhe", "segredo", "regras", "ajuda", "sinuca", "roleta", "domino", "vinteum", "poker", "pavio", "cartada", "musica", "viagem", "futebol", "trabalho", "escola"]:
-		return papo[2]
-	return ""
-
-
 static func resposta(id: String, assunto: String) -> String:
 	match assunto:
 		"oi": return Chars.line(id, "greet")
@@ -94,12 +83,6 @@ static func resposta(id: String, assunto: String) -> String:
 			if Settings.palavroes and randf() < 0.8:
 				return Chars._nova(id, Banco.REVIDES.get(id, []))
 	var dele: Array = Banco.PROPRIAS.get(id, {}).get(assunto, [])
-	# Dê espaço ao jeito de falar do bicho sem insistir numa frase recente.
-	if not dele.is_empty() and randf() < 0.65:
-		var recentes: Array = Chars._ditas.get(id, [])
-		var novas := dele.filter(func(frase): return frase not in recentes)
-		if not novas.is_empty():
-			return Chars._nova(id, novas)
 	return Chars._nova(id, dele + Falas.parte(id, Banco.RESPOSTAS.get(assunto, Banco.RESPOSTAS.hein)))
 
 
@@ -215,10 +198,6 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		var ids := lista.map(func(b): return str(b[1]))
 		var meu: Array = _papo.get(de, ["", 0.0])
 		var conversando: bool = agora < float(meu[1]) and str(meu[0]) in ids   # o assunto continua com o mesmo bicho
-		if como == "mais" and assunto == "" and quem == "":
-			assunto = continuacao(meu, agora, ids)
-			if assunto == "":
-				return
 		if conversando and (quem == "" or str(meu[0]) in quem.split(",")):   # (o mesmo apelido serve para vários: é aquele com quem já falava)
 			quem = meu[0]
 		if assunto in Banco.ORDENS and cena.has_method("ordem"):   # pedido: cumpre na hora
@@ -255,7 +234,7 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 		if assunto == "tchau":
 			_papo.erase(de)
 		elif achou or sozinho:
-			_papo[de] = [str(alvo[1]), agora + PAPO, assunto]
+			_papo[de] = [str(alvo[1]), agora + PAPO]
 		if cena.has_method("atende"):   # para, vira e escuta
 			cena.atende(alvo[0], de)
 		Net.after(cena, randf_range(0.25, 0.6), func():
@@ -272,11 +251,7 @@ static func liga(cena: Node, bichos: Callable, falar: Callable) -> void:
 			anota(cena, texto, l)
 			if Net.is_client() and Settings.manda_papo and not "pavio" in str(cena.scene_file_path):
 				Net.lobby_event_send("papo", [texto.left(400), str(l[0]), str(l[1]), "1" if l.size() > 4 else ""])
-		if e[3] == "mais":
-			if agora >= _meu:
-				return
-			_meu = agora + PAPO
-		elif e[0] == "" and e[1] == "":
+		if e[0] == "" and e[1] == "":
 			if agora < _meu and e[2] and (solo or randf() < 0.35):
 				e[3] = "segue"   # no meio da conversa, mas ele não entendeu
 			elif not solo or not e[2] or randf() > 0.4:

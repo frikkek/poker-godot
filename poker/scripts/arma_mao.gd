@@ -39,19 +39,11 @@ var _cart0: Array = []
 var _novos: Array = []            # cartuchos na mão que recarrega
 
 
-var inspecao := -1.0
-
-func inspeciona() -> void:
-	if olhos and visible and inspecao < 0.0:
-		inspecao = 0.0
-
 static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3D:
 	var a: Node3D = load("res://scripts/arma_mao.gd").new()
 	a.t = boneco
 	a.tipo = qual
 	a.cam = camera
-	if camera != null:
-		boneco.olho = camera
 	a.manual = camera != null
 	a.process_priority = -9
 	boneco.add_child(a)
@@ -172,14 +164,6 @@ func _poe(delta := 0.0) -> void:
 			p = p.lerp(Vector3(-linha.x, -linha.y, 0) * esc + Vector3(0, 0, linha.z) + solta, mirando)
 			r = r.lerp(Vector3(coice * 0.16, 0, 0), mirando)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * (1.0 if dois else 1.12)), p)
-		if inspecao >= 0.0:
-			inspecao += delta
-			if inspecao >= 2.3 or not pronta() or mirando > 0.0 or _coice > 0.0 or correndo > 0.0 or _saque < 1.0:
-				inspecao = -1.0
-			else:
-				var pose := preload("res://scripts/arena/arena_arma.gd").examina(p, r, inspecao)
-				pose.basis = pose.basis.scaled(Vector3.ONE * (1.0 if dois else 1.12))
-				x = cam.global_transform.orthonormalized() * pose
 	else:
 		var b := t.global_basis.orthonormalized()
 		var d := (-b.z).lerp(mira, clampf(mira.length(), 0.0, 1.0)).normalized() if mira.length() > 0.05 else -b.z
@@ -192,7 +176,7 @@ func _poe(delta := 0.0) -> void:
 		var e: float = t.body.global_basis.get_scale().x
 		var p := Vector3(-0.02, -0.05, -0.48)
 		if dois:   # na altura das costelas, com a coronha debaixo do braço
-			p = Vector3(0.045, -0.15, -0.13) + Vector3(0.06, 0.04, -0.1) * float(t.get("deita") if t.get("deita") != null else 0.0)
+			p = Vector3(0.045, -0.15, -0.13)
 		p += j[0]
 		p.z += _coice * 0.07
 		p.y -= (1.0 - sobe) * 0.2
@@ -290,19 +274,16 @@ func _recarregando(delta: float) -> void:
 		for k in 2:
 			_cart[k].visible = false
 			_voa(_cart[k].global_transform)
-	if _passos == 2 and _rec > 0.88:
+	if _passos == 2 and _rec > 0.62:
 		_passos = 3
 		_som("clique", em, -8.0)
-	if _rec > 0.62:
+	if _passos >= 3:
 		for k in 2:   # os novos entram escorregando
-			var u := smoothstep(0.62 + k * 0.12, 0.88 + k * 0.12, _rec)
+			var u := clampf((_rec - 0.62 - k * 0.12) / 0.26, 0.0, 1.0)
 			_cart[k].visible = u > 0.0
 			_cart[k].position = _cart0[k] + Vector3(0, 0.03 * (1.0 - u), 0.09 * (1.0 - u * u))
-	if _passos == 3 and _rec > 1.0:
+	if _passos == 3 and _rec > 1.07:
 		_passos = 4
-		_som("clique", em, -10.0)
-	if _passos == 4 and _rec > 1.07:
-		_passos = 5
 		_som("fecha_arma", em, 0.0)
 	if _rec > 1.2:
 		for c in _caes:

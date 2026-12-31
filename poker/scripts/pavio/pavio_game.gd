@@ -4,7 +4,7 @@
 ## Os itens fazem o que fazem os do gênero (lupa, cerveja, cigarro, algemas, serra, remédio, inversor, telefone, adrenalina, controle).
 extends RefCounted
 
-const VIDAS := 6
+const VIDAS := 4
 const MAX_TRUQUES := 8
 const ALVO := 2                 # rodadas para ganhar a partida
 ## O que o dono da mesa pode mudar. vidas 0 = sorteia a cada rodada; itens -1 = 2 por carga (3 quando sobram dois).
@@ -12,7 +12,7 @@ const PADRAO := {"vidas": VIDAS, "rodadas": ALVO, "max": 8, "itens": -1, "tempo"
 const COM_ALVO := ["algemas", "adrenalina"]
 const TRUQUES := {
 	"lupa": ["Lupa", "Mostra só para você o cartucho que está na agulha."],
-	"cerveja": ["Cerveja", "Gira o tambor e descarta o cartucho atual sem disparar."],
+	"cerveja": ["Cerveja", "Bombeia a espingarda: o cartucho da agulha sai sem disparar."],
 	"cigarro": ["Cigarro", "Acalma os nervos: recupera 1 ferradura."],
 	"algemas": ["Algemas", "Prende alguém: a pessoa perde a próxima vez."],
 	"serra": ["Serra", "Serra o cano: o próximo tiro, se for cheio, tira 2 ferraduras."],
@@ -87,7 +87,7 @@ func next_round() -> void:
 	phase = "play"
 	winner = -1
 	sentido = 1
-	vidas_max = int(regras.vidas) if int(regras.vidas) > 0 else rng.randi_range(2, 6)
+	vidas_max = int(regras.vidas) if int(regras.vidas) > 0 else rng.randi_range(2, 5)
 	for p in players:
 		p.vidas = vidas_max
 		p.truques = []

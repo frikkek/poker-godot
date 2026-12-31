@@ -268,9 +268,6 @@ func _gente_de_verdade() -> int:
 	return R.gente.values().filter(func(f): return not f.bicho).size()
 
 
-var partida_id := 0
-
-
 func _on_entrou(id: int, nome: String, face: PackedByteArray, look: String) -> void:
 	if not R.gente.has(id) and _gente_de_verdade() >= Regras.LOTACAO:
 		Net.send_reject(id, "a arena está cheia")
@@ -280,13 +277,9 @@ func _on_entrou(id: int, nome: String, face: PackedByteArray, look: String) -> v
 	if R.gente.size() >= Regras.LOTACAO or (R.fase == "jogo" and R.gente.size() >= _lotacao):
 		_tira_bicho()
 	var f := R.entra(id, nome, look)
-	var salvo: Variant = Net.take_seat(id, nome)
 	if R.fase == "jogo":
 		f.volta = INF   # nasce quando a cena dele carregar
 		f.time = _time_que_falta(id) if not E.ativa else 0
-		if salvo is Dictionary and salvo.partida == partida_id:
-			for campo in ["pontos", "abates", "ajudas", "quedas", "time"]:
-				f[campo] = salvo[campo]
 	_sem_repetir()
 	faces[id] = face
 	Net.send_welcome(id, 0)
@@ -308,11 +301,6 @@ func _on_saiu(id: int) -> void:
 	if not R.gente.has(id):
 		return
 	var time: int = R.gente[id].time
-	if R.fase == "jogo":
-		var dados := {"partida": partida_id}
-		for campo in ["pontos", "abates", "ajudas", "quedas", "time"]:
-			dados[campo] = R.gente[id][campo]
-		Net.keep_seat(id, "", dados)
 	_tira(id)
 	if R.fase == "jogo":
 		if R.gente.size() < _lotacao and bichos.size() < int(R.regras.bichos):
@@ -407,7 +395,6 @@ func comeca() -> void:
 		aviso("Falta alguém para enfrentar")
 		return
 	troca_mapa((Regras.MAPAS.slice(0, 3) + (["ossos"] if not R.esconde() else ["casa"])).pick_random() if R.regras.mapa == "sorteio" else str(R.regras.mapa))
-	partida_id += 1
 	R.comeca()
 	_fim_t = 0.0
 	_lotacao = R.gente.size()
@@ -910,12 +897,8 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	var raios: Array = []
 	if tipo == "frigideira":
-		# Varre a largura do golpe do centro para as bordas, sem atravessar a parede.
-		for lado in [0.0, 0.14, -0.14, 0.28, -0.28, 0.42, -0.42]:
-			var centro := dir + b.x * float(lado)
-			for altura in [0.0, -0.15, 0.12]:
-				raios.append((centro + b.y * altura).normalized())
-		raios.append((dir - b.y * 0.3).normalized())
+		for g in [Vector2.ZERO, Vector2(0.22, 0), Vector2(-0.22, 0), Vector2(0, -0.3), Vector2(0.42, -0.1), Vector2(-0.42, -0.1)]:
+			raios.append((dir + b.x * g.x + b.y * g.y).normalized())
 	else:
 		for k in int(a.bagos):
 			var r := abre * sqrt(randf()) if k > 0 or int(a.bagos) == 1 else 0.0
@@ -939,7 +922,7 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 				continue
 			if (k[2] as Array).is_empty():
 				k[2] = Alvo.capsulas(k[1].toon)
-			var q := Alvo.bate(k[2], de, fim, 0.1 if tipo == "frigideira" else 0.0)
+			var q := Alvo.bate(k[2], de, fim, 0.06 if tipo == "frigideira" else 0.0)
 			if not q.is_empty() and (pego.is_empty() or q[0] < pego[0]):
 				pego = q + [k[0]]
 		if not pego.is_empty():
@@ -977,11 +960,8 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 	if tipo != "frigideira":
 		for k in batidas.size():
 			Arma.tiro_fx(self, tipo, boca, batidas[k][0], batidas[k][1], true, k == 0)
-	elif alvos.is_empty():
-		for toque in batidas:
-			if not toque[1].is_empty():
-				Arma.toca(self, "frigideira", toque[0], -7.0, 1.12, 4.0)
-				break
+	elif alvos.is_empty() and not batidas[0][1].is_empty():
+		Arma.toca(self, "panela", batidas[0][0], -8.0, 1.25)
 	var valeu := false
 	var cabeca := false
 	for q in alvos:
@@ -995,12 +975,7 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 			Arma.faiscas(self, Vector3(q[2], q[3], q[4]), -dir, 4, Color(1, 0.95, 0.75))
 	if valeu:   # marca na hora; quem tira a vida é o host
 		_t("acertei", [cabeca, false])
-		if tipo == "frigideira":
-			var ponto := _v3(alvos[0], 2)
-			Arma.toca(self, "pancada", ponto, -5.0, 0.9, 4.0)
-			Arma.toca(self, "panela", ponto, -3.0, 0.94, 5.0)
-		else:
-			Arma.toca(self, "tique", jogador.camera.global_position - jogador.camera.global_basis.z, -5.0 if cabeca else -10.0, 1.6 if cabeca else 1.0)
+		Arma.toca(self, "panela" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, 0.0 if tipo == "frigideira" else (-5.0 if cabeca else -10.0), 1.6 if cabeca and tipo != "frigideira" else 1.0)
 	pede("tiro", [Regras.NOMES.find(tipo), de.x, de.y, de.z, dir.x, dir.y, dir.z, alvos])
 
 

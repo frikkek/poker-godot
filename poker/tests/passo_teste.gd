@@ -75,9 +75,10 @@ func _senta() -> void:
 		n.seat = s
 		s.who = n
 		n._sit_down()
-		var a := await _pulo(n.toon, 125)
+		var a := await _pulo(n.toon, 50)
+		await get_tree().create_timer(0.5).timeout
 		n._leave_seat()
-		var b := await _pulo(n.toon, 125)
+		var b := await _pulo(n.toon, 50)
 		ok(a < 0.12 and b < 0.12, "%s: maior pulo num quadro %.0f cm, saindo %.0f cm" % ["deitar" if deita else "sentar", a * 100.0, b * 100.0])
 	L.queue_free()
 
@@ -87,7 +88,7 @@ func _pulo(t: Node3D, quadros: int) -> float:
 	var p: Vector3 = t.head.global_position if t.has_meta("ult") == false else t.get_meta("ult")
 	for _i in quadros:
 		await get_tree().process_frame
-		# Um quadro por amostra também em modo sem janela.
+		await RenderingServer.frame_pre_draw if DisplayServer.get_name() != "headless" else get_tree().process_frame
 		var q: Vector3 = t.head.global_position
 		pior = maxf(pior, q.distance_to(p) / maxf(1.0, get_process_delta_time() * 60.0))
 		p = q

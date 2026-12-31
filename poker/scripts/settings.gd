@@ -381,8 +381,6 @@ func load_settings() -> void:
 	back_color = cfg.get_value("game", "back_color", back_color)
 	var pr: Variant = cfg.get_value("game", "pavio_regras", {})
 	pavio_regras = pr if pr is Dictionary else {}
-	if not cfg.get_value("game", "pavio_seis", false) and pavio_regras.get("vidas") == 4:
-		pavio_regras.vidas = 6
 	retro_scale = cfg.get_value("video", "retro_px3", retro_scale)
 	retro_dither = cfg.get_value("video", "retro_dith2", retro_dither)
 	player_name = cfg.get_value("game", "player_name", player_name)
@@ -460,7 +458,6 @@ func save_settings() -> void:
 	cfg.set_value("game", "card_skin2", card_skin)
 	cfg.set_value("game", "back_color", back_color)
 	cfg.set_value("game", "pavio_regras", pavio_regras)
-	cfg.set_value("game", "pavio_seis", true)
 	cfg.set_value("video", "retro_px3", retro_scale)
 	cfg.set_value("video", "retro_dith2", retro_dither)
 	cfg.set_value("game", "player_name", player_name)

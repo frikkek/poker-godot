@@ -65,9 +65,6 @@ static func _vec(c: Color) -> Vector3:
 
 ## O que aparece lá longe (tools/blender_horizonte.py): "cidade", "vegas", "deserto" ou "castelo".
 static func longe(m: ShaderMaterial, qual: String, sobe := 0.0) -> ShaderMaterial:
-	if Settings.teste() and "--sem-cenario" in OS.get_cmdline_user_args():
-		m.set_shader_parameter("hz_sobe", -180.0)
-		return m
 	m.set_shader_parameter("hz_sobe", sobe)
 	m.set_shader_parameter("hz_cor", load("res://assets/horizonte/%s_cor.webp" % qual))
 	m.set_shader_parameter("hz_luz", load("res://assets/horizonte/%s_luz.webp" % qual))

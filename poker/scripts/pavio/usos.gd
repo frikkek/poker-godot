@@ -250,18 +250,18 @@ func _lupa(g: Node3D, longe: bool, _ev: Dictionary, s: Dictionary) -> void:
 	_pega_arma_esq()
 	if not await _esp(0.45):
 		return
-	m._som("tambor", m.arma.global_position, -5.0)
-	m.arma.find_child("Tambor", true, false).create_tween().tween_property(m.arma.find_child("Tambor", true, false), "position:x", 0.078, 0.2)
+	m._som("bomba", m.arma.global_position, -5.0)
+	m.arma.find_child("Bomba", true, false).create_tween().tween_property(m.arma.find_child("Bomba", true, false), "position:z", -0.13, 0.2)
 	var c: Node3D = null
 	var viu: Variant = s.sabe.get(s.gastos.size())
 	if eu and viu != null:
 		c = m._modelo("cheio" if viu else "seco", m.arma, 0.8)
-		c.position = Vector3(0.078, 0.046, 0.031)
+		c.position = Vector3(0.012, 0.055, 0.012)
 		c.rotation = Vector3(-PI / 2, 0, 0)
 		_solta.append(c)
 	# a lente fica bem na linha entre o olho e a janela da espingarda
 	var olho := Vector3(0, -0.075, 0.07) if eu and not m.third_person else Vector3.ZERO
-	var jan: Vector3 = (arma as Transform3D) * Vector3(0.078, 0.046, 0.031)
+	var jan: Vector3 = (arma as Transform3D) * Vector3(0.02, 0.055, 0.0)
 	var lente := olho.lerp(jan, 0.74) - Vector3(0, 0.039, 0.01)
 	_vai(g, lente, Vector3(PI / 2, 0, 0), 0.4)
 	if not await _esp(0.5):
@@ -275,8 +275,8 @@ func _lupa(g: Node3D, longe: bool, _ev: Dictionary, s: Dictionary) -> void:
 		return
 	if c != null:
 		c.create_tween().tween_property(c, "scale", Vector3.ONE * 0.8, 0.1)
-	m.arma.find_child("Tambor", true, false).create_tween().tween_property(m.arma.find_child("Tambor", true, false), "position:x", 0.0, 0.12)
-	m._som("tambor", m.arma.global_position, -5.0)
+	m.arma.find_child("Bomba", true, false).create_tween().tween_property(m.arma.find_child("Bomba", true, false), "position:z", -0.17, 0.12)
+	m._som("bomba", m.arma.global_position, -5.0)
 	arma = null
 	_larga(0)
 	# já viu: levanta e bate com a lente na mesa. O vidro quebra, o aro e o cabo ficam inteiros
@@ -588,7 +588,7 @@ func _serra(g: Node3D, longe: bool, _ev: Dictionary, _s: Dictionary) -> void:
 	m._som("serra_metal", m.arma.global_position, 3.0)
 	for k in 6:
 		_vai(g, corte + Vector3(0.68, 0, 0.73) * (0.06 if k % 2 else -0.05) - Vector3(0, 0.003 * k, 0), Vector3(0, 0.75, -PI / 2), 0.2)
-		var em: Vector3 = m.arma.global_transform * Vector3(0, 0.066, -0.104)
+		var em: Vector3 = m.arma.global_transform * Vector3(0, 0.06, -0.275)
 		for q in 2:
 			_faisca(em)
 		if not await _esp(0.21):

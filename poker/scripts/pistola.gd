@@ -131,23 +131,9 @@ static func braco(rig: Node3D, toon: Node3D, look: Dictionary) -> void:
 
 
 ## Efeito do tiro: clarão, BANG!, fumaça na boca do cano e um POF onde acertou. boca() devolve onde está o cano agora (ou null).
-static func mecanismo(host: Node, origem: Vector3, tipo: String) -> void:
-	if DisplayServer.get_name() == "headless" or not host.is_inside_tree():
-		return
-	# O estalo vem depois do estampido. Só perto do jogador, sem som extra nas rajadas.
-	var cam := host.get_viewport().get_camera_3d()
-	if cam == null or cam.global_position.distance_squared_to(origem) > 25.0:
-		return
-	if tipo == "pistola":
-		Net.after(host, 0.09, func(): toca(host, Sfx.get_sound("clique"), origem, 0.0, -13.0))
-	elif tipo == "escopeta":
-		Net.after(host, 0.13, func(): toca(host, Sfx.get_sound("bate_metal"), origem, 0.0, -17.0))
-
-
 static func efeito(host: Node, from: Vector3, hit: Vector3, remote: bool, camera: Camera3D, boca: Callable, tipo := "pistola") -> void:
 	var grande := tipo == "escopeta"
 	toca(host, Sfx.get_sound("escopeta") if grande else Sfx.bang(), from, 0.0, 3.0 if grande else 0.0)
-	mecanismo(host, from, tipo)
 	clarao(host, from, (0.75 if grande else 0.42) * (1.5 if remote else 1.0))
 	bala(host, from, hit)
 	for k in 6:   # fiozinho de fumaça saindo do cano depois do tiro

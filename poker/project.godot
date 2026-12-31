@@ -13,7 +13,7 @@ config_version=5
 config/name="POR-CARIA"
 config/icon="res://icone.png"
 config/windows_native_icon="res://icone.ico"
-config/version="0.35.4"
+config/version="0.35.3"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.8")
 

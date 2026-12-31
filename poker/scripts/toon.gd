@@ -1,5 +1,5 @@
 ## Boneco cartoon (bicho ou humano) com "física de desenho animado":
-## respira, pisca, os olhos saltam, sai fumaça, estrelas giram...
+## respira, pisca, estica e amassa, os olhos saltam, sai fumaça, estrelas giram...
 ## Montado só com formas simples + contorno preto (casca invertida), sombreado "toon".
 extends Node3D
 
@@ -61,7 +61,6 @@ var _grosso := Vector3.ONE           # engrossa/estica o corpo
 var _normal := true                  # corpo nas medidas de quem está em pé; na mesa também (só os modelos antigos têm o corpo de mesa desenhado à parte)
 var _fino := 1.0                     # braços e pernas um pouco mais finos (os gordinhos não)
 var _pernas: Array = []              # sentado: [quadril, joelho, pé] fixos
-var _solas: Array[AABB] = []
 var _pe_nos: Array = []              # calçado no lugar do pé
 var _joelhos: Array = []             # calça comprida de ave e boca de sino: bola de pano que fecha a dobra
 var _barras: Array = []              # barra da calça comprida, uma em cada tornozelo
@@ -127,7 +126,7 @@ var _lugar := Vector3.ZERO
 var emote := ""                     # emote em andamento (roda do B)
 var _emote_t := 0.0   # true = em pé (menu/personalização); false = sentado na mesa
 var layer := 1
-var body: Node3D        # corpo com proporções fixas (pivô no assento da cadeira)
+var body: Node3D        # tudo que estica/amassa (pivô no assento da cadeira)
 var head: Node3D        # pescoço: o main.gd gira para olhar
 var head_fx: Node3D     # efeitos por cima do olhar (tremer, girar, inclinar)
 var eyes: Array = []    # nós dos olhos (piscar / saltar)
@@ -192,14 +191,6 @@ var _pisca_t := -1.0    # tempo da piscada em andamento
 const PALPEBRA := {"guaxinim": Color(0.15, 0.15, 0.19)}   # quem tem outra cor em volta do olho
 
 
-var _dilata_ate := 0.0
-
-func dilata_olhos(segundos: float) -> void:
-	_dilata_ate = _t + segundos
-	_blink = maxf(_blink, segundos + 0.2)
-	_pisca_t = -1.0
-	_fecha_olhos(0.0)
-
 func _fecha_olhos(k: float) -> void:
 	_pisca_k = k
 	for g in _globos:
@@ -223,7 +214,7 @@ func _anda_cara(delta: float) -> void:
 		m = _cara_fala
 	if m == 0 and gesture == "":
 		m = HUMOR_CARA.get(_humor, 0)
-	var alvo := [0.0, 0.0, 0.0, 1.36, 0.04, 0.0] if _t < _dilata_ate else Olhos.cara(m)
+	var alvo := Olhos.cara(m)
 	var falta := 0.0
 	var k := 1.0 - exp(-delta * 16.0)
 	for i in 6:
@@ -613,8 +604,6 @@ func _poe_ombros() -> void:
 			var pode: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 1.12
 			if ate.length() > pode:
 				ob += ate.normalized() * minf(ate.length() - pode, 0.24)
-		if hold[i] != null and _agarra[i] != null and _agarra[i].get("lateral", 0.0) > 0.0:
-			ob += Vector3(0.054, 0.016, -0.018) * float(_agarra[i].lateral)
 		(arm_pivots[i] as Node3D).position = ob
 
 
@@ -653,19 +642,14 @@ func _ossos() -> void:
 	for i in 2:
 		if certo[i] == null:
 			continue
-		var cotovelo: Vector3 = braco_pontos(i)[1]
-		var lateral := float(_agarra[i].get("lateral", 0.0))
-		if lateral > 0.0:
-			var ombro: Vector3 = arm_pivots[i].position
-			cotovelo = cotovelo.lerp(ombro + Vector3(0.08, -0.25, 0.03), lateral)
-		_mira_braco(i, certo[i], cotovelo, -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
+		_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
 		var ag: Dictionary = _agarra[i]
 		var inv := body.global_basis.orthonormalized().inverse()
 		var dd: Vector3 = inv * (ag.dedos as Vector3)
 		var xx: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
 		var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
 		var q := (nat.orthonormalized().inverse() * Basis(xx, -dd, xx.cross(-dd)).orthonormalized()).get_rotation_quaternion()
-		_giro[i] = q if ag.get("revolver", false) else _pulso_real(q, i)
+		_giro[i] = _pulso_real(q, i)
 	for i in 2:
 		var n: String = ["E", "D"][i]
 		var ap: Node3D = arm_pivots[i]
@@ -689,7 +673,7 @@ func _ossos() -> void:
 		var giro: Quaternion = _giro[i]
 		var torce := Quaternion(0, giro.y, 0, giro.w).normalized() if absf(giro.w) + absf(giro.y) > 0.001 else Quaternion.IDENTITY   # metade da torção vai para o antebraço
 		_osso("ante_" + n, Transform3D(eb * bx * Basis(Quaternion.IDENTITY.slerp(torce, 0.5)), el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
-		var pu: Vector2 = Vector2.ZERO if certo[i] != null and _agarra[i].get("revolver", false) else _pulso[i]
+		var pu: Vector2 = _pulso[i]
 		var mb := eb * bx * Basis(giro) * Basis.from_euler(Vector3(pu.x, 0, pu.y))
 		var me := minf(thin.y, 1.0) * lerpf(1.0, _grosso.x, 0.6)
 		var mp: Vector3 = el + eb * (b * f)
@@ -707,12 +691,6 @@ func _ossos() -> void:
 			_osso("canela_" + n, Transform3D(kb, kn), Vector3(_fino, PERNA_K, _fino))
 			# o tornozelo compensa: o pé tenta ficar paralelo ao chão
 			pes = Transform3D(_tornozelo(i, kb, kn - ft, ft) * Basis(Vector3.RIGHT, _pe_rola[i]), ft)
-			if not _pe_nos.is_empty() and not sitting and emote == "" and _ar < 0.01:
-				# Inclinação real do tornozelo e escala individual do calçado.
-				var sapato: Node3D = _pe_nos[i].get_child(0)
-				var caixa: AABB = (body.transform * pes * sapato.transform) * _solas[i]
-				var sobe := clampf(-caixa.position.y, 0.0, 0.045)
-				pes.origin += body.basis.inverse() * Vector3.UP * sobe
 		else:
 			var q: Array = _pernas[i]
 			_osso("coxa_" + n, _eixo(q[0], q[1] - q[0]), Vector3(g.x * _fino, (q[0] as Vector3).distance_to(q[1]) / OSSO_PERNA, g.z * _fino))
@@ -827,35 +805,6 @@ func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Varian
 
 ## Mão numa arma: o indicador passa por fora, dobra e a ponta entra na frente do gatilho; os outros fecham no cabo.
 ## gat = frente do gatilho (no meio da arma), frente = para onde o dedo corre, lado = meia largura da arma ali.
-const CABO_PAVIO := {
-	"escala": 1.0,
-	"indicador": Vector3(0, -0.065, 0.078),
-	"formas": [[Vector3(0, -0.062, 0.098), Vector3(0, -0.155, 0.121), 0.031]],
-	"obstaculos": [
-		[Vector3(0, -0.016, 0.077), Vector3(0, 0.005, 0.012), 0.036],
-		[Vector3(0, -0.033, 0.035), Vector3(0, -0.070, 0.025), 0.009],
-		[Vector3(0, -0.096, 0.015), Vector3(0, -0.084, 0.045), 0.011],
-		[Vector3(0, -0.181, 0.123), Vector3(0, -0.181, 0.126), 0.033],
-	]
-}
-
-var _molde_pavio := {}
-
-func pega_revolver(x: Transform3D, lateral: float) -> void:
-	var e := float(_mao_e[1]) * body.global_basis.get_scale().x
-	var base := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
-	if _molde_pavio.is_empty() or absf(_molde_pavio.e - e) > 0.01:
-		_molde_pavio = Pegada.resolve(CABO_PAVIO, _juntas[1], _palma_g, e, base, Vector3.BACK, -1.0)
-		_molde_pavio.e = e
-	var pulso := x * (base * -(_molde_pavio.x as Transform3D).origin)
-	agarra(1, pulso, -x.basis.z, -x.basis.x, _molde_pavio.pose)
-	hold[1] = pulso
-	_agarra[1].onde = pulso
-	_agarra[1].revolver = true
-	_agarra[1].lateral = lateral
-	_agarra[1].polo = Vector3(0.24, -1.0, 0.08)
-
-
 func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado: float, pose: Array, aperta := 0.0) -> void:
 	var j: Dictionary = _juntas[i]
 	if not j.has("d0a") or not j.has("d1a"):   # casco: só encosta
@@ -1185,9 +1134,6 @@ func _pousa_maos() -> void:
 			continue
 		var d := (fr + dir * (0.22 if i == 0 else -0.22)).normalized()
 		var w: Vector3 = body.global_transform * (arm_pivots[i].position + hand_points[i]) + dir * (-1.0 if i == 0 else 1.0) * float(mesa.get("abre", 0.0))
-		if mesa.has("borda_livre"):
-			w -= fr * (w.dot(fr) + float(mesa.borda_livre))
-			d = (fr * 0.24 + dir * (-1.0 if i == 0 else 1.0)).normalized()
 		var h := -INF
 		for q in [-0.03, 0.0, 0.04, 0.08, 0.12]:
 			h = maxf(h, altura_mesa(mesa, w + d * q * esc))
@@ -2026,7 +1972,6 @@ func _build_body() -> void:
 				var kx := clampf(gr / 0.036, 0.95, 1.4)
 				sh.scale = Vector3(kx, ((perna[2] as Vector3).y - (perna[1] as Vector3).y) / 0.078, lerpf(1.0, kx, 0.5))
 				sh.rotation.y = -0.13 * s   # ponta um pouco para fora, como o pé
-				_solas.append(sh.get_aabb())
 				_pe_nos.append(pn)
 			if str(look.get("barra", "")) in ["comprida", "sino"] and kind != "saia" and (calcado != "bota" or bird or sp == "owl" or str(look.barra) == "sino") and not (kind == "padrao" and sp in Roupas.SEM_BARRA) and not (naked and not look.has("calca")):
 				var sino := str(look.barra) == "sino"
@@ -2535,10 +2480,10 @@ func _process(delta: float) -> void:
 		var cam := get_viewport().get_camera_3d()
 		olhos(cam != null and cam.cull_mask & 2 == 0 and cam.global_position.distance_to(head.global_position) < 0.75)
 	if emote == "dormir":   # deitado de costas: os pés ficam no ponto do boneco
-		rotation.x = move_toward(rotation.x, PI / 2, delta * 1.0)
+		rotation.x = move_toward(rotation.x, PI / 2, delta * 4.5)
 		_deitou = true
 	elif _deitou:
-		rotation.x = move_toward(rotation.x, 0.0, delta * 1.15)
+		rotation.x = move_toward(rotation.x, 0.0, delta * 5.5)
 		_deitou = rotation.x != 0.0
 	_passo_dt = delta
 	if _cru.size() == 4:   # volta ao ponto da animação (sem o desvio da colisão)
@@ -2587,6 +2532,9 @@ func _process(delta: float) -> void:
 	_passa_panos(delta)
 	for q in moles:
 		q.passo(delta)
+	if not _busy:
+		var b := 1.0 + sin(_t * 2.4 + _phase) * 0.025
+		body.scale = Vector3(1.0 + (1.0 - b) * 0.6, b, 1.0 + (1.0 - b) * 0.6)
 	_blink -= delta
 	if _blink <= 0.0:
 		_blink = randf_range(1.8, 4.5) if randf() > 0.18 else 0.28   # de vez em quando, duas seguidas
@@ -2902,7 +2850,6 @@ func desliza(de: Transform3D, gira := true, secs := 0.34) -> void:
 	var a := pai.global_transform.affine_inverse() * de.origin
 	if a.distance_to(_lugar) > 2.6 or a.distance_to(_lugar) < 0.01:
 		return
-	secs = maxf(secs, 0.68 + a.length() * 0.27)
 	var y1 := rotation.y
 	var y0 := (pai.global_basis.orthonormalized().inverse() * de.basis.orthonormalized()).get_euler().y
 	position = a
@@ -3291,7 +3238,7 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 		goal = body.global_transform.affine_inverse() * w
 	var need := (goal - arm_pivots[i].position).length() / ((a.length() + b.length()) * 0.98)
 	# o que está à frente se alcança dobrando a cintura; o que está em cima ou atrás, não
-	if not armado and not (_agarra[i] != null and _agarra[i].get("revolver", false)) and (need > 1.0 or _debruca > 0.005):   # a arma anda junto com o ombro: inclinar não aproxima
+	if not armado and (need > 1.0 or _debruca > 0.005):   # a arma anda junto com o ombro: inclinar não aproxima
 		var alvo := Basis(Vector3.RIGHT, -_debruca) * goal + Vector3(0, 0, -_adianta)
 		var braco := (a.length() + b.length()) * 0.98
 		var curva := _curva_para(alvo, arm_pivots[i].position, braco, 0.8 if not mesa.is_empty() else 0.45)
@@ -3302,8 +3249,6 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 	if _agarra[i] != null:
 		folga = float(_agarra[i].get("estica", 1.0))
 		need = maxf(need, folga)
-	if _agarra[i] != null and _agarra[i].get("revolver", false):
-		need = 1.0
 	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 1.35 if nos_olhos else ESTICA_ARMA + mais_braco if armado or de_perfil else maxf(ESTICA, folga)), k))
 	var f: float = _arms[i].f
 	var polo := Vector3(0.9 * side, -0.8, 0.25)
@@ -3360,11 +3305,11 @@ func _set_stretch(i: int, f: float) -> void:
 
 
 ## Quanto a arma precisa chegar mais perto para o braço i alcançar a pega sem esticar (vetor no mundo; zero = alcança).
-func falta_braco(i: int, natural := false) -> Vector3:
+func falta_braco(i: int) -> Vector3:
 	if hold[i] == null or _agarra[i] == null or _arms.size() < 2:
 		return Vector3.ZERO
-	var v: Vector3 = (hold[i] as Vector3) - (arm_pivots[i].global_position if natural else ombro_mundo(i))
-	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * (0.98 if natural else ESTICA_ARMA + mais_braco) * body.global_basis.get_scale().x - 0.004
+	var v: Vector3 = (hold[i] as Vector3) - ombro_mundo(i)
+	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * (ESTICA_ARMA + mais_braco) * body.global_basis.get_scale().x - 0.004
 	return -v.normalized() * maxf(0.0, v.length() - ate)
 
 
@@ -3960,8 +3905,10 @@ func _emote_body() -> void:
 		"olho_amor":   # derretido: balança de um lado para o outro
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 3.6) * 0.16
-		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # reação com os olhos
+		"olho_salta", "olho_cone", "olho_funil", "olho_fila", "olho_soltos", "olho_queixo":   # encolhe e espicha no estalo
 			var e := smoothstep(0.08, 0.16, t) * (1.0 - smoothstep(1.9, 2.15, t))
+			var c := sin(PI * clampf(t / 0.12, 0.0, 1.0)) * 0.1
+			body.scale = Vector3(1.0 + c - 0.05 * e, 1.0 - c + 0.07 * e, 1.0 + c - 0.05 * e)
 			if head_fx != null:
 				head_fx.rotation.x = 0.0 if emote == "olho_queixo" else 0.12 * e   # queixo no chão: cabeça no prumo
 		"comemorar":
@@ -3969,21 +3916,27 @@ func _emote_body() -> void:
 		"chorar":
 			if head_fx != null:
 				head_fx.rotation.x = 0.4 + sin(t * 14.0) * 0.06
+			body.scale = Vector3.ONE * (1.0 + sin(t * 14.0) * 0.02)
 		"bravo":
 			if head_fx != null:
 				head_fx.rotation.z = sin(t * 30.0) * 0.06
-		"mortal":   # mortal para trás: agacha, pula, gira 360° no ar e pousa
+			body.scale = Vector3(1.05, 0.95, 1.05)
+		"mortal":   # mortal para trás: agacha, pula, gira 360° no ar e pousa amassando
 			if t < 0.25:
 				body.position.y = body_y - t / 0.25 * 0.12
+				body.scale = Vector3(1.1, 0.9, 1.1)
 			elif t < 1.05:
 				var u := (t - 0.25) / 0.8
 				body.position.y = body_y + sin(PI * u) * 0.75
 				body.rotation.x = TAU * (u * u * (3.0 - 2.0 * u))
+				body.scale = Vector3(0.95, 1.08, 0.95)
 			elif t < 1.25:
 				body.rotation.x = 0.0
 				body.position.y = body_y - 0.1
+				body.scale = Vector3(1.2, 0.82, 1.2)
 			else:
 				body.position.y = lerpf(body.position.y, body_y, 0.3)
+				body.scale = body.scale.lerp(Vector3.ONE, 0.25)
 		"desmaiar":   # cai de costas devagar e volta num pulo
 			body.rotation.x = -minf(t * 1.4, 1.3) if t < 1.9 else lerpf(-1.3, 0.0, minf((t - 1.9) * 4.0, 1.0))
 		"facepalm", "pensar":
@@ -3992,6 +3945,7 @@ func _emote_body() -> void:
 		"rir":
 			if head_fx != null:
 				head_fx.rotation.x = -0.3 + sin(t * 20.0) * 0.08
+			body.scale = Vector3.ONE * (1.0 + sin(t * 20.0) * 0.04)
 			talk(0.1)
 
 
@@ -4188,27 +4142,32 @@ func _laugh() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(head_fx, "rotation:x", -0.35, 0.15)
 	for k in 6:
-		tw.tween_property(head_fx, "rotation:x", -0.25, 0.09)
-		tw.tween_property(head_fx, "rotation:x", -0.35, 0.09)
+		tw.tween_property(body, "scale", Vector3(1.05, 0.94, 1.05), 0.09)
+		tw.tween_property(body, "scale", Vector3(0.97, 1.04, 0.97), 0.09)
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.25)
-	tw.parallel().tween_interval(0.2)
+	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.2)
 	talk(1.2)
 
 
-func _hop(height: float, _stretch: float, spin := false) -> void:
+func _squash_to(tw: Tween, sy: float, t: float) -> void:
+	var sx := 1.0 / sqrt(maxf(sy, 0.05))
+	tw.tween_property(body, "scale", Vector3(sx, sy, sx), t)
+
+
+func _hop(height: float, stretch: float, spin := false) -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	tw.tween_interval(0.08)
+	_squash_to(tw, 0.75, 0.08)   # agacha antes de pular
 	tw.set_ease(Tween.EASE_OUT)
 	tw.tween_property(body, "position:y", body_y + height, 0.16)
-	tw.parallel().tween_interval(0.16)
+	tw.parallel().tween_property(body, "scale", Vector3(1.0 / sqrt(stretch), stretch, 1.0 / sqrt(stretch)), 0.16)
 	if spin:
 		tw.parallel().tween_property(head_fx, "rotation:y", TAU, 0.45).from(0.0)
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(body, "position:y", body_y, 0.14)
-	tw.tween_interval(0.06)
+	_squash_to(tw, 0.7, 0.06)    # amassa ao cair
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.45)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.45)
 	tw.tween_callback(func():
 		_busy = false
 		head_fx.rotation.y = 0.0)
@@ -4217,10 +4176,10 @@ func _hop(height: float, _stretch: float, spin := false) -> void:
 func _smug() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	tw.tween_property(head_fx, "rotation:x", -0.2, 0.18)
-	tw.parallel().tween_interval(0.18)
+	tw.parallel().tween_property(body, "scale", Vector3(1.05, 1.05, 1.05), 0.18)
 	tw.tween_interval(0.6)
 	tw.tween_property(head_fx, "rotation:x", 0.0, 0.3)
-	tw.parallel().tween_interval(0.3)
+	tw.parallel().tween_property(body, "scale", Vector3.ONE, 0.3)
 
 
 func _fidget() -> void:
@@ -4280,11 +4239,11 @@ func _pop_eyes(t: float) -> void:
 func _deflate() -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
-	tw.tween_interval(0.35)
+	_squash_to(tw, 0.72, 0.35)
 	tw.parallel().tween_property(head_fx, "rotation:x", 0.45, 0.35)
 	tw.tween_interval(0.7)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.6)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.6)
 	tw.parallel().tween_property(head_fx, "rotation:x", 0.0, 0.6)
 	tw.tween_callback(func(): _busy = false)
 	_drop(Color(0.5, 0.8, 1.0), Vector3(0.13, 0.4, -0.08))   # gota de suor
@@ -4311,22 +4270,22 @@ func _victory() -> void:
 		return func(f: float) -> void:
 			d.position = de.lerp(ate, f) + Vector3(0, sin(f * PI) * alto, 0)
 	var tw := d.create_tween()
-	tw.tween_interval(0.1)
+	_estica(tw, d, 0.72, 0.1)
 	tw.tween_method(pula.call(casa, topo, 0.45), 0.0, 1.0, 0.42)
-	tw.parallel().tween_interval(0.2)
-	tw.tween_interval(0.07)
-	tw.tween_interval(0.14)
+	tw.parallel().tween_property(d, "scale", scale * Vector3(0.88, 1.15, 0.88), 0.2)
+	_estica(tw, d, 0.74, 0.07)
+	_estica(tw, d, 1.0, 0.14)
 	tw.tween_callback(func():
 		d.play_emote("mortal")
 		d._pop_eyes(1.2))
 	tw.tween_interval(Mov.duracao("mortal") * 0.82)
 	tw.tween_callback(d._confetti)
-	tw.tween_interval(0.07)
-	tw.tween_interval(0.2)
+	_estica(tw, d, 0.78, 0.07)
+	_estica(tw, d, 1.0, 0.2)
 	tw.tween_callback(func(): d.play_emote(["comemorar", "flexao", "twist", "requebra", "agachadinho", "cossaco"].pick_random()))
 	tw.tween_interval(1.7)
 	tw.tween_callback(d.stop_emote)
-	tw.tween_interval(0.1)
+	_estica(tw, d, 0.78, 0.1)
 	tw.tween_method(pula.call(topo, casa, 0.3), 0.0, 1.0, 0.36)
 	tw.tween_callback(func():
 		body.visible = true
@@ -4366,13 +4325,13 @@ func emote_na_mesa(nome: String) -> void:
 	d.chao_mole = global_position.y
 	body.visible = false
 	var tw := d.create_tween()
-	tw.tween_interval(0.09)
+	_estica(tw, d, 0.76, 0.09)
 	tw.tween_method(func(f: float): d.position = casa.lerp(topo, f) + Vector3(0, sin(f * PI) * 0.22, 0), 0.0, 1.0, 0.26)
-	tw.parallel().tween_interval(0.2)
+	tw.parallel().tween_property(d, "scale", scale, 0.2)
 	tw.tween_callback(d.play_emote.bind(nome))
 	tw.tween_interval(3.2 if nome == "ragdoll" else 4.2 if nome in DANCES or Mov.repete(nome) else (maxf(Mov.duracao(nome), 1.6) if Mov.tem(nome) else 2.3))
 	tw.tween_callback(d.stop_emote)
-	tw.tween_interval(0.12)
+	_estica(tw, d, 0.8, 0.12)
 	tw.tween_method(func(f: float): d.position = topo.lerp(casa, f) + Vector3(0, sin(f * PI) * 0.1, 0), 0.0, 1.0, 0.2)
 	tw.tween_callback(d.queue_free)
 	d.tree_exiting.connect(func():
@@ -4446,6 +4405,11 @@ const ASSENTO_Y := 0.4
 const MESA_Y := 0.66   # altura do tampo em relação ao boneco sentado
 
 
+## Amassa ou estica o dublê inteiro, a partir dos pés.
+func _estica(tw: Tween, d: Node3D, y: float, secs: float) -> void:
+	tw.tween_property(d, "scale", scale * Vector3(1.0 / sqrt(y), y, 1.0 / sqrt(y)), secs)
+
+
 func _confetti() -> void:
 	for i in 18:
 		var c := Color.from_hsv(randf(), 0.8, 1.0)
@@ -4465,17 +4429,17 @@ func _win() -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
 	for k in 2:
-		tw.tween_interval(0.07)
+		_squash_to(tw, 0.75, 0.07)
 		tw.set_ease(Tween.EASE_OUT)
 		tw.tween_property(body, "position:y", body_y + 0.3, 0.18)
-		tw.parallel().tween_interval(0.18)
+		tw.parallel().tween_property(body, "scale", Vector3(0.85, 1.3, 0.85), 0.18)
 		if k == 1:
 			tw.parallel().tween_property(body, "rotation:y", TAU, 0.36).from(0.0)
 		tw.set_ease(Tween.EASE_IN)
 		tw.tween_property(body, "position:y", body_y, 0.16)
-	tw.tween_interval(0.06)
+	_squash_to(tw, 0.7, 0.06)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.5)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.5)
 	tw.tween_callback(func():
 		_busy = false
 		body.rotation.y = 0.0)
@@ -4497,12 +4461,12 @@ func _win() -> void:
 func _lose() -> void:
 	_busy = true
 	var tw := create_tween()
-	tw.tween_interval(0.1)
+	_squash_to(tw, 0.85, 0.1)
 	for k in 8:   # treme de raiva
 		tw.tween_property(head_fx, "position:x", 0.02 if k % 2 == 0 else -0.02, 0.04)
 	tw.tween_property(head_fx, "position:x", 0.0, 0.04)
 	tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.4)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.4)
 	tw.tween_callback(func(): _busy = false)
 	# fumaça saindo pelas orelhas
 	for i in 6:
@@ -4520,9 +4484,9 @@ func _lose() -> void:
 func _wobble() -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_SINE)
 	for k in 4:
-		tw.tween_interval(0.1)
-		tw.tween_interval(0.1)
-	tw.tween_interval(0.15)
+		tw.tween_property(body, "scale", Vector3(1.15, 0.88, 1.15), 0.1)
+		tw.tween_property(body, "scale", Vector3(0.9, 1.1, 0.9), 0.1)
+	tw.tween_property(body, "scale", Vector3.ONE, 0.15)
 
 
 func _tears() -> void:
@@ -4555,10 +4519,10 @@ func _lose_species() -> void:
 			tw.tween_callback(func(): head_fx.rotation.y = 0.0)
 		"frog":   # derrete numa poça
 			_busy = true
-			tw.tween_interval(0.4)
+			tw.tween_property(body, "scale", Vector3(1.6, 0.35, 1.6), 0.4)
 			tw.tween_interval(1.0)
 			tw.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-			tw.tween_interval(0.7)
+			tw.tween_property(body, "scale", Vector3.ONE, 0.7)
 			tw.tween_callback(func(): _busy = false)
 		"bulldog", "hippo", "lion":   # murcha e chora
 			tw.set_trans(Tween.TRANS_SINE)
@@ -4663,7 +4627,7 @@ func _bust() -> void:
 			pt.tween_property(p, "scale", Vector3.ONE * randf_range(1.2, 2.0), 0.25)
 			pt.tween_property(p, "scale", Vector3.ZERO, 0.4)
 			pt.tween_callback(p.queue_free))
-	tw.tween_interval(0.2)
+	tw.tween_property(body, "scale", Vector3(1.4, 0.02, 1.4), 0.2)
 	tw.tween_callback(func(): body.visible = false)
 
 

@@ -3,7 +3,6 @@
 ## Confere: entrar no mundo, ver os outros andando, ir junto para a mesa sem cair, voltar
 ## para a mesma cadeira depois de uma queda, mesa cheia, voltar ao salão e o "xau" do host.
 extends Node
-const ChatTeste := preload("res://scripts/ui/chat.gd")
 var me := ""
 var t0 := 0.0
 
@@ -79,7 +78,6 @@ func _host() -> void:
 		if r.target.x > 2.5 and r.target.x < 5.5 and r.toon.sitting == false:
 			walked += 1
 	check(walked == 2, "o host vê os 2 amigos andando (%d)" % walked)
-	check(await until(func(): return ChatTeste.linhas.has(["Ana", "Teste do salão", true]), 8.0), "chat da Ana chegou ao host")
 	var ids := Net.members.keys()
 	Net.start_group("domino")
 	check(await until(func(): return here() == "domino" and Net.members.size() == 2, 15.0), "os amigos vieram para o dominó")
@@ -89,15 +87,13 @@ func _host() -> void:
 	await pause(1.0)
 	var victim: int = d.peer_seat.keys()[0]
 	var seat: int = d.peer_seat[victim]
-	var pecas: Array = d.game.players[d._gi(seat)].hand.duplicate()
-	var hand := pecas.size()
+	var hand: int = d.game.players[d._gi(seat)].hand.size()
 	var gone := {}
-	Net.peer_left.connect(func(id: int): gone[id] = d.kinds[seat], CONNECT_ONE_SHOT)   # (no mesmo PC ele volta em menos de 0,1 s)
+	Net.peer_left.connect(func(id: int): gone[id] = d.kinds[seat])   # (no mesmo PC ele volta em menos de 0,1 s)
 	Net.multiplayer.multiplayer_peer.disconnect_peer(victim)   # simula a conexão caindo
 	await until(func(): return gone.has(victim), 5.0)
 	check(gone.get(victim, "") == "bot", "um bicho assumiu o lugar de quem caiu")
 	check(await until(func(): return d.kinds[seat] == "peer", 15.0), "quem caiu voltou para a mesma cadeira (com %d peças)" % hand)
-	check(d.game.players[d._gi(seat)].hand == pecas, "mesmas peças")
 	await pause(2.0)
 	Net.start_group("lobby")
 	check(await until(func(): return here() == "lobby" and Net.members.size() == 2, 15.0), "todos voltaram ao salão")
@@ -105,24 +101,7 @@ func _host() -> void:
 	check(await until(func(): return here() == "main" and Net.members.size() == 2, 15.0), "todos no poker")
 	await pause(1.0)
 	scene().new_hand()
-	await pause(0.7)
-	var mesa := scene()
-	var caiu: int = mesa.peer_seat.keys()[0]
-	var cadeira: int = mesa.peer_seat[caiu]
-	var cartas: Array = mesa.table.players[cadeira].hole.duplicate()
-	var fichas: int = mesa.table.players[cadeira].stack
-	var saiu := {}
-	Net.peer_left.connect(func(id): saiu[id] = true)
-	Net.multiplayer.multiplayer_peer.disconnect_peer(caiu)
-	check(await until(func(): return saiu.has(caiu) and mesa.kinds[cadeira] == "peer", 10.0), "voltou ao poker")
-	check(cartas.size() == 2 and mesa.table.players[cadeira].hole == cartas and mesa.table.players[cadeira].stack == fichas, "mesmas cartas e fichas")
-	Net.uids[-8] = "testeA"
-	Net.uids[-9] = "testeB"
-	Net.keep_seat(-8, "Igual", 3)
-	check(Net.take_seat(-9, "Igual") == null and Net.take_seat(-8, "Outro") == 3, "nome igual não toma cadeira")
-	Net.uids.erase(-8)
-	Net.uids.erase(-9)
-	await pause(3.0)
+	await pause(4.0)
 	Net.leave()
 
 
@@ -134,12 +113,6 @@ func _friend() -> void:
 	Net.join_failed.connect(func(r): say("não entrou: " + r))
 	Net.join("127.0.0.1")
 	check(await until(func(): return here() == "lobby" and scene().remotes.size() >= 2, 20.0), "entrou no mundo e vê os outros")
-	if me == "Ana":
-		ChatTeste.eu.so_gente = true
-		ChatTeste.eu.texto = "Teste do salão"
-		ChatTeste.eu._manda()
-	else:
-		check(await until(func(): return ChatTeste.linhas.has(["Ana", "Teste do salão", true]), 6.0), "chat da Ana chegou ao Beto")
 	scene().player.position = Vector3(4.0, 0.05, 0.0 if me == "Ana" else 1.0)
 	await pause(2.0)
 	if here() == "lobby":

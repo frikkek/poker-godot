@@ -158,11 +158,7 @@ func _papel(nome: String, metros: float, rugoso := 0.85) -> StandardMaterial3D:
 	if not _mats.has(k):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load("res://assets/casa/%s.png" % nome)
-		var piso_simples := Settings.teste() and "--sem-cenario" in OS.get_cmdline_user_args() and not nome.begins_with("teto")
-		if piso_simples and ResourceLoader.exists("res://assets/casa/%s_n.png" % nome):
-			m.albedo_texture = null
-			m.albedo_color = Color(0.48, 0.42, 0.35)
-		elif ResourceLoader.exists("res://assets/casa/%s_n.png" % nome):   # com relevo (tools/gerar_pisos.py)
+		if ResourceLoader.exists("res://assets/casa/%s_n.png" % nome):   # com relevo (tools/gerar_pisos.py)
 			m.normal_enabled = true
 			m.normal_texture = load("res://assets/casa/%s_n.png" % nome)
 		m.uv1_triplanar = true

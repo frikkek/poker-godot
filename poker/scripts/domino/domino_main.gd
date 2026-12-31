@@ -1028,13 +1028,7 @@ func _build_hud() -> void:
 	tray.add_child(act)
 	status_label = _label("", 18)
 	status_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var avisos := CenterContainer.new()
-	avisos.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	avisos.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	avisos.offset_top = -222
-	avisos.offset_bottom = -182
-	layer.add_child(avisos)
-	avisos.add_child(status_label)
+	act.add_child(status_label)
 	side_row = HBoxContainer.new()
 	side_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	side_row.add_theme_constant_override("separation", 8)

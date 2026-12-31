@@ -50,9 +50,7 @@ var uids := {}              # host: {peer_id: uid} quem é cada conexão (para r
 var _chat_em := {}         # host: quando cada um mandou o último recado do chat
 var nomes := {}              # host: como cada um se apresentou (id da rede → nome)
 var _away := {}             # host: quem caiu no meio do jogo → o lugar guardado dele
-var _uid := Crypto.new().generate_random_bytes(24).hex_encode()
-var _cancelar: Button
-var _mouse_anterior := Input.MOUSE_MODE_VISIBLE
+var _uid := "%08x%08x" % [randi(), randi()]
 var _switching := false     # host: trocando de cena
 var _welcomed := false      # cliente: o host já me aceitou alguma vez nesta conexão
 var _attempt := 0           # cliente: número da tentativa (uma nova cancela a anterior)
@@ -155,7 +153,6 @@ func leave() -> void:
 			if not members.is_empty():
 				OS.delay_msec(55)
 	_attempt += 1
-	_fim_aviso()
 	_regroup_game = ""
 	_welcomed = false
 	_away.clear()
@@ -471,37 +468,12 @@ func _on_server_gone() -> void:
 
 ## A conexão caiu sem o host ter fechado (internet piscou, VPN caiu): tenta voltar sozinho.
 ## O host guarda o lugar de quem caiu, então a pessoa volta para a mesma cadeira.
-func _fim_aviso() -> void:
-	if is_instance_valid(_cancelar):
-		_cancelar.queue_free()
-		_cancelar = null
-		_toast.hide()
-		Input.mouse_mode = _mouse_anterior
-
-
-func _desistir() -> void:
-	if not _welcomed and _regroup_game != "":
-		leave()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		disconnected.emit("a conexão caiu e não deu para voltar")
-
-
 func _reconnect() -> void:
 	_attempt += 1
 	var mine := _attempt
 	_welcomed = false
 	for k in 12:   # uns 60 s: dá tempo de o roteador ou o Radmin voltarem
 		toast("A conexão caiu. Reconectando... (%d de 12)" % (k + 1), 6.0)
-		if not is_instance_valid(_cancelar):
-			_mouse_anterior = Input.mouse_mode
-			_cancelar = Button.new()
-			_cancelar.text = "Desistir"
-			_cancelar.custom_minimum_size = Vector2(152, 44)
-			_toast.get_parent().add_child(_cancelar)
-			_cancelar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-			_cancelar.position.y = 140
-			_cancelar.pressed.connect(_desistir)
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_try_failed = false
 		_regroup_game = game
 		_open_client(join_address, port)
@@ -540,7 +512,7 @@ func _hello(name: String, face_png: PackedByteArray, look: String, protocol := 1
 		_reject.rpc_id(id, "as versões do jogo são diferentes (o host está na v%s). Atualizem os dois pelo menu." % ProjectSettings.get_setting("application/config/version", "?"))
 		return
 	for old in uids.keys():   # a mesma pessoa voltou antes de a conexão velha cair
-		if uid != "" and old != id and uids[old] == uid:
+		if old != id and uids[old] == uid:
 			_on_peer_disconnected(old)
 			if multiplayer.get_peers().has(old):
 				multiplayer.multiplayer_peer.disconnect_peer(old)
@@ -552,38 +524,21 @@ func _hello(name: String, face_png: PackedByteArray, look: String, protocol := 1
 
 
 ## Host: guarda o lugar de quem caiu no meio do jogo ("data" é o que a mesa quiser lembrar).
-const PRAZO_LUGAR := 75000
+func keep_seat(id: int, name: String, data: Variant) -> void:
+	_away["uid:" + str(uids.get(id, ""))] = data
+	_away["nome:" + name] = data   # fechou e abriu o jogo de novo: reconhece pelo nome
 
 
-func keep_seat(id: int, _nome: String, data: Variant) -> void:
-	var chave := str(uids.get(id, ""))
-	if chave != "":
-		_away[chave] = [Time.get_ticks_msec() + PRAZO_LUGAR, data]
-
-
-func _expira_lugares() -> void:
-	for chave in _away.keys():
-		if Time.get_ticks_msec() >= _away[chave][0]:
-			_away.erase(chave)
-
-
-func reservado(s: int) -> bool:
-	_expira_lugares()
-	for valor in _away.values():
-		var dado: Variant = valor[1]
-		if (dado is int and dado == s) or (dado is Array and dado[0] == s):
-			return true
-	return false
-
-
-func take_seat(id: int, _nome: String) -> Variant:
-	_expira_lugares()
-	var chave := str(uids.get(id, ""))
-	if chave.is_empty() or not _away.has(chave):
-		return null
-	var dado: Variant = _away[chave][1]
-	_away.erase(chave)
-	return dado
+## Host: quem está entrando tinha lugar guardado? Devolve os dados (e esquece) ou null.
+func take_seat(id: int, name: String) -> Variant:
+	for key in ["uid:" + str(uids.get(id, "")), "nome:" + name]:
+		if _away.has(key):
+			var data: Variant = _away[key]
+			for k in _away.keys():
+				if is_same(_away[k], data) or _away[k] == data:
+					_away.erase(k)
+			return data
+	return null
 
 
 ## host → cliente: "sua cadeira é X"
@@ -609,7 +564,6 @@ func send_welcome(peer_id: int, seat: int) -> void:
 func _welcome(seat: int, g: String, vez := 0) -> void:
 	if vez < _vez or _welcomed and _regroup_game == "":   # de uma troca antiga, ou repetida
 		return
-	_fim_aviso()
 	_vez = vez
 	game = g
 	_welcomed = true

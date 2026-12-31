@@ -59,12 +59,9 @@ func _host() -> void:
 	await pause(4.0)
 	var antes: int = a.R.gente.size()
 	var id_beto := de("Beto")
-	a.R.gente[id_beto].pontos = 7
 	Net.multiplayer.multiplayer_peer.disconnect_peer(id_beto)
 	check(await until(func(): return not a.R.gente.has(id_beto), 5.0) and a.R.fase == "jogo" and a.R.gente.size() <= antes, "o Beto caiu e a partida seguiu")
 	check(await until(func(): return de("Beto") != 0, 15.0), "e ele voltou sozinho")
-	if de("Beto") != 0:
-		check(a.R.gente[de("Beto")].pontos == 7, "voltou com a pontuação")
 	await pause(1.0)
 
 
