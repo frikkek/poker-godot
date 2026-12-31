@@ -270,6 +270,10 @@ def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, 
     veu = cor("veu_manguito", (0.46, 0.22, 0.31))   # manguito de tule: a cor já é a pele vista através do pano vinho
     c.pinta(veu, lambda p: min(c.manga(0.232)(p), c.desce(p) - 0.13), 0.003)
 
+    # Debrum costurado sobre o limite da blusa, com pontos marfim espaçados.
+    c.pinta(luva, lambda p: min(c.tronco(0.03)(p), p.z-0.311, 0.326-p.z), 0.011)
+    c.pinta(br, lambda p: min(c.tronco(0.03)(p), 0.0016-abs(p.z-0.316),
+                              0.004*math.cos(32*math.atan2(p.x,p.y))) if p.z>0.30 else -1, 0.012)
     def f(s):
         s.pulso(br, 0.074, 0.006)
         s.pulso(luva, 0.132, 0.0045)
