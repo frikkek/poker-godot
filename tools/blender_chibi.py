@@ -512,8 +512,8 @@ def corpo(nome, traje=False, roupa=False):
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(q.lerp(kn, 0.7)), tuple(kn + Vector((0, 0, -0.01))), tuple(kn + Vector((0, 0, -0.045))), tuple(to)], [0.056 * cx, 0.05 * cx, 0.04 * cx, 0.021, 0.02], 8)]
         elif nome == "wolf":
             # Volume junto ao quadril, joelho fino e panturrilha arredondada. Ossos originais.
-            centros = [q, q.lerp(kn, 0.36) + Vector((0.003*s, 0.005, 0)), q.lerp(kn, 0.73) + Vector((0, 0.006, 0)), kn, kn.lerp(to, 0.38) + Vector((0, -0.006, 0)), kn.lerp(to, 0.76), to + Vector((0, 0, 0.01))]
-            raios_perna = [TP * fm * v for v in (2.28, 2.31, 1.75, 1.17, 1.51, 1.15, 0.98)]
+            centros = [q, q.lerp(kn, 0.30) + Vector((0.005*s, 0.004, 0)), q.lerp(kn, 0.55) + Vector((0.009*s, 0.012, 0)), q.lerp(kn, 0.81) + Vector((0.003*s, 0.008, 0)), kn, kn.lerp(to, 0.38) + Vector((0, -0.006, 0)), kn.lerp(to, 0.76), to + Vector((0, 0, 0.01))]
+            raios_perna = [TP * fm * v for v in (2.30, 2.57, 2.46, 1.78, 1.12, 1.51, 1.15, 0.98)]
             parts += [(I, tuple(c), r) for c, r in ch([tuple(v) for v in centros], raios_perna, 9)]
         else:
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(kn), tuple(to + Vector((0, 0, 0.01)))], [TP * 1.12 * fm, TP * fm, TP * 0.98 * fm], 9)]
