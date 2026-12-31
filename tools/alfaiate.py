@@ -283,9 +283,6 @@ def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, 
         for x in (-1, 1):   # laço no alto
             s.forma(fita, [(0, 0), (0.026 * x, 0.012), (0.026 * x, -0.012)] if x > 0 else [(0, 0), (-0.026, -0.012), (-0.026, 0.012)], 0, 0.236, e=0.009)
         s.botao(fita, 0, 0.236, 0.0075, 0.012)
-        for i in range(15):   # colar de pérolas
-            a = (i - 7) * 0.17
-            s.botao(br, math.sin(a) * 0.056, 0.318 - math.cos(a) * 0.026, 0.0068, 0.008)
     c.depois(f)
 
 

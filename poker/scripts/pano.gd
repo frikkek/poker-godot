@@ -133,7 +133,7 @@ func _forma(u: float, v: float) -> Vector3:
 		var m := Silhueta.em(_especie, clampf(y, 0.06, 0.24))
 		var k := smoothstep(0.0, 0.2, v)
 		rx = lerpf(0.085, maxf(m.x + 0.045, 0.17), k) + float(_c[5]) * v + onda
-		rz = lerpf(0.082, m.z + 0.024, k) + float(_c[5]) * v * 0.9 + onda
+		rz = lerpf(0.082, m.z + (0.058 if _especie == "wolf" else 0.024), k) + float(_c[5]) * v * 0.9 + onda
 		return Vector3(s * rx * _escala.x, (y + 0.02 * k * absf(s)) * _escala.y, c * rz * _escala.z)
 	var m := Silhueta.em(_especie, maxf(y, 0.05))
 	var abre := float(_c[5]) * v + onda

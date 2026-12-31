@@ -828,8 +828,6 @@ static func rosto(t: Node3D, kind: String, olhos: Array, er: float, boca: Vector
 static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 	const N := 32
 	const M := 12
-	var borda: Array[Vector3] = []
-	var peso: Array[float] = []
 	var sk: Skeleton3D = preload("res://scripts/mole_peca.gd").new()
 	p.add_child(sk)
 	sk.monta(Vector3(0, 0.39, 0.2))
@@ -851,9 +849,6 @@ static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 				var b := lerpf(0.35, -PI + 0.25, q) if not forro else lerpf(0.35, PI - 0.25, q)
 				var x := dentro + fora * larg * (0.5 + 0.5 * cos(b))
 				x.y += sin(b) * fundo * (1.0 if not forro else -0.45) + 0.022 * atras
-				if not forro and j == 0:
-					borda.append(x)
-					peso.append(smoothstep(0.1, 0.95, atras * atras) * smoothstep(0.0, 0.7, fim))
 				var w := smoothstep(0.1, 0.95, atras * atras) * smoothstep(0.0, 0.7, fim) * (1.0 - smoothstep(0.75, 1.0, q))   # onde encosta no corpo não mexe
 				st.set_smooth_group(0)
 				st.set_bones(PackedInt32Array([0, 1, 0, 0]))
@@ -878,8 +873,6 @@ static func _capuz_baixo(t: Node3D, p: Node3D, cor: Color) -> void:
 		sk.add_child(mi)
 		mi.skin = sk.create_skin_from_rest_transforms()
 		mi.skeleton = NodePath("..")
-	for k in range(1, N):   # renda
-		sk.prende(t._ball(p, 0.0115, Color(0.98, 0.95, 0.92), borda[k], Vector3.ONE, false), peso[k])
 
 
 static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: Color) -> void:
@@ -948,8 +941,24 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 		"capa":
 			if str(look.get("id", "")) == "loba":   # capuz abaixado, dobrado nas costas
 				_capuz_baixo(t, p, Color(0.8, 0.05, 0.1))
-			for q in [-1.0, 1.0]:   # o pano é do pano.gd: aqui só o fecho
-				t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
+				var fita := Color(0.76, 0.025, 0.055)
+				var no := Vector3(0, 0.448, -0.119)
+				t._ball(p, 0.011, fita.darkened(0.18), no, Vector3(1.0, 1.18, 0.72), false)
+				for lado in [-1.0, 1.0]:
+					var d := float(lado)
+					var pontos := [Vector3(d*0.083,0.47,-0.04), Vector3(d*0.065,0.462,-0.081), Vector3(d*0.037,0.458,-0.108), no]
+					for i in range(1, 17):
+						var a := i * TAU / 16.0
+						pontos.append(no + Vector3(d*0.023*(1-cos(a)), 0.012*sin(a)+0.006*(1-cos(a)), -0.002*sin(a)))
+					pontos.append(no + Vector3(d*0.013,-0.026,-0.01))
+					pontos.append(no + Vector3(d*0.027,-0.051,-0.025))
+					for i in pontos.size()-1:
+						var v: Vector3 = pontos[i+1] - pontos[i]
+						var fio: Node3D = t._ball(p, 1.0, fita, pontos[i]+v*0.5, Vector3.ONE, false)
+						fio.basis = Basis(Quaternion(Vector3.UP, v.normalized())) * Basis.from_scale(Vector3(0.004, v.length()*0.59+0.001, 0.003))
+			else:
+				for q in [-1.0, 1.0]:
+					t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
 		"xale":   # broche de lua e a corrente que fecha o manto
 			for q in [-1.0, 1.0]:
 				t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
