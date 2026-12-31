@@ -83,7 +83,7 @@ def tem():
     return list(bpy.context.scene.objects)
 
 
-def revolver():
+def revolver(camaras=6):
     a, c, p, l, w = mat("aco", ACO), mat("aco_claro", CLARO), mat("preto", PRETO), mat("latao", LATAO), mat("marfim", MARFIM)
     Z = 0.03
     # cano com mira de meia-lua, coroa na boca e a vareta extratora por baixo, do lado direito
@@ -109,11 +109,13 @@ def revolver():
     caixa(p, (0.004, 0.03, 0.0035), (0, -0.036, 0.0785), 0.001, 1)   # rasgo de mirar
     roda(a, [(0.0, 0.07), (0.0062, 0.07), (0.0062, 0.085), (0.0, 0.0865)], 0, 0, Z - 0.026, 16)   # ponta do pino do tambor
     # guarda-mato de fita e gatilho em gancho
+    antes_gatilho = tem()
     g = tube(l, spline([(0, 0.03, -0.03), (0, 0.032, -0.052), (0, 0.016, -0.074), (0, -0.016, -0.079), (0, -0.044, -0.068), (0, -0.058, -0.04)], 8), 0.0042)
     for v in g.data.vertices:
         v.co.x *= 1.9
     cano(a, spline([(0, -0.034, -0.026), (0, -0.037, -0.04), (0, -0.033, -0.053), (0, -0.025, -0.061)]), [0.0052 - 0.0001 * k for k in range(19)], 12)
     # cabo "de arado": talas de marfim, tira de metal atrás e na frente, medalha e parafuso
+    antes_cabo = tem()
     tala = [(-0.056, -0.029), (-0.088, -0.01), (-0.108, -0.026), (-0.124, -0.06), (-0.139, -0.096), (-0.147, -0.118), (-0.1, -0.128), (-0.09, -0.1), (-0.075, -0.066), (-0.062, -0.046)]
     perfil(w, tala, -0.0185, 0.0185, 0.0085, 0.014)
     tira_metal = spline([(0, -0.078, 0.004), (0, -0.096, -0.01), (0, -0.114, -0.034), (0, -0.131, -0.07), (0, -0.147, -0.108), (0, -0.149, -0.122), (0, -0.126, -0.128), (0, -0.099, -0.13), (0, -0.0885, -0.104), (0, -0.0735, -0.07), (0, -0.0585, -0.044)], 6)
@@ -123,18 +125,35 @@ def revolver():
     for s in (-1, 1):
         disco(l, (0.0182 * s, -0.099, -0.047), (s, 0, 0), [(0.0085, -0.001), (0.0085, 0.0012), (0.0065, 0.002), (0.0055, 0.0012), (0, 0.0022)], 20)
         parafuso(l, p, 0.0182 * s, -0.115, -0.087, 0.0045)
+    if camaras == 8:
+        # Punho de desenho mais comprido e arredondado, espaço para os dedos grossos.
+        bpy.context.view_layer.update()
+        for obj in tem():
+            if obj in antes_gatilho or obj.type != "MESH":
+                continue
+            cabo = obj not in antes_cabo
+            inv = obj.matrix_world.inverted()
+            for v in obj.data.vertices:
+                q = obj.matrix_world @ v.co
+                f = max(0, min(1, (-q.z - 0.012) / 0.07))
+                q.x *= 1 + (0.49 if cabo else 0.24) * f
+                q.z -= max(0, -q.z - 0.025) * (0.56 if cabo else 0.32)
+                if cabo:
+                    q.y += (q.y + 0.106) * 0.27 * f
+                v.co = inv @ q
+        disco(l, (0, -0.125, -0.183), (0, 0, -1), [(0.029, 0), (0.032, 0.006), (0.028, 0.011), (0, 0.011)], 32)
     # tambor: seis câmaras furadas, caneletas em gota, encaixes da trava e serrilha atrás
     antes = tem()
     t = roda(a, [(0.0, -0.0285), (0.031, -0.0285), (0.0345, -0.026), (0.0345, 0.031), (0.0325, 0.0365), (0.029, 0.0385), (0.0, 0.0385)], 0, 0, 0, 72)
     cortes = []
-    for k in range(6):
-        an = k * math.pi / 3
-        r = an + math.pi / 6
+    for k in range(camaras):
+        an = k * math.tau / camaras
+        r = an + math.pi / camaras
         cortes.append(ball(a, (math.cos(r) * 0.0385, 0.034, math.sin(r) * 0.0385), (0.0095, 0.034, 0.0095), seg=20))
         cortes.append(roda(a, [(0.0, 0.028), (0.0083, 0.028), (0.0083, 0.045), (0.0, 0.045)], 0, math.cos(an) * 0.0225, math.sin(an) * 0.0225, 20))
     tira(t, cortes)
-    for k in range(6):
-        an = k * math.pi / 3
+    for k in range(camaras):
+        an = k * math.tau / camaras
         disco(l, (math.cos(an) * 0.0225, 0.0295, math.sin(an) * 0.0225), (0, 1, 0), [(0.0082, 0), (0.005, 0.003), (0, 0.0042)], 16)   # bala de cortiça lá dentro
         caixa(p, (0.0065, 0.008, 0.0022), (math.sin(an) * 0.034, -0.017, math.cos(an) * 0.034), 0.0008, 1, (0, math.degrees(an), 0))
     roda(c, [(0.0, 0.038), (0.008, 0.038), (0.008, 0.0405), (0.0, 0.0408)], 0, 0, 0, 20)
@@ -146,7 +165,16 @@ def revolver():
     for k in range(4):
         caixa(c, (0.0175, 0.0014, 0.0016), (0, -0.0865 - k * 0.0042, 0.0865 + k * 0.0031), 0, 1, (-37, 0, 0))
     solta("Cao", antes, (0, -0.062, 0.008))
-    salva("revolver")
+    if camaras == 8:
+        antes = tem()
+        roda(a, [(0.011, 0.216), (0.021, 0.216), (0.022, 0.25), (0.02, 0.266), (0.012, 0.266), (0.011, 0.216)], 0, 0, Z)
+        roda(l, [(0.022, 0.243), (0.023, 0.243), (0.023, 0.252), (0.022, 0.252)], 0, 0, Z)
+        solta("Ponta", antes, (0, 0.216, Z))
+    salva("pavio_revolver" if camaras == 8 else "revolver")
+
+
+def pavio_revolver():
+    revolver(8)
 
 
 def escopeta():
@@ -266,7 +294,7 @@ def salva(nome):
 
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (revolver, escopeta):
+    for f in (revolver, escopeta, pavio_revolver):
         if not quais or f.__name__ in quais:
             clear()
             f()
