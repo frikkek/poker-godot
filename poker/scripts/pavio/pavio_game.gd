@@ -12,7 +12,7 @@ const PADRAO := {"vidas": VIDAS, "rodadas": ALVO, "max": 8, "itens": -1, "tempo"
 const COM_ALVO := ["algemas", "adrenalina"]
 const TRUQUES := {
 	"lupa": ["Lupa", "Mostra só para você o cartucho que está na agulha."],
-	"cerveja": ["Cerveja", "Bombeia a espingarda: o cartucho da agulha sai sem disparar."],
+	"cerveja": ["Cerveja", "Gira o tambor e descarta o cartucho atual sem disparar."],
 	"cigarro": ["Cigarro", "Acalma os nervos: recupera 1 ferradura."],
 	"algemas": ["Algemas", "Prende alguém: a pessoa perde a próxima vez."],
 	"serra": ["Serra", "Serra o cano: o próximo tiro, se for cheio, tira 2 ferraduras."],

@@ -1,4 +1,4 @@
-## Pavio Curto: clique de verdade (evento de mouse) pega a espingarda e atira em cada bicho; e o botão "Em mim mesmo".
+## Pavio Curto: clique de verdade (evento de mouse) pega o revólver e atira em cada bicho; e o botão "Em mim mesmo".
 ## Uso: res://tests/clique_pavio.tscn -- [<base.png>]   (com janela, para as fotos)
 extends Node
 
@@ -66,7 +66,13 @@ func _ready() -> void:
 		m._after_change()
 		await get_tree().create_timer(0.3).timeout
 		await livre(m)
-		m.mira.liga("arma")
+		await clica(m._cam().unproject_position(m.arma.global_position))
+		ok(m.mira.modo == "arma", "pegou clicando no revólver")
+		m.options.visible = true
+		await get_tree().process_frame
+		await get_tree().process_frame
+		ok(m.mira.modo == "arma", "opções mantêm a arma na mão")
+		m.options.visible = false
 		for q in m.mira.pontos():
 			if q[0] == alvo:
 				m.mira.teste = q[1]

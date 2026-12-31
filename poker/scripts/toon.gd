@@ -192,6 +192,14 @@ var _pisca_t := -1.0    # tempo da piscada em andamento
 const PALPEBRA := {"guaxinim": Color(0.15, 0.15, 0.19)}   # quem tem outra cor em volta do olho
 
 
+var _dilata_ate := 0.0
+
+func dilata_olhos(segundos: float) -> void:
+	_dilata_ate = _t + segundos
+	_blink = maxf(_blink, segundos + 0.2)
+	_pisca_t = -1.0
+	_fecha_olhos(0.0)
+
 func _fecha_olhos(k: float) -> void:
 	_pisca_k = k
 	for g in _globos:
@@ -215,7 +223,7 @@ func _anda_cara(delta: float) -> void:
 		m = _cara_fala
 	if m == 0 and gesture == "":
 		m = HUMOR_CARA.get(_humor, 0)
-	var alvo := Olhos.cara(m)
+	var alvo := [0.0, 0.0, 0.0, 1.36, 0.04, 0.0] if _t < _dilata_ate else Olhos.cara(m)
 	var falta := 0.0
 	var k := 1.0 - exp(-delta * 16.0)
 	for i in 6:
@@ -605,6 +613,8 @@ func _poe_ombros() -> void:
 			var pode: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 1.12
 			if ate.length() > pode:
 				ob += ate.normalized() * minf(ate.length() - pode, 0.24)
+		if hold[i] != null and _agarra[i] != null and _agarra[i].get("lateral", 0.0) > 0.0:
+			ob += Vector3(0.054, 0.016, -0.018) * float(_agarra[i].lateral)
 		(arm_pivots[i] as Node3D).position = ob
 
 
@@ -643,14 +653,19 @@ func _ossos() -> void:
 	for i in 2:
 		if certo[i] == null:
 			continue
-		_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
+		var cotovelo: Vector3 = braco_pontos(i)[1]
+		var lateral := float(_agarra[i].get("lateral", 0.0))
+		if lateral > 0.0:
+			var ombro: Vector3 = arm_pivots[i].position
+			cotovelo = cotovelo.lerp(ombro + Vector3(0.08, -0.25, 0.03), lateral)
+		_mira_braco(i, certo[i], cotovelo, -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
 		var ag: Dictionary = _agarra[i]
 		var inv := body.global_basis.orthonormalized().inverse()
 		var dd: Vector3 = inv * (ag.dedos as Vector3)
 		var xx: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
 		var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
 		var q := (nat.orthonormalized().inverse() * Basis(xx, -dd, xx.cross(-dd)).orthonormalized()).get_rotation_quaternion()
-		_giro[i] = _pulso_real(q, i)
+		_giro[i] = q if ag.get("revolver", false) else _pulso_real(q, i)
 	for i in 2:
 		var n: String = ["E", "D"][i]
 		var ap: Node3D = arm_pivots[i]
@@ -674,7 +689,7 @@ func _ossos() -> void:
 		var giro: Quaternion = _giro[i]
 		var torce := Quaternion(0, giro.y, 0, giro.w).normalized() if absf(giro.w) + absf(giro.y) > 0.001 else Quaternion.IDENTITY   # metade da torção vai para o antebraço
 		_osso("ante_" + n, Transform3D(eb * bx * Basis(Quaternion.IDENTITY.slerp(torce, 0.5)), el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
-		var pu: Vector2 = _pulso[i]
+		var pu: Vector2 = Vector2.ZERO if certo[i] != null and _agarra[i].get("revolver", false) else _pulso[i]
 		var mb := eb * bx * Basis(giro) * Basis.from_euler(Vector3(pu.x, 0, pu.y))
 		var me := minf(thin.y, 1.0) * lerpf(1.0, _grosso.x, 0.6)
 		var mp: Vector3 = el + eb * (b * f)
@@ -812,6 +827,35 @@ func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Varian
 
 ## Mão numa arma: o indicador passa por fora, dobra e a ponta entra na frente do gatilho; os outros fecham no cabo.
 ## gat = frente do gatilho (no meio da arma), frente = para onde o dedo corre, lado = meia largura da arma ali.
+const CABO_PAVIO := {
+	"escala": 1.0,
+	"indicador": Vector3(0, -0.065, 0.078),
+	"formas": [[Vector3(0, -0.062, 0.098), Vector3(0, -0.155, 0.121), 0.031]],
+	"obstaculos": [
+		[Vector3(0, -0.016, 0.077), Vector3(0, 0.005, 0.012), 0.036],
+		[Vector3(0, -0.033, 0.035), Vector3(0, -0.070, 0.025), 0.009],
+		[Vector3(0, -0.096, 0.015), Vector3(0, -0.084, 0.045), 0.011],
+		[Vector3(0, -0.181, 0.123), Vector3(0, -0.181, 0.126), 0.033],
+	]
+}
+
+var _molde_pavio := {}
+
+func pega_revolver(x: Transform3D, lateral: float) -> void:
+	var e := float(_mao_e[1]) * body.global_basis.get_scale().x
+	var base := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
+	if _molde_pavio.is_empty() or absf(_molde_pavio.e - e) > 0.01:
+		_molde_pavio = Pegada.resolve(CABO_PAVIO, _juntas[1], _palma_g, e, base, Vector3.BACK, -1.0)
+		_molde_pavio.e = e
+	var pulso := x * (base * -(_molde_pavio.x as Transform3D).origin)
+	agarra(1, pulso, -x.basis.z, -x.basis.x, _molde_pavio.pose)
+	hold[1] = pulso
+	_agarra[1].onde = pulso
+	_agarra[1].revolver = true
+	_agarra[1].lateral = lateral
+	_agarra[1].polo = Vector3(0.24, -1.0, 0.08)
+
+
 func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado: float, pose: Array, aperta := 0.0) -> void:
 	var j: Dictionary = _juntas[i]
 	if not j.has("d0a") or not j.has("d1a"):   # casco: só encosta
@@ -1141,6 +1185,9 @@ func _pousa_maos() -> void:
 			continue
 		var d := (fr + dir * (0.22 if i == 0 else -0.22)).normalized()
 		var w: Vector3 = body.global_transform * (arm_pivots[i].position + hand_points[i]) + dir * (-1.0 if i == 0 else 1.0) * float(mesa.get("abre", 0.0))
+		if mesa.has("borda_livre"):
+			w -= fr * (w.dot(fr) + float(mesa.borda_livre))
+			d = (fr * 0.24 + dir * (-1.0 if i == 0 else 1.0)).normalized()
 		var h := -INF
 		for q in [-0.03, 0.0, 0.04, 0.08, 0.12]:
 			h = maxf(h, altura_mesa(mesa, w + d * q * esc))
@@ -3244,7 +3291,7 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 		goal = body.global_transform.affine_inverse() * w
 	var need := (goal - arm_pivots[i].position).length() / ((a.length() + b.length()) * 0.98)
 	# o que está à frente se alcança dobrando a cintura; o que está em cima ou atrás, não
-	if not armado and (need > 1.0 or _debruca > 0.005):   # a arma anda junto com o ombro: inclinar não aproxima
+	if not armado and not (_agarra[i] != null and _agarra[i].get("revolver", false)) and (need > 1.0 or _debruca > 0.005):   # a arma anda junto com o ombro: inclinar não aproxima
 		var alvo := Basis(Vector3.RIGHT, -_debruca) * goal + Vector3(0, 0, -_adianta)
 		var braco := (a.length() + b.length()) * 0.98
 		var curva := _curva_para(alvo, arm_pivots[i].position, braco, 0.8 if not mesa.is_empty() else 0.45)
@@ -3255,6 +3302,8 @@ func _point_arm(i: int, side: float, goal: Vector3, k: float) -> void:
 	if _agarra[i] != null:
 		folga = float(_agarra[i].get("estica", 1.0))
 		need = maxf(need, folga)
+	if _agarra[i] != null and _agarra[i].get("revolver", false):
+		need = 1.0
 	_set_stretch(i, lerpf(_arms[i].f, clampf(need, 1.0, 1.35 if nos_olhos else ESTICA_ARMA + mais_braco if armado or de_perfil else maxf(ESTICA, folga)), k))
 	var f: float = _arms[i].f
 	var polo := Vector3(0.9 * side, -0.8, 0.25)
@@ -3311,11 +3360,11 @@ func _set_stretch(i: int, f: float) -> void:
 
 
 ## Quanto a arma precisa chegar mais perto para o braço i alcançar a pega sem esticar (vetor no mundo; zero = alcança).
-func falta_braco(i: int) -> Vector3:
+func falta_braco(i: int, natural := false) -> Vector3:
 	if hold[i] == null or _agarra[i] == null or _arms.size() < 2:
 		return Vector3.ZERO
-	var v: Vector3 = (hold[i] as Vector3) - ombro_mundo(i)
-	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * (ESTICA_ARMA + mais_braco) * body.global_basis.get_scale().x - 0.004
+	var v: Vector3 = (hold[i] as Vector3) - (arm_pivots[i].global_position if natural else ombro_mundo(i))
+	var ate: float = ((_arms[i].elbow as Vector3).length() + (_arms[i].hand as Vector3).length()) * 0.98 * (0.98 if natural else ESTICA_ARMA + mais_braco) * body.global_basis.get_scale().x - 0.004
 	return -v.normalized() * maxf(0.0, v.length() - ate)
 
 
@@ -3324,7 +3373,7 @@ func falta_braco(i: int) -> Vector3:
 func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, antes: Vector3, maos: Callable, duas: bool) -> Vector3:
 	_vez_arma += 1
 	if _vez_arma % 3 != 0 and _quer_arma.is_finite():   # a conta cara é feita um quadro sim, dois não: o caminho até lá já é suave
-		return antes + ((_quer_arma - antes) * 0.135).limit_length(0.0029)
+		return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
 	var bb := body.global_basis
 	var y := Transform3D(x.basis, x.origin + bb * antes * 0.985)
 	var resto := 0.0
@@ -3338,8 +3387,8 @@ func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, ant
 		if resto < 0.004 and f.length() < 0.002:
 			break
 	folga_braco(resto)
-	_quer_arma = (bb.inverse() * (y.origin - x.origin)).limit_length(0.42)
-	return antes + ((_quer_arma - antes) * 0.135).limit_length(0.0029)
+	_quer_arma = (bb.inverse() * (y.origin - x.origin)).limit_length(0.24)
+	return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
 
 
 ## A arma ainda está "resto" metros dentro do corpo: o braço ganha folga aos poucos, e devolve mais devagar (sem tremer).
