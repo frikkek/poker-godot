@@ -1154,7 +1154,7 @@ def ziriguidum():
     finish("ziriguidum", S)
 
 
-def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ruivo curto com franja
+def loba(dupla=False):   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ruivo curto com franja
     sk, dk, lt = mat("pele", (0.45, 0.46, 0.54)), mat("pele2", (0.24, 0.24, 0.32)), mat("focinho", (0.95, 0.94, 0.96))
     bk, cab = mat("preto", BLACK), mat("cabelo", (0.62, 0.13, 0.04))
     pk = mat("rosa", (0.93, 0.6, 0.66))
@@ -1206,7 +1206,7 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
 
     S.append(blob("cab", cab, [((0, -0.03, 0.262), (0.166, 0.138, 0.138)), ((0.0, 0.006, 0.342), (0.142, 0.125, 0.072)), ((0, -0.085, 0.16), (0.14, 0.09, 0.1))], it=5))
     volta = lambda az, z, k: (0.17 * k * math.sin(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))), 0.155 * k * math.cos(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))) - 0.015, z)
-    for j, gr in enumerate((98, 127, 154, 180, 206, 233, 262)):   # atrás: chanel ondulado, cada mecha vira a ponta
+    for j, gr in enumerate(() if dupla else (98, 127, 154, 180, 206, 233, 262)):   # atrás: chanel ondulado, cada mecha vira a ponta
         az = math.radians(gr)
         lado = 1 if gr > 180 else -1
         par = j % 2
@@ -1223,16 +1223,43 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
                      [(0.030,0.020),(0.033,0.021),(0.029,0.019),(0.018,0.013),(0.003,0.003)]))
     S.append(mecha(cab, [(0.060,0.070,0.390),(0.032,0.114,0.372),(-0.008,0.137,0.350),(-0.049,0.144,0.332),(-0.086,0.132,0.329)],
                    [(0.024,0.014),(0.026,0.017),(0.021,0.014),(0.012,0.008),(0.002,0.002)]))
-    # frente: onda grande jogada para um lado (por cima do olho sem tapar), a outra presa atrás da bochecha
-    S.append(mecha(cab, [(0.06, 0.03, 0.402), (-0.04, 0.085, 0.408), (-0.125, 0.075, 0.345), (-0.178, 0.035, 0.25), (-0.172, 0.04, 0.15), (-0.19, 0.035, 0.085), (-0.232, 0.03, 0.055)],
-                   [(0.02, 0.012), (0.036, 0.022), (0.04, 0.025), (0.036, 0.023), (0.032, 0.022), (0.022, 0.016), (0.004, 0.004)]))
-    S.append(mecha(cab2, [(0.058, 0.055, 0.395), (0.0, 0.112, 0.392), (-0.075, 0.13, 0.352), (-0.142, 0.1, 0.285), (-0.165, 0.078, 0.2), (-0.152, 0.082, 0.125), (-0.178, 0.078, 0.07)],
-                   [(0.016, 0.011), (0.029, 0.018), (0.031, 0.02), (0.028, 0.018), (0.024, 0.017), (0.018, 0.013), (0.004, 0.004)]))
-    S.append(mecha(cab, [(0.055, 0.05, 0.398), (0.105, 0.085, 0.365), (0.156, 0.062, 0.295), (0.18, 0.035, 0.21), (0.17, 0.042, 0.13), (0.192, 0.035, 0.075), (0.23, 0.03, 0.05)],
-                   [(0.016, 0.012), (0.03, 0.02), (0.034, 0.022), (0.032, 0.021), (0.028, 0.02), (0.02, 0.015), (0.004, 0.004)]))
+    if dupla:
+        fita = mat("vinho", (0.53,0.035,0.12))
+        for d in (-1,1):
+            S.append(ball(cab,(d*.131,-.035,.236),(.055,.081,.105)))
+            # Nuca repartida: as mechas convergem para o elástico de cada lado.
+            for j in range(4):
+                S.append(mecha(cab2 if j == 2 else cab, [
+                    (d*.009,-.089-.018*j,.366-.068*j),
+                    (d*.059,-.142-.007*j,.32-.064*j),
+                    (d*.111,-.127,.266-.048*j),
+                    (d*.152,-.09,.201-.025*j),
+                    (d*.183,-.009,.145)],
+                    [(.036,.014),(.05,.015),(.049,.015),(.038,.019),(.015,.012)]))
+            S.append(mecha(cab, [(d*.012,-.147,.153),(d*.048,-.147,.105),(d*.092,-.109,.084),(d*.114,-.075,.07)],
+                           [(.026,.017),(.03,.016),(.02,.012),(.004,.004)]))
+            S.append(mecha(cab, [(0.05,0.04,0.399),(d*.116,.071,.36),(d*.167,.049,.269),(d*.164,.021,.197),(d*.19,.004,.139)],
+                           [(.026,.018),(.038,.024),(.045,.028),(.044,.028),(.024,.019)]))
+            for j in range(3):
+                S.append(mecha(cab2 if j==1 else cab, [(d*.177,0,.146),(d*.218,.008,.117),(d*.265,.012,.104+j*.014),(d*(.33-.018*j),.016,.129+.033*j)],
+                               [(.018,.014),(.036,.027),(.026,.02),(.003,.003)]))
+            S.append(ball(fita,(d*.192,.033,.137),(.016,.016,.016)))
+            for k in (-1,1):
+                S.append(ball(fita,(d*(.192+.011*k),.033,.137+.024*k),(.02,.012,.023),(0,d*26,0)))
+    else:
+        # frente: onda grande jogada para um lado (por cima do olho sem tapar), a outra presa atrás da bochecha
+        S.append(mecha(cab, [(0.06, 0.03, 0.402), (-0.04, 0.085, 0.408), (-0.125, 0.075, 0.345), (-0.178, 0.035, 0.25), (-0.172, 0.04, 0.15), (-0.19, 0.035, 0.085), (-0.232, 0.03, 0.055)],
+                       [(0.02, 0.012), (0.036, 0.022), (0.04, 0.025), (0.036, 0.023), (0.032, 0.022), (0.022, 0.016), (0.004, 0.004)]))
+        S.append(mecha(cab2, [(0.058, 0.055, 0.395), (0.0, 0.112, 0.392), (-0.075, 0.13, 0.352), (-0.142, 0.1, 0.285), (-0.165, 0.078, 0.2), (-0.152, 0.082, 0.125), (-0.178, 0.078, 0.07)],
+                       [(0.016, 0.011), (0.029, 0.018), (0.031, 0.02), (0.028, 0.018), (0.024, 0.017), (0.018, 0.013), (0.004, 0.004)]))
+        S.append(mecha(cab, [(0.055, 0.05, 0.398), (0.105, 0.085, 0.365), (0.156, 0.062, 0.295), (0.18, 0.035, 0.21), (0.17, 0.042, 0.13), (0.192, 0.035, 0.075), (0.23, 0.03, 0.05)],
+                       [(0.016, 0.012), (0.03, 0.02), (0.034, 0.022), (0.032, 0.021), (0.028, 0.02), (0.02, 0.015), (0.004, 0.004)]))
     S = mandibula(S, 0.118, 0.128, incl=-0.05, yf=0.2, corta=S[:2], lingua=(0.15, 0.017, 0.032), ang=27, macio=0.035, curva=[(0, 0.007), (0.021, 0.0), (0.05, 0.02)])
     mouth((0, 0.195, 0.127), 0.7)
-    finish("loba", S)
+    finish("loba_dupla" if dupla else "loba", S)
+
+def loba_dupla():
+    loba(True)
 
 
 def jonento():
@@ -2050,7 +2077,7 @@ def pantera():
     finish("pantera", S)
 
 
-ALL = [rato, pantera, esquilo, leopardo, coelho, pato, tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, loba, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, cavalo, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca, maca_dealer]
+ALL = [rato, pantera, esquilo, leopardo, coelho, pato, tartaruga, guaxinim, coruja, buldogue, gata, ziriguidum, loba, loba_dupla, jonento, jubisco, coaxo, porco, galinha, jacare, capivara, caramelo, burro, cavalo, preguica, tucano, ovelha, chihuahua, macaco, bruna, maca, maca_dealer]
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1].split(",") if "--" in sys.argv else []
     for f in ALL:

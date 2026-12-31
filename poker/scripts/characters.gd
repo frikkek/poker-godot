@@ -698,6 +698,8 @@ static func by_id(key: String) -> Dictionary:
 	var dressed := false
 	for i in Roupas.CAMPOS.size():
 		var v := parts[i + 1] if parts.size() > i + 1 else ""
+		if Roupas.CAMPOS[i] == "cabelo" and base.id != "loba":
+			continue
 		if Roupas.valido(Roupas.CAMPOS[i], v):
 			if not dressed:
 				base = base.duplicate()

@@ -1430,7 +1430,8 @@ func _head_model() -> bool:
 	if not _new_model():
 		return false
 	var id := str(look.id)
-	var root := _head_scene(id).instantiate() as Node3D
+	var modelo := "loba_dupla" if id == "loba" and look.get("cabelo", "") == "dupla" else id
+	var root := _head_scene(modelo).instantiate() as Node3D
 	head_fx.add_child(root)
 	var na_boca := str(look.get("boca", ""))
 	if species() == "critter" and na_boca == "":   # cigarro aceso no canto da boca
