@@ -64,3 +64,5 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 - 0.35.4 em desenvolvimento. Pavio usa painel digital plano no tampo. Fotos com --deal --etapas --cartuchos 8 ou 2, opcional --third. Teste clique_pavio inclui uso de item e adrenalina. Salvar cada parte no Git, sem agentes.
 ## Localizar código e conferir vozes
 Consulte MAPA_CODIGO.md. Para encontrar funções use python ferramentas/mapa_codigo.py resposta. Sem argumento, atualiza o índice. Para validar a lista de falas use vozes/kokoro/venv/Scripts/python.exe -I ferramentas/conferir_vozes.py vozes/falas.json.
+
+31/12 — Publicação pausada por pedido explícito. Não disparar scripts de envio. Retomar armas pelo resumo e logs/2026-12-31.md.

@@ -1,5 +1,12 @@
 # Tudo o que falta (30/12/2026, depois da 0.35.3)
 
+31/12 — Reunir pedidos da sessão na 0.35.4. Ainda NÃO publicar. Terminar armas e Pavio, ver checklist no início do resumo e logs/2026-12-31.md. Aguardar ordem explícita.
+
+### Estudos de skins solicitados para as armas
+- Máfia — estudar a silhueta da Thompson no [Mob Museum](https://themobmuseum.org/blog/artifact-spotlight-hollywood-prop-guns/). Ideia para a Costureira com tambor, madeira escura, aço azulado e pequenos detalhes de naipes.
+- Velho Oeste — [revólver histórico do Met](https://www.metmuseum.org/art/collection/search/24848) e [rifle de galeria do Buffalo Bill Center](https://centerofthewest.org/2016/05/21/treasures-shooting-gallery-rifle/). Ideias com latão, couro, estrela e madeira gasta. Criar modelos originais mantendo pontos de apoio, mira, alcance e dano. Estudo registrado, skins ainda não modeladas.
+
+
 30/12 — MAPA_CODIGO.md cobre os 184 scripts. Conversa prioriza respostas próprias, evita repetição e entende pedidos de continuação em português e inglês. assuntos_teste e papo_teste passaram, inclusive duas piadas diferentes do mesmo bicho. Conferidos 13.319 OGG Vorbis de 30 bichos (180,32 MB) e tamanho dos dados de boca, sem erros. Sem regravação. Kokoro local com 20 estilos americanos e 8 britânicos, dublagem inglesa ainda pendente. Falta testar continuação no microfone real e online.
 
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
@@ -203,3 +210,5 @@ Prioridade de 30/12 — conferir mãos, dedos, câmera e animações em todas as
 31/12 — Estudar referências históricas de armas de mafiosos para skins originais, preservando encaixes.
 31/12 — Corrigir animação do tiro em si mesmo no Pavio, incluir o Pavio na 0.35.4. Estudar skins de máfia e Velho Oeste. Foco atual somente nas armas.
 31/12 — Manobras originais e inspeção da frigideira, com giro no ar e volta à mão. Prioridade para eliminar atravessamentos dos dedos e das mãos nas armas.
+31/12 — Melhorar pegada de descanso, som e área de acerto da frigideira.
+31/12 — Corrigir braço e mão tortos na frigideira. Preservar o limite anatômico do pulso.
