@@ -71,12 +71,12 @@ static func parado(id: String, t: float) -> Dictionary:
 			hr = Vector3(0.215, 0.0 - s * 0.006, -0.05)
 			pl = Vector3(1, 0, 0.35)
 			pr = pl
-		"loba":   # diva no microfone: peso numa perna só, uma mão no quadril e a outra solta na saia
+		"loba":   # diva no microfone: tronco alinhado, uma mão no quadril e a outra solta na saia
 			var s := sin(t * 0.8)
-			hip = Vector3(-0.03, -0.004, 0)
-			rot = Vector3(0, -0.16, -0.1 - s * 0.018)
-			peito = Vector3(0.03, 0.06, 0.2 + s * 0.025)
-			head = Vector3(-0.05, sin(t * 0.42) * 0.25 + 0.16, -0.1)
+			hip = Vector3(-0.008, -0.004, 0)
+			rot = Vector3(0, -0.022, -0.018 - s * 0.006)
+			peito = Vector3(0.012, 0.022, 0.018 + s * 0.006)
+			head = Vector3(-0.05, sin(t * 0.42) * 0.20 + 0.04, -0.038)
 			hl = Vector3(0.155, 0.07, -0.035)
 			pl = Vector3(1, 0.2, 0.5)
 			hr = Vector3(0.235, 0.02 + s * 0.006, -0.07)
