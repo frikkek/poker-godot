@@ -1,6 +1,13 @@
 # Poker (Godot) — instruções para o Claude
 
-31/12 — Pedido mais recente para a 0.35.4. Na retomada, finalizar armas, Pavio Curto, animações e corpo novo da Loba. O dono autorizou publicar no GitHub se os quatro estiverem concluídos e testados, atualizar o exe no PC e entregar changelog com imagens. Substitui a pausa e a espera pelo aviso dos 40%. Não publicar a prévia incompleta.
+31/12 — Decisão final do dono para 0.35.4. Fechar o Pavio Curto, voltar ao encaixe da 0.35.3 nas armas ao mirar, registrar os demais pedidos e publicar. Essa decisão substitui a condição anterior de concluir quatro frentes. Encerrar após a entrega.
+
+- Pavio Curto. Seis vidas, painel digital no tampo, oito espaços na fileira original sem círculos extras, maleta, clique nos itens e adrenalina. Revólver de oito câmaras, cabo maior, diâmetro intermediário, clique direto sem botão de pegar nem opção de largar durante a vez. Ao mirar em si, personagem sentado, braço direito junto à lateral da cabeça em ambas as câmeras e olhos dilatados. A mão usa o formato do cabo para dobrar os dedos. Não foi garantida ausência de interseções em todos os bichos.
+- Mira e animações. Retomadas as poses da pistola e escopeta da 0.35.3 em arena_arma.gd e arma_mao.gd e os limites anteriores do pulso e da correção de posição em toon.gd. Mantidos saque suavizado, inspeção H, recargas e sons, manobras e área de acerto da frigideira. A base de mira, movimentação e inspeção continua no projeto. Testes do pulso anteriores à reversão não validam a pegada restaurada.
+- Pendências registradas. Revisar em primeira e terceira pessoa, salão, mata-mata e Noite dos Ossos a mão direita que oscila ou tampa a mira, o corpo na câmera, dedos, recuo, recarga e sons. Revisar panela, skins de máfia e velho oeste, flip, poses e roupas da Loba, falas e pacotes de idioma. Nos Ossos revisar mapas, mansão com andares liberáveis, surgimento fora da casa e balanceamento. Demais pedidos preservados abaixo.
+
+### Histórico anterior à decisão final
+
 
 
 ## Sobre o projeto
