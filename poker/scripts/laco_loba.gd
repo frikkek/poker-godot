@@ -11,23 +11,23 @@ var alcas: Array[Node3D] = []
 var primeira := true
 
 func monta(t: Node3D) -> void:
-	position = Vector3(0, 0.439, -0.150)
+	position = Vector3(0, 0.444, -0.162)
 	t._ball(self, 0.011, COR.darkened(0.18), Vector3.ZERO, Vector3(1.0, 1.18, 0.8), false)
 	for lado in [-1, 1]:
 		var d := float(lado)
-		_fita(self, [Vector3(d*0.078,0.023,0.084), Vector3(d*0.06,0.018,0.041), Vector3(d*0.033,0.012,0.013), Vector3.ZERO], t)
+		_fita(self, [Vector3(d*0.078,0.018,0.096), Vector3(d*0.06,0.014,0.040), Vector3(d*0.033,0.010,0.011), Vector3.ZERO], t)
 		var alca := Node3D.new()
 		add_child(alca)
 		alcas.append(alca)
 		var curva := []
 		for i in 21:
 			var a := i * TAU / 20.0
-			curva.append(Vector3(d*0.022*(1-cos(a)), 0.012*sin(a)+0.006*(1-cos(a)), 0.003*(1-cos(a))))
+			curva.append(Vector3(d*0.022*(1-cos(a)), 0.012*sin(a)+0.006*(1-cos(a)), -0.001*(1-cos(a))))
 		_fita(alca, curva, t)
 		var ponta := Node3D.new()
 		add_child(ponta)
 		pontas.append(ponta)
-		_fita(ponta, [Vector3.ZERO, Vector3(d*0.009,-0.017,-0.009), Vector3(d*0.017,-0.035,-0.022), Vector3(d*0.025,-0.049,-0.036)], t)
+		_fita(ponta, [Vector3.ZERO, Vector3(d*0.011,-0.011,-0.014), Vector3(d*0.021,-0.022,-0.028), Vector3(d*0.029,-0.034,-0.041)], t)
 
 func _fita(p: Node3D, pontos: Array, t: Node3D) -> void:
 	var st := SurfaceTool.new()
@@ -75,5 +75,5 @@ func _process(dt: float) -> void:
 		impulso += ((alvo-giro)*145.0-impulso*11.0)*h
 		giro = (giro + impulso*h).limit_length(0.52)
 	for i in 2:
-		pontas[i].rotation = Vector3(clampf(giro.y,-0.045,0.37),0,giro.x*(0.94+i*0.1))
-		alcas[i].rotation.z = giro.x*0.19
+		pontas[i].rotation = Vector3(clampf(giro.y,0.0,0.25),0,giro.x*0.42)
+		alcas[i].rotation.z = giro.x*0.12
