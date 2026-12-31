@@ -1,4 +1,7 @@
 # Tudo o que falta (30/12/2026, depois da 0.35.3)
+
+30/12 — MAPA_CODIGO.md cobre os 184 scripts. Conversa prioriza respostas próprias, evita repetição e entende pedidos de continuação em português e inglês. assuntos_teste e papo_teste passaram, inclusive duas piadas diferentes do mesmo bicho. Conferidos 13.319 OGG Vorbis de 30 bichos (180,32 MB) e tamanho dos dados de boca, sem erros. Sem regravação. Kokoro local com 20 estilos americanos e 8 britânicos, dublagem inglesa ainda pendente. Falta testar continuação no microfone real e online.
+
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
 ## Ordem dos lotes

@@ -1,4 +1,7 @@
 ## Sessão de 30/12, 0.35.4 em validação
+
+30/12 — MAPA_CODIGO.md cobre os 184 scripts. Conversa prioriza respostas próprias, evita repetição e entende pedidos de continuação em português e inglês. assuntos_teste e papo_teste passaram, inclusive duas piadas diferentes do mesmo bicho. Conferidos 13.319 OGG Vorbis de 30 bichos (180,32 MB) e tamanho dos dados de boca, sem erros. Sem regravação. Kokoro local com 20 estilos americanos e 8 britânicos, dublagem inglesa ainda pendente. Falta testar continuação no microfone real e online.
+
 Última versão pública confirmada antes desta sessão: 0.35.3. Publicação pausada. Aguarde o usuário avisar perto de 40%. Nenhum envio iniciado nem exe atualizado. Prioridade atual é localizar código e melhorar conversas.
 
 - Feito: Pavio com painel digital plano, 6 vidas, itens clicáveis, adrenalina, maletas e carga. Reconexão por código, botão de desistir, placar na arena. Chat reposicionado, ajustes em Dominó e Donos. Sem efeito de amassar. Calçados e transições ajustados. 350 verificações de regras passaram. Fotos em build/oito_430.png, build/carga1_119.png e build/depois354. Testados chat, queda no poker e dominó, Pavio online, online_ondas, fonte de quatro lados e desvios de rota.

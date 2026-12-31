@@ -50,6 +50,11 @@ func _ready() -> void:
 	ok(b.intent != "papo", "o outro seguiu a vida dele")
 	await fala("tudo bem com você", 1.6)
 	ok(a._say.text != "" and a.intent == "papo", "continua sem repetir o nome: “%s”" % a._say.text)
+	await fala("conta uma piada", 1.6)
+	var primeira: String = a._say.text
+	await fala("manda outra", 1.6)
+	var piadas: Array = Banco.RESPOSTAS.piada + Banco.PROPRIAS.get(a.look, {}).get("piada", [])
+	ok(primeira in piadas and a._say.text in piadas and primeira != a._say.text, "o mesmo bicho contou duas piadas diferentes")
 	await fala("vai tomar no cu", 1.6)
 	ok(a._say.text in Banco.REVIDES[a.look] + Banco.PROPRIAS.get(a.look, {}).get("xinga", []) + Banco.RESPOSTAS.xinga, "xinguei, xingou de volta: “%s”" % a._say.text)
 	await fala("me segue", 0.4)
