@@ -791,7 +791,14 @@ static func _nova(id: String, opts: Array) -> String:
 		return ""
 	var ja: Array = _ditas.get_or_add(id, [])
 	var livres := opts.filter(func(l): return l not in ja)
-	var l: String = (livres if not livres.is_empty() else opts).pick_random()
+	# Se todas já saíram, volte à que ficou mais tempo sem aparecer.
+	if livres.is_empty():
+		var antiga: String = opts[0]
+		for candidata in opts:
+			if ja.rfind(candidata) < ja.rfind(antiga):
+				antiga = candidata
+		livres.append(antiga)
+	var l: String = livres.pick_random()
 	ja.append(l)
 	if ja.size() > 14:
 		ja.pop_front()
