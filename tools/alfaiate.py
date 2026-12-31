@@ -263,17 +263,16 @@ def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, 
     noite, noite2 = cor("cetim_noite", (0.15, 0.1, 0.19)), cor("cetim_noite_claro", (0.25, 0.18, 0.31))
     luva, br, ouro, fita = cor("luva_vinho", (0.42, 0.04, 0.12)), cor("renda", (0.98, 0.95, 0.92)), cor("ouro_fosco", OURO), cor("fita_verm", (0.85, 0.08, 0.14))
     c.pinta(noite, lambda p: min(p.z + 0.12, 0.09 - p.z), 0.006)   # por baixo da saia solta, da mesma cor
-    c.pinta(br, lambda p: min(c.tronco(0.03)(p), 0.325 - p.z), 0.0085)   # blusa branca fechada, de manga fofa
+    decote_lola = lambda p: max(0.327 - p.z, math.hypot(p.x, p.y) - 0.080)
+    c.pinta(br, lambda p: min(c.tronco(0.03)(p), decote_lola(p)), 0.0085)   # blusa branca fechada, de manga fofa
     c.pinta(br, c.manga(0.075), 0.0165)
     c.pinta(noite, lambda p: min(c.tronco(0.03)(p), (0.252 - 0.02 * (1 - min(1, abs(p.x) / c.k / 0.05)) if p.y > 0 else 0.262) - p.z), 0.0115)
     c.pinta(noite2, lambda p: min(c.tronco(0.05)(p), 0.24 - p.z, 0.0028 - abs(abs(p.x) / c.k - 0.052 - abs(p.z - 0.17) * 0.12)) if c.frente(p) else -1, 0.0128)   # costura do corpete
     veu = cor("veu_manguito", (0.46, 0.22, 0.31))   # manguito de tule: a cor já é a pele vista através do pano vinho
     c.pinta(veu, lambda p: min(c.manga(0.232)(p), c.desce(p) - 0.13), 0.003)
 
-    # Debrum costurado sobre o limite da blusa, com pontos marfim espaçados.
-    c.pinta(luva, lambda p: min(c.tronco(0.03)(p), p.z-0.311, 0.326-p.z), 0.011)
-    c.pinta(br, lambda p: min(c.tronco(0.03)(p), 0.0016-abs(p.z-0.316),
-                              0.004*math.cos(32*math.atan2(p.x,p.y))) if p.z>0.30 else -1, 0.012)
+    # A costura segue o mesmo corte da blusa até os ombros.
+    c.pinta(noite2, lambda p: 0.0035-abs(decote_lola(p)-0.002) if p.z>0.27 else -1, 0.0105)
     def f(s):
         s.pulso(br, 0.074, 0.006)
         s.pulso(luva, 0.132, 0.0045)

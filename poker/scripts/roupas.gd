@@ -941,21 +941,9 @@ static func corpo(t: Node3D, p: Node3D, look: Dictionary, camisa: Color, calca: 
 		"capa":
 			if str(look.get("id", "")) == "loba":   # capuz abaixado, dobrado nas costas
 				_capuz_baixo(t, p, Color(0.8, 0.05, 0.1))
-				var fita := Color(0.76, 0.025, 0.055)
-				var no := Vector3(0, 0.448, -0.119)
-				t._ball(p, 0.011, fita.darkened(0.18), no, Vector3(1.0, 1.18, 0.72), false)
-				for lado in [-1.0, 1.0]:
-					var d := float(lado)
-					var pontos := [Vector3(d*0.083,0.47,-0.04), Vector3(d*0.065,0.462,-0.081), Vector3(d*0.037,0.458,-0.108), no]
-					for i in range(1, 17):
-						var a := i * TAU / 16.0
-						pontos.append(no + Vector3(d*0.023*(1-cos(a)), 0.012*sin(a)+0.006*(1-cos(a)), -0.002*sin(a)))
-					pontos.append(no + Vector3(d*0.013,-0.026,-0.01))
-					pontos.append(no + Vector3(d*0.027,-0.051,-0.025))
-					for i in pontos.size()-1:
-						var v: Vector3 = pontos[i+1] - pontos[i]
-						var fio: Node3D = t._ball(p, 1.0, fita, pontos[i]+v*0.5, Vector3.ONE, false)
-						fio.basis = Basis(Quaternion(Vector3.UP, v.normalized())) * Basis.from_scale(Vector3(0.004, v.length()*0.59+0.001, 0.003))
+				var laco := preload("res://scripts/laco_loba.gd").new()
+				p.add_child(laco)
+				laco.monta(t)
 			else:
 				for q in [-1.0, 1.0]:
 					t._ball(p, 0.02, ouro, Vector3(0.07 * q, 0.475, -0.075), Vector3.ONE, false)
