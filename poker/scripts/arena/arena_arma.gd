@@ -73,6 +73,7 @@ var _t := 0.0
 var _golpe := -1.0
 var _joga := -1.0
 var _fora := 0.0                  # luneta no olho: some a arma
+var _tambor_base := 0.0
 var _marcos := 0
 var _ferrolho_t := -1.0
 var _pecas := {}                  # nome → [nó, posição de descanso]
@@ -130,6 +131,8 @@ func troca(qual: String) -> void:
 		var no := modelo.find_child(n, true, false) as Node3D
 		if no != null:
 			_pecas[n] = [no, no.position]
+			if n == "Tambor":
+				_tambor_base = no.rotation.z
 	for n in ["CaoE", "CaoD"]:
 		if _pecas.has(n):
 			_pecas[n][0].rotation.x = 0.75
@@ -298,6 +301,8 @@ func cancela() -> void:
 		if _pecas.has(n) and is_instance_valid(_pecas[n][0]):
 			_pecas[n][0].visible = true
 			_pecas[n][0].position = _pecas[n][1]
+	if _pecas.has("Tambor") and is_instance_valid(_pecas.Tambor[0]):
+		_pecas.Tambor[0].rotation.z = _tambor_base
 	if _pecas.has("Canos") and is_instance_valid(_pecas.Canos[0]):
 		_pecas.Canos[0].rotation.x = 0.0
 	if tipo in ENTRA_POR:
@@ -528,7 +533,7 @@ func _poe(delta := 0.0) -> void:
 		return
 	_puxa = Vector3.ZERO
 	var po := _po()
-	var sobe := 1.0 - pow(1.0 - _saque, 3.0)
+	var sobe := smoothstep(0.0, 1.0, _saque)
 	var forca := clampf(float(Dados.ARMAS[tipo].coice) / 3.0, 0.22, 1.4)
 	var coice := (sin(_coice * PI) * 0.35 + _coice * _coice) * forca
 	var inclina := _inclina()
@@ -568,6 +573,10 @@ func _poe(delta := 0.0) -> void:
 			var solta := Vector3(-tremida.x * 0.04, tremida.y * 0.04 + sin(_t * 1.7) * 0.0006, _coice * 0.045 * forca)
 			p = p.lerp(Vector3(-linha.x * esc, -linha.y * esc, -linha.z * esc - float(po.olho)) + solta, mirando)
 			r = r.lerp(Vector3(coice * 0.07, 0, 0), mirando)
+			# O pulso gira levemente no caminho e assenta antes do disparo.
+			var arco := sin(PI * mirando)
+			p.z -= 0.015 * arco
+			r.z -= 0.045 * arco
 		p += Vector3(0.0, -0.06, 0.24) * encosta * (1.0 - mirando * 0.6)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * float(po.esc)), p)
 	else:
@@ -1063,13 +1072,14 @@ func _recarga() -> void:
 			for k in 2:
 				_pecas["Cart%d" % k][0].visible = false
 				_cai(_pecas["Cart%d" % k][0], (_pecas["Cart%d" % k][0] as Node3D).global_transform, "cartucho")
-		if _marca(2, 0.62): som("clique", em, -8.0)
+		if _marca(2, 0.7): som("clique", em, -8.0, 0.88)
+		if _marca(3, 0.75): som("clique", em, -9.0, 1.08)
 		for k in 2:
-			var u := clampf((rec - 0.6 - k * 0.05) / 0.1, 0.0, 1.0)
-			if rec > 0.6:
+			var u := smoothstep(0.6 + k * 0.05, 0.7 + k * 0.05, rec)
+			if rec > 0.6 + k * 0.05:
 				_pecas["Cart%d" % k][0].visible = true
 				_pecas["Cart%d" % k][0].position = _pecas["Cart%d" % k][1] + Vector3(0, 0.03 * (1.0 - u), 0.09 * (1.0 - u * u))
-		if _marca(3, 0.87):
+		if _marca(4, 0.87):
 			som("fecha_arma", em)
 			for n in ["CaoE", "CaoD"]:
 				_pecas[n][0].rotation.x = 0.75
@@ -1080,8 +1090,8 @@ func _recarga() -> void:
 			for _k in 3:
 				_solta_capsula(true)
 		if _marca(2, 0.62): som("tambor", em, -5.0)
-		if rec > 0.6 and rec < 0.8 and _pecas.has("Tambor"):
-			_pecas.Tambor[0].rotation.z += 0.35
+		if _pecas.has("Tambor"):
+			_pecas.Tambor[0].rotation.z = _tambor_base + TAU * smoothstep(0.58, 0.82, rec)
 		if _marca(3, 0.84): som("fecha_arma", em, -6.0, 1.4)
 		return
 	var sons: Array = SONS_REC.get(tipo, ["pente_sai", "pente_entra", "ferrolho"])

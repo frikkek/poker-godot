@@ -109,6 +109,7 @@ func prepara(look: String) -> void:
 	camera.near = 0.03
 	camera.cull_mask = 0xFFFFF & ~2
 	_pivo.add_child(camera)
+	toon.olho = camera
 	arma = Arma.nova(toon, "pistola", camera)
 	arma.tranquinho.connect(func(q: float):   # as do fim (encaixou, fechou) batem mais forte
 		var forte := 0.35 if q < 0.55 else 0.75

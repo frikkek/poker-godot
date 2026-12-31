@@ -37,7 +37,7 @@ func _ready() -> void:
 		_folha(2).save_png(png)
 	else:
 		await _maos(resto)
-		_folha(4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
+		_folha(3 if "angulos" in resto else 4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
 	get_tree().quit()
 
 
@@ -175,6 +175,14 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
+		if ver == "angulos":
+			for pose in [{}, {"agacha":true}, {"inclina":1.0}, {"deita":true}]:
+				j.teste = pose
+				for angulo in [1.4, 0.0, -1.4]:
+					j.pitch = angulo
+					await _q(55)
+					await _foto(Rect2(0, 0, 1, 1), Vector2i(480, 300))
+			continue
 		if ver in ["olhos", "tudo"]:
 			if q == "abacaxi":
 				j.arma.joga()

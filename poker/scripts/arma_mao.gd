@@ -44,6 +44,8 @@ static func nova(boneco: Node3D, qual: String, camera: Camera3D = null) -> Node3
 	a.t = boneco
 	a.tipo = qual
 	a.cam = camera
+	if camera != null:
+		boneco.olho = camera
 	a.manual = camera != null
 	a.process_priority = -9
 	boneco.add_child(a)
@@ -274,16 +276,19 @@ func _recarregando(delta: float) -> void:
 		for k in 2:
 			_cart[k].visible = false
 			_voa(_cart[k].global_transform)
-	if _passos == 2 and _rec > 0.62:
+	if _passos == 2 and _rec > 0.88:
 		_passos = 3
 		_som("clique", em, -8.0)
-	if _passos >= 3:
+	if _rec > 0.62:
 		for k in 2:   # os novos entram escorregando
-			var u := clampf((_rec - 0.62 - k * 0.12) / 0.26, 0.0, 1.0)
+			var u := smoothstep(0.62 + k * 0.12, 0.88 + k * 0.12, _rec)
 			_cart[k].visible = u > 0.0
 			_cart[k].position = _cart0[k] + Vector3(0, 0.03 * (1.0 - u), 0.09 * (1.0 - u * u))
-	if _passos == 3 and _rec > 1.07:
+	if _passos == 3 and _rec > 1.0:
 		_passos = 4
+		_som("clique", em, -10.0)
+	if _passos == 4 and _rec > 1.07:
+		_passos = 5
 		_som("fecha_arma", em, 0.0)
 	if _rec > 1.2:
 		for c in _caes:
