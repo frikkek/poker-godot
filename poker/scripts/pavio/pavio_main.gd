@@ -1147,10 +1147,11 @@ func _painel(base: Node3D, gi: int, p: Dictionary) -> void:
 	nome.modulate = Color("ffba33") if gi == state.turn and state.phase == "play" else Color("ffebcc")
 	var anterior := int(vida_anterior.get(gi, p.vidas))
 	vida_anterior[gi] = p.vidas
-	for k in 6:
+	var total := clampi(int(state.get("vidas_max", PG.VIDAS)), 1, 6)
+	for k in total:
 		var f := MeshInstance3D.new()
 		tela.add_child(f)
-		f.position = Vector3((k - 2.5) * 0.067, -0.041, 0.001)
+		f.position = Vector3((k - (total - 1) * 0.5) * 0.067, -0.041, 0.001)
 		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var arco := ImmediateMesh.new()
 		arco.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
