@@ -563,7 +563,8 @@ def corpo(nome, traje=False, roupa=False):
             faixa = transicao_lola(y/0.059) * transicao_lola((0.113-abs(x))/0.044)
             altura = transicao_lola((z-0.165)/0.071) * transicao_lola((0.349-z)/0.101)
             arco = sum(math.exp(-((x-lado*0.045)/0.046)**2) for lado in (-1, 1))
-            v.co.y += faixa * altura * (0.009 + 0.041*arco)
+            centro = math.exp(-((x/0.019)**2 + ((z-0.244)/0.035)**2))
+            v.co.y += faixa * altura * (0.009 + 0.041*arco - 0.008*centro)
         o.data.update()
 
     def dtorso(p):
