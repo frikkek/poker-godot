@@ -12,8 +12,8 @@ const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheir
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
-	"pistola": {"quadril": Vector3(0.17, -0.19, -0.5), "esc": 1.12, "gat": Vector3(0, -0.054, 0.03234), "lado": 0.03052, "cai": -0.528, "dedos": [0.0, 1.5, 1.34, 1.16, 1.24, 1.19, -0.3, -0.3, -0.3], "mira": Vector3(0, 0.083, 0), "olho": 0.4, "fora": Vector3(0, -0.01, -0.38)},
-	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.04441, 0.03942), "lado": 0.04189, "cai": -0.411, "dedos": [0.0, 1.5, 1.19, 1.48, 1.05, 1.22, -0.3, 0.03, -0.3], "telha": [0.48, 0.69, 1.55, 1.55, 1.55, 0.79, -0.25, 0.73, -0.04], "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
+	"pistola": {"quadril": Vector3(0.17, -0.19, -0.5), "esc": 1.12, "gat": Vector3(0, -0.047, 0.029), "lado": 0.031, "mira": Vector3(0, 0.083, 0), "olho": 0.4, "fora": Vector3(0, -0.01, -0.38)},
+	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.042, 0.041), "lado": 0.047, "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
 	"costureira": {"quadril": Vector3(0.14, -0.2, -0.36), "esc": 1.0, "gat": Vector3(0, 0.0292, -0.0447), "lado": 0.0495, "cai": -0.48, "dedos": [0.0, 1.5, 1.19, 1.5, 0.97, 1.27, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.005, 0.002, 0.029), "telha": [1.28, 0.68, 1.03, 0.68, 1.3, 0.75, 0.35, 0.53, -0.19],
 		"dpente": Vector3(0.0215, -0.0088, 0.0044), "pega": [0.81, 0.46, 0.47, 1.02, 0.6, 1.08, 0.6, 0.84, -0.22], "olho": 0.0, "fora": Vector3(0.055, -0.13, -0.19)},

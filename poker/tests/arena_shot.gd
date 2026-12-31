@@ -37,6 +37,9 @@ func _ready() -> void:
 		_folha(2).save_png(png)
 	else:
 		await _maos(resto)
+		if "pulso" in resto:
+			get_tree().quit()
+			return
 		_folha(3 if "angulos" in resto else 4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
 	get_tree().quit()
 
@@ -202,6 +205,19 @@ func _maos(a: Array) -> void:
 				push_error("Mira não cancelou inspeção")
 				get_tree().quit(1)
 				return
+			j.teste = {}
+			continue
+		if ver == "pulso":
+			var base: Transform3D = j.arma.global_transform.affine_inverse() * j.toon.body.global_transform * j.toon._mao_x[1]
+			var pior := 0.0
+			for i in 90:
+				j.pitch = sin(i * 0.085) * 0.78
+				j.yaw = cos(i * 0.16) * 0.52
+				j.teste = {"mira": i >= 20 and i < 75}
+				await _q(1)
+				var atual: Transform3D = j.arma.global_transform.affine_inverse() * j.toon.body.global_transform * j.toon._mao_x[1]
+				pior = maxf(pior, atual.origin.distance_to(base.origin))
+			print("PULSO ", q, " mm ", pior * 1000.0)
 			j.teste = {}
 			continue
 		if ver == "repouso":

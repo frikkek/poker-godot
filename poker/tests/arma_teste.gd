@@ -28,6 +28,23 @@ func _run() -> void:
 		L.npcs[k].global_position = Vector3(2.75 + k * 0.6, 0.05, -0.6)
 	L._equip("escopeta")
 	await get_tree().create_timer(0.8).timeout
+	if OS.get_cmdline_user_args().has("pulso"):
+		var pior := 0.0
+		var antes := Transform3D.IDENTITY
+		for i in 90:
+			L.pitch = 0.52 * sin(i * 0.12)
+			L.yaw = 0.45 * cos(i * 0.15)
+			await get_tree().create_timer(0.0).timeout
+			var relativo: Transform3D = L.arma.global_transform.affine_inverse() * L.toon.body.global_transform * L.toon._mao_x[1]
+			if i > 0:
+				var mm := relativo.origin.distance_to(antes.origin)
+				if mm > pior and mm > 0.002:
+					print("PULSO quadro ",i," alvo ",L.toon.hold[1]," firme ",L.toon._firme[1]," olhos ",L.toon.nos_olhos," local ",relativo.origin)
+				pior = maxf(pior, mm)
+			antes = relativo
+		print("PULSO SALAO mm ", pior * 1000.0)
+		get_tree().quit(1 if pior > 0.003 else 0)
+		return
 	foto(base, "1")
 	ok(L.arma != null and L.arma.tiros == 2, "escopeta na mão com dois tiros")
 	ok(L.toon.agarrando(0) and L.toon.agarrando(1), "as duas mãos seguram")
