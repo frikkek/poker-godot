@@ -1,6 +1,14 @@
 # Tudo o que falta (30/12/2026, depois da 0.35.3)
 
-31/12 — Reunir pedidos da sessão na 0.35.4. Ainda NÃO publicar. Terminar armas e Pavio, ver checklist no início do resumo e logs/2026-12-31.md. Aguardar ordem explícita.
+31/12 — Pedido mais recente para a 0.35.4. Na retomada, finalizar armas, Pavio Curto, animações e corpo novo da Loba. O dono autorizou publicar no GitHub se os quatro estiverem concluídos e testados, atualizar o exe no PC e entregar changelog com imagens. Substitui a pausa e a espera pelo aviso dos 40%. Não publicar a prévia incompleta.
+
+1. Armas — conferir dedos, mãos, pulso, câmera, sons, recargas, inspeção H e frigideira (manobras e área de acerto) no salão e modos. Repetir testes completos com o ajuste final.
+2. Pavio Curto — conferir a interface, maletas, cartuchos, tiro em si e queda, sem mudar a iluminação.
+3. Animações — revisar braços e corpo nas câmeras, celular flip, sentar, deitar e solas, sem amassar personagens.
+4. Loba — corpo ainda não remodelado. Ler item 11a do PEDIDOS, estudar referencias/privado/loba_proporcoes_3012.png e manter as proporções da turma, identidade e rosto. Conferir roupas, poses e mãos em imagens grandes. Não publicar referência privada.
+
+
+
 
 ### Estudos de skins solicitados para as armas
 - Máfia — estudar a silhueta da Thompson no [Mob Museum](https://themobmuseum.org/blog/artifact-spotlight-hollywood-prop-guns/). Ideia para a Costureira com tambor, madeira escura, aço azulado e pequenos detalhes de naipes.
@@ -12,7 +20,7 @@
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
 ## Ordem dos lotes
-Atualização de 30/12 — aguardar aviso perto dos 40% para publicar. Revisar código e facilitar buscas, conferir OGG e tamanho das falas, melhorar respostas naturais e explicar modelos de inglês. Após autorização, deixar a publicação, atualização do PC e resumo em processo independente se a sessão estiver no fim. Sempre que possível, reservar tempo para publicar uma versão antes de a sessão terminar, sem pular os testes. Se a transferência demorar, deixar o envio verificado em andamento e registrar onde conferir.
+Atualização de 30/12 — aviso dos 40% dispensado em 31/12. Revisar código e facilitar buscas, conferir OGG e tamanho das falas, melhorar respostas naturais e explicar modelos de inglês. Após autorização, deixar a publicação, atualização do PC e resumo em processo independente se a sessão estiver no fim. Sempre que possível, reservar tempo para publicar uma versão antes de a sessão terminar, sem pular os testes. Se a transferência demorar, deixar o envio verificado em andamento e registrar onde conferir.
 Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a ordem de execução. As seções numeradas abaixo guardam os detalhes. Cada lote grande pode levar várias versões. Salvar cada parte no Git. Em toda versão, testar, atualizar resumo e log, publicar no GitHub, copiar para o PC com o jogo fechado e mostrar fotos.
 
 | Ordem | Começar por | Como conferir antes de avançar | Seções |

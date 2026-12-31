@@ -1,5 +1,8 @@
 # Poker (Godot) — instruções para o Claude
 
+31/12 — Pedido mais recente para a 0.35.4. Na retomada, finalizar armas, Pavio Curto, animações e corpo novo da Loba. O dono autorizou publicar no GitHub se os quatro estiverem concluídos e testados, atualizar o exe no PC e entregar changelog com imagens. Substitui a pausa e a espera pelo aviso dos 40%. Não publicar a prévia incompleta.
+
+
 ## Sobre o projeto
 Jogo de poker Texas Hold'em no **Godot 4.8** (GDScript, versão normal, não .NET), para jogar online com amigos (até ~12 pessoas).
 Começou como projeto no Roblox; migrou para o Godot porque o Roblox proíbe jogo de azar jogável mesmo com fichas fictícias. Histórico em `logs/roblox/`.
@@ -65,4 +68,4 @@ Executáveis do Godot nesta pasta: `Godot_v4.8-stable_win64.exe` (editor) e `...
 ## Localizar código e conferir vozes
 Consulte MAPA_CODIGO.md. Para encontrar funções use python ferramentas/mapa_codigo.py resposta. Sem argumento, atualiza o índice. Para validar a lista de falas use vozes/kokoro/venv/Scripts/python.exe -I ferramentas/conferir_vozes.py vozes/falas.json.
 
-31/12 — Publicação pausada por pedido explícito. Não disparar scripts de envio. Retomar armas pelo resumo e logs/2026-12-31.md.
+
