@@ -2,7 +2,7 @@
 Só entra aqui o que **não** está pronto. Terminou: apagar daqui e anotar no log do dia. "(conferir)" = já teve uma versão feita; olhar em foto antes de refazer.
 
 ## Ordem dos lotes
-Sempre que possível, reservar tempo para publicar uma versão antes de a sessão terminar, sem pular os testes. Se a transferência demorar, deixar o envio verificado em andamento e registrar onde conferir.
+Atualização de 30/12 — aguardar aviso perto dos 40% para publicar. Revisar código e facilitar buscas, conferir OGG e tamanho das falas, melhorar respostas naturais e explicar modelos de inglês. Após autorização, deixar a publicação, atualização do PC e resumo em processo independente se a sessão estiver no fim. Sempre que possível, reservar tempo para publicar uma versão antes de a sessão terminar, sem pular os testes. Se a transferência demorar, deixar o envio verificado em andamento e registrar onde conferir.
 Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a ordem de execução. As seções numeradas abaixo guardam os detalhes. Cada lote grande pode levar várias versões. Salvar cada parte no Git. Em toda versão, testar, atualizar resumo e log, publicar no GitHub, copiar para o PC com o jogo fechado e mostrar fotos.
 
 | Ordem | Começar por | Como conferir antes de avançar | Seções |

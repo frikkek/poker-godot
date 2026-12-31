@@ -1,3 +1,9 @@
+## Sessão de 30/12, 0.35.4 em validação
+Última versão pública confirmada antes desta sessão: 0.35.3. Publicação pausada. Aguarde o usuário avisar perto de 40%. Nenhum envio iniciado nem exe atualizado. Prioridade atual é localizar código e melhorar conversas.
+
+- Feito: Pavio com painel digital plano, 6 vidas, itens clicáveis, adrenalina, maletas e carga. Reconexão por código, botão de desistir, placar na arena. Chat reposicionado, ajustes em Dominó e Donos. Sem efeito de amassar. Calçados e transições ajustados. 350 verificações de regras passaram. Fotos em build/oito_430.png, build/carga1_119.png e build/depois354. Testados chat, queda no poker e dominó, Pavio online, online_ondas, fonte de quatro lados e desvios de rota.
+- Em aberto: confirmar braços do Pavio (uma rodada mediu 338 mm e outra zero), corpo na câmera e mãos nas armas, flip, sons e falas, pele e roupas, Loba nas proporções da turma (folha guardada em referencias/privado), mapas e balanceamento dos Ossos. Kart, skate, patins, patinete, bike e motocicleta só para o futuro. Ver fila A–J do PEDIDOS.md. Não publicar a pasta de referências local nem prints/x.png.
+
 # POR-CARIA (Godot 4.8): resumo para continuar em qualquer conta
 
 _Atualizado em 30/12/2026. Versão no código: **0.35.3**. `PROTOCOL` 26 (joga online com a 0.35.2, não com a 0.35.1)._
