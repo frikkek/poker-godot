@@ -1159,7 +1159,7 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
     bk, cab = mat("preto", BLACK), mat("cabelo", (0.62, 0.13, 0.04))
     pk = mat("rosa", (0.93, 0.6, 0.66))
     S = [blob("c", sk, [((0, 0, 0.22), (0.17, 0.155, 0.165)), ((0, 0, 0.055), (0.043, 0.046, 0.083)), ((0, 0.11, 0.17), (0.058, 0.11, 0.046)), ((0, 0.19, 0.166), (0.029, 0.05, 0.026))]
-              + two_l(lambda s: chain([(0.1 * s, 0.02, 0.165), (0.15 * s, 0.0, 0.125), (0.172 * s, -0.005, 0.095)], [0.052, 0.025, 0.006], 6)))]   # rosto afinando para o queixo, um tufinho só
+              + two_l(lambda s: chain([(0.1 * s, 0.02, 0.165), (0.15 * s, 0.0, 0.125), (0.172 * s, -0.005, 0.095)], [0.057, 0.031, 0.006], 6)))]   # rosto afinando para o queixo, um tufinho só
     S.append(blob("f", lt, [((0, 0.1, 0.13), (0.048, 0.1, 0.034)), ((0, 0.158, 0.113), (0.024, 0.034, 0.02)), ((0, 0.063, 0.102), (0.058, 0.077, 0.042)), ((0, 0.105, 0.104), (0.047, 0.058, 0.034))]
                   + two_l(lambda s: [((0.019 * s, 0.192, 0.151), (0.026, 0.037, 0.021))])))   # duas almofadinhas em cima, queixo pequeno e recuado
     for obj in S:
@@ -1167,7 +1167,8 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
             x,y,z = v.co
             peso = max(0.0, min(1.0, (0.175-z)/0.11))
             peso *= peso*(3-2*peso)
-            v.co.x *= 1 - 0.24*peso
+            v.co.x *= 1 - 0.14*peso
+            v.co.z -= 0.018*math.exp(-((abs(x)-0.105)/0.047)**2-((z-0.114)/0.037)**2)
             v.co.z += 0.009*peso
         obj.data.update()
     S.append(ball(bk, (0, 0.238, 0.183), (0.021, 0.016, 0.0155)))
@@ -1198,7 +1199,7 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
                 out.append((tuple(q), tuple(math.sqrt(w * w * (1 - n[j] ** 2) + g * g * n[j] ** 2) for j in range(3))))
         return blob("cab", m, out, voxel=0.0055, it=4, keep=0.45)
 
-    S.append(blob("cab", cab, [((0, -0.03, 0.262), (0.166, 0.138, 0.138)), ((0.0, -0.01, 0.34), (0.125, 0.118, 0.062)), ((0, -0.085, 0.16), (0.14, 0.09, 0.1))], it=5))
+    S.append(blob("cab", cab, [((0, -0.03, 0.262), (0.166, 0.138, 0.138)), ((0.0, 0.006, 0.342), (0.142, 0.125, 0.072)), ((0, -0.085, 0.16), (0.14, 0.09, 0.1))], it=5))
     volta = lambda az, z, k: (0.17 * k * math.sin(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))), 0.155 * k * math.cos(az) * (1 if z < 0.24 else math.sqrt(max(0.05, 1 - ((z - 0.24) / 0.185) ** 2))) - 0.015, z)
     for j, gr in enumerate((98, 127, 154, 180, 206, 233, 262)):   # atrás: chanel ondulado, cada mecha vira a ponta
         az = math.radians(gr)
@@ -1208,6 +1209,15 @@ def loba():   # Lola Luar, cantora de cabaré: cinza, olhos de âmbar, cabelo ru
         S.append(mecha(cab2 if gr in (127, 233) else cab, [volta(az, 0.405, 0.95), volta(az, 0.33, 1.09 + 0.03 * par), volta(az - 0.05 * lado, 0.23, 1.17 + 0.04 * par), volta(az + 0.03 * lado, 0.13, 1.09 + 0.03 * par),
                                 volta(az - 0.02 * lado, baixo + 0.035, 1.12), volta(az - 0.12 * lado, baixo - 0.012 * par, 1.3)],
                        [(0.028, 0.014), (0.045, 0.026), (0.051, 0.03), (0.045, 0.027), (0.031, 0.02), (0.005, 0.005)]))
+    for lado in (-1,1):
+        S.append(mecha(cab, [(0.127*lado,-0.033,0.258),(0.141*lado,-0.022,0.177),(0.121*lado,-0.009,0.117),(0.099*lado,-0.008,0.073),(0.071*lado,-0.015,0.037)],
+                     [(0.044,0.033),(0.057,0.043),(0.063,0.045),(0.047,0.032),(0.006,0.005)]))
+    # Raiz contínua por baixo da risca, com mechas curtas junto às têmporas.
+    for lado in (-1,1):
+        S.append(mecha(cab, [(0.039,0.048,0.40),(0.086*lado,0.094,0.36),(0.132*lado,0.090,0.316),(0.152*lado,0.073,0.271),(0.157*lado,0.071,0.222)],
+                     [(0.030,0.020),(0.033,0.021),(0.029,0.019),(0.018,0.013),(0.003,0.003)]))
+    S.append(mecha(cab, [(0.060,0.070,0.390),(0.032,0.114,0.372),(-0.008,0.137,0.350),(-0.049,0.144,0.332),(-0.086,0.132,0.329)],
+                   [(0.024,0.014),(0.026,0.017),(0.021,0.014),(0.012,0.008),(0.002,0.002)]))
     # frente: onda grande jogada para um lado (por cima do olho sem tapar), a outra presa atrás da bochecha
     S.append(mecha(cab, [(0.06, 0.03, 0.402), (-0.04, 0.085, 0.408), (-0.125, 0.075, 0.345), (-0.178, 0.035, 0.25), (-0.172, 0.04, 0.15), (-0.19, 0.035, 0.085), (-0.232, 0.03, 0.055)],
                    [(0.02, 0.012), (0.036, 0.022), (0.04, 0.025), (0.036, 0.023), (0.032, 0.022), (0.022, 0.016), (0.004, 0.004)]))
