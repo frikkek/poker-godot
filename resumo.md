@@ -1,5 +1,9 @@
 ## 31/12/2026 — 0.35.4 — encerramento
 
+**0.35.4 publicada e conferida em 31/12/2026.** https://github.com/frikkek/poker-godot/releases/tag/v0.35.4 — commit 0433f01. Executável principal atualizado em G:/jogos/POR-CARIA/PorCaria.exe, 1.326.828.712 bytes. SHA-256 local e remoto e748e4ebc736b6672b16702e17c63d3d060bde125fdc80e6de8011fb7c7fb257. Backup em build/fim354/PorCaria.antes354.bak. A prévia PorCaria-teste-0354.exe é antiga. Entrega encerrada a pedido do dono.
+
+350 verificações de regras passaram, incluindo 95 do Pavio. Lote online local com 18 execuções sem falha de verificação, com aviso de pacote ao desconectar. Executável aberto por 200 quadros sem janela. Das 40 execuções de cenas, houve falhas e um limite de tempo. Porão, instrumentos e diálogo passaram ao repetir, com falhas intermitentes anteriores. Pendências reproduzidas em build/fim354/final-*.log — levantar com mochila, proteção do jogador sentado, física de queda (capivara e antes chihuahua). Teste de tremor em quatro partes apontou Requebra da capivara, Bruna, cavalo e ovelha. Avisos de recursos ao fechar o Godot. Não houve teste entre PCs diferentes.
+
 31/12 — Decisão final do dono para 0.35.4. Fechar o Pavio Curto, voltar ao encaixe da 0.35.3 nas armas ao mirar, registrar os demais pedidos e publicar. Essa decisão substitui a condição anterior de concluir quatro frentes. Encerrar após a entrega.
 
 - Pavio Curto. Seis vidas, painel digital no tampo, oito espaços na fileira original sem círculos extras, maleta, clique nos itens e adrenalina. Revólver de oito câmaras, cabo maior, diâmetro intermediário, clique direto sem botão de pegar nem opção de largar durante a vez. Ao mirar em si, personagem sentado, braço direito junto à lateral da cabeça em ambas as câmeras e olhos dilatados. A mão usa o formato do cabo para dobrar os dedos. Não foi garantida ausência de interseções em todos os bichos.
