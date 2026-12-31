@@ -25,7 +25,7 @@ func _ready() -> void:
 		a.remove_at(a.find("--shot") + 1)
 		a.erase("--shot")
 	var bichos: Array = Array(a[0].split(",")) if a.size() > 0 else ["human", "leopardo", "jonento", "galinha", "burro"]
-	var armas: Array = Array(a[1].split(",")) if a.size() > 1 else ["pistola", "costureira", "escopeta", "fuzil", "olheiro", "frigideira", "salao:pistola", "salao:escopeta"]
+	var armas: Array = Array(a[1].split(",")) if a.size() > 1 else ["pistola", "costureira", "escopeta", "fuzil", "olheiro", "frigideira", "torradeira", "grampeador", "batedeira", "salao:pistola", "salao:escopeta"]
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
 	we.environment.background_mode = Environment.BG_COLOR

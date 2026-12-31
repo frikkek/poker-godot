@@ -3324,7 +3324,7 @@ func falta_braco(i: int) -> Vector3:
 func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, antes: Vector3, maos: Callable, duas: bool) -> Vector3:
 	_vez_arma += 1
 	if _vez_arma % 3 != 0 and _quer_arma.is_finite():   # a conta cara é feita um quadro sim, dois não: o caminho até lá já é suave
-		return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
+		return antes + ((_quer_arma - antes) * 0.135).limit_length(0.0029)
 	var bb := body.global_basis
 	var y := Transform3D(x.basis, x.origin + bb * antes * 0.985)
 	var resto := 0.0
@@ -3338,8 +3338,8 @@ func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, ant
 		if resto < 0.004 and f.length() < 0.002:
 			break
 	folga_braco(resto)
-	_quer_arma = (bb.inverse() * (y.origin - x.origin)).limit_length(0.24)
-	return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
+	_quer_arma = (bb.inverse() * (y.origin - x.origin)).limit_length(0.42)
+	return antes + ((_quer_arma - antes) * 0.135).limit_length(0.0029)
 
 
 ## A arma ainda está "resto" metros dentro do corpo: o braço ganha folga aos poucos, e devolve mais devagar (sem tremer).

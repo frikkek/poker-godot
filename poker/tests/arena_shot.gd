@@ -185,10 +185,17 @@ func _maos(a: Array) -> void:
 				push_error("H não iniciou a inspeção")
 				get_tree().quit(1)
 				return
-			for instante in [0.55, 1.65]:
+			for instante in ([0.4, 0.66, 0.81, 0.97, 1.1, 1.24, 1.5, 1.8] if q == "frigideira" else [0.55, 1.65]):
 				j.arma.inspecao = instante
 				await _q(3)
 				await _foto(Rect2(0, 0, 1, 1), Vector2i(560, 350))
+			if q == "frigideira":
+				j.arma.inspecao = -1.0
+				j.entrada(tecla)
+				for instante in [0.45, 0.8, 1.08, 1.55]:
+					j.arma.inspecao = instante
+					await _q(3)
+					await _foto(Rect2(0, 0, 1, 1), Vector2i(560, 350))
 			j.teste = {"mira": true}
 			await _q(10)
 			if j.arma.inspecao >= 0.0 and q != "frigideira":
@@ -196,6 +203,10 @@ func _maos(a: Array) -> void:
 				get_tree().quit(1)
 				return
 			j.teste = {}
+			continue
+		if ver == "repouso":
+			await _foto(Rect2(0, 0, 1, 1), Vector2i(960, 600))
+			_mede(j, q + " olhos")
 			continue
 		if ver == "angulos":
 			for pose in [{}, {"agacha":true}, {"inclina":1.0}, {"deita":true}]:
@@ -289,6 +300,7 @@ func _mede(c: Node3D, rotulo: String) -> void:
 			var p := g.origin
 			var perto := INF
 			var dentro := false
+			var incerto := false
 			for mm in malhas:
 				var f: PackedVector3Array = mm[1]
 				var bate := 0
@@ -297,8 +309,20 @@ func _mede(c: Node3D, rotulo: String) -> void:
 					if r != null:
 						bate += 1
 					perto = minf(perto, _dist(p, f[k], f[k + 1], f[k + 2]))
-				dentro = dentro or bate % 2 == 1
-			linha += " %s%d%s" % [osso.trim_suffix("_"), roundi(perto * 1000.0), "!!" if dentro else ""]
+				if bate % 2 == 1:
+					# Uma malha aberta pode dar um resultado ímpar só de um lado.
+					var confirma := 0
+					for eixo in [Vector3(-0.123, -0.98, -0.157), Vector3(0.94, 0.22, -0.25), Vector3(-0.94, -0.22, 0.25)]:
+						var conta := 0
+						for k in range(0, f.size(), 3):
+							if Geometry3D.ray_intersects_triangle(p, eixo, f[k], f[k + 1], f[k + 2]) != null:
+								conta += 1
+						confirma += conta % 2
+					if confirma >= 2:
+						dentro = true
+					else:
+						incerto = true
+			linha += " %s%d%s" % [osso.trim_suffix("_"), roundi(perto * 1000.0), "!!" if dentro else "?" if incerto else ""]
 	print(rotulo, ":", linha)
 
 

@@ -8,7 +8,7 @@ const RECARGA := 1.55
 ## Por onde passa a linha da mira no modelo (x, y) e a que distância do olho a arma fica (z).
 const MIRA_LINHA := {"pistola": Vector3(0, 0.083, -0.4), "escopeta": Vector3(0, 0.094, -0.24)}
 const ARMADO := 0.9
-const CABO := [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, -0.12, 0.1, 0.2]   # os dedos no cabo (o indicador é calculado)
+const POSES := preload("res://scripts/arena/arena_arma.gd").POSE
 
 var t: Node3D                     # o boneco que segura
 var tipo := "pistola"
@@ -192,7 +192,7 @@ func _poe(delta := 0.0) -> void:
 		var e: float = t.body.global_basis.get_scale().x
 		var p := Vector3(-0.02, -0.05, -0.48)
 		if dois:   # na altura das costelas, com a coronha debaixo do braço
-			p = Vector3(0.045, -0.15, -0.13)
+			p = Vector3(0.045, -0.15, -0.13) + Vector3(0.06, 0.04, -0.1) * float(t.get("deita") if t.get("deita") != null else 0.0)
 		p += j[0]
 		p.z += _coice * 0.07
 		p.y -= (1.0 - sobe) * 0.2
@@ -221,17 +221,18 @@ func _poe(delta := 0.0) -> void:
 func _maos(x: Transform3D) -> void:
 	var b := x.basis.orthonormalized()
 	var e := x.basis.get_scale().x
+	var pose: Dictionary = POSES.get(tipo, POSES.pistola)
 	if tipo != "escopeta":
-		t.agarra_gatilho(1, x * Vector3(0, -0.047, 0.029), b * Vector3(0, -0.8, -1), b * Vector3(-1, 0, 0), 0.031 * e, CABO, _coice * 0.25)
+		t.agarra_gatilho(1, x * (pose.gat as Vector3), b * Vector3(0, pose.cai, -1), b * Vector3(-1, 0, 0), pose.lado * e, pose.dedos, _coice * 0.25)
 		if not (olhos and cam != null):   # de fora: braço quase reto, cotovelo caído; quem inclina no cabo é o pulso
 			t._agarra[1].polo = Vector3(0.45, -0.9, 0.1)
 		return
-	t.agarra_gatilho(1, x * Vector3(0, -0.042, 0.041), b * Vector3(0, -0.65, -1), b * Vector3(-1, 0, 0), 0.047 * e, CABO, _coice * 0.25)
+	t.agarra_gatilho(1, x * (pose.gat as Vector3), b * Vector3(0, pose.cai, -1), b * Vector3(-1, 0, 0), pose.lado * e, pose.dedos, _coice * 0.25)
 	var c := x * modelo.transform * _canos.transform   # a mão da telha acompanha os canos abrindo
 	var cb := c.basis.orthonormalized()
 	var telha := c * Vector3(-0.004, -0.003, -0.075)
 	if _rec < 0.2 or _rec > 1.06:
-		t.agarra(0, telha, cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0), "telha")
+		t.agarra(0, telha, cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0), pose.telha)
 		_na_mao(false, c)
 		return
 	# recarga: a mão larga a telha, busca dois cartuchos no bolso, empurra para dentro dos canos e volta

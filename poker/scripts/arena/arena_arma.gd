@@ -12,8 +12,8 @@ const MODELO := {"costureira": "arma_costureira", "fuzil": "arma_fuzil", "olheir
 ## quadril = onde a arma fica na tela; esc = tamanho nos olhos; gat = frente do gatilho; lado = meia largura ali; olho = distância da alça ao olho;
 ## fora = a partir do ombro direito, visto pelos outros; pesa = quanto demora para a mão acompanhar
 const POSE := {
-	"pistola": {"quadril": Vector3(0.17, -0.19, -0.5), "esc": 1.12, "gat": Vector3(0, -0.047, 0.029), "lado": 0.031, "mira": Vector3(0, 0.083, 0), "olho": 0.4, "fora": Vector3(0, -0.01, -0.38)},
-	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.042, 0.041), "lado": 0.047, "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
+	"pistola": {"quadril": Vector3(0.17, -0.19, -0.5), "esc": 1.12, "gat": Vector3(0, -0.054, 0.03234), "lado": 0.03052, "cai": -0.528, "dedos": [0.0, 1.5, 1.34, 1.16, 1.24, 1.19, -0.3, -0.3, -0.3], "mira": Vector3(0, 0.083, 0), "olho": 0.4, "fora": Vector3(0, -0.01, -0.38)},
+	"escopeta": {"quadril": Vector3(0.13, -0.22, -0.34), "esc": 1.0, "gat": Vector3(0, -0.04441, 0.03942), "lado": 0.04189, "cai": -0.411, "dedos": [0.0, 1.5, 1.19, 1.48, 1.05, 1.22, -0.3, 0.03, -0.3], "telha": [0.48, 0.69, 1.55, 1.55, 1.55, 0.79, -0.25, 0.73, -0.04], "mira": Vector3(0, 0.094, 0), "olho": 0.24, "fora": Vector3(0.045, -0.15, -0.13), "mao": Vector3(-0.004, 0, -0.183)},
 	"costureira": {"quadril": Vector3(0.14, -0.2, -0.36), "esc": 1.0, "gat": Vector3(0, 0.0292, -0.0447), "lado": 0.0495, "cai": -0.48, "dedos": [0.0, 1.5, 1.19, 1.5, 0.97, 1.27, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.005, 0.002, 0.029), "telha": [1.28, 0.68, 1.03, 0.68, 1.3, 0.75, 0.35, 0.53, -0.19],
 		"dpente": Vector3(0.0215, -0.0088, 0.0044), "pega": [0.81, 0.46, 0.47, 1.02, 0.6, 1.08, 0.6, 0.84, -0.22], "olho": 0.0, "fora": Vector3(0.055, -0.13, -0.19)},
@@ -29,7 +29,7 @@ const POSE := {
 		"dmao": Vector3(0.0, -0.024, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(0.012, 0.035, 0.0), "olho": 0.05, "fora": Vector3(0.05, -0.15, -0.17)},
 	"batedeira": {"quadril": Vector3(0.14, -0.23, -0.3), "esc": 1.0, "gat": Vector3(0, 0.0259, -0.056), "lado": 0.05, "cai": -0.56, "dedos": [0.0, 1.5, 1.12, 1.45, 1.33, 1.42, -0.1, 0.1, -0.9],
 		"dmao": Vector3(0.0, -0.012, 0.0), "telha": [1.05, 0.85, 1.1, 0.85, 1.15, 1.0, 0.05, 0.45, 0.24], "dpente": Vector3(-0.004, 0.0, -0.035), "pega": "segura", "olho": 0.05, "fora": Vector3(0.05, -0.17, -0.17)},
-	"frigideira": {"quadril": Vector3(0.24, -0.24, -0.46), "esc": 1.0, "cabo": Vector3(-0.0055, -0.004, 0.0294), "dedos": [1.33, 1.17, 1.4, 1.11, 1.18, 1.1, 0.77, 0.96, -0.24], "olho": 0.0, "fora": Vector3(0.05, -0.12, -0.3)}}
+	"frigideira": {"quadril": Vector3(0.21, -0.19, -0.49), "esc": 1.0, "cabo": Vector3(0.0, 0.0, 0.008), "dedos": [1.33, 1.17, 1.4, 1.11, 1.18, 1.1, 0.77, 0.96, -0.24], "olho": 0.0, "fora": Vector3(0.05, -0.12, -0.3)}}
 ## Abacaxi na mão esquerda: onde fica o meio dele a partir da palma e os dedos em volta
 const ABACAXI := {"dab": Vector3(-0.0157, -0.0366, -0.0353), "pab": [1.2, 0.56, 0.45, 0.58, 0.85, 0.9, 0.67, 0.37, 0.38]}
 ## [som, tom, dB, até onde se ouve]
@@ -83,11 +83,25 @@ var _na_mao: Node3D               # pente novo ou abacaxi na mão esquerda
 var _ultimo_cart := 0
 
 
+var _truque_panela := false
 var inspecao := -1.0
 
 func inspeciona() -> void:
 	if olhos and visible and inspecao < 0.0:
 		inspecao = 0.0
+		if tipo == "frigideira":
+			_truque_panela = not _truque_panela
+
+func _mostra_panela(p: Vector3, r: Vector3) -> Transform3D:
+	var peso := smoothstep(0.0, 0.43, inspecao) * (1.0 - smoothstep(1.82, 2.3, inspecao))
+	var vira := smoothstep(1.2, 1.78, inspecao)
+	var baixo := sin(PI * smoothstep(0.35, 0.64, inspecao))
+	var pos := Vector3(0.105, -0.18 - 0.065 * baixo, -0.54)
+	var giro := Vector3(0.32, lerpf(0.58, -0.36, vira), 0.18)
+	if not _truque_panela:
+		giro.x += 0.82 * sin(PI * smoothstep(0.45, 1.77, inspecao))
+	return Transform3D(Basis.from_euler(r.lerp(giro, peso)), p.lerp(pos, peso))
+
 
 static func examina(p: Vector3, r: Vector3, tempo: float) -> Transform3D:
 	var peso := smoothstep(0.0, 0.42, tempo) * (1.0 - smoothstep(1.85, 2.3, tempo))
@@ -152,8 +166,16 @@ func troca(qual: String) -> void:
 			_pecas[n][0].rotation.x = 0.75
 	if qual == "frigideira":   # segura em pé, pronta para o golpe
 		modelo.rotation.x = PAN
+		# A borda fina precisa aparecer dos dois lados, inclusive durante a inspeção.
+		for malha: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
+			for superficie in malha.mesh.get_surface_count():
+				var material := malha.get_active_material(superficie)
+				if material is BaseMaterial3D and material.cull_mode != BaseMaterial3D.CULL_DISABLED:
+					var ferro := material.duplicate() as BaseMaterial3D
+					ferro.cull_mode = BaseMaterial3D.CULL_DISABLED
+					malha.set_surface_override_material(superficie, ferro)
 	if not _nuvens.has(qual):
-		_nuvens[qual] = preload("res://scripts/toon.gd").pontos_da_arma(modelo)
+		_nuvens[qual] = preload("res://scripts/toon.gd").pontos_da_arma(modelo, 72 if qual in ["costureira", "fuzil", "torradeira"] else 44)
 	_pontos = _nuvens[qual]
 	boca_no = _pecas.Boca[0] if _pecas.has("Boca") else modelo
 	_saque = 0.0
@@ -565,6 +587,9 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(-0.05, 0.05, -0.02) * inclina 
 		p += Vector3(-0.035, 0.012, 0.03) * desliza + Vector3(-0.022 * pende, -0.012 * absf(pende), 0)   # o corpo leva a arma junto
 		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6, -tremida.x * 0.8 + 0.08, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + desliza * 0.38 - pende * 0.13)
+		if tipo == "frigideira":
+			# Punho de lado, cabo na diagonal e borda longe do centro da mira.
+			r += Vector3(0.36, 0.55, -0.24) * (1.0 - correndo)
 		if tipo == "torradeira":   # boca para cima, tombada para o olho: aparecem as fendas
 			p += Vector3(-0.06, -0.1, -0.08) * inclina
 			r += Vector3(0.75, 0.0, -0.35) * inclina
@@ -595,11 +620,17 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(0.0, -0.06, 0.24) * encosta * (1.0 - mirando * 0.6)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * float(po.esc)), p)
 		if inspecao >= 0.0:
+			var anterior := inspecao
 			inspecao += delta
+			if tipo == "frigideira" and _truque_panela and _golpe < 0.0:
+				if anterior < 0.6 and inspecao >= 0.6:
+					som("ar", global_position, -9.0, 1.18)
+				if anterior < 1.2 and inspecao >= 1.2:
+					som("lata", global_position, -14.0, 1.18)
 			if inspecao >= 2.3 or ocupada() or _golpe >= 0.0 or mirando > 0.0 or _coice > 0.0 or correndo > 0.0 or _saque < 1.0:
 				inspecao = -1.0
 			else:
-				var pose := examina(p, r, inspecao)
+				var pose := _mostra_panela(p, r) if tipo == "frigideira" else examina(p, r, inspecao)
 				pose.basis = pose.basis.scaled(Vector3.ONE * float(po.esc))
 				x = cam.global_transform.orthonormalized() * pose
 	else:
@@ -613,12 +644,18 @@ func _poe(delta := 0.0) -> void:
 		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
 		var p: Vector3 = po.fora
-		p += Vector3(0.03, 0.15, -0.15) * _bruco   # deitado: na altura do queixo, na frente do rosto
+		p += Vector3(0.075, 0.15, -0.21) * _bruco   # deitado: na altura do queixo, na frente do rosto
+		if tipo in ["fuzil", "olheiro", "costureira"]:
+			p += Vector3(0.015, -0.045, 0.015) * _bruco
 		p.z += _coice * 0.06 * forca
 		p.y -= (1.0 - sobe) * 0.2
 		p.y += mirando * 0.03
 		p += Vector3(0.03, -0.05, -0.07) * maxf(0.0, d.y)   # mirando alto, longe do queixo
 		p += Vector3(0.05, -0.05, -0.09) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
+		if tipo == "torradeira":
+			p += Vector3(0.04, -0.06, 0.0) * _bruco
+		if tipo == "costureira":
+			p.y -= 0.025 * (1.0 - _bruco)
 		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25, 0.0, inclina * 0.3)
 		if not tipo in ["pistola", "frigideira"]:   # apontando para baixo, "abaixo do ombro" virava "dentro da barriga"
 			p += Vector3(0.05, 0.36, 0.0) * maxf(0.0, -d.y) * (1.0 - correndo)
@@ -627,6 +664,8 @@ func _poe(delta := 0.0) -> void:
 			p += Vector3(0.05, -0.05, 0.0) * maxf(0.0, d.y)
 			r.x += 0.55 * inclina
 		if correndo > 0.0:
+			if tipo == "olheiro":
+				p.y -= 0.08 * correndo
 			var j := _corrida(false)
 			p += j[0]
 			r += j[1]
@@ -680,7 +719,23 @@ func _maos(x: Transform3D) -> void:
 		_maos_bebendo()
 		return
 	if tipo == "frigideira":
-		t.agarra(1, x * modelo.transform * (po.cabo as Vector3), b * Vector3(0, -cos(PAN), -sin(PAN)), b * Vector3(-1, 0, 0), po.dedos)
+		var cabo: Vector3 = modelo.transform * (po.cabo as Vector3)
+		var voa := olhos and _truque_panela and inspecao > 0.6 and inspecao < 1.2
+		var u := clampf((inspecao - 0.6) / 0.6, 0.0, 1.0)
+		var altura := 4.0 * u * (1.0 - u)
+		var dedos: Array = po.dedos.duplicate()
+		if voa:
+			# A mão fica embaixo. Só a frigideira gira em torno do centro da peça.
+			var eixo := cabo + modelo.basis * Vector3(0, 0, -0.13)
+			var giro := Basis(Vector3.RIGHT, TAU * u)
+			var salto := Vector3(0.02, 0.29, -0.1) * altura
+			global_transform = x * Transform3D(giro, eixo - giro * eixo)
+			global_position += cam.global_basis * salto
+			for i in 6:
+				dedos[i] = lerpf(dedos[i], 0.15, smoothstep(0.0, 0.55, altura))
+		t.agarra(1, x * cabo, b * Vector3(0, -cos(PAN), -sin(PAN)), b * Vector3(-1, 0, 0), dedos)
+		if olhos:
+			t._agarra[1].polo = Vector3(0.32, -0.95, 0.18)
 	else:
 		t.agarra_gatilho(1, x * (po.gat as Vector3), b * Vector3(0, float(po.get("cai", -0.65)), -1), b * Vector3(-1, 0, 0), float(po.lado) * e, po.get("dedos", CABO), _coice * 0.25)
 	if _joga >= 0.0:
@@ -734,6 +789,9 @@ func _telha(x: Transform3D, b: Basis) -> Array:
 		var cb := c.basis.orthonormalized()
 		return [c * Vector3(-0.004, -0.003, -0.075), cb * Vector3(1, 0.05, -0.35), cb * Vector3(0, 1, 0)]
 	var m: Vector3 = _pecas.Mao[1] if _pecas.has("Mao") else Vector3(0, 0, -0.25)
+	if not olhos and tipo in ["fuzil", "olheiro", "costureira"]:
+		# De bruços, apoia mais perto do carregador para a coronha não entrar no peito.
+		m.z += (0.145 if tipo == "olheiro" else 0.105) * float(t.get("deita") if t.get("deita") != null else 0.0) + 0.055 * correndo
 	return [x * modelo.transform * (m + (_po().get("dmao", Vector3.ZERO) as Vector3)), b * Vector3(1, 0.05, -0.35), b * Vector3(0, 1, 0)]
 
 
@@ -1247,6 +1305,8 @@ static func tiro_fx(host: Node, tipo: String, de: Vector3, ate: Vector3, bate: D
 	if com_som:
 		var s: Array = SONS[tipo]
 		toca(host, s[0], de, s[2], s[1], s[3])
+		if tipo in ["pistola", "escopeta"]:
+			Pistola.mecanismo(host, de, tipo)
 		if tipo == "frigideira":
 			return
 		if tipo == "torradeira":
