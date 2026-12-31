@@ -212,3 +212,5 @@ Prioridade de 30/12 — conferir mãos, dedos, câmera e animações em todas as
 31/12 — Manobras originais e inspeção da frigideira, com giro no ar e volta à mão. Prioridade para eliminar atravessamentos dos dedos e das mãos nas armas.
 31/12 — Melhorar pegada de descanso, som e área de acerto da frigideira.
 31/12 — Corrigir braço e mão tortos na frigideira. Preservar o limite anatômico do pulso.
+
+31/12 00h24 — A pedido do dono, cópia local de teste do commit a7c9f0c em G:\jogos\POR-CARIA\PorCaria-teste-0354.exe (1.326.370.568 bytes). Inicialização sem janela por 200 quadros e SHA-256 da cópia conferidos. PorCaria.exe original preservado. Menu ainda indica 0.35.3. Nenhuma publicação. Logs em build/local354.

@@ -1,5 +1,7 @@
 ## 31/12/2026 — 0.35.4 em preparação, publicação suspensa
 
+31/12 00h24 — A pedido do dono, cópia local de teste do commit a7c9f0c em G:\jogos\POR-CARIA\PorCaria-teste-0354.exe (1.326.370.568 bytes). Inicialização sem janela por 200 quadros e SHA-256 da cópia conferidos. PorCaria.exe original preservado. Menu ainda indica 0.35.3. Nenhuma publicação. Logs em build/local354.
+
 Última instrução do dono prevalece sobre pedidos de envio automático. Não publicar, iniciar envio em segundo plano nem substituir o exe até novo pedido explícito. Última pública 0.35.3. Não há build/v354/liberado.txt. Não incluir prints/x.png, referências privadas ou ZIP local. Sem agentes, economizar, salvar cada parte no Git.
 
 O dono quer reunir na próxima versão tudo o que pediu na sessão. Priorizar armas e Pavio, manter a fila anterior no PEDIDOS. Downloads PT/EN separados com os dois idiomas no PC do dono ficaram para depois por pedido anterior. Kart e skate continuam só anotados.
