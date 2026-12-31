@@ -62,6 +62,7 @@ var _ultimo_ev := -1
 var _cena := {}                  # {de, em, t, fase}: alguém com a espingarda na mão
 var _coice := 0.0
 var _pos_arma := Transform3D()
+var _vira_para_si := 0.0
 var _segura: Node3D               # quem está com as mãos na espingarda
 var arma_treme := 0.0
 var usos: Node
@@ -1544,6 +1545,8 @@ func _anda_arma(delta: float) -> void:
 		alvo.basis = Basis(Vector3.UP, 0.05) * alvo.basis
 	var t: Node3D = null
 	var ce := _na_mao()
+	var para_si: bool = not ce.is_empty() and ce.de == ce.em
+	_vira_para_si = move_toward(_vira_para_si, 1.0 if para_si else 0.0, delta * 2.4)
 	if not ce.is_empty() and toons[ce.de] != null and (ce.em < 0 or toons[ce.em] != null):
 		ce.t = float(ce.t) + delta
 		t = toons[ce.de]
@@ -1557,8 +1560,11 @@ func _anda_arma(delta: float) -> void:
 			var cara: Vector3 = camera.global_position if eu else ce.cara
 			var fuca: Array = Toon.FOCINHO.get(str(t.look.get("id", "")), [])
 			var longe := 0.5 + (0.08 if fuca.is_empty() else maxf(0.0, fuca[1].z - fuca[0].z - 0.16) * 1.25)   # focinho comprido: o cano para antes dele
-			p = cara - b.z * (0.95 if eu else longe) - b.y * (0.24 if eu else 0.1) + b.x * (0.13 if eu else 0.03)
-			olha = cara - b.y * 0.02
+			p = cara - b.z * (0.69 if eu else longe * 0.9) - b.y * (0.17 if eu else 0.1) + b.x * (0.29 if eu else 0.22)
+			olha = cara - b.y * 0.02 - b.x * (0.23 if eu else 0.035)
+			var arco := sin(PI * _vira_para_si)
+			p += (b.x * 0.08 - b.y * 0.09) * arco
+			olha -= b.x * 0.45 * arco
 		else:
 			if eu:
 				p = camera.global_transform * Vector3(0.16, -0.2, -0.52)
@@ -1582,7 +1588,9 @@ func _anda_arma(delta: float) -> void:
 	arma.global_transform = _pos_arma
 	# a mão só pega quando a arma chega perto: ela ainda vem voando do meio da mesa
 	if t != null and float(ce.t) > 0.12 and (_segura == t or t.nos_olhos or float(ce.t) > 1.2 and _pos_arma.origin.distance_to(alvo.origin) < 0.1 or _pos_arma.origin.distance_to(t.ombro_mundo(1)) < 0.6):   # as duas mãos: cabo e guarda-mão
-		var g := _pos_arma.basis
+		if is_instance_valid(_segura) and _segura != t:
+			_segura.hold = [null, null]
+			_segura.de_perfil = false
 		_segura = t
 		t._pousada = [false, false]   # as mãos largam a mesa
 		segura_arma(t, true, true)
@@ -1605,11 +1613,12 @@ func _anda_arma(delta: float) -> void:
 ## Mão direita no gatilho, esquerda na telha (anda junto com ela).
 func segura_arma(t: Node3D, direita: bool, esquerda: bool) -> void:
 	var g := _pos_arma.basis
+	var lateral := g.x.rotated(g.z, PI * smoothstep(0.0, 1.0, _vira_para_si))
 	if direita:
-		t.agarra_gatilho(1, _pos_arma * Vector3(0, -0.012, 0.036), -g.z, -g.x, 0.019, Toon.MAO.arma, 0.35 if not _cena.is_empty() and _cena.bum else 0.0)
+		t.agarra_gatilho(1, _pos_arma * Vector3(0, -0.012, 0.036), -g.z, -lateral, 0.019, Toon.MAO.arma, 0.35 if not _cena.is_empty() and _cena.bum else 0.0)
 	if esquerda:
 		var z: float = (arma.find_child("Bomba", true, false) as Node3D).position.z
-		t.agarra(0, _pos_arma * Vector3(-0.004, 0.004, z), g.x * 0.75 - g.z * 0.7, g.y, "segura")
+		t.agarra(0, _pos_arma * Vector3(-0.004, 0.004, z), lateral * 0.75 - g.z * 0.7, g.y, "segura")
 
 
 func _unhandled_input(event: InputEvent) -> void:

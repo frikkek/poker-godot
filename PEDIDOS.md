@@ -200,3 +200,6 @@ Astro Boy, Turma da Mônica e Snufkin (protegidos); música do YouTube ou SoundC
 
 Prioridade de 30/12 — conferir mãos, dedos, câmera e animações em todas as armas do salão e dos modos. Melhorar recargas e efeitos sonoros. Para depois, oferecer downloads separados PT e EN e deixar ambos juntos na mesma versão do PC do dono.
 31/12 — Inspecionar arma com H em primeira pessoa, sem bloquear tiro ou recarga.
+31/12 — Estudar referências históricas de armas de mafiosos para skins originais, preservando encaixes.
+31/12 — Corrigir animação do tiro em si mesmo no Pavio, incluir o Pavio na 0.35.4. Estudar skins de máfia e Velho Oeste. Foco atual somente nas armas.
+31/12 — Manobras originais e inspeção da frigideira, com giro no ar e volta à mão. Prioridade para eliminar atravessamentos dos dedos e das mãos nas armas.
