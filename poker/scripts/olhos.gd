@@ -9,7 +9,7 @@ const BRILHO := 1.018
 
 
 ## Prepara um olho. Devolve o que "mira" precisa, ou {} se o modelo não tem o que se espera.
-static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Callable, pele := Color(0.6, 0.6, 0.6)) -> Dictionary:
+static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Callable, pele := Color(0.6, 0.6, 0.6), cilios := false) -> Dictionary:
 	var globo := _caixa(olho.mesh, "olho")
 	if globo.size == Vector3.ZERO:
 		return {}
@@ -82,7 +82,7 @@ static func montar(olho: MeshInstance3D, pupila: MeshInstance3D, material: Calla
 		casca.material_override = mt
 		t.add_child(casca)
 		var risco := MeshInstance3D.new()   # beirada escura: fechado, vira o traço do olho
-		risco.mesh = _beirada(cima)
+		risco.mesh = _beirada(cima, signf(olho.position.x) if cima and cilios else 0.0)
 		var mr: BaseMaterial3D = material.call(Color(0.05, 0.04, 0.05))
 		mr.cull_mode = BaseMaterial3D.CULL_DISABLED
 		risco.material_override = mr
@@ -172,7 +172,7 @@ static func _palpebra() -> ArrayMesh:
 
 
 ## Só a metade da frente, afinando até sumir nos cantos: a volta inteira aparecia do lado da cabeça, atravessando a pele.
-static func _beirada(cima: bool) -> ArrayMesh:
+static func _beirada(cima: bool, lado := 0.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for l in 33:
@@ -186,6 +186,22 @@ static func _beirada(cima: bool) -> ArrayMesh:
 		var i := l * 2
 		for j in [i, i + 1, i + 2, i + 2, i + 1, i + 3]:
 			st.add_index(j)
+	if lado != 0.0:
+		for k in 3:
+			var g := 0.42 + k * 0.17
+			var raiz := Vector3(lado * cos(g), sin(g), 0) * (TAMPA + 0.003)
+			var primeiro := 66 + 14 * k
+			for m in 7:
+				var u := m / 6.0
+				var ponta := raiz + Vector3(lado * (0.52 - k * 0.077) * u, -0.08 * u, (0.43 - k * 0.045) * u * u)
+				var esp := 0.065 * (1.0 - u) + 0.003
+				for dir in [-1.0, 1.0]:
+					st.set_normal(raiz.normalized())
+					st.add_vertex(ponta + Vector3(-lado * u, 0, 1) * esp * float(dir))
+				if m > 0:
+					var i := primeiro + 2 * (m - 1)
+					for j in [i, i+1, i+2, i+2, i+1, i+3]:
+						st.add_index(j)
 	return st.commit()
 
 

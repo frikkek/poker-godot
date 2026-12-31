@@ -1482,7 +1482,7 @@ func _head_model() -> bool:
 		var p := e.find_child("Pupila_" + s, true, false) as Node3D
 		p.set_meta("range", e.mesh.get_aabb().size.x * 0.13)
 		pupils.append(p)
-		var globo := Olhos.montar(e, p, _mat.bind(false), PALPEBRA.get(str(look.get("id", "")), look.skin))
+		var globo := Olhos.montar(e, p, _mat.bind(false), PALPEBRA.get(str(look.get("id", "")), look.skin), str(look.get("id", "")) == "loba")
 		if not globo.is_empty():
 			_globos.append(globo)
 			if str(look.get("id", "")) in ["coaxo", "jacare"]:   # olho saindo da cabeça: a pálpebra também leva o contorno
