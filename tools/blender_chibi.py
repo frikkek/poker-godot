@@ -41,7 +41,7 @@ FORMAS = {
     "lion": [tab(0.95, 0.98, 1.05, 1.24, 1.15), tab(1.0, 1.0, 1.08, 1.28, 1.1), tab(1.0, 0.98, 1.02, 1.15, 1.1), 1.16, 1.18, "pata", "pata"],
     "hippo": [tab(1.24, 1.5, 1.5, 1.4, 1.15), tab(1.5, 1.85, 1.75, 1.35, 1.1), tab(1.2, 1.25, 1.2, 1.12, 1.0), 1.34, 1.42, "pata", "pata"],
     "critter": [tab(0.98, 0.96, 0.84, 0.92, 0.95), tab(1.0, 1.0, 0.92, 1.0, 0.95), tab(1.1, 1.0, 0.86, 0.95, 1.0), 0.95, 0.9, "pata", "pata"],
-    "wolf": [tab(1.09, 1.02, 0.84, 0.94, 0.9), tab(0.92, 0.92, 0.89, 1.17, 0.95), tab(1.24, 1.02, 0.84, 0.8, 0.95), 0.94, 0.88, "pata", "pata"],
+    "wolf": [tab(1.045, 1.02, 0.84, 0.94, 0.9), tab(0.92, 0.92, 0.89, 1.17, 0.95), tab(1.09, 1.02, 0.84, 0.8, 0.95), 0.94, 0.88, "pata", "pata"],
     "frog": [tab(1.12, 1.24, 1.12, 0.94, 0.9), tab(1.05, 1.3, 1.24, 0.98, 0.95), tab(1.1, 1.05, 0.95, 0.95, 1.0), 0.95, 0.86, "ra", "ra"],
     "pig": [tab(1.12, 1.36, 1.38, 1.14, 1.0), tab(1.1, 1.5, 1.6, 1.25, 1.0), tab(1.2, 1.18, 1.1, 1.05, 1.0), 1.14, 1.14, "casco", "casco"],
     "chicken": [tab(1.14, 1.32, 1.18, 0.94, 0.88), tab(1.05, 1.25, 1.35, 1.12, 0.95), tab(1.3, 1.35, 1.05, 0.95, 0.95), 0.95, 0.92, "pena", "ave"],
@@ -78,7 +78,7 @@ CORPO = {
     "lion": ([0.092, 0.095, 0.091, 0.094, 0.102, 0.111, 0.112, 0.091, 0.063, 0.047], 1.06, 0.95, 1.05, 1.0, 1.16, 0.94, 1.28),   # peito de rei e cintura fina
     "hippo": ([0.128, 0.15, 0.159, 0.158, 0.15, 0.136, 0.118, 0.092, 0.066, 0.05], 1.2, 1.2, 0.86, 1.08, 1.06, 0.8),   # ovo só, do ombro ao quadril; a barriga cai na frente das pernas, que nascem juntas embaixo dela
     "critter": ([0.086, 0.1, 0.099, 0.09, 0.083, 0.081, 0.073, 0.059, 0.049, 0.043], 0.92, 0.9, 1.1, 0.95, 0.96, 0.95),   # comprido e magro
-    "wolf": ([0.129, 0.136, 0.108, 0.070, 0.079, 0.106, 0.108, 0.078, 0.048, 0.042], 0.9, 0.94, 0.98, 0.9, 1.0, 1.0),   # ampulheta alta de cantora
+    "wolf": ([0.122, 0.128, 0.105, 0.070, 0.079, 0.106, 0.108, 0.078, 0.048, 0.042], 0.9, 0.94, 0.98, 0.9, 1.0, 1.0),   # ampulheta alta de cantora
     "frog": ([0.104, 0.134, 0.136, 0.116, 0.094, 0.079, 0.068, 0.057, 0.048, 0.043], 0.82, 0.88, 1.12, 1.15, 0.92, 1.12),   # sino baixo, canela fina, pezão
     "pig": ([0.098, 0.128, 0.143, 0.146, 0.138, 0.118, 0.094, 0.07, 0.053, 0.046], 0.95, 0.95, 0.9, 1.0, 1.0, 0.98),   # bola
     "chicken": ([0.108, 0.142, 0.144, 0.122, 0.1, 0.09, 0.077, 0.06, 0.049, 0.043], 0.88, 0.9, 1.0, 1.0, 0.94, 1.0),   # saia: quadril largo
@@ -529,9 +529,9 @@ def corpo(nome, traje=False, roupa=False):
         if ave:
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(q.lerp(kn, 0.7)), tuple(kn + Vector((0, 0, -0.01))), tuple(kn + Vector((0, 0, -0.045))), tuple(to)], [0.056 * cx, 0.05 * cx, 0.04 * cx, 0.021, 0.02], 8)]
         elif nome == "wolf":
-            # Volume junto ao quadril, joelho fino e panturrilha arredondada. Ossos originais.
-            centros = [q, q.lerp(kn, 0.30) + Vector((0.005*s, 0.004, 0)), q.lerp(kn, 0.55) + Vector((0.006*s, 0.009, 0)), q.lerp(kn, 0.81) + Vector((0.003*s, 0.008, 0)), kn, kn.lerp(to, 0.32) + Vector((0.004*s, -0.009, 0)), kn.lerp(to, 0.60) + Vector((0.002*s, -0.005, 0)), kn.lerp(to, 0.84), to + Vector((0, 0, 0.01))]
-            raios_perna = [TP * fm * v for v in (2.30, 2.52, 2.36, 1.83, 1.33, 1.56, 1.39, 1.06, 0.98)]
+            # Transição suave do quadril para a coxa, joelho arredondado e panturrilha arredondada. Ossos originais.
+            centros = [q, q.lerp(kn, 0.30) + Vector((0.001*s, -0.008, 0)), q.lerp(kn, 0.55) + Vector((0.003*s, -0.002, 0)), q.lerp(kn, 0.81) + Vector((0.001*s, 0.005, 0)), kn, kn.lerp(to, 0.32) + Vector((0.004*s, -0.009, 0)), kn.lerp(to, 0.60) + Vector((0.002*s, -0.005, 0)), kn.lerp(to, 0.84), to + Vector((0, 0, 0.01))]
+            raios_perna = [TP * fm * v for v in (2.18, 2.34, 2.22, 1.88, 1.44, 1.57, 1.42, 1.12, 0.98)]
             parts += [(I, tuple(c), r) for c, r in ch([tuple(v) for v in centros], raios_perna, 9)]
         else:
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(kn), tuple(to + Vector((0, 0, 0.01)))], [TP * 1.12 * fm, TP * fm, TP * 0.98 * fm], 9)]
