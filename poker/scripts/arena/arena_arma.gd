@@ -603,11 +603,17 @@ func _poe(delta := 0.0) -> void:
 			var j := _corrida(false)
 			p += j[0]
 			r += j[1]
+			if tipo in ["costureira", "olheiro"]:
+				r.x -= 0.25 * correndo
+				p.y -= 0.12 * correndo
 		if _golpe >= 0.0:
 			var g := sin(PI * _golpe)
 			p += Vector3(-0.2 * g, 0.12 * g, -0.06 * g)
 			r += Vector3(0.7 * cos(PI * _golpe), 0.9 * g, 0.7 * g)
 		x = Transform3D(b * Basis.from_euler(r).scaled(Vector3.ONE * e * 0.95), o + b * p * e)
+		if _bruco > 0.0 and tipo in ["costureira", "escopeta", "fuzil", "olheiro"]:
+			# Abre espaço para a coronha antes de calcular o alcance das duas mãos.
+			x.origin += t.body.global_basis * (Vector3(0.08, -0.20 if tipo in ["olheiro", "costureira"] else -0.16, -0.13) * _bruco)
 		if delta == 0.0 and rara == 0 and _bebe < 0.0:   # segunda passada: o corpo já está no lugar
 			_sai = t.acha_lugar(x, modelo.transform, _pontos, _sai, _maos, rec < 0.0)
 		x.origin += t.body.global_basis * _sai
