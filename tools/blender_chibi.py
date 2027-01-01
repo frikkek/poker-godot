@@ -463,6 +463,19 @@ def alisa_pesos(o, pesos, onde, vezes=14):
 alisa_normais = C.alisa_normais
 
 
+def volume_felina(x,y,z):
+    def suave(t):
+        t = min(1.0,max(0.0,t))
+        return t*t*(3-2*t)
+    if y<=0 or not .195<z<.333 or abs(x)>=.097:
+        return 0.0
+    borda = suave(y/.052)*suave((.097-abs(x))/.039)
+    altura = suave((z-.195)/.048)*suave((.333-z)/.084)
+    arco = sum(math.exp(-((x-lado*.035)/.036)**2) for lado in (-1,1))
+    centro = math.exp(-((x/.016)**2+((z-.248)/.031)**2))
+    return borda*altura*(.005+.029*arco-.005*centro)
+
+
 def corpo(nome, traje=False, roupa=False):
     """traje: o mesmo corpo já vestido de terno (terno_<nome>.glb), com os enfeites da farda de general numa peça à parte.
     roupa: o traje padrão do bicho (roupa_<nome>.glb), desenhado em alfaiate.py."""
@@ -499,7 +512,6 @@ def corpo(nome, traje=False, roupa=False):
         md = min(1, kb * 1.05) * musc   # músculo do ombro: bola por fora do peito, afinando até o cotovelo; o antebraço volta a engrossar
         if nome == "wolf":
             # Curvas do corpete e ombro redondo. Mantém o pivô do braço no lugar.
-            parts.append((I, (0.048*s, 0.060, 0.255), (0.059, 0.060, 0.066)))
             perfil = [Vector((0.032*s, 0, 0.318)), om, om+d*0.046, om.lerp(co, 0.63), co, co.lerp(pu, 0.32), co.lerp(pu, 0.73), pu]
             parts += [(I, tuple(c), r) for c,r in ch([tuple(v) for v in perfil], [0.041, 0.044, 0.038, 0.031, 0.022, 0.029, 0.024, 0.022], 9)]
         else:
@@ -551,6 +563,22 @@ def corpo(nome, traje=False, roupa=False):
     chao = -0.264 - 0.075
     for v in o.data.vertices:
         v.co.z = max(v.co.z, chao)
+
+    if nome == "wolf":
+        # Relevo contínuo sobre a mesma superfície, com a parte alta em declive suave.
+        for v in o.data.vertices:
+            x, y, z = v.co
+            if y <= 0 or z <= 0.16 or z >= 0.35 or abs(x) >= 0.113:
+                continue
+            def transicao_lola(t):
+                t = min(1.0, max(0.0, t))
+                return t*t*(3.0 - 2.0*t)
+            faixa = transicao_lola(y/0.059) * transicao_lola((0.113-abs(x))/0.044)
+            altura = transicao_lola((z-0.165)/0.071) * transicao_lola((0.349-z)/0.101)
+            arco = sum(math.exp(-((x-lado*0.045)/0.046)**2) for lado in (-1, 1))
+            centro = math.exp(-((x/0.019)**2 + ((z-0.244)/0.035)**2))
+            v.co.y += faixa * altura * (0.007 + 0.034*arco - 0.006*centro)
+        o.data.update()
 
     def dtorso(p):
         z = max(0.0, min(0.39, p.z))
@@ -950,9 +978,7 @@ def corpo(nome, traje=False, roupa=False):
         for obj in pecas:
             for v in obj.data.vertices:
                 x, y, z = v.co
-                if 0.202 < z < 0.307 and y > 0.025 and abs(x) < 0.101:
-                    r2 = ((abs(x)-0.039)/0.062)**2 + ((z-0.255)/0.052)**2
-                    v.co.y += 0.006 * max(0, 1-r2)**2 * min(1, (y-0.025)/0.042)
+                v.co.y += volume_felina(x,y,z)
             obj.data.update()
     for q in pecas:
         q.parent = ao
