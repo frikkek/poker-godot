@@ -269,14 +269,14 @@ def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, 
     c.pinta(noite, lambda p: min(c.tronco(0.03)(p), (0.252 - 0.02 * (1 - min(1, abs(p.x) / c.k / 0.05)) if p.y > 0 else 0.262) - p.z), 0.0115)
     c.pinta(noite2, lambda p: min(c.tronco(0.05)(p), 0.24 - p.z, 0.0028 - abs(abs(p.x) / c.k - 0.052 - abs(p.z - 0.17) * 0.12)) if c.frente(p) else -1, 0.0128)   # costura do corpete
     veu = cor("veu_manguito", (0.46, 0.22, 0.31))   # manguito de tule: a cor já é a pele vista através do pano vinho
-    c.pinta(veu, lambda p: min(c.manga(0.232)(p), c.desce(p) - 0.13), 0.003)
+    c.pinta(veu, lambda p: min(c.manga(0.295)(p), c.desce(p) - 0.113), 0.0045)
 
     # A costura segue o mesmo corte da blusa até os ombros.
     c.pinta(noite2, lambda p: 0.0035-abs(decote_lola(p)-0.002) if p.z>0.27 else -1, 0.0105)
     def f(s):
         s.pulso(br, 0.074, 0.006)
-        s.pulso(luva, 0.132, 0.0045)
-        s.pulso(luva, 0.23, 0.004)
+        s.pulso(noite, 0.114, 0.0055)
+        s.pulso(noite, 0.250, 0.005)
         for i in range(4):   # fita cruzada na frente do corpete
             z = 0.118 + i * 0.03
             s.fio(fita, [(-0.021, z), (0.021, z + 0.03)], 0.0036)
