@@ -52,7 +52,7 @@ const CORES := {
 
 ## Ordem dos campos na chave de rede "bicho#chapeu#rosto#...". Campo novo entra sempre no fim.
 const CAMPOS := ["hat", "rosto", "pescoco", "costas", "roupa", "estampa", "camisa", "calca", "sapato",
-	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca", "casaco", "calcado", "barra", "cabelo"]
+	"pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas", "desenho", "boca", "casaco", "calcado", "barra", "cabelo", "manguito"]
 const DE_COR := ["camisa", "calca", "sapato", "pele", "cor_hat", "cor_rosto", "cor_pescoco", "cor_costas"]
 
 ## Desenho da camisa: LADO x LADO pontos, 16 cores (0 = transparente), compactado em texto para viajar na chave.
@@ -170,6 +170,7 @@ static func cor_traje(look: Dictionary) -> Color:
 
 static func opcoes(campo: String) -> Dictionary:
 	match campo:
+		"manguito": return {"": "Renda", "sem": "Sem manguito"}
 		"cabelo": return {"": "Solto", "dupla": "Marias-chiquinhas"}
 		"hat": return CHAPEUS
 		"rosto": return ROSTOS

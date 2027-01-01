@@ -7,9 +7,9 @@ uniform vec3 fita : source_color = vec3(0.47, 0.055, 0.145);
 void fragment() {
     // O alfaiate dá cinco voltas de UV e usa quadrados de 6 cm.
     float altura = (1.0 - UV.y) * (0.06 / 1.13);
-    float t = (altura - 0.113) / 0.137;
+    float t = (altura - 0.166) / 0.084;
     float lado = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-    vec2 uv = vec2(UV.x, t * 3.0);
+    vec2 uv = vec2(UV.x, t * 2.0);
     uv.x += 0.5 * mod(floor(uv.y), 2.0);
     vec2 p = fract(uv) - 0.5;
     float raio = length(p);

@@ -146,9 +146,9 @@ func _ready() -> void:
 const Roupas := preload("res://scripts/roupas.gd")
 const CamisaEditor := preload("res://scripts/ui/camisa_editor.gd")
 const TABS := {"Boneco": ["pele"], "Cabeça": ["cabelo", "cor_hat", "hat"], "Rosto": ["cor_rosto", "rosto", "boca"], "Pescoço": ["cor_pescoco", "pescoco"], "Costas": ["cor_costas", "costas"],
-	"Roupa": ["roupa", "casaco", "estampa"], "Calça e pés": ["sapato", "calcado", "calca", "barra"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": [], "Meus visuais": []}
+	"Roupa": ["manguito", "roupa", "casaco", "estampa"], "Calça e pés": ["sapato", "calcado", "calca", "barra"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": [], "Meus visuais": []}
 const NOMES := {"casaco": "Casaco", "calcado": "Calçado", "barra": "Comprimento da calça", "boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
-	"cabelo": "Cabelo", "cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
+	"manguito": "Manguito do vestido", "cabelo": "Cabelo", "cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
 var tab_bar: HFlowContainer
 var page: VBoxContainer
 var tab_buttons := {}
@@ -406,7 +406,7 @@ func _swatch(b: Button, c: Color) -> void:
 
 
 func _page_part(campo: String) -> void:
-	if campo == "cabelo" and Settings.character != "loba":
+	if campo in ["cabelo", "manguito"] and Settings.character != "loba":
 		return
 	if campo in Roupas.DE_COR:
 		_color_row(campo)
@@ -420,7 +420,7 @@ func _page_part(campo: String) -> void:
 	part_buttons[campo] = {}
 	for v in opts:
 		var b := _tile(str(opts[v]), null, 118)
-		if campo != "cabelo":
+		if campo not in ["cabelo", "manguito"]:
 			Miniaturas.poe(b, Settings.character, campo, str(v))
 		var val: String = v
 		b.pressed.connect(func(): _set_part(campo, val))
@@ -487,7 +487,7 @@ func _random_look() -> void:
 	Settings.hat = Roupas.CHAPEUS.keys().pick_random()
 	Settings.visual = {}
 	for campo in Roupas.CAMPOS:
-		if campo in ["pele", "desenho", "cabelo"] or campo.begins_with("cor_"):
+		if campo in ["pele", "desenho", "cabelo", "manguito"] or campo.begins_with("cor_"):
 			continue
 		if campo != "hat" and randf() < 0.55:
 			var v: String = Roupas.opcoes(campo).keys().pick_random()

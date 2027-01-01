@@ -985,6 +985,8 @@ def corpo(nome, traje=False, roupa=False):
         md = q.modifiers.new("a", "ARMATURE")
         md.object = ao
     path = os.path.join(C.OUT, ("terno_%s.glb" if traje else "roupa_%s.glb" if roupa else "chibi_%s.glb") % nome)
+    if roupa and nome == "wolf" and not alfaiate.MANGUITO_LOLA:
+        path = os.path.join(C.OUT, "roupa_wolf_sem_manguito.glb")
     for vez in range(12):   # o Windows às vezes segura o arquivo por um instante
         try:
             bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_animations=False)
@@ -997,6 +999,9 @@ def corpo(nome, traje=False, roupa=False):
 
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if "--sem-manguito" in args:
+    args.remove("--sem-manguito")
+    alfaiate.MANGUITO_LOLA = False
 modo = args[0] if args and args[0] in ("terno", "roupa") else ""
 for n in (args[-1].split(",") if args and args[-1] != modo else alfaiate.ROUPAS if modo == "roupa" else FORMAS):
     corpo(n, modo == "terno", modo == "roupa")

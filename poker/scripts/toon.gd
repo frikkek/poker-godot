@@ -322,6 +322,8 @@ func _chibi() -> PackedScene:
 	var veste := Roupas.tipo(look)
 	if veste in ["terno", "farda", "padrao"]:   # corpo já vestido, feito em cima do próprio bicho
 		var ch := ("roupa_" if veste == "padrao" else "terno_") + sp
+		if ch == "roupa_wolf" and look.get("manguito", "") == "sem":
+			ch += "_sem_manguito"
 		if not _chibis.has(ch):
 			var pt := "res://assets/models/%s.glb" % ch
 			_chibis[ch] = load(pt) if ResourceLoader.exists(pt) else null
