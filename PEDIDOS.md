@@ -212,6 +212,7 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 76. Fliperama: blocos, cobrinha, Pong para 2, luta simples e um mini beat'em up com os bichos.
 
 ## 16. Noite dos Ossos
+- Priorizar a revisão geral da escopeta e refinar todas as armas existentes antes de expandir o arsenal. Diagnóstico e testes planejados na seção 6 do estudo.
 - Estudar e apresentar o plano detalhado antes de implementar. Ver [estudo e propostas](referencias/estudos/NOITE_DOS_OSSOS.md). Referências locais de tiro, recarga e SFX, COD Zombies, Michael’s Zombies, Left 4 Dead 2, CRUEL e Risk of Rain 2.
 - Recuperado do resumo antigo, linhas 206 e 220. Escolha antes da partida, ícones e descrições das classes e itens iniciais também nas dicas. Médico revive mais rápido e cura um pouco a cada 3 a 5 minutos. Arma própria, mais munição inicial e reserva. Outras classes com pequeno bônus de dano na sua arma.
 - Priorizar rig dos dedos sem atravessamento, todas as armas, corrida, mira, agachamento e movimentos rápidos de câmera, primeira e terceira pessoa no mata-mata e na Noite. Adicionar mais armas e melhorias para a pistola padrão.

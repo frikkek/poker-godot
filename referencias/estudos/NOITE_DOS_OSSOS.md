@@ -118,3 +118,23 @@ Contas teóricas sem gastos, sem bônus de precisão, socorro ou tábuas, com pa
 ## 5. Entrega e limites do estudo
 
 Antes de mudar o jogo, apresentar este plano ao dono. Aprofundar plantas, regras e prêmios do Michael’s Zombies e COD Zombies, conferir as wikis solicitadas e ouvir os trechos-chave integralmente antes de fechar mapas ou áudio. A pesquisa atual é parcial. Testar primeiro uma arma e uma sala simples em ambas as câmeras. Depois provar uma partida de dez ondas no Engenho. Só então replicar nos outros mapas. Em cada lote, fotos grandes, comparação antes/depois, testes de regras, cenas e rede, registro de defeitos e commit separado. Não editar nem republicar a 0.35.4 nesta etapa.
+
+## 6. Prioridade nova — revisão da escopeta e das armas atuais
+
+O dono relatou que a escopeta está ruim no geral. Usá-la como primeira arma de teste da etapa A, antes de acrescentar modelos. Nenhuma mudança de jogo nesta revisão do plano.
+
+### Diagnóstico da arena
+
+- arena_armas.gd, arena_jogador.gd e arena_main.gd. Dois cartuchos, intervalo de 0,42 s, recarga de 2,3 s. Já existem nove projéteis de dano 13, um no centro e oito aleatórios. Abertura de 5,5° ou 4° mirando, ampliada por movimento, salto e tiros anteriores. A mira precisa mostrar a dispersão efetiva.
+- arena_regras.gd, dano_de. Até 9 m cada projétil ainda vale 13 no corpo. Aos 18 m cai para 6,5 e daí continua em 6,5. O projétil central segue a mira mesmo de longe. Verificar se o alcance prático faz sentido por modo. Os 117 possíveis a curta distância dependem de acertar os nove, sem bônus.
+- Simulação geométrica de 10.000 disparos por cenário com o padrão do código, semente 35. Alvo retangular de 45 × 75 cm, centrado, parado, sem recuo acumulado, obstáculos, cabeça ou bônus. Média de acertos em 9, sem mirar e mirando respectivamente. 2 m = 9 e 9. 4 m = 6,56 e 8,20. 6 m = 3,58 e 5,87. 9 m = 2,17 e 3,18. A 4 m, oito ou mais acertos ocorreram em 24,67% e 81,02% dos disparos. É uma estimativa para comparar dispersão, não uma partida nem uma medida da chance de matar um personagem.
+- A recarga normal em arena_arma.gd remove e repõe dois cartuchos mesmo quando arena_jogador.gd permite começar com um intacto. Verificar animação e contagem de munição separadamente. A detecção local parte da câmera e o efeito visual parte do cano. Testar o caso de uma cobertura baixa entre eles.
+
+### O que testar e ajustar
+
+1. Registrar uma referência por disparo com marca dos nove impactos, alvo e região atingida, dano confirmado, munição e tempo. Comparar a 1, 2, 4, 6, 9, 12 e 18 m, com um e vários alvos, escada, batente, vidro e cobertura. Repetir parado, correndo, agachado, em giro rápido e com atraso de rede.
+2. Comparar o padrão atual com uma distribuição por setores, com pequena variação em cada setor para evitar grandes vazios. Testar a queda de dano e a abertura separadamente. Objetivo de consistência no centro de perto e vantagem das outras armas de longe. Conferir no mata-mata e na Noite separadamente. Não aumentar dano global para compensar falhas de detecção.
+3. Conservar o cartucho intacto na recarga parcial. Animar um ou dois estojos, mão de apoio, fechamento e retorno da mira. Conferir reserva final de um, cancelamento, troca, queda, retomada e visão remota. Som de cada ação só quando ocorre, disparo único por cartucho e impactos separados sem som nove vezes mais alto.
+4. Rever a coronha no ombro, indicador, mão de apoio, elevação e retorno. Impacto proporcional à distância e aos acertos, desmontagem de esqueleto em abate próximo. No salão conferir o sistema separado arma_mao.gd. Preservar as regras próprias do Pavio Curto.
+5. Revisar o restante por função. Revólver com tambor coerente e primeiro tiro preciso. Costureira com rajadas legíveis. Lenhador com recuperação de mira previsível. Olheiro com luneta e transição sem atravessar o corpo. Torradeira com ejeção clara. Grampeador com alimentação sincronizada. Batedeira com som contínuo sem sobreposição. Frigideira com contato só no arco do golpe. Abacaxi com passagem da mão para o lançamento sem salto.
+6. Critérios de conclusão. Nenhum cartucho perdido ou duplicado entre animação e saldo. Conferir impactos visíveis e dano aceito pelo dono da sala, sem atravessar cobertura. Zero interseção visível nas poses aprovadas. Repetir as 675 combinações e ampliar para os demais personagens. Mostrar gravações e tabela antes/depois, incluindo recargas e falhas restantes.
