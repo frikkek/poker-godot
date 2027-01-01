@@ -170,7 +170,7 @@ static func cor_traje(look: Dictionary) -> Color:
 
 static func opcoes(campo: String) -> Dictionary:
 	match campo:
-		"manguito": return {"": "Renda", "sem": "Sem manguito"}
+		"manguito": return {"": "Longo", "curto": "Curto", "sem": "Sem manguito"}
 		"cabelo": return {"": "Solto", "dupla": "Marias-chiquinhas"}
 		"hat": return CHAPEUS
 		"rosto": return ROSTOS

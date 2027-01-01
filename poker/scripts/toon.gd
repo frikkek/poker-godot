@@ -324,6 +324,8 @@ func _chibi() -> PackedScene:
 		var ch := ("roupa_" if veste == "padrao" else "terno_") + sp
 		if ch == "roupa_wolf" and look.get("manguito", "") == "sem":
 			ch += "_sem_manguito"
+		elif ch == "roupa_wolf" and look.get("manguito", "") == "curto":
+			ch += "_curto"
 		if not _chibis.has(ch):
 			var pt := "res://assets/models/%s.glb" % ch
 			_chibis[ch] = load(pt) if ResourceLoader.exists(pt) else null
@@ -429,6 +431,7 @@ func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 		if key == "cor_veu_manguito":
 			var veu := ShaderMaterial.new()
 			veu.shader = preload("res://shaders/veu.gdshader")
+			veu.set_shader_parameter("curto", look.get("manguito", "") == "curto")
 			veu.set_shader_parameter("pele", cols.get("pele", Color.GRAY))
 			veu.next_pass = _outline
 			mi.set_surface_override_material(i, veu)

@@ -259,7 +259,7 @@ class Corte:
 
 # ---------------------------------------------------------------- um traje para cada um
 
-MANGUITO_LOLA = True
+MANGUITO_LOLA = "longo"
 
 def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, corpete amarrado com fita vermelha, renda e luvas compridas
     noite, noite2 = cor("cetim_noite", (0.15, 0.1, 0.19)), cor("cetim_noite_claro", (0.25, 0.18, 0.31))
@@ -271,15 +271,16 @@ def wolf(c):   # Lola Luar, a Chapeuzinho que virou loba: vestido longo escuro, 
     c.pinta(noite, lambda p: min(c.tronco(0.03)(p), (0.252 - 0.02 * (1 - min(1, abs(p.x) / c.k / 0.05)) if p.y > 0 else 0.262) - p.z), 0.0115)
     c.pinta(noite2, lambda p: min(c.tronco(0.05)(p), 0.24 - p.z, 0.0028 - abs(abs(p.x) / c.k - 0.052 - abs(p.z - 0.17) * 0.12)) if c.frente(p) else -1, 0.0128)   # costura do corpete
     veu = cor("veu_manguito", (0.46, 0.22, 0.31))   # manguito de tule: a cor já é a pele vista através do pano vinho
+    inicio = 0.166 if MANGUITO_LOLA == "curto" else 0.096
     if MANGUITO_LOLA:
-        c.pinta(veu, lambda p: min(c.manga(0.295)(p), c.desce(p) - 0.166), 0.0045)
+        c.pinta(veu, lambda p: min(c.manga(0.295)(p), c.desce(p) - inicio), 0.0045)
 
     # A costura segue o mesmo corte da blusa até os ombros.
     c.pinta(noite2, lambda p: 0.0035-abs(decote_lola(p)-0.002) if p.z>0.27 else -1, 0.0105)
     def f(s):
         s.pulso(br, 0.074, 0.006)
         if MANGUITO_LOLA:
-            s.pulso(noite, 0.166, 0.0035)
+            s.pulso(noite, inicio, 0.0035)
             s.pulso(noite, 0.295, 0.0038)
         for i in range(4):   # fita cruzada na frente do corpete
             z = 0.118 + i * 0.03

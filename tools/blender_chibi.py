@@ -985,6 +985,8 @@ def corpo(nome, traje=False, roupa=False):
         md = q.modifiers.new("a", "ARMATURE")
         md.object = ao
     path = os.path.join(C.OUT, ("terno_%s.glb" if traje else "roupa_%s.glb" if roupa else "chibi_%s.glb") % nome)
+    if roupa and nome == "wolf" and alfaiate.MANGUITO_LOLA == "curto":
+        path = os.path.join(C.OUT, "roupa_wolf_curto.glb")
     if roupa and nome == "wolf" and not alfaiate.MANGUITO_LOLA:
         path = os.path.join(C.OUT, "roupa_wolf_sem_manguito.glb")
     for vez in range(12):   # o Windows às vezes segura o arquivo por um instante
@@ -999,6 +1001,9 @@ def corpo(nome, traje=False, roupa=False):
 
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if "--curto" in args:
+    args.remove("--curto")
+    alfaiate.MANGUITO_LOLA = "curto"
 if "--sem-manguito" in args:
     args.remove("--sem-manguito")
     alfaiate.MANGUITO_LOLA = False
