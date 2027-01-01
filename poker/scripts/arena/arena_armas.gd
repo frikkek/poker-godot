@@ -60,3 +60,14 @@ const CURA_MATA := 55.0
 const FORTES := {"frigideira": 2.0, "abacaxi": 1.7}   # no mata-mata estes acompanham a vida maior
 const CURA_ESPERA := 5.0   # segundos sem levar tiro para começar a curar
 const CURA := 22.0         # por segundo
+
+
+## Centro e dois anéis alternados. Só o giro e a abertura precisam viajar pela rede.
+static func cone_escopeta(dir: Vector3, abre: float, giro: float) -> Array:
+	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	var raios := [dir]
+	for i in 8:
+		var ang := giro + i * TAU / 8.0
+		var r := abre * (0.44 if i % 2 == 0 else 0.84)
+		raios.append((dir + (b.x * cos(ang) + b.y * sin(ang)) * tan(r)).normalized())
+	return raios

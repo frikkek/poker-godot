@@ -653,8 +653,8 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 			if _numeros(a, 0, 6):
 				_joga(id, _v3(a, 0), _v3(a, 3))
 		"tiro":
-			if _numeros(a, 0, 7) and a.size() == 8 and a[7] is Array and int(a[0]) >= 0 and int(a[0]) < Regras.NOMES.size():
-				_tiro(id, Regras.NOMES[int(a[0])], _v3(a, 1), _v3(a, 4), a[7])
+			if _numeros(a, 0, 7) and (a.size() == 8 or (a.size() == 10 and _numeros(a, 8, 2) and int(a[0]) == Regras.NOMES.find("escopeta"))) and a[7] is Array and int(a[0]) >= 0 and int(a[0]) < Regras.NOMES.size():
+				_tiro(id, Regras.NOMES[int(a[0])], _v3(a, 1), _v3(a, 4), a[7], Vector2(clampf(a[8], 0.0, 0.6), fposmod(a[9], TAU)) if a.size() == 10 else Vector2.ZERO)
 
 
 ## Posição de um amigo: tem que estar vivo, nesta vida, dentro do mapa e na velocidade de quem anda.
@@ -699,7 +699,7 @@ func _olho_de(id: int) -> Vector3:
 
 
 ## Um tiro que alguém diz que deu: alvos = [[id, cabeça, x, y, z, bagos]...]. O dano sai da tabela, nunca do pacote.
-func _tiro(id: int, nome: String, de: Vector3, dir: Vector3, alvos: Array) -> void:
+func _tiro(id: int, nome: String, de: Vector3, dir: Vector3, alvos: Array, cone := Vector2.ZERO) -> void:
 	if not corpos.has(id) or dir.length() < 0.5 or dir.length() > 1.5 or (E.ativa and not E.pode_atirar(id)):
 		return
 	var erro := R.gasta(id, nome)
@@ -711,7 +711,10 @@ func _tiro(id: int, nome: String, de: Vector3, dir: Vector3, alvos: Array) -> vo
 	var olho := _olho_de(id)
 	if de.distance_to(olho) > 2.4 or not livre(olho, de):
 		de = olho
-	_conta("ar_tiro", [id, Regras.NOMES.find(nome), de.x, de.y, de.z, dir.x, dir.y, dir.z])
+	var evento := [id, Regras.NOMES.find(nome), de.x, de.y, de.z, dir.x, dir.y, dir.z]
+	if nome == "escopeta":
+		evento.append_array([cone.x, cone.y])
+	_conta("ar_tiro", evento)
 	_barulho(id, de, 5.0 if nome == "frigideira" else 34.0)
 	var a: Dictionary = Dados.ARMAS[nome]
 	var restam := int(a.bagos)
@@ -886,11 +889,12 @@ func _inimigos_de(id: int) -> Array:
 
 
 func _bicho_atira(tipo: String, de: Vector3, dir: Vector3, id: int) -> void:
-	_tiro(id, tipo, de, dir, _acha_alvos(corpos[id], tipo, de, dir, 0.0 if tipo != "escopeta" else deg_to_rad(float(Dados.ARMAS.escopeta.abre[0])), []))
+	var cone := Vector2(deg_to_rad(float(Dados.ARMAS.escopeta.abre[0])), randf() * TAU) if tipo == "escopeta" else Vector2.ZERO
+	_tiro(id, tipo, de, dir, _acha_alvos(corpos[id], tipo, de, dir, cone.x, [], cone.y), cone)
 
 
 ## O que um tiro acerta: devolve os alvos no formato da rede; "batidas" recebe [ponto, raio no mundo ou {}] de cada bago.
-func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vector3, abre: float, batidas: Array) -> Array:
+func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vector3, abre: float, batidas: Array, giro := 0.0) -> Array:
 	var junta := {}
 	var esp := get_world_3d().direct_space_state
 	var a: Dictionary = Dados.ARMAS[tipo]
@@ -899,6 +903,8 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 	if tipo == "frigideira":
 		for g in [Vector2.ZERO, Vector2(0.22, 0), Vector2(-0.22, 0), Vector2(0, -0.3), Vector2(0.42, -0.1), Vector2(-0.42, -0.1)]:
 			raios.append((dir + b.x * g.x + b.y * g.y).normalized())
+	elif tipo == "escopeta":
+		raios = Dados.cone_escopeta(dir, abre, giro)
 	else:
 		for k in int(a.bagos):
 			var r := abre * sqrt(randf()) if k > 0 or int(a.bagos) == 1 else 0.0
@@ -955,7 +961,9 @@ func _acha_alvos(corpo: CollisionObject3D, tipo: String, de: Vector3, dir: Vecto
 
 func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 	var batidas: Array = []
-	var alvos := _acha_alvos(jogador, tipo, de, dir, deg_to_rad(jogador.abertura()), batidas)
+	var abre := deg_to_rad(jogador.abertura())
+	var giro := randf() * TAU if tipo == "escopeta" else 0.0
+	var alvos := _acha_alvos(jogador, tipo, de, dir, abre, batidas, giro)
 	var boca: Vector3 = jogador.arma.boca() if not jogador.na_luneta() else jogador.camera.global_transform * Vector3(0.03, -0.08, -0.4)
 	if tipo != "frigideira":
 		for k in batidas.size():
@@ -976,7 +984,10 @@ func _meu_tiro(tipo: String, de: Vector3, dir: Vector3, _resta: int) -> void:
 	if valeu:   # marca na hora; quem tira a vida é o host
 		_t("acertei", [cabeca, false])
 		Arma.toca(self, "panela" if tipo == "frigideira" else "tique", jogador.camera.global_position - jogador.camera.global_basis.z, 0.0 if tipo == "frigideira" else (-5.0 if cabeca else -10.0), 1.6 if cabeca and tipo != "frigideira" else 1.0)
-	pede("tiro", [Regras.NOMES.find(tipo), de.x, de.y, de.z, dir.x, dir.y, dir.z, alvos])
+	var pedido := [Regras.NOMES.find(tipo), de.x, de.y, de.z, dir.x, dir.y, dir.z, alvos]
+	if tipo == "escopeta":
+		pedido.append_array([abre, giro])
+	pede("tiro", pedido)
 
 
 # ---------------------------------------------------------------- o que aconteceu (todos)
@@ -1008,7 +1019,7 @@ func _acontece(kind: String, d: Array) -> void:
 			_nasceu(int(d[0]), _v3(d, 1), float(d[4]), str(d[5]), int(d[6]))
 		"ar_tiro":
 			if int(d[0]) != eu and corpos.has(int(d[0])):
-				_tiro_dos_outros(corpos[int(d[0])], Regras.NOMES[int(d[1])], _v3(d, 2), _v3(d, 5))
+				_tiro_dos_outros(corpos[int(d[0])], Regras.NOMES[int(d[1])], _v3(d, 2), _v3(d, 5), Vector2(d[8], d[9]) if d.size() == 10 else Vector2.ZERO)
 		"ar_rec":
 			if int(d[0]) != eu and corpos.has(int(d[0])):
 				var c: Outro = corpos[int(d[0])]
@@ -1085,7 +1096,7 @@ func _nasceu(id: int, p: Vector3, giro: float, arma: String, vidas: int) -> void
 		E.nasceu_aqui(id)
 
 
-func _tiro_dos_outros(c: Outro, tipo: String, de: Vector3, dir: Vector3) -> void:
+func _tiro_dos_outros(c: Outro, tipo: String, de: Vector3, dir: Vector3, cone := Vector2.ZERO) -> void:
 	if not c.vivo:
 		return
 	if c.arma.tipo != tipo:
@@ -1096,14 +1107,17 @@ func _tiro_dos_outros(c: Outro, tipo: String, de: Vector3, dir: Vector3) -> void
 	if tipo == "frigideira":
 		Arma.tiro_fx(self, tipo, de, de, {}, false)
 		return
+	if tipo == "escopeta":
+		var batidas := []
+		var abre := cone.x if cone.x > 0.0 else deg_to_rad(float(Dados.ARMAS.escopeta.abre[0]))
+		_acha_alvos(c, tipo, de, dir, abre, batidas, cone.y)
+		for k in batidas.size():
+			Arma.tiro_fx(self, tipo, c.arma.boca(), batidas[k][0], batidas[k][1], false, k == 0)
+		return
 	var esp := get_world_3d().direct_space_state
-	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
-	for k in (4 if tipo == "escopeta" else 1):
-		var g := randf() * TAU
-		var d := (dir + (b.x * cos(g) + b.y * sin(g)) * (randf_range(0.02, 0.09) if k > 0 else 0.0)).normalized()
-		var h := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + d * 90.0, 1 | Outro.CAMADA | Esconde.CAMADA, [c.get_rid()]))
-		var ate: Vector3 = h.position if not h.is_empty() else de + d * 90.0
-		Arma.tiro_fx(self, tipo, c.arma.boca(), ate, h if not h.is_empty() and corpos.find_key(h.collider) == null and not h.collider.has_meta("quem") else {}, false, k == 0)
+	var h := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + dir * 90.0, 1 | Outro.CAMADA | Esconde.CAMADA, [c.get_rid()]))
+	var ate: Vector3 = h.position if not h.is_empty() else de + dir * 90.0
+	Arma.tiro_fx(self, tipo, c.arma.boca(), ate, h if not h.is_empty() and corpos.find_key(h.collider) == null and not h.collider.has_meta("quem") else {}, false, true)
 
 
 ## Quem bateu está com a frigideira na mão?

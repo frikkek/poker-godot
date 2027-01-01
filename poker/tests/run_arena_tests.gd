@@ -29,6 +29,15 @@ func vai(r: RefCounted) -> void:
 
 
 func _init() -> void:
+	var dados = preload("res://scripts/arena/arena_armas.gd")
+	for dir in [Vector3.FORWARD, Vector3.UP, Vector3.DOWN]:
+		var raios: Array = dados.cone_escopeta(dir, 0.1, 0.7)
+		check(raios.size() == 9 and raios[0] == dir, "nove projéteis e centro")
+		check(raios == dados.cone_escopeta(dir, 0.1, 0.7), "cone reproduzível")
+		var soma := Vector3.ZERO
+		for raio: Vector3 in raios:
+			soma += raio
+		check(soma.normalized().is_equal_approx(dir), "cone equilibrado")
 	var d := R.limpa({"alvo": 7, "minutos": NAN, "bichos": 99, "nivel": -3, "fogo_amigo": "x", "mapa": "lua", "lixo": 1})
 	check(d.alvo == 20 and d.minutos == 5 and d.bichos == 10 and d.nivel == 0 and d.fogo_amigo == false and d.mapa == "oeste" and not d.has("lixo"), "regras tortas viram as de fábrica")
 	check(R.limpa({"mapa": "sorteio", "alvo": 50}).mapa == "sorteio" and R.limpa(null).alvo == 20 and R.limpa({"mapa": 3}).mapa == "oeste", "mapa escolhido vale")

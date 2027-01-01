@@ -2,7 +2,7 @@
 
 O dono autorizou começar. Descartou silhuetas de classe. Ver [plano](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Primeira mudança local, sem publicação. Na Noite dos Ossos e mata-mata a escopeta leva 1,5 s para dois cartuchos e 1 s para um, antes dos bônus. Recargas parciais usam a animação normal. O dono da sala informa tempo e munição. Não mudou o Pavio Curto nem o salão.
 
-Testados 50 casos de regras, animação de cartuchos em três situações e 15 poses da Lola. Partida local de arena com host, Ana e Beto concluída. Registros em build/estudoOssos. Não houve conferência visual em duas telas da recarga remota. Ainda há avisos ao sair do Godot. Próximo passo é verificar a dispersão e os impactos da escopeta e criar medição por dedo. O teste anterior de 675 combinações marcou 16 falhas, não corrigidas por esta mudança.
+Testados 50 casos de regras, animação de cartuchos em três situações e 15 poses da Lola. Partida local de arena com host, Ana e Beto concluída. Registros em build/estudoOssos. Não houve conferência visual em duas telas da recarga remota. Ainda há avisos ao sair do Godot. Agora a escopeta envia abertura e giro para repetir as nove trajetórias nas outras telas. Passaram 59 testes de regras e a partida local com fuzil terminou. Falta conferir visualmente os impactos da escopeta em duas telas e criar medição por dedo. O teste anterior de 675 combinações marcou 16 falhas, não corrigidas por esta mudança.
 
 ## 31/12/2026 — 0.35.4 substituída e conferida
 
