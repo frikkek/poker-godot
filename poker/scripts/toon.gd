@@ -580,6 +580,7 @@ func alto_do_peito() -> Vector3:
 ## Na minha visão, o que está na mão anda com a câmera: olhando para cima, o ombro gira junto em volta dos olhos, senão o braço
 ## não alcança e a mão fica na frente da coisa. Olhando para baixo o corpo aparece: o ombro fica no lugar.
 var olho: Camera3D = null
+var pega_fps := false   # Na arena a câmera guia a mão e os dedos junto com a arma.
 func _ombro_do_olhar(p: Vector3) -> Vector3:
 	var x := body.global_transform.affine_inverse() * olho.global_transform
 	var f := -x.basis.orthonormalized().z
@@ -654,7 +655,7 @@ func _ossos() -> void:
 		var xx: Vector3 = inv * (ag.palma as Vector3) * (1.0 if i == 0 else -1.0)
 		var nat: Basis = arm_pivots[i].basis * elbow_pivots[i].basis * Basis(_turn(Vector3.DOWN, _arms[i].hand))
 		var q := (nat.orthonormalized().inverse() * Basis(xx, -dd, xx.cross(-dd)).orthonormalized()).get_rotation_quaternion()
-		_giro[i] = _pulso_real(q, i)
+		_giro[i] = q if pega_fps and nos_olhos and armado else _pulso_real(q, i)
 	for i in 2:
 		var n: String = ["E", "D"][i]
 		var ap: Node3D = arm_pivots[i]
@@ -2539,7 +2540,7 @@ func _process(delta: float) -> void:
 	for q in moles:
 		q.passo(delta)
 	if not _busy:
-		var b := 1.0 + sin(_t * 2.4 + _phase) * 0.025
+		var b := 1.0 if pega_fps and nos_olhos and armado else 1.0 + sin(_t * 2.4 + _phase) * 0.025
 		body.scale = Vector3(1.0 + (1.0 - b) * 0.6, b, 1.0 + (1.0 - b) * 0.6)
 	_blink -= delta
 	if _blink <= 0.0:

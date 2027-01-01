@@ -3,6 +3,7 @@
 ##   ... -- --shot <png> jogo [mapa]   (a partida andando: tela, bichos, efeitos)
 ##   ... -- --shot <png> espera [mapa]
 ##   ... -- --shot x acha <arma> <direita|esquerda|pente>   (--headless serve: procura a pegada em que nenhum dedo entra na malha)
+## --headless --fixed-fps 60 ... -- --shot x maos pistola,escopeta giro   (movimento relativo, limite de 1 mm)
 ## "maos" também mede: diz quantos milímetros cada osso de dedo entra na malha da arma.
 extends Node
 
@@ -10,6 +11,7 @@ const Main := preload("res://scripts/arena/arena_main.gd")
 const Partida := preload("res://tests/arena_partida.gd")
 var m: Node3D
 var fotos: Array[Image] = []
+var falha_giro := false
 
 
 func _ready() -> void:
@@ -37,8 +39,9 @@ func _ready() -> void:
 		_folha(2).save_png(png)
 	else:
 		await _maos(resto)
-		_folha(4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
-	get_tree().quit()
+		if not fotos.is_empty():
+			_folha(4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
+	get_tree().quit(1 if falha_giro else 0)
 
 
 func _q(n: int) -> void:
@@ -175,6 +178,9 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
+		if ver == "giro":
+			await _giro(j, arma)
+			continue
 		if ver in ["olhos", "tudo"]:
 			if q == "abacaxi":
 				j.arma.joga()
@@ -327,12 +333,12 @@ const FOLGA := {"mao_": 24.0, "d0": 12.5, "d1": 12.5, "d2": 11.5, "po": 12.5}
 
 
 ## Pontos da mão: ossos, meio de cada falange e ponta. [mm até a malha (negativo = dentro), quanto deveria ter]
-func _pontos(c: Node3D, i: int) -> Array:
+func _pontos(c: Node3D, i: int, completo := false) -> Array:
 	var esq: Skeleton3D = c.toon.esq
 	var n: String = ["E", "D"][i]
 	var g := func(o: String) -> Transform3D: return esq.global_transform * esq.get_bone_global_pose(esq.find_bone(o + n))
 	var out: Array = [["mao_", (g.call("mao_") as Transform3D).origin]]
-	for d in ["d0", "d1", "d2", "pol"]:
+	for d in (["d0", "d1", "d2", "d3", "pol"] if completo else ["d0", "d1", "d2", "pol"]):
 		if esq.find_bone(d + "a_" + n) < 0:
 			continue
 		var a: Transform3D = g.call(d + "a_")
@@ -479,3 +485,38 @@ func _acha(a: Array) -> void:
 		if melhor[k] is Array:
 			melhor[k] = melhor[k].map(func(v): return snappedf(v, 0.01))
 	print(tipo, " ", lado, " ", melhor)
+
+
+## Mede deslocamento no espaço da arma, inclusive quando a câmera inverte o sentido.
+func _giro(j: Node3D, arma: String) -> void:
+	for mirar in [false, true]:
+		if mirar and arma == "frigideira":
+			continue
+		j.teste = {"mira": mirar}
+		j.pitch = 0.0
+		await _q(45)
+		var base := {}
+		var pior := [0.0, 0.0]
+		var dedo := [0.0, 0.0]
+		for f in 61:
+			j.pitch = sin(f * TAU / 30.0) * 1.3
+			await _q(1)
+			var inv: Transform3D = j.arma.global_transform.affine_inverse()
+			for i in 2:
+				if i == 0 and arma in ["pistola", "frigideira"]:
+					continue
+				for ponto in _pontos(j, i, true):
+					var chave := str(i) + str(ponto[0])
+					var local: Vector3 = inv * ponto[1]
+					if f == 0:
+						base[chave] = local
+					var mm := local.distance_to(base[chave]) * 1000.0
+					if ponto[0] == "mao_":
+						pior[i] = maxf(pior[i], mm)
+					else:
+						dedo[i] = maxf(dedo[i], mm)
+		if pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty():
+			falha_giro = true
+		print("GIRO %s mira=%s pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, mirar, pior[0], pior[1], dedo[0], dedo[1]])
+	j.teste = {}
+	j.pitch = 0.0

@@ -148,6 +148,8 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 		toon._volta = 0.0
 		toon._poe_pose(toon._limpa)
 	toon.rotation = Vector3(0, giro, 0)
+	toon.pega_fps = true
+	toon.olho = camera
 	toon.olhos(true)
 	for n in [principal, "pistola"]:
 		pente[n] = int(Dados.ARMAS[n].pente)
