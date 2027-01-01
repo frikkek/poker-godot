@@ -531,7 +531,7 @@ func passo(delta: float) -> void:
 ## Correndo ninguém aponta: a arma longa vai atravessada no peito, cano para o lado; a curta, baixa, junto do quadril.
 ## Ela balança com os passos (um oito deitado), e as mãos vão junto. Devolve [quanto anda, quanto gira].
 func _corrida(meus_olhos: bool) -> Array:
-	return corrida(tipo in ["pistola", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo) * (0.25 if tipo in DA_CASA and not meus_olhos else 1.0), meus_olhos)
+	return corrida(tipo in ["pistola", "grampeador", "frigideira"], _anda * 0.5, smoothstep(0.0, 1.0, correndo) * (0.25 if tipo in DA_CASA and not meus_olhos else 1.0), meus_olhos)
 
 
 static func corrida(curta: bool, fase: float, k: float, meus_olhos: bool) -> Array:
@@ -571,10 +571,11 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(-0.035, 0.012, 0.03) * desliza + Vector3(-0.022 * pende, -0.012 * absf(pende), 0)   # o corpo leva a arma junto
 		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6, -tremida.x * 0.8 + 0.08, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + desliza * 0.38 - pende * 0.13)
 		if tipo == "pistola" and rec >= 0.0 and rara == 0:
+			# Mantém o cabo na linha do antebraço ao encaixar a munição.
 			var ejeta := smoothstep(0.14, 0.28, rec) - smoothstep(0.31, 0.48, rec)
 			var baixa := smoothstep(0.32, 0.49, rec) - smoothstep(0.72, 0.87, rec)
-			r += Vector3(0.54 * ejeta - 0.74 * baixa, -0.42 * inclina, -0.66 * inclina)
-			p += Vector3(-0.025, 0.006, 0.08) * inclina
+			r += Vector3(0.43 * ejeta - 0.24 * baixa, 0.16 * inclina, -0.17 * inclina)
+			p += Vector3(-0.060, 0.054, 0.005) * inclina
 		if tipo == "torradeira":   # boca para cima, tombada para o olho: aparecem as fendas
 			p += Vector3(-0.06, -0.1, -0.08) * inclina
 			r += Vector3(0.75, 0.0, -0.35) * inclina
@@ -621,9 +622,11 @@ func _poe(delta := 0.0) -> void:
 		if tipo == "pistola" and rec >= 0.0 and rara == 0:
 			p += Vector3(-0.12, -0.11, 0.01) * inclina
 			r += Vector3(0.52 * (smoothstep(0.12, 0.27, rec) - smoothstep(0.3, 0.49, rec)) - 0.35 * inclina, -0.26 * inclina, -0.44 * inclina)
-		if not tipo in ["pistola", "frigideira"]:   # apontando para baixo, "abaixo do ombro" virava "dentro da barriga"
+		if not tipo in ["pistola", "grampeador", "frigideira"]:   # apontando para baixo, "abaixo do ombro" virava "dentro da barriga"
 			p += Vector3(0.05, 0.36, 0.0) * maxf(0.0, -d.y) * (1.0 - correndo)
 			p += Vector3(0.02, 0.09, -0.02) * float(t.derrapa) + Vector3(0.02, 0.05, -0.02) * maxf(0.0, float(t.inclina))
+		if tipo == "grampeador":
+			p = p.lerp(Vector3(0.0, -0.045, -0.36), 1.0 - inclina)
 		if tipo == "torradeira":
 			p += Vector3(0.05, -0.05, 0.0) * maxf(0.0, d.y)
 			r.x += 0.55 * inclina
@@ -696,7 +699,7 @@ func _maos(x: Transform3D) -> void:
 	if rara > 0 and rec >= 0.0:
 		_maos_raras(x, b)
 		return
-	if rec < 0.0 and tipo in ["pistola", "frigideira"]:
+	if rec < 0.0 and tipo in ["pistola", "grampeador", "frigideira"]:
 		t.hold[0] = null
 		return
 	var telha := _telha(x, b)

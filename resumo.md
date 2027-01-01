@@ -1,3 +1,5 @@
+Ajustado o punho direito na entrada do carregador, foto build/estudoOssos/punho.png. Grampeador usa uma mão fora da recarga. Reteste de giro nas duas armas passou.
+
 ## Revólver da arena
 
 Modelo revolver_arena.glb gerado por tools/blender_armas.py -- revolver_arena. Recarga normal de 2,1 s com tambor articulado, cápsulas gastas e carregador rápido. Fotos de 12 fases em build/estudoOssos/rev.png, comando arena_shot maos pistola sequencia. Ajustada postura do braço. Teste recarga_escopeta inclui agora o revólver e cancelamento. Sem garantia de zero interseções. Salão e Pavio usam os modelos anteriores.

@@ -531,7 +531,9 @@ func _giro(j: Node3D, arma: String) -> void:
 			atingiu = atingiu or estado == "parado" or (estado == "mira" and j.mirando > 0.95) or (estado == "agachado" and j.agachado > 0.95) or (estado == "corrida" and j.arma.correndo > 0.95)
 			var inv: Transform3D = j.arma.global_transform.affine_inverse()
 			for i in 2:
-				if i == 0 and arma in ["pistola", "frigideira"]:
+				if i == 0 and arma in ["pistola", "grampeador", "frigideira"]:
+					if j.toon.hold[0] != null:
+						falha_giro = true
 					continue
 				for ponto in _pontos(j, i, true):
 					var chave := str(i) + str(ponto[0])
