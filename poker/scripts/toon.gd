@@ -648,6 +648,14 @@ func _ossos() -> void:
 	for i in 2:
 		if certo[i] == null:
 			continue
+		if pega_fps and nos_olhos and armado:
+			# Ajusta o ombro oculto ao alcance real deste quadro, sem esticar a mão.
+			var braco: Node3D = arm_pivots[i]
+			var ate: Vector3 = certo[i] - braco.position
+			var sup := (_arms[i].elbow as Vector3).length() * float(_arms[i].f)
+			var inf := (_arms[i].hand as Vector3).length() * float(_arms[i].f)
+			var alcance := clampf(ate.length(), absf(sup - inf) + 0.021, (sup + inf) * 0.997)
+			braco.position = certo[i] - ate.normalized() * alcance
 		_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
 		var ag: Dictionary = _agarra[i]
 		var inv := body.global_basis.orthonormalized().inverse()

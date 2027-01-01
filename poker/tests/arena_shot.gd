@@ -489,18 +489,22 @@ func _acha(a: Array) -> void:
 
 ## Mede deslocamento no espaço da arma, inclusive quando a câmera inverte o sentido.
 func _giro(j: Node3D, arma: String) -> void:
-	for mirar in [false, true]:
-		if mirar and arma == "frigideira":
+	var base := {}
+	j.teste = {}
+	j.pitch = 0.0
+	await _q(45)
+	for estado in ["parado", "mira", "agachado", "corrida"]:
+		if estado == "mira" and arma == "frigideira":
 			continue
-		j.teste = {"mira": mirar}
-		j.pitch = 0.0
-		await _q(45)
-		var base := {}
+		j.teste = {"mira": estado == "mira", "agacha": estado == "agachado", "corre": estado == "corrida", "anda": Vector2.UP if estado == "corrida" else Vector2.ZERO}
+		var atingiu := false
 		var pior := [0.0, 0.0]
 		var dedo := [0.0, 0.0]
 		for f in 61:
 			j.pitch = sin(f * TAU / 30.0) * 1.3
-			await _q(1)
+			# Após os _process, antes de a física avançar o personagem de novo.
+			await get_tree().create_timer(0.0).timeout
+			atingiu = atingiu or estado == "parado" or (estado == "mira" and j.mirando > 0.95) or (estado == "agachado" and j.agachado > 0.95) or (estado == "corrida" and j.arma.correndo > 0.95)
 			var inv: Transform3D = j.arma.global_transform.affine_inverse()
 			for i in 2:
 				if i == 0 and arma in ["pistola", "frigideira"]:
@@ -508,15 +512,15 @@ func _giro(j: Node3D, arma: String) -> void:
 				for ponto in _pontos(j, i, true):
 					var chave := str(i) + str(ponto[0])
 					var local: Vector3 = inv * ponto[1]
-					if f == 0:
+					if not base.has(chave):
 						base[chave] = local
 					var mm := local.distance_to(base[chave]) * 1000.0
 					if ponto[0] == "mao_":
 						pior[i] = maxf(pior[i], mm)
 					else:
 						dedo[i] = maxf(dedo[i], mm)
-		if pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty():
+		if pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty() or not atingiu:
 			falha_giro = true
-		print("GIRO %s mira=%s pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, mirar, pior[0], pior[1], dedo[0], dedo[1]])
+		print("GIRO %s %s ativo=%s pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, estado, atingiu, pior[0], pior[1], dedo[0], dedo[1]])
 	j.teste = {}
 	j.pitch = 0.0
