@@ -19,6 +19,8 @@ var fotos: Array[Image] = []
 
 func _ready() -> void:
 	var a := Array(OS.get_cmdline_user_args()).filter(func(x): return x != "--teste")
+	var detalhe := "--detalhe" in a
+	a.erase("--detalhe")
 	var png := ""
 	if "--shot" in a:
 		png = a[a.find("--shot") + 1]
@@ -59,6 +61,8 @@ func _ready() -> void:
 			t.set_process(false)
 			var linha := ""
 			for p: String in POSES:
+				if detalhe and p not in ["deitado", "rasteja"]:
+					continue
 				var d: Array = POSES[p]
 				if salao and (d[1] != 0 or d[2] != 0 or d[3] != 0):
 					continue
@@ -102,6 +106,18 @@ func _ready() -> void:
 					t.position.z = 0.0
 					arma.passo(0.0)
 					t._process(0.0001)
+					if detalhe:
+						cam.position = Vector3(3.2, 0.35, 0)
+						cam.look_at(Vector3(0, 0.38, 0))
+						await RenderingServer.frame_post_draw
+						var lateral := get_viewport().get_texture().get_image()
+						var lado := lateral.get_height()
+						lateral = lateral.get_region(Rect2i((lateral.get_width() - lado) / 2, 0, lado, lado))
+						lateral.resize(420, 420, Image.INTERPOLATE_LANCZOS)
+						fotos.append(lateral)
+						var alvo: Vector3 = t.hold[0] if t.hold[0] != null else arma.global_position
+						cam.position = alvo + Vector3(0.25, 0.10, -0.46)
+						cam.look_at(alvo)
 					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw
 					var im := get_viewport().get_texture().get_image()

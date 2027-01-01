@@ -71,6 +71,14 @@ class Boneco extends "res://scripts/toon.gd":
 
 
 	## De bruços: barriga no chão, peito erguido nos cotovelos, pernas abertas para trás. Rastejando, um joelho de cada vez vem para o lado.
+	func _tornozelo(i: int, kb: Basis, canela: Vector3, ft: Vector3) -> Basis:
+		var base := super(i, kb, canela, ft)
+		if deita <= 0.01:
+			return base
+		# De bruços, estende o pé para trás em vez de apontar os dedos para o piso.
+		var alvo := body.basis.orthonormalized().inverse() * Basis(Vector3.RIGHT, -2.28)
+		return base.slerp(alvo, smoothstep(0.3, 1.0, deita))
+
 	func _de_brucos(delta: float) -> void:
 		var d := smoothstep(0.0, 1.0, deita)
 		_rasteja += walk_speed * delta * 5.0
@@ -86,7 +94,7 @@ class Boneco extends "res://scripts/toon.gd":
 			var lado := -1.0 if i == 0 else 1.0
 			var leg := leg_pivots[i]
 			var puxa := maxf(0.0, sin(_rasteja + PI * i)) if walk_speed > 0.1 else 0.0
-			var reto: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * lerpf(1.7, 2.8, puxa), 0.05, _recuou + TORNOZELO * lerpf(0.98, 0.66, puxa))
+			var reto: Vector3 = body.transform.affine_inverse() * Vector3(leg.position.x * lerpf(1.7, 2.8, puxa), 0.095, _recuou + TORNOZELO * lerpf(0.98, 0.66, puxa))
 			var pe: Vector3 = (body.transform.affine_inverse() * Vector3(leg.position.x, body_y - TORNOZELO, 0)).lerp(reto, d)
 			_reach(leg, knee_pivots[i], knee_pivots[i].position, Vector3(0, -PERNA, 0), pe, Vector3(1.0 * lado, 0, -0.25), 1.0)
 
