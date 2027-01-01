@@ -27,7 +27,7 @@ func monta(t: Node3D) -> void:
 		var ponta := Node3D.new()
 		add_child(ponta)
 		pontas.append(ponta)
-		_fita(ponta, [Vector3.ZERO, Vector3(d*0.011,-0.011,-0.014), Vector3(d*0.021,-0.022,-0.028), Vector3(d*0.029,-0.034,-0.041)], t)
+		_fita(ponta, [Vector3.ZERO, Vector3(d*0.011,-0.011,-0.006), Vector3(d*0.021,-0.022,-0.010), Vector3(d*0.029,-0.034,-0.011)], t)
 
 func _fita(p: Node3D, pontos: Array, t: Node3D) -> void:
 	var st := SurfaceTool.new()
@@ -75,5 +75,5 @@ func _process(dt: float) -> void:
 		impulso += ((alvo-giro)*145.0-impulso*11.0)*h
 		giro = (giro + impulso*h).limit_length(0.52)
 	for i in 2:
-		pontas[i].rotation = Vector3(clampf(giro.y,0.0,0.25),0,giro.x*0.42)
+		pontas[i].rotation = Vector3(clampf(giro.y,0.0,0.25),0,giro.x*0.32)
 		alcas[i].rotation.z = giro.x*0.12
