@@ -1,3 +1,7 @@
+## Após a 0.35.4 — planejamento da Noite dos Ossos
+
+O dono quer o plano detalhado antes de começar a implementação. Ler [plano e diagnóstico](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Por enquanto houve análise de referências, contas teóricas e teste de encaixe de 675 combinações, com 16 falhas. Nada implementado ou publicado nessa etapa. Os novos nomes, preços e valores sugeridos ainda não estão aprovados.
+
 ## 31/12/2026 — 0.35.4 substituída e conferida
 
 A publicação válida é https://github.com/frikkek/poker-godot/releases/tag/v0.35.4 no commit 12fc5da. Substitui a primeira 0.35.4 (0433f01). As entradas anteriores são históricas. Quem baixou a primeira precisa baixar novamente porque o número não mudou. Usar a mesma edição no online.

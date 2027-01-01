@@ -212,6 +212,10 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 76. Fliperama: blocos, cobrinha, Pong para 2, luta simples e um mini beat'em up com os bichos.
 
 ## 16. Noite dos Ossos
+- Estudar e apresentar o plano detalhado antes de implementar. Ver [estudo e propostas](referencias/estudos/NOITE_DOS_OSSOS.md). Referências locais de tiro, recarga e SFX, COD Zombies, Michael’s Zombies, Left 4 Dead 2, CRUEL e Risk of Rain 2.
+- Recuperado do resumo antigo, linhas 206 e 220. Escolha antes da partida, ícones e descrições das classes e itens iniciais também nas dicas. Médico revive mais rápido e cura um pouco a cada 3 a 5 minutos. Arma própria, mais munição inicial e reserva. Outras classes com pequeno bônus de dano na sua arma.
+- Priorizar rig dos dedos sem atravessamento, todas as armas, corrida, mira, agachamento e movimentos rápidos de câmera, primeira e terceira pessoa no mata-mata e na Noite. Adicionar mais armas e melhorias para a pistola padrão.
+- Rever mapas, ondas e economia em dentes. Melhorar o revive. Caído rasteja de barriga para baixo com a pistola e pode ajudar. Pausa maior nas ondas de chefe para avançar no mapa e gerenciar recursos. Valores no estudo ainda são propostas.
 - Revisar TODOS os mapas e o balanceamento. O cemitério é o mais próximo do pedido pelas áreas que se liberam. Fazer casa ou mansão grande com escadas e andares superiores que se abrem aos poucos. Impedir que inimigos nasçam dentro da casa. Conferir entradas, progressão, preços, número e força por onda.
 77. Casa gigante para defender, 3 ou 4 andares, partes pagas, cemitério ao longe; esqueletos sempre vêm de longe.
 78. Tábuas em todos os mapas, dinheiro com barulhinho (hoje só no Engenho). Mapas fechados e mais sombrios.
