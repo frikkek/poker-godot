@@ -3786,7 +3786,11 @@ static func _turn(from: Vector3, to: Vector3) -> Quaternion:
 	var f := from.normalized()
 	var t := to.normalized()
 	if f.dot(t) < -0.9999:
-		return Quaternion(Vector3.BACK, PI)
+		# A meia-volta exige eixo perpendicular ao osso. Completa o ângulo residual.
+		var eixo := Vector3.BACK.slide(f)
+		if eixo.length_squared() < 0.0001:
+			eixo = Vector3.RIGHT.slide(f)
+		return (Quaternion(-f, t) * Quaternion(eixo.normalized(), PI)).normalized()
 	return Quaternion(f, t)
 
 

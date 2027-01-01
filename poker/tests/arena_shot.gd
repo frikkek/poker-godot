@@ -22,7 +22,11 @@ func _ready() -> void:
 	if modo in ["maos", "acha", "raras"] or not ResourceLoader.exists(Main.MAPA) or "caixas" in resto:
 		Main.mapa_de_teste = Partida.provisorio
 	m = load("res://scenes/arena.tscn").instantiate()
+	var original := Settings.character
+	if modo == "maos" and resto.size() >= 3 and resto[1] == "giro":
+		Settings.character = resto[2]
 	add_child(m)
+	Settings.character = original
 	await _q(5)
 	if modo == "espera":
 		if not resto.is_empty():
@@ -516,6 +520,8 @@ func _giro(j: Node3D, arma: String) -> void:
 						base[chave] = local
 					var mm := local.distance_to(base[chave]) * 1000.0
 					if ponto[0] == "mao_":
+						if mm > 1.0 and pior[i] <= 1.0:
+							print("FALHA ", j.toon.look.id, " ", f, " ", j.toon._firme[i], " ", j.toon.hold[i], " ", ponto[1])
 						pior[i] = maxf(pior[i], mm)
 					else:
 						dedo[i] = maxf(dedo[i], mm)

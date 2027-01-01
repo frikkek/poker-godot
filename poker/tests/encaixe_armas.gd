@@ -18,6 +18,14 @@ var fotos: Array[Image] = []
 
 
 func _ready() -> void:
+	# Antebraço oblíquo, eixo paralelo a Z e direção quase oposta.
+	for origem: Vector3 in [Vector3(0.3, -0.8, 0.5).normalized(), Vector3.BACK, Vector3.DOWN]:
+		for desvio in [0.0, 0.008]:
+			var alvo := (-origem + Vector3.RIGHT * float(desvio)).normalized()
+			if (Toon._turn(origem, alvo) * origem).distance_to(alvo) > 0.00001:
+				push_error("Meia-volta desviou o osso do alvo")
+				get_tree().quit(1)
+				return
 	var a := Array(OS.get_cmdline_user_args()).filter(func(x): return x != "--teste")
 	var fases := "--fases" in a
 	a.erase("--fases")
