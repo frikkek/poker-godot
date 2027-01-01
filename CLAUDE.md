@@ -1,3 +1,11 @@
+## 31/12/2026 — 0.35.4 substituída e conferida
+
+A publicação válida é https://github.com/frikkek/poker-godot/releases/tag/v0.35.4 no commit 12fc5da. Substitui a primeira 0.35.4 (0433f01). As entradas anteriores são históricas. Quem baixou a primeira precisa baixar novamente porque o número não mudou. Usar a mesma edição no online.
+
+G:/jogos/POR-CARIA/PorCaria.exe e GitHub conferidos, 1.333.076.424 bytes, SHA-256 38967c645c8081283f06edc6977587b68df9061f58aacc5de09185b3e4df37c0. Backup da cópia intermediária em build/publicacao354/primeira354.bak. PorCaria-teste-0354.exe removido a pedido do dono.
+
+A revisão final passou nas 348 verificações de regras, incluindo 93 do Pavio Curto, teste de clique, online local com três jogadores e abertura do exe por 200 quadros. Registros em build/publicacao354. Telas verificadas em 1280 × 720. Há avisos de recursos ao fechar testes. Não foi testado entre máquinas pela internet nem em todas as poses e combinações de roupa. Encerrar aqui a pedido do dono.
+
 # Poker (Godot) — instruções para o Claude
 
 **0.35.4 publicada e conferida em 31/12/2026.** https://github.com/frikkek/poker-godot/releases/tag/v0.35.4 — commit 0433f01. Executável principal atualizado em G:/jogos/POR-CARIA/PorCaria.exe, 1.326.828.712 bytes. SHA-256 local e remoto e748e4ebc736b6672b16702e17c63d3d060bde125fdc80e6de8011fb7c7fb257. Backup em build/fim354/PorCaria.antes354.bak. A prévia PorCaria-teste-0354.exe é antiga. Entrega encerrada a pedido do dono.
