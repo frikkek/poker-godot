@@ -138,3 +138,23 @@ O dono relatou que a escopeta está ruim no geral. Usá-la como primeira arma de
 4. Rever a coronha no ombro, indicador, mão de apoio, elevação e retorno. Impacto proporcional à distância e aos acertos, desmontagem de esqueleto em abate próximo. No salão conferir o sistema separado arma_mao.gd. Preservar as regras próprias do Pavio Curto.
 5. Revisar o restante por função. Revólver com tambor coerente e primeiro tiro preciso. Costureira com rajadas legíveis. Lenhador com recuperação de mira previsível. Olheiro com luneta e transição sem atravessar o corpo. Torradeira com ejeção clara. Grampeador com alimentação sincronizada. Batedeira com som contínuo sem sobreposição. Frigideira com contato só no arco do golpe. Abacaxi com passagem da mão para o lançamento sem salto.
 6. Critérios de conclusão. Nenhum cartucho perdido ou duplicado entre animação e saldo. Conferir impactos visíveis e dano aceito pelo dono da sala, sem atravessar cobertura. Zero interseção visível nas poses aprovadas. Repetir as 675 combinações e ampliar para os demais personagens. Mostrar gravações e tabela antes/depois, incluindo recargas e falhas restantes.
+
+## 7. Classes de tamanhos diferentes — estudo de Team Fortress 2
+
+A [Valve, figura 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf#page=2) compara os nove personagens coloridos com os contornos em preto. O objetivo é reconhecer a função à distância. A [comparação de atributos das nove classes](https://games.gg/team-fortress-2/guides/team-fortress-2-characters-all-9-classes-real-names-roles/) mostra que mobilidade, resistência e papel também variam. Um [teste comunitário de projéteis](https://www.youtube.com/watch?v=1wGcNzFd3as) ilustra a diferença entre o volume usado por certos projéteis e o acerto de tiros instantâneos. Não assumir que todos os ataques em TF2 usam a mesma geometria.
+
+| Referência | Aplicação original proposta |
+|---|---|
+| Scout e Heavy | Batedor com passada rápida e conjunto leve. Guarda com ombros protegidos, arma baixa e passada firme. |
+| Medic e Engineer | Médico reconhecível pela bolsa lateral e postura de socorro. Testar Mecânico com cinto de ferramentas, reparos e pistola de cola. |
+| Soldier e Demoman | Explorar controle de entradas e impacto em grupo como especializações, evitando começar com duas classes que fazem o mesmo. |
+| Sniper e Spy | Atirador com postura de precisão. Aproveitar discrição e marcação de ameaças no Batedor. Não depender de disfarce contra a IA. |
+| Pyro | Controle de corredor com ferramenta de curto alcance, som e efeito identificáveis, sem tapar a visão dos aliados. |
+
+### Aplicação no POR-CARIA
+
+Manter espécie e classe independentes. Um bicho pequeno pode ser Guarda e um grande pode ser Médico. Preservar a anatomia escolhida. Criar variação aparente de tamanho pela largura do equipamento, postura, posição da arma e marcha. Não dar bônus escondido por espécie. Se a diferença continuar insuficiente, fazer prévias com escala uniforme apenas na Noite antes de mudar colisões. No mata-mata, manter o equilíbrio competitivo separado.
+
+Hoje arena_alvo.gd usa cinco cápsulas que seguem os ossos, com raios comuns. As pernas compartilham uma cápsula. arena_jogador.gd parte de olho a 1,1 e raio de movimento 0,25. Separar o espaço para passar em portas, a altura dos olhos, o encaixe das mãos e as zonas de dano. Testar cabeça, tronco, braços e pernas de cada porte em pé, agachado, deitado e durante o socorro. Mochila, chapéu, capa e cauda não devem contar como dano de corpo. Verificar tiro entre as pernas, canto de parede, cobertura baixa e visada sobre o ombro. Não alongar dedos ou braços para compensar diferença de tamanho.
+
+Primeiro comparar Batedor, Guarda e Médico em três portes, de frente, lado e costas, em silhueta e com roupas personalizadas a 5, 15 e 25 m. Conferir em movimento e com pouca luz. Validar com armas trocadas, para que o papel continue legível sem depender só da arma. Se classes ficarem parecidas, ajustar primeiro o contorno e o gesto. Somente depois escolher quais entram na primeira versão.

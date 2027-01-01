@@ -1,4 +1,5 @@
 ## Após a 0.35.4 — planejamento da Noite dos Ossos
+- Estudar as nove classes de Team Fortress 2 e as diferenças de porte, silhueta e movimento. Proposta na seção 7 do plano da Noite dos Ossos. Sem implementação.
 
 O dono quer o plano detalhado antes de começar a implementação. Ler [plano e diagnóstico](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Por enquanto houve análise de referências, contas teóricas e teste de encaixe de 675 combinações, com 16 falhas. Primeira arma a revisar é a escopeta, seguida pelas demais. Ver seção 6 do plano. Nada implementado ou publicado nessa etapa. Os novos nomes, preços e valores sugeridos ainda não estão aprovados.
 
