@@ -3229,6 +3229,7 @@ const PERFIL := 0.92
 const ESTICA_ARMA := 1.16    # com arma longa na barriga dos gordinhos falta um tico de braço
 var _vez_arma := randi() % 3
 var _quer_arma := Vector3.INF
+var _passo_folga := 0.0
 var mais_braco := 0.0        # bicho largo com arma longa: o braço de desenho estica mais um pouco (folga_braco)
 var _perfil := 0.0
 var de_perfil := false       # segurando espingarda com as duas mãos (Pavio Curto)
@@ -3324,6 +3325,7 @@ func falta_braco(i: int) -> Vector3:
 func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, antes: Vector3, maos: Callable, duas: bool) -> Vector3:
 	_vez_arma += 1
 	if _vez_arma % 3 != 0 and _quer_arma.is_finite():   # a conta cara é feita um quadro sim, dois não: o caminho até lá já é suave
+		mais_braco = clampf(mais_braco + _passo_folga, 0.0, 0.24)
 		return antes + ((_quer_arma - antes) * 0.12).limit_length(0.0024)
 	var bb := body.global_basis
 	var y := Transform3D(x.basis, x.origin + bb * antes * 0.985)
@@ -3344,10 +3346,9 @@ func acha_lugar(x: Transform3D, mt: Transform3D, pontos: PackedVector3Array, ant
 
 ## A arma ainda está "resto" metros dentro do corpo: o braço ganha folga aos poucos, e devolve mais devagar (sem tremer).
 func folga_braco(resto: float) -> void:
-	if resto > 0.012:
-		mais_braco = minf(mais_braco + 0.012, 0.24)
-	elif resto < 0.004:
-		mais_braco = maxf(mais_braco - 0.003, 0.0)
+	# O cálculo de alcance roda a cada três quadros. Distribui a correção entre eles.
+	_passo_folga = 0.004 if resto > 0.012 else (-0.001 if resto < 0.004 else 0.0)
+	mais_braco = clampf(mais_braco + _passo_folga, 0.0, 0.24)
 
 
 ## Fantoche de mão: o queixo (o polegar) desce e a parte de cima levanta só um pouco, dobrando no canto da boca.

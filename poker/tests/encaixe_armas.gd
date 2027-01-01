@@ -19,6 +19,8 @@ var fotos: Array[Image] = []
 
 func _ready() -> void:
 	var a := Array(OS.get_cmdline_user_args()).filter(func(x): return x != "--teste")
+	var fases := "--fases" in a
+	a.erase("--fases")
 	var detalhe := "--detalhe" in a
 	a.erase("--detalhe")
 	var png := ""
@@ -48,10 +50,15 @@ func _ready() -> void:
 	cam.position = Vector3(1.75, 1.15, -2.5)
 	cam.look_at(Vector3(0, 0.62, -0.1))
 	for b: String in bichos:
-		for q: String in armas:
+		for rodada in armas.size() * (12 if fases else 1):
+			var q: String = armas[rodada % armas.size()]
 			var t := Outro.Boneco.new()
 			t.standing = true
 			t.setup(Chars.by_id(b), 1)
+			if fases:
+				var fase := int(rodada / armas.size())
+				t._phase = TAU * (fase / 3) / 4.0
+				t._vez_arma = fase % 3
 			t.scale = Vector3.ONE * 1.25
 			t.pose_idle = false
 			add_child(t)
@@ -116,7 +123,7 @@ func _ready() -> void:
 						lateral.resize(420, 420, Image.INTERPOLATE_LANCZOS)
 						fotos.append(lateral)
 						var alvo: Vector3 = t.hold[0] if t.hold[0] != null else arma.global_position
-						cam.position = alvo + Vector3(0.25, 0.10, -0.46)
+						cam.position = alvo + (Vector3(0.36, 0.17, -0.66) if p == "deitado" else Vector3(-0.40, 0.50, -0.46))
 						cam.look_at(alvo)
 					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw

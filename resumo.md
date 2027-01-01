@@ -1,3 +1,7 @@
+## Revisão de armas após a 0.35.4
+
+Ajuste de alcance distribuído em três quadros. Teste encaixe_armas --fases repete quatro fases de respiração e três momentos do cálculo. Jonento com Olheiro, pico de tremor deitado caiu de 6,6 para 4,0 mm. Passaram as 675 poses da arena e 89 de 90 combinações adicionais do salão. Falhou a combinação artificial do Jonento rastejando com arma do salão (35 mm), postura disponível apenas na arena. Registros em build/estudoOssos/suave.log e fases.txt. Ainda falta medir dedos e testar a câmera em movimento.
+
 ## Após a 0.35.4 — início da revisão da arena
 
 O dono autorizou começar. Descartou silhuetas de classe. Ver [plano](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Primeira mudança local, sem publicação. Na Noite dos Ossos e mata-mata a escopeta leva 1,5 s para dois cartuchos e 1 s para um, antes dos bônus. Recargas parciais usam a animação normal. O dono da sala informa tempo e munição. Não mudou o Pavio Curto nem o salão.
