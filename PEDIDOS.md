@@ -212,6 +212,8 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 76. Fliperama: blocos, cobrinha, Pong para 2, luta simples e um mini beat'em up com os bichos.
 
 ## 16. Noite dos Ossos
+
+- Pedido novo. Melhorar modelo e recarga do revólver da arena, corrigir o braço torcido durante a animação. Armas tipo pistola, inclusive grampeador, devem ser usadas com uma mão. Permitir duas armas por melhoria e uma classe que já comece com duas. Conferir as duas mãos, recarga, visão externa e rede.
 - Descartar a proposta de silhuetas por classe. Começar pela escopeta. Recarga mais rápida para os dois cartuchos e para reposição parcial. Continuar a revisão das armas, mãos, animações e câmeras.
 - Priorizar a revisão geral da escopeta e refinar todas as armas existentes antes de expandir o arsenal. Diagnóstico e testes planejados na seção 6 do estudo.
 - Estudar e apresentar o plano detalhado antes de implementar. Ver [estudo e propostas](referencias/estudos/NOITE_DOS_OSSOS.md). Referências locais de tiro, recarga e SFX, COD Zombies, Michael’s Zombies, Left 4 Dead 2, CRUEL e Risk of Rain 2.

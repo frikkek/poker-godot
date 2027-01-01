@@ -5,7 +5,7 @@ extends RefCounted
 const Sfx := preload("res://scripts/sfx.gd")
 
 
-static func make(tipo := "pistola") -> Node3D:
+static func make(tipo := "pistola", arena := false) -> Node3D:
 	var g := Node3D.new()
 	g.name = "Pistola"
 	if tipo == "escopeta":   # dois canos (tools/blender_armas.py): os cartuchos acompanham os canos quando ela abre
@@ -26,7 +26,8 @@ static func make(tipo := "pistola") -> Node3D:
 		g.add_child(b)
 		return g
 	# revólver modelado no Blender (tools/blender_armas.py): peças "Tambor" e "Cao" animam no tiro
-	var model := (load("res://assets/models/revolver.glb") as PackedScene).instantiate() as Node3D
+	var cena := load("res://assets/models/revolver_arena.glb" if arena else "res://assets/models/revolver.glb") as PackedScene
+	var model := cena.instantiate() as Node3D
 	model.name = "Revolver"
 	g.add_child(model)
 	var mouth := Node3D.new()

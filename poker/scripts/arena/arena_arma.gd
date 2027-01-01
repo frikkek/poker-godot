@@ -125,10 +125,21 @@ func troca(qual: String) -> void:
 		remove_child(modelo)
 		modelo.queue_free()
 	cancela()
-	modelo = Pistola.make(qual) if qual in ["pistola", "escopeta"] else faz(qual)
+	modelo = Pistola.make(qual, true) if qual in ["pistola", "escopeta"] else faz(qual)
 	add_child(modelo)
 	_pecas.clear()
-	for n in ["Boca", "Mao", "Mira", "Janela", "Pente", "Ferrolho", "Gatilho", "Canos", "Cart0", "Cart1", "Tambor", "CaoE", "CaoD", "Cao", "Volante", "Carretel", "Tampa", "Par", "Botao"]:
+	_balas.clear()
+	if qual == "pistola":
+		_carregador = modelo.find_child("Carregador", true, false)
+		_carregador.visible = false
+		var bala := modelo.find_child("Municao", true, false) as Node3D
+		bala.visible = false
+		_balas.append(bala)
+		for i in range(1, 6):
+			var copia := bala.duplicate() as Node3D
+			bala.get_parent().add_child(copia)
+			_balas.append(copia)
+	for n in ["Boca", "Mao", "Mira", "Janela", "Pente", "Ferrolho", "Gatilho", "Canos", "Cart0", "Cart1", "Tambor", "Balancim", "CaoE", "CaoD", "Cao", "Volante", "Carretel", "Tampa", "Par", "Botao"]:
 		var no := modelo.find_child(n, true, false) as Node3D
 		if no != null:
 			_pecas[n] = [no, no.position]
@@ -246,14 +257,17 @@ static func sorteia_rara(qual: String) -> int:
 	return randi_range(1, 2) if qual == "pistola" else 1
 
 
-func recarrega(secs: float, truque := 0, carregados := 0, reserva := 2) -> void:
+func recarrega(secs: float, truque := 0, carregados := 0, reserva := 6) -> void:
 	if rec >= 0.0 or tipo == "frigideira":
 		return
 	rec = 0.0
+	if tipo == "pistola":
+		_guardadas = clampi(carregados, 0, 6)
+		_novas = clampi(reserva, 0, 6 - _guardadas)
 	# Com um tiro restante, o cano direito ainda está carregado.
 	_mantem_cartucho = tipo == "escopeta" and carregados == 1
 	_ultimo_cartucho = tipo == "escopeta" and carregados == 0 and reserva == 1
-	rara = 0 if _mantem_cartucho or _ultimo_cartucho else truque
+	rara = 0 if _mantem_cartucho or _ultimo_cartucho or (tipo == "pistola" and _novas < 6) else truque
 	rec_dura = secs
 	_marcos = 0
 
@@ -303,6 +317,12 @@ func cancela() -> void:
 		if _pecas.has(n) and is_instance_valid(_pecas[n][0]):
 			_pecas[n][0].visible = true
 			_pecas[n][0].position = _pecas[n][1]
+	if _pecas.has("Tambor") and is_instance_valid(_pecas.Tambor[0]):
+		_pecas.Tambor[0].position = _pecas.Tambor[1]
+		_pecas.Balancim[0].rotation.z = 0.0
+		_carregador.visible = false
+		for bala in _balas:
+			bala.visible = false
 	if _pecas.has("Canos") and is_instance_valid(_pecas.Canos[0]):
 		_pecas.Canos[0].rotation.x = 0.0
 	if tipo in ENTRA_POR:
@@ -550,6 +570,11 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(-0.05, 0.05, -0.02) * inclina 
 		p += Vector3(-0.035, 0.012, 0.03) * desliza + Vector3(-0.022 * pende, -0.012 * absf(pende), 0)   # o corpo leva a arma junto
 		var r := Vector3(coice * 0.36 + 0.015 + inclina * 0.3 - (1.0 - sobe) * 0.6, -tremida.x * 0.8 + 0.08, tremida.x * 0.6 - _coice * 0.09 * forca + inclina * 0.4 + desliza * 0.38 - pende * 0.13)
+		if tipo == "pistola" and rec >= 0.0 and rara == 0:
+			var ejeta := smoothstep(0.14, 0.28, rec) - smoothstep(0.31, 0.48, rec)
+			var baixa := smoothstep(0.32, 0.49, rec) - smoothstep(0.72, 0.87, rec)
+			r += Vector3(0.54 * ejeta - 0.74 * baixa, -0.42 * inclina, -0.66 * inclina)
+			p += Vector3(-0.025, 0.006, 0.08) * inclina
 		if tipo == "torradeira":   # boca para cima, tombada para o olho: aparecem as fendas
 			p += Vector3(-0.06, -0.1, -0.08) * inclina
 			r += Vector3(0.75, 0.0, -0.35) * inclina
@@ -593,6 +618,9 @@ func _poe(delta := 0.0) -> void:
 		p += Vector3(0.03, -0.05, -0.07) * maxf(0.0, d.y)   # mirando alto, longe do queixo
 		p += Vector3(0.05, -0.05, -0.09) * maxf(0.0, -float(t.get("inclina") if t.get("inclina") != null else 0.0))   # tombado para a esquerda, a arma desce: senão encosta no queixo
 		var r := Vector3(coice * 0.25 - (1.0 - sobe) * 0.8 + inclina * 0.25, 0.0, inclina * 0.3)
+		if tipo == "pistola" and rec >= 0.0 and rara == 0:
+			p += Vector3(-0.12, -0.11, 0.01) * inclina
+			r += Vector3(0.52 * (smoothstep(0.12, 0.27, rec) - smoothstep(0.3, 0.49, rec)) - 0.35 * inclina, -0.26 * inclina, -0.44 * inclina)
 		if not tipo in ["pistola", "frigideira"]:   # apontando para baixo, "abaixo do ombro" virava "dentro da barriga"
 			p += Vector3(0.05, 0.36, 0.0) * maxf(0.0, -d.y) * (1.0 - correndo)
 			p += Vector3(0.02, 0.09, -0.02) * float(t.derrapa) + Vector3(0.02, 0.05, -0.02) * maxf(0.0, float(t.inclina))
@@ -684,8 +712,17 @@ func _maos(x: Transform3D) -> void:
 		var ala: Vector3 = _pecas.Ferrolho[0].position + Vector3(-0.045, 0.0, -0.02)
 		var empurra := [mt * ala, b * Vector3(1, -0.1, 0.3), b * Vector3(-0.2, 0, 1)]
 		rota = [[0.0, telha], [0.08, telha], [0.34, bolso], [0.46, bolso], [0.64, cima], [0.7, cima], [0.78, empurra], [0.85, empurra], [0.96, telha], [1.0, telha]]
-	elif tipo in ["pistola", "escopeta"]:
-		rota = [[0.0, telha if tipo == "escopeta" else bolso], [0.22, telha if tipo == "escopeta" else pente], [0.4, bolso], [0.6, pente], [0.72, pente], [0.84, telha if tipo == "escopeta" else bolso], [1.0, telha if tipo == "escopeta" else bolso]]
+	elif tipo == "pistola":
+		var frente: Basis = cam.global_basis.orthonormalized() if olhos else t.global_basis.orthonormalized()
+		var palma := (frente.x + frente.y * 0.28).normalized()
+		var aponta := (-frente.z + frente.x * 0.38).normalized()
+		bolso = [x.origin + frente * Vector3(-0.28, -0.22, 0.06), aponta, palma]
+		var abre := [x * Vector3(-0.105, 0.005, 0.0), aponta, palma]
+		var pega := [x * (_carregador.position + Vector3(-0.038, -0.016, 0.035)), aponta, palma]
+		pente = [x * Vector3(-0.058, 0.01, 0.0), aponta, palma]
+		rota = [[0.0, bolso], [0.14, abre], [0.21, abre], [0.34, bolso], [0.45, pega], [0.77, pega], [0.82, abre], [0.88, pente], [1.0, bolso]]
+	elif tipo == "escopeta":
+		rota = [[0.0, telha], [0.22, telha], [0.4, bolso], [0.6, pente], [0.72, pente], [0.84, telha], [1.0, telha]]
 	else:
 		rota += [[0.92, telha], [1.0, telha]]
 		if tipo in ENTRA_POR:
@@ -843,7 +880,7 @@ func _recarga_rara(em: Vector3) -> void:
 	if tipo == "pistola":
 		if _marca(0, 0.14): som("tambor", em, -3.0)
 		if _marca(1, 0.18):
-			for _k in 3:
+			for _k in 6:
 				_solta_capsula(true)
 		for k in 3:
 			var u := (rec - float(PETELECOS[k])) / 0.13
@@ -1054,6 +1091,48 @@ func _em_cima_das_fendas() -> Vector3:   # as fendas olham para a frente da arma
 	return modelo.global_transform * Vector3(-0.05, 0.118, -0.33)
 
 
+var _balas: Array[Node3D] = []
+var _carregador: Node3D
+var _guardadas := 0
+var _novas := 6
+
+
+func _recarga_revolver(em: Vector3) -> void:
+	var tambor: Node3D = _pecas.Tambor[0]
+	var abre := smoothstep(0.08, 0.19, rec) - smoothstep(0.79, 0.88, rec)
+	var pivo: Node3D = _pecas.Balancim[0]
+	pivo.rotation.z = 1.72 * abre
+	tambor.position = pivo.position + pivo.basis * ((_pecas.Tambor[1] as Vector3) - pivo.position)
+	var sede := tambor.position + Vector3(0, 0, 0.0285)
+	var fora := Vector3(-0.12, -0.17, 0.08)
+	var alinha := smoothstep(0.42, 0.59, rec) - smoothstep(0.75, 0.81, rec)
+	var entra := smoothstep(0.59, 0.66, rec) - smoothstep(0.69, 0.75, rec)
+	_carregador.position = sede + Vector3(0, 0, 0.003) + fora.lerp(Vector3(0, 0, 0.068), alinha) * (1.0 - entra)
+	_carregador.visible = rec >= 0.42 and rec < 0.81
+	var ejeta := smoothstep(0.22, 0.29, rec)
+	var solta := _marca(0, 0.16)
+	if solta: som("abre_arma", em, -5.0, 1.25)
+	var cai_agora := _marca(1, 0.29)
+	if cai_agora: som("tambor", em, -5.0, 1.15)
+	for i in 6:
+		var bala := _balas[i]
+		var a := tambor.rotation.z + TAU * i / 6.0
+		var furo := Vector3(cos(a), sin(a), 0) * 0.0225
+		bala.position = sede + furo
+		bala.visible = abre > 0.0
+		if i < _guardadas:
+			continue
+		if rec < 0.29 or cai_agora:
+			bala.position.z += 0.036 * ejeta
+			if cai_agora:
+				_cai(bala, bala.global_transform, "cartucho")
+		bala.visible = abre > 0.0 and (rec < 0.29 or (rec >= 0.42 and i < _guardadas + _novas))
+		if rec >= 0.42 and rec < 0.66:
+			bala.position = _carregador.position + furo - Vector3(0, 0, 0.003)
+	if _marca(2, 0.66): som("tambor", em, -2.0, 0.9)
+	if _marca(3, 0.88): som("fecha_arma", em, -4.0, 1.25)
+
+
 func _recarga() -> void:
 	var em := global_position
 	if rara > 0:
@@ -1088,14 +1167,7 @@ func _recarga() -> void:
 				_pecas[n][0].rotation.x = 0.75
 		return
 	if tipo == "pistola":
-		if _marca(0, 0.12): som("tambor", em, -4.0)
-		if _marca(1, 0.3):
-			for _k in 3:
-				_solta_capsula(true)
-		if _marca(2, 0.62): som("tambor", em, -5.0)
-		if rec > 0.6 and rec < 0.8 and _pecas.has("Tambor"):
-			_pecas.Tambor[0].rotation.z += 0.35
-		if _marca(3, 0.84): som("fecha_arma", em, -6.0, 1.4)
+		_recarga_revolver(em)
 		return
 	var sons: Array = SONS_REC.get(tipo, ["pente_sai", "pente_entra", "ferrolho"])
 	if _marca(0, 0.04 if tipo == "grampeador" else 0.2): som(sons[0], em, -3.0)

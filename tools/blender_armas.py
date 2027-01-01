@@ -83,8 +83,13 @@ def tem():
     return list(bpy.context.scene.objects)
 
 
-def revolver():
+def revolver(arena=False):
     a, c, p, l, w = mat("aco", ACO), mat("aco_claro", CLARO), mat("preto", PRETO), mat("latao", LATAO), mat("marfim", MARFIM)
+    if arena:
+        a = mat("azul_noite", (0.082, 0.115, 0.165))
+        c = mat("aco_azulado", (0.265, 0.345, 0.43))
+        w = mat("nogueira", (0.39, 0.105, 0.045))
+        l = mat("ouro_velho", (0.94, 0.56, 0.15))
     Z = 0.03
     # cano com mira de meia-lua, coroa na boca e a vareta extratora por baixo, do lado direito
     roda(a, [(0.0, 0.066), (0.0225, 0.066), (0.0215, 0.08), (0.0195, 0.2), (0.0205, 0.214), (0.0195, 0.224), (0.0125, 0.226), (0.0115, 0.2)], 0, 0, Z)
@@ -123,6 +128,31 @@ def revolver():
     for s in (-1, 1):
         disco(l, (0.0182 * s, -0.099, -0.047), (s, 0, 0), [(0.0085, -0.001), (0.0085, 0.0012), (0.0065, 0.002), (0.0055, 0.0012), (0, 0.0022)], 20)
         parafuso(l, p, 0.0182 * s, -0.115, -0.087, 0.0045)
+    if arena:
+        # Braço do tambor articulado no pino inferior da armação.
+        antes = tem()
+        caixa(c, (0.014, 0.009, 0.055), (-0.013, 0.042, 0.003), 0.003, 2, (0, 29.5, 0))
+        roda(l, [(0, -0.006), (0.008, -0.006), (0.008, 0.006), (0, 0.006)], 0.042, 0, 0.026, 20)
+        solta("Balancim", antes, (-0.026, 0.042, -0.020))
+        roda(a, [(0, -0.009), (0.008, -0.009), (0.008, 0.009), (0, 0.009)], 0.042, -0.026, -0.020, 20)
+        caixa(l, (0.006, 0.019, 0.019), (0, 0.201, 0.071))
+        # Nervura do cano, faixas de latão, alça aberta e entalhes da empunhadura.
+        caixa(a, (0.021, 0.134, 0.012), (0, 0.133, 0.052))
+        for y in (0.084, 0.193):
+            roda(l, [(0.019, -0.002), (0.022, -0.002), (0.022, 0.002), (0.019, 0.002)], y, 0, Z)
+        for s in (-1, 1):
+            caixa(l, (0.002, 0.102, 0.002), (s * 0.0105, 0.138, 0.054))
+            caixa(a, (0.011, 0.018, 0.012), (s * 0.012, -0.037, 0.08))
+            caixa(l, (0.004, 0.002, 0.003), (s * 0.011, -0.046, 0.083))
+            caixa(l, (0.002, 0.084, 0.003), (s * 0.0135, 0.012, 0.07))
+            for k in range(5):
+                caixa(a, (0.0016, 0.023, 0.002), (s * 0.0185, -0.09 - k * 0.003, -0.061 - k * 0.008), 0.0006, 1, (22, 0, 0))
+            # Medalhão com estrela nos dois lados da armação.
+            x = s * 0.025
+            disco(l, (x, 0.055, 0.034), (s, 0, 0), [(0.012, 0), (0.011, 0.0015), (0, 0.0015)], 24)
+            estrela = [(0.055 + math.sin(k * math.pi / 5) * r, 0.034 + math.cos(k * math.pi / 5) * r)
+                       for k in range(10) for r in [0.009 if k % 2 == 0 else 0.004]]
+            perfil(a, estrela, x - 0.002, x + 0.002, 0, 0)
     # tambor: seis câmaras furadas, caneletas em gota, encaixes da trava e serrilha atrás
     antes = tem()
     t = roda(a, [(0.0, -0.0285), (0.031, -0.0285), (0.0345, -0.026), (0.0345, 0.031), (0.0325, 0.0365), (0.029, 0.0385), (0.0, 0.0385)], 0, 0, 0, 72)
@@ -132,6 +162,8 @@ def revolver():
         r = an + math.pi / 6
         cortes.append(ball(a, (math.cos(r) * 0.0385, 0.034, math.sin(r) * 0.0385), (0.0095, 0.034, 0.0095), seg=20))
         cortes.append(roda(a, [(0.0, 0.028), (0.0083, 0.028), (0.0083, 0.045), (0.0, 0.045)], 0, math.cos(an) * 0.0225, math.sin(an) * 0.0225, 20))
+        if arena:
+            cortes.append(roda(a, [(0, -0.04), (0.0085, -0.04), (0.0085, 0.023), (0, 0.023)], 0, math.cos(an) * 0.0225, math.sin(an) * 0.0225, 20))
     tira(t, cortes)
     for k in range(6):
         an = k * math.pi / 3
@@ -146,7 +178,20 @@ def revolver():
     for k in range(4):
         caixa(c, (0.0175, 0.0014, 0.0016), (0, -0.0865 - k * 0.0042, 0.0865 + k * 0.0031), 0, 1, (-37, 0, 0))
     solta("Cao", antes, (0, -0.062, 0.008))
-    salva("revolver")
+    if arena:
+        antes = tem()
+        roda(l, [(0, -0.002), (0.009, -0.002), (0.009, 0), (0.0076, 0), (0.0076, 0.031), (0, 0.031)], 0, 0, 0, 20)
+        disco(p, (0, -0.002, 0), (0,-1,0), [(0.004, 0), (0, 0.0005)], 16)
+        solta("Municao", antes, (0, 0, 0))
+        antes = tem()
+        roda(a, [(0, 0), (0.032, 0), (0.034, -0.003), (0.034, -0.014), (0.014, -0.018), (0.014, -0.04), (0, -0.04)], 0, 0, 0, 24)
+        roda(l, [(0.032, -0.005), (0.035, -0.005), (0.035, -0.009), (0.032, -0.009)], 0, 0, 0, 24)
+        solta("Carregador", antes, (0, 0, 0))
+    salva("revolver_arena" if arena else "revolver")
+
+
+def revolver_arena():
+    revolver(arena=True)
 
 
 def escopeta():
@@ -266,7 +311,7 @@ def salva(nome):
 
 if __name__ == "__main__":
     quais = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (revolver, escopeta):
+    for f in (revolver, revolver_arena, escopeta):
         if not quais or f.__name__ in quais:
             clear()
             f()

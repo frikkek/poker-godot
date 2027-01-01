@@ -177,11 +177,31 @@ func _maos(a: Array) -> void:
 		m.R.gente[1].protegido = 999.0
 		print(q, " ", Time.get_ticks_msec(), " ms, ", Engine.get_frames_per_second(), " fps")
 		m._nasceu(1, Vector3(0, 0.02, 0), 0.0, princ, 1)
-		m._nasceu(bid, Vector3(0, 0.02, -6), 0.0, princ, 1)
+		m._nasceu(bid, Vector3(0, 0.02, -2.4 if ver == "sequencia" else -6.0), 0.0, princ, 1)
 		j.pega(arma)
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
+		if ver == "sequencia":
+			j.arma.recarrega(2.1, 0, 0, 6)
+			o.arma.recarrega(2.1, 0, 0, 6)
+			var lateral := Camera3D.new()
+			add_child(lateral)
+			lateral.fov = 50
+			for passo in [0.12, 0.22, 0.3, 0.42, 0.51, 0.59, 0.65, 0.72, 0.78, 0.83, 0.88, 0.96]:
+				for arma_atual in [j.arma, o.arma]:
+					arma_atual.rec_dura = 100000.0
+					arma_atual.rec = passo
+				await _q(7)
+				j.camera.make_current()
+				await _foto(Rect2(0.1, 0.1, 0.8, 0.8), Vector2i(480, 300))
+				lateral.global_position = o.global_position + Vector3(-0.88, 1.04, -0.76)
+				lateral.look_at(o.global_position + Vector3(0, 0.79, -0.28))
+				lateral.make_current()
+				await _foto(Rect2(0, 0, 1, 1), Vector2i(480, 300))
+			j.camera.make_current()
+			lateral.queue_free()
+			continue
 		if ver == "giro":
 			await _giro(j, arma)
 			continue
