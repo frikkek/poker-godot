@@ -259,7 +259,7 @@ func recarrega(id: int, nome: String) -> bool:
 	if int(f.pente.get(nome, 0)) >= int(Dados.ARMAS[nome].pente) or int(f.reserva.get(nome, 0)) <= 0:
 		return false
 	f.rec_arma = nome
-	f.rec = float(Dados.ARMAS[nome].recarga) * float(f.get("rec_k", 1.0))
+	f.rec = Dados.tempo_recarga(nome, int(f.pente[nome]), int(f.reserva[nome])) * float(f.get("rec_k", 1.0))
 	return true
 
 

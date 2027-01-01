@@ -90,6 +90,19 @@ func _init() -> void:
 	r.passa(0.2)
 	check(r.gente[1].vida > 160.0 and r.gente[1].vida <= 220.0, "depois cura")
 	check(r.vale("olheiro", true) * R.dano_de("olheiro", 5.0, true) > 220.0 and r.vale("fuzil", true) == 1.0, "olheiro na cabeça derruba")
+	# Escopeta: pente inicial, reserva, duração e total após fechar os canos.
+	for caso in [[0, 5, 1.5, 2], [1, 5, 1.0, 2], [0, 1, 1.0, 1]]:
+		r = novo(2)
+		vai(r)
+		var ficha: Dictionary = r.gente[1]
+		ficha.arma = "escopeta"
+		ficha.pente.escopeta = caso[0]
+		ficha.reserva.escopeta = caso[1]
+		check(r.recarrega(1, "escopeta") and is_equal_approx(ficha.rec, caso[2]), "tempo da escopeta")
+		r.passa(caso[2] - 0.01)
+		check(ficha.pente.escopeta == caso[0], "sem munição antecipada")
+		r.passa(0.02)
+		check(ficha.pente.escopeta == caso[3] and ficha.reserva.escopeta == caso[0] + caso[1] - caso[3], "cartuchos conferem")
 	# munição e cadência
 	r = novo(2)
 	vai(r)

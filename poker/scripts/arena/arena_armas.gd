@@ -1,12 +1,19 @@
 ## Armas da arena (mata-mata e, depois, as ondas de esqueletos): só dados. Dano de cartum, nomes nossos.
 extends RefCounted
 
+
+static func tempo_recarga(tipo: String, pente: int, reserva: int) -> float:
+	if tipo == "escopeta" and (pente == 1 or reserva == 1):
+		return 1.0
+	return float(ARMAS[tipo].recarga)
+
+
 ## dano no corpo; cabeca = vezes; cad = segundos entre tiros; pente/reserva; recarga em s; abre = desvio em graus (quadril, mirando);
 ## coice em graus; alcance em m (depois dele o dano cai até a metade); bagos por tiro; auto = segurar atira; zoom = fov mirando; peso = vezes a velocidade
 const ARMAS := {
 	"pistola": {"nome": "Revólver", "dano": 34, "cabeca": 2.0, "cad": 0.32, "pente": 6, "reserva": 36, "recarga": 2.1, "abre": [1.2, 0.1], "coice": 2.2, "alcance": 28.0, "bagos": 1, "auto": false, "zoom": 55.0, "peso": 1.0},
 	"costureira": {"nome": "Costureira", "dano": 17, "cabeca": 1.5, "cad": 0.085, "pente": 32, "reserva": 128, "recarga": 2.0, "abre": [2.2, 0.45], "coice": 0.75, "alcance": 18.0, "bagos": 1, "auto": true, "zoom": 58.0, "peso": 0.97},
-	"escopeta": {"nome": "Escopeta", "dano": 13, "cabeca": 1.3, "cad": 0.42, "pente": 2, "reserva": 24, "recarga": 2.3, "abre": [5.5, 4.0], "coice": 5.0, "alcance": 9.0, "bagos": 9, "auto": false, "zoom": 60.0, "peso": 0.94},
+	"escopeta": {"nome": "Escopeta", "dano": 13, "cabeca": 1.3, "cad": 0.42, "pente": 2, "reserva": 24, "recarga": 1.5, "abre": [5.5, 4.0], "coice": 5.0, "alcance": 9.0, "bagos": 9, "auto": false, "zoom": 60.0, "peso": 0.94},
 	"fuzil": {"nome": "Lenhador", "dano": 27, "cabeca": 1.8, "cad": 0.13, "pente": 24, "reserva": 96, "recarga": 2.7, "abre": [1.7, 0.12], "coice": 1.15, "alcance": 45.0, "bagos": 1, "auto": true, "zoom": 48.0, "peso": 0.93},
 	"olheiro": {"nome": "Olheiro", "dano": 85, "cabeca": 2.0, "cad": 1.45, "pente": 5, "reserva": 20, "recarga": 3.6, "abre": [6.0, 0.0], "coice": 5.5, "alcance": 200.0, "bagos": 1, "auto": false, "zoom": 16.0, "peso": 0.88},
 	"torradeira": {"nome": "Torradeira", "dano": 95, "cabeca": 1.5, "cad": 0.4, "pente": 2, "reserva": 28, "recarga": 2.2, "abre": [2.0, 0.3], "coice": 3.6, "alcance": 26.0, "bagos": 1, "auto": false, "zoom": 56.0, "peso": 0.95},

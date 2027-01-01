@@ -58,6 +58,8 @@ var modelo: Node3D
 var boca_no: Node3D
 var rec := -1.0                   # 0 a 1 na recarga
 var rec_dura := 1.0
+var _mantem_cartucho := false
+var _ultimo_cartucho := false
 var sem := 0                      # torradeira: quantas fendas estão vazias
 var _alavanca := 0.0              # 0 em cima, 1 abaixada
 var rara := 0                     # recarga rara: 0 = a de sempre; 1 e 2 = truques do revólver; nas outras armas só o 1
@@ -244,11 +246,14 @@ static func sorteia_rara(qual: String) -> int:
 	return randi_range(1, 2) if qual == "pistola" else 1
 
 
-func recarrega(secs: float, truque := 0) -> void:
+func recarrega(secs: float, truque := 0, carregados := 0, reserva := 2) -> void:
 	if rec >= 0.0 or tipo == "frigideira":
 		return
 	rec = 0.0
-	rara = truque
+	# Com um tiro restante, o cano direito ainda está carregado.
+	_mantem_cartucho = tipo == "escopeta" and carregados == 1
+	_ultimo_cartucho = tipo == "escopeta" and carregados == 0 and reserva == 1
+	rara = 0 if _mantem_cartucho or _ultimo_cartucho else truque
 	rec_dura = secs
 	_marcos = 0
 
@@ -1060,11 +1065,13 @@ func _recarga() -> void:
 		_pecas.Canos[0].rotation.x = -0.62 * a
 		if _marca(0, 0.1): som("abre_arma", em, -3.0)
 		if _marca(1, 0.26):
-			for k in 2:
+			for k in range(1 if _mantem_cartucho else 2):
 				_pecas["Cart%d" % k][0].visible = false
 				_cai(_pecas["Cart%d" % k][0], (_pecas["Cart%d" % k][0] as Node3D).global_transform, "cartucho")
 		if _marca(2, 0.62): som("clique", em, -8.0)
 		for k in 2:
+			if (_mantem_cartucho and k == 1) or (_ultimo_cartucho and k == 0):
+				continue
 			var u := clampf((rec - 0.6 - k * 0.05) / 0.1, 0.0, 1.0)
 			if rec > 0.6:
 				_pecas["Cart%d" % k][0].visible = true

@@ -206,7 +206,7 @@ func recarrega() -> void:
 		return
 	_rec = 0.0
 	var truque: int = int(teste.get("rara", arma.sorteia_rara(atual)))
-	arma.recarrega(_dura_rec(), truque)
+	arma.recarrega(_dura_rec(), truque, int(pente[atual]), int(reserva[atual]))
 	recarregou.emit(atual, truque)
 
 
@@ -215,7 +215,7 @@ func recarregando() -> float:
 
 
 func _dura_rec() -> float:
-	return float(Dados.ARMAS[atual].recarga) * rec_k
+	return Dados.tempo_recarga(atual, int(pente[atual]), int(reserva[atual])) * rec_k
 
 
 ## Nas ondas: comprou ou ganhou outra arma principal no meio do jogo (a munição certa vem do host).

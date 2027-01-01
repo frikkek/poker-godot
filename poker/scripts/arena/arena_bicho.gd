@@ -442,7 +442,7 @@ func _talvez_recarregue(urgente: bool) -> void:
 		return
 	var cheio := int(Dados.ARMAS[tipo].pente)
 	if int(ficha.pente.get(tipo, 0)) < (1 if urgente else ceili(cheio * 0.6)):
-		_rec_ate = float(Dados.ARMAS[tipo].recarga) + 0.1
+		_rec_ate = Dados.tempo_recarga(tipo, int(ficha.pente[tipo]), int(ficha.reserva[tipo])) * float(ficha.get("rec_k", 1.0)) + 0.1
 		quer_recarregar.emit(tipo)
 		if urgente and vendo and is_instance_valid(alvo) and randf() < float(NIVEL[nivel].esperto):
 			_procura_cobertura(alvo.global_position)

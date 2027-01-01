@@ -1,7 +1,8 @@
-## Após a 0.35.4 — planejamento da Noite dos Ossos
-- Estudar as nove classes de Team Fortress 2 e as diferenças de porte, silhueta e movimento. Proposta na seção 7 do plano da Noite dos Ossos. Sem implementação.
+## Após a 0.35.4 — início da revisão da arena
 
-O dono quer o plano detalhado antes de começar a implementação. Ler [plano e diagnóstico](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Por enquanto houve análise de referências, contas teóricas e teste de encaixe de 675 combinações, com 16 falhas. Primeira arma a revisar é a escopeta, seguida pelas demais. Ver seção 6 do plano. Nada implementado ou publicado nessa etapa. Os novos nomes, preços e valores sugeridos ainda não estão aprovados.
+O dono autorizou começar. Descartou silhuetas de classe. Ver [plano](referencias/estudos/NOITE_DOS_OSSOS.md) e seção 16 de PEDIDOS.md. Primeira mudança local, sem publicação. Na Noite dos Ossos e mata-mata a escopeta leva 1,5 s para dois cartuchos e 1 s para um, antes dos bônus. Recargas parciais usam a animação normal. O dono da sala informa tempo e munição. Não mudou o Pavio Curto nem o salão.
+
+Testados 50 casos de regras, animação de cartuchos em três situações e 15 poses da Lola. Partida local de arena com host, Ana e Beto concluída. Registros em build/estudoOssos. Não houve conferência visual em duas telas da recarga remota. Ainda há avisos ao sair do Godot. Próximo passo é verificar a dispersão e os impactos da escopeta e criar medição por dedo. O teste anterior de 675 combinações marcou 16 falhas, não corrigidas por esta mudança.
 
 ## 31/12/2026 — 0.35.4 substituída e conferida
 
