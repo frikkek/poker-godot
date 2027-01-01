@@ -17,7 +17,9 @@ static var _rodando := false
 
 
 static func vista(campo: String) -> String:
-	return "cabeca" if campo in ["hat", "rosto", "boca"] else ("costas" if campo == "costas" else ("pes" if campo in ["calcado", "barra"] else "corpo"))
+	if campo == "manguito":
+		return "manguito"
+	return "cabeca" if campo in ["hat", "rosto", "boca", "cabelo"] else ("costas" if campo == "costas" else ("pes" if campo in ["calcado", "barra"] else "corpo"))
 
 
 ## O boneco que aparece na figura: o bicho só com aquela peça.
@@ -112,12 +114,19 @@ static func cabine(chave: String, view: String) -> SubViewport:
 	t.standing = true
 	t.setup(Chars.by_id(chave), 1)
 	vp.add_child(t)
+	t.smoke_from = Vector3.ZERO  # A fumaça não faz parte do recorte do retrato.
 	t.rotation.y = PI + 0.4 if view == "costas" else -0.3
 	if t.face_quad != null:
 		t.face_quad.material_override = Settings.rosto_mat(null)
 	var cam := Camera3D.new()
 	vp.add_child(cam)
-	var y: float = {"cabeca": 0.95, "corpo": 0.52, "costas": 0.62, "pes": 0.17}[view]
+	if view == "manguito":
+		t.rotation.y = 0.0
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 0.41
+		cam.look_at_from_position(Vector3(0.22, 0.56, -2.0), Vector3(0.22, 0.56, 0))
+		return vp
+	var y: float = {"cabeca": 1.01, "corpo": 0.52, "costas": 0.62, "pes": 0.17}[view]
 	cam.fov = 30
-	cam.look_at_from_position(Vector3(0, y + 0.03, {"cabeca": -1.45, "corpo": -1.35, "costas": -1.7, "pes": -0.95}[view]), Vector3(0, y, 0))
+	cam.look_at_from_position(Vector3(0, y + 0.03, {"cabeca": -1.68, "corpo": -1.55, "costas": -1.7, "pes": -0.95}[view]), Vector3(0, y, 0))
 	return vp

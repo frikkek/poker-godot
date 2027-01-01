@@ -76,6 +76,7 @@ static func foto(boneco: Dictionary, rosto: Variant = PackedByteArray(), so_cabe
 	t.standing = true
 	t.setup(boneco, 1)
 	vp.add_child(t)
+	t.smoke_from = Vector3.ZERO  # A fumaça não entra no recorte da cabeça.
 	t.rotation.y = PI - (0.0 if so_cabeca else 0.3)
 	await arv.process_frame   # a tela ainda pode estar se montando
 	arv.root.add_child(vp)

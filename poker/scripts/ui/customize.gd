@@ -15,6 +15,7 @@ var toon: Node3D
 var char_buttons := {}
 var card_preview: HBoxContainer
 var _dragging := false
+var _girando := false
 var _cam: Camera3D
 var _vp: SubViewport
 var _zoom := 0.0
@@ -43,7 +44,7 @@ func _ready() -> void:
 	nick.text_submitted.connect(func(_t): nick.release_focus())
 	left.add_child(nick)
 	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(380, 470)
+	svc.custom_minimum_size = Vector2(404, 470)
 	svc.stretch = true
 	svc.gui_input.connect(_on_preview_input)
 	left.add_child(svc)
@@ -91,18 +92,27 @@ func _ready() -> void:
 	_vp = vp
 	var hint := Label.new()
 	hint.text = "arraste para girar  ·  roda do mouse aproxima"
-	hint.modulate = Color(1, 1, 1, 0.5)
+	hint.modulate = Color(1, 1, 1, 0.78)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(hint)
+	var controles := HBoxContainer.new()
+	left.add_child(controles)
+	for nome in ["Frente", "Lado", "Costas", "Girar"]:
+		var btn := Button.new()
+		btn.text = nome
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_aba(btn)
+		btn.pressed.connect(_vista.bind(nome))
+		controles.add_child(btn)
 
 	# --- escolhas: uma aba por parte do corpo, com miniatura de cada peça no seu boneco
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	root.add_child(right)
-	tab_bar = HFlowContainer.new()
+	tab_bar = VBoxContainer.new()
 	tab_bar.custom_minimum_size = Vector2(660, 0)
 	right.add_child(tab_bar)
-	var scroll := ScrollContainer.new()
+	scroll = ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(660, 470)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(scroll)
@@ -110,7 +120,12 @@ func _ready() -> void:
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page.add_theme_constant_override("separation", 8)
 	scroll.add_child(page)
+	var grupo := HBoxContainer.new()
+	tab_bar.add_child(grupo)
 	for name in TABS:
+		if name == "Calça e pés":
+			grupo = HBoxContainer.new()
+			tab_bar.add_child(grupo)
 		var b := Button.new()
 		b.text = name
 		b.toggle_mode = true
@@ -119,7 +134,8 @@ func _ready() -> void:
 		_aba(b)
 		var tab: String = name
 		b.pressed.connect(func(): _open_tab(tab))
-		tab_bar.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grupo.add_child(b)
 		tab_buttons[name] = b
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -149,7 +165,8 @@ const TABS := {"Boneco": ["pele"], "Cabeça": ["cabelo", "cor_hat", "hat"], "Ros
 	"Roupa": ["manguito", "roupa", "casaco", "estampa"], "Calça e pés": ["sapato", "calcado", "calca", "barra"], "Cores": ["camisa", "calca", "sapato", "pele"], "Desenho": [], "Cartas": [], "Meus visuais": []}
 const NOMES := {"casaco": "Casaco", "calcado": "Calçado", "barra": "Comprimento da calça", "boca": "Na boca", "roupa": "Tipo de roupa", "estampa": "Estampa", "camisa": "Camisa", "calca": "Calça", "sapato": "Sapato", "pele": "Pele ou pelo",
 	"manguito": "Manguito do vestido", "cabelo": "Cabelo", "cor_hat": "Cor", "cor_rosto": "Cor", "cor_pescoco": "Cor", "cor_costas": "Cor"}
-var tab_bar: HFlowContainer
+var scroll: ScrollContainer
+var tab_bar: VBoxContainer
 var page: VBoxContainer
 var tab_buttons := {}
 var part_buttons := {}   # campo → {valor: botão}
@@ -158,6 +175,7 @@ var _tab := "Boneco"
 
 func _open_tab(name: String) -> void:
 	_tab = name
+	scroll.scroll_vertical = 0
 	for k in tab_buttons:
 		tab_buttons[k].button_pressed = k == name
 	for c in page.get_children():
@@ -182,7 +200,7 @@ func _page_chars() -> void:
 	page.add_child(grid)
 	for c in [Chars.HUMAN] + Chars.LIST:
 		var pronta := "res://assets/icons/bicho_%s.png" % c.id
-		var b := _tile("Você" if c.id == "human" else str(c.name), load(pronta) if ResourceLoader.exists(pronta) else null, 118)
+		var b := _tile("Você" if c.id == "human" else str(c.name), load(pronta) if ResourceLoader.exists(pronta) else null, 124)
 		b.expand_icon = true
 		if b.icon == null:
 			Miniaturas.poe(b, str(c.id), "rosto", "")
@@ -319,7 +337,7 @@ func _veste_visual(v: Dictionary) -> void:
 
 ## Roda do mouse na prévia: do corpo inteiro até o rosto.
 func _mira() -> void:
-	_cam.position = Vector3(0, 0.85, -2.9).lerp(Vector3(0, 1.02, -1.35), _zoom)
+	_cam.position = Vector3(0, 0.85, -2.9).lerp(Vector3(0, 1.02, -1.63), _zoom)
 	_cam.look_at(Vector3(0, 0.62, 0).lerp(Vector3(0, 0.98, 0), _zoom))
 
 
@@ -419,9 +437,8 @@ func _page_part(campo: String) -> void:
 	page.add_child(grid)
 	part_buttons[campo] = {}
 	for v in opts:
-		var b := _tile(str(opts[v]), null, 118)
-		if campo not in ["cabelo", "manguito"]:
-			Miniaturas.poe(b, Settings.character, campo, str(v))
+		var b := _tile(str(opts[v]), null, 124)
+		Miniaturas.poe(b, Settings.character, campo, str(v))
 		var val: String = v
 		b.pressed.connect(func(): _set_part(campo, val))
 		grid.add_child(b)
@@ -463,7 +480,8 @@ func _page_cards() -> void:
 func _tile(text: String, icon: Texture2D, w: int) -> Button:
 	var b := Button.new()
 	b.toggle_mode = true
-	b.custom_minimum_size = Vector2(w, w + 14)
+	b.custom_minimum_size = Vector2(w, w + 8)
+	b.expand_icon = true
 	b.icon = icon
 	b.text = text
 	b.clip_text = true
@@ -581,13 +599,24 @@ func _input(e: InputEvent) -> void:   # Esc = Pronto (o editor do rosto, se esti
 		fecha()
 
 
+func _vista(nome: String) -> void:
+	if nome == "Girar":
+		_girando = not _girando
+		return
+	_girando = false
+	pivot.rotation.y = {"Frente": 0.0, "Lado": PI/2, "Costas": PI}[nome]
+	_zoom = 0.0
+	_mira()
+
+
 func _process(delta: float) -> void:
-	if pivot != null and not _dragging:
+	if pivot != null and _girando and not _dragging:
 		pivot.rotation.y += delta * 0.6
 
 
 func _on_preview_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_girando = false
 		_dragging = event.pressed
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_zoom = clampf(_zoom + (0.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -0.2), 0.0, 1.0)
