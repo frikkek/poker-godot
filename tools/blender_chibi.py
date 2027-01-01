@@ -484,6 +484,8 @@ def corpo(nome, traje=False, roupa=False):
         z = 0.39 * k / 48
         r = lerp_tab(BASE, z)
         f, b = 0.86 * r * lerp_tab(frente, z), 0.86 * r * lerp_tab(tras, z)
+        if nome == "cat":
+            f += 0.005 * math.exp(-((z - 0.253) / 0.047) ** 2)
         parts.append((I, (0, (f - b) / 2, z), (r * lerp_tab(larg, z), (f + b) / 2, 0.04 if z < 0.33 else 0.025)))
     J, extras, maos, finas = {}, [], [], []
     solas = []
@@ -518,8 +520,8 @@ def corpo(nome, traje=False, roupa=False):
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(q.lerp(kn, 0.7)), tuple(kn + Vector((0, 0, -0.01))), tuple(kn + Vector((0, 0, -0.045))), tuple(to)], [0.056 * cx, 0.05 * cx, 0.04 * cx, 0.021, 0.02], 8)]
         elif nome == "wolf":
             # Volume junto ao quadril, joelho fino e panturrilha arredondada. Ossos originais.
-            centros = [q, q.lerp(kn, 0.30) + Vector((0.005*s, 0.004, 0)), q.lerp(kn, 0.55) + Vector((0.009*s, 0.012, 0)), q.lerp(kn, 0.81) + Vector((0.003*s, 0.008, 0)), kn, kn.lerp(to, 0.32) + Vector((0.004*s, -0.009, 0)), kn.lerp(to, 0.60) + Vector((0.002*s, -0.005, 0)), kn.lerp(to, 0.84), to + Vector((0, 0, 0.01))]
-            raios_perna = [TP * fm * v for v in (2.30, 2.57, 2.46, 1.78, 1.12, 1.62, 1.36, 0.99, 0.98)]
+            centros = [q, q.lerp(kn, 0.30) + Vector((0.005*s, 0.004, 0)), q.lerp(kn, 0.55) + Vector((0.006*s, 0.009, 0)), q.lerp(kn, 0.81) + Vector((0.003*s, 0.008, 0)), kn, kn.lerp(to, 0.32) + Vector((0.004*s, -0.009, 0)), kn.lerp(to, 0.60) + Vector((0.002*s, -0.005, 0)), kn.lerp(to, 0.84), to + Vector((0, 0, 0.01))]
+            raios_perna = [TP * fm * v for v in (2.30, 2.52, 2.36, 1.83, 1.33, 1.56, 1.39, 1.06, 0.98)]
             parts += [(I, tuple(c), r) for c, r in ch([tuple(v) for v in centros], raios_perna, 9)]
         else:
             parts += [(I, tuple(c), r) for c, r in ch([tuple(q), tuple(kn), tuple(to + Vector((0, 0, 0.01)))], [TP * 1.12 * fm, TP * fm, TP * 0.98 * fm], 9)]
