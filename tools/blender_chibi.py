@@ -484,8 +484,6 @@ def corpo(nome, traje=False, roupa=False):
         z = 0.39 * k / 48
         r = lerp_tab(BASE, z)
         f, b = 0.86 * r * lerp_tab(frente, z), 0.86 * r * lerp_tab(tras, z)
-        if nome == "cat":
-            f += 0.005 * math.exp(-((z - 0.253) / 0.047) ** 2)
         parts.append((I, (0, (f - b) / 2, z), (r * lerp_tab(larg, z), (f + b) / 2, 0.04 if z < 0.33 else 0.025)))
     J, extras, maos, finas = {}, [], [], []
     solas = []
@@ -947,6 +945,15 @@ def corpo(nome, traje=False, roupa=False):
         bpy.ops.object.join()
         enf[1][0].name = "Farda"
         pecas.append(enf[1][0])
+    if nome == "cat":
+        # Desloca somente a frente do busto após a costura, sem remalhar a cintura.
+        for obj in pecas:
+            for v in obj.data.vertices:
+                x, y, z = v.co
+                if 0.202 < z < 0.307 and y > 0.025 and abs(x) < 0.101:
+                    r2 = ((abs(x)-0.039)/0.062)**2 + ((z-0.255)/0.052)**2
+                    v.co.y += 0.006 * max(0, 1-r2)**2 * min(1, (y-0.025)/0.042)
+            obj.data.update()
     for q in pecas:
         q.parent = ao
         md = q.modifiers.new("a", "ARMATURE")
