@@ -31,3 +31,32 @@ __pycache__/
 /poker/assets/ouvir/ouvir.zip
 /prints/0.24/donos_da_praca.jpg
 /referencias/videos armas recarregando/
+
+# Configurações locais e credenciais em qualquer subpasta
+.env
+.env.*
+!.env.example
+*.env
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+id_rsa
+id_ed25519
+id_ecdsa
+credentials.json
+secrets.json
+service-account*.json
+service_account*.json
+client_secret*.json
+export_credentials.cfg
+.git-credentials
+.netrc
+.pypirc
+
+# Ambientes Python locais
+venv/
+.venv/
