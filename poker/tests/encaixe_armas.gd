@@ -61,6 +61,7 @@ func _ready() -> void:
 		for rodada in armas.size() * (12 if fases else 1):
 			var q: String = armas[rodada % armas.size()]
 			var t := Outro.Boneco.new()
+			t.rig_arena = not q.begins_with("salao:")
 			t.standing = true
 			t.setup(Chars.by_id(b), 1)
 			if fases:

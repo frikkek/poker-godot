@@ -657,6 +657,10 @@ func _poe(delta := 0.0) -> void:
 		var o: Vector3 = t.ombro_mundo(1)
 		var e: float = t.body.global_basis.get_scale().x
 		var p: Vector3 = po.fora
+		if tipo == "fuzil":
+			p.x += 0.075 * (1.0 - _bruco) * (1.0 - correndo)
+		if tipo == "olheiro":
+			p.x += 0.04 * _bruco
 		p += Vector3(0.03, 0.15, -0.15) * _bruco   # deitado: na altura do queixo, na frente do rosto
 		p.z += _coice * 0.06 * forca
 		p.y -= (1.0 - sobe) * 0.2

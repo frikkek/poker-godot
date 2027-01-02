@@ -78,9 +78,12 @@ func _ready() -> void:
 	await s(4.0)
 	var pl: CharacterBody3D = l.player
 	print("vel ", pl.velocity, " chão ", pl.is_on_floor(), " parede ", pl.is_on_wall(), " normal parede ", pl.get_wall_normal(), " yaw ", l.yaw, " sentado ", l.my_seat, " atordoado ", l.stunned)
-	var col := KinematicCollision3D.new()
-	print("move z: ", pl.test_move(pl.global_transform, Vector3(0, 0, 0.05), col), " ", col.get_normal(), " ", col.get_position(), " ", col.get_collider(), " ", col.get_collider().global_position if col.get_collider() else "")
-	print("move sobe: ", pl.test_move(pl.global_transform, Vector3(0, 0.05, 0.05), col), " ", col.get_normal(), " ", col.get_position(), " ", col.get_collider().global_position if col.get_collider() else "")
+	for passo in [Vector3(0, 0, 0.05), Vector3(0, 0.05, 0.05)]:
+		var col := KinematicCollision3D.new()
+		if pl.test_move(pl.global_transform, passo, col) and col.get_collision_count() > 0:
+			print("move ", passo, " bloqueado em ", col.get_position(), " normal ", col.get_normal(), " por ", col.get_collider())
+		else:
+			print("move ", passo, " livre")
 	for k in l.player.get_slide_collision_count():
 		var c: KinematicCollision3D = l.player.get_slide_collision(k)
 		print("bate: ", c.get_collider(), " em ", c.get_position(), " normal ", c.get_normal(), " forma ", c.get_collider_shape().shape.size, " pai ", c.get_collider().get_parent().name, c.get_collider().global_position)
