@@ -1,5 +1,7 @@
 ## 02/01/2027 — POR-CARIA 0.35.5
 
+**Publicada e conferida.** [Cronologia completa desde a 0.35.4, arquivos por commit, testes, backup e hash](logs/2027-01-02.md)
+
 [Versão no GitHub](https://github.com/frikkek/poker-godot/releases/tag/v0.35.5) · [Código do jogo d2c757f](https://github.com/frikkek/poker-godot/tree/d2c757f) · [Pedido e histórico](PEDIDOS.md) · [Estudos com links, vídeos e livros](referencias/estudos/FISICA_E_PEGADA.md)
 
 ### Onde encontrar as referências
