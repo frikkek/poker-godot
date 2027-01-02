@@ -11,6 +11,7 @@ func _host() -> void:
 	a._regra("bichos", 1)
 	a._regra("mapa", "ossos")
 	a._regra("modo", "ondas")
+	a.pede("classe", ["pistoleiro"])
 	await pause(2.0)
 	a.comeca()
 	check(a.R.fase == "jogo" and a.O.ativa, "começou")
@@ -78,6 +79,7 @@ func _friend() -> void:
 	check(await until(func(): return here() == "arena" and de(me) != 0, 25.0), "entrei")
 	var a := scene()
 	check(await until(func(): return a.O.ativa and a.O.postos.size() == 12 and a.jogador.vivo, 25.0), "a noite está andando aqui também, com as barracas")
+	check(await until(func(): return a.corpos.has(1) and a.corpos[1].arma._par != null, 3.0), "vi os dois revólveres do host")
 	if me == "Ana":
 		check(await until(func(): return a.O.saldo > 5000, 20.0), "vi os meus dentes: %d" % a.O.saldo)
 		check(a.mapa.portas_abertas().is_empty(), "as portas estão trancadas aqui também")

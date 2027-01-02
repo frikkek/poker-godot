@@ -62,7 +62,7 @@ static func limpa(d: Variant) -> Dictionary:
 
 func entra(id: int, nome: String, visual: String, bicho := false, time := -1) -> Dictionary:
 	var f := {"nome": nome, "visual": visual, "bicho": bicho, "time": clampi(time, -1, 3), "arma": "fuzil", "vivo": false, "vida": 0.0, "volta": 0.0, "protegido": 0.0, "sem_dano": 0.0,
-		"pente": {}, "reserva": {}, "abacaxis": 0, "rec": 0.0, "rec_arma": "", "ultimo": -10.0, "folga": 0.0, "abates": 0, "quedas": 0, "ajudas": 0, "pontos": 0, "danos": {}, "vidas": 0, "ping": 0}
+		"classe": "sobrevivente", "pares": [], "pente": {}, "reserva": {}, "abacaxis": 0, "rec": 0.0, "rec_arma": "", "ultimo": -10.0, "folga": 0.0, "abates": 0, "quedas": 0, "ajudas": 0, "pontos": 0, "danos": {}, "vidas": 0, "ping": 0}
 	gente[id] = f
 	return f
 
@@ -196,11 +196,13 @@ func nasce(id: int) -> void:
 	f.rec_arma = ""
 	f.danos = {}
 	f.vidas += 1
+	if not ondas():
+		f.pares = []
 	if ondas() and int(f.vidas) > 1 and f.pente.has(f.arma):   # nas ondas a munição é a que sobrou
 		return
 	f.abacaxis = 1
 	for n in [f.arma, "pistola", "frigideira"]:
-		f.pente[n] = int(Dados.ARMAS[n].pente)
+		f.pente[n] = Dados.capacidade(n, f.pares)
 		f.reserva[n] = int(Dados.ARMAS[n].reserva)
 
 
@@ -238,7 +240,7 @@ func gasta(id: int, nome: String) -> String:
 		else:
 			f.rec_arma = ""   # trocou de arma ou atirou no meio: a recarga não valeu
 	# cadência: quem atira no ritmo certo junta uma folga pequena, que paga pacotes que chegaram embolados
-	var cad: float = a.cad
+	var cad := Dados.intervalo(nome, f.pares)
 	f.folga = minf(float(f.folga) + (agora - float(f.ultimo)), maxf(cad * 1.2, 0.3))
 	f.ultimo = agora
 	if f.folga < cad * 0.9:
@@ -256,16 +258,16 @@ func recarrega(id: int, nome: String) -> bool:
 	if not tem_arma(id, nome) or not gente[id].vivo or gente[id].rec_arma == nome:
 		return false
 	var f: Dictionary = gente[id]
-	if int(f.pente.get(nome, 0)) >= int(Dados.ARMAS[nome].pente) or int(f.reserva.get(nome, 0)) <= 0:
+	if int(f.pente.get(nome, 0)) >= Dados.capacidade(nome, f.pares) or int(f.reserva.get(nome, 0)) <= 0:
 		return false
 	f.rec_arma = nome
-	f.rec = Dados.tempo_recarga(nome, int(f.pente[nome]), int(f.reserva[nome])) * float(f.get("rec_k", 1.0))
+	f.rec = Dados.tempo_recarga(nome, int(f.pente[nome]), int(f.reserva[nome]), f.pares) * float(f.get("rec_k", 1.0))
 	return true
 
 
 func _enche(f: Dictionary) -> void:
 	var n: String = f.rec_arma
-	var poe := mini(int(Dados.ARMAS[n].pente) - int(f.pente[n]), int(f.reserva[n]))
+	var poe := mini(Dados.capacidade(n, f.pares) - int(f.pente[n]), int(f.reserva[n]))
 	f.pente[n] += poe
 	f.reserva[n] -= poe
 	f.rec_arma = ""

@@ -54,7 +54,7 @@ func poe(d: Dictionary) -> void:
 	var rec: Variant = Settings.recordes.get("ossos_" + str(d.get("regras", {}).get("mapa", "")))
 	if ondas and rec is Dictionary:
 		_corpo.add_child(P.recorde(rec, tr("Recorde: onda %d") % int(rec.get("onda", 0))))
-	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, modo))
+	_corpo.add_child(_baixo(str(eu.get("arma", "")), dono, modo, str(eu.get("classe", "sobrevivente"))))
 
 
 func _topo(r: Dictionary, dono: bool) -> Control:
@@ -204,9 +204,15 @@ func _cartao(j: Dictionary, c: Color) -> Control:
 	return p
 
 
-func _baixo(arma: String, dono: bool, modo := "mata") -> Control:
+func _baixo(arma: String, dono: bool, modo := "mata", classe := "sobrevivente") -> Control:
 	var h := P.linha(12)
-	if modo != "ondas":   # nas ondas todo mundo começa com o revólver e compra o resto
+	if modo == "ondas":
+		var dupla := classe == "pistoleiro"
+		var botao := UITheme.botao("Pistoleiro · 2 revólveres" if dupla else "Sobrevivente · 1 revólver", "shuffle", UITheme.GREEN if dupla else Color(0.3, 0.27, 0.32), 16)
+		botao.tooltip_text = "Trocar classe. O Pistoleiro dispara alternando as mãos e demora mais para recarregar."
+		botao.pressed.connect(func(): tela.escolheu_arma.emit("sobrevivente" if dupla else "pistoleiro"))
+		h.add_child(botao)
+	else:
 		h.add_child(P.armas(arma, func(a: String): tela._arma(a)))
 	var vao := Control.new()
 	vao.size_flags_horizontal = SIZE_EXPAND_FILL

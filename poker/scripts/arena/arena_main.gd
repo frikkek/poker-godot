@@ -21,7 +21,7 @@ const TELA := "res://scripts/arena/arena_tela.gd"
 const HZ := 20.0
 const CAIXA_VOLTA := 20.0
 const DEPOIS_DO_FIM := 15.0
-const CAMPOS := ["time", "arma", "vivo", "abates", "quedas", "ajudas", "pontos", "ping", "vidas"]
+const CAMPOS := ["time", "arma", "vivo", "abates", "quedas", "ajudas", "pontos", "ping", "vidas", "classe", "pares"]
 
 static var mapa_de_teste := Callable()   # testes sem o mapa pronto: func(nome) -> Node3D com o mesmo contrato
 
@@ -192,7 +192,7 @@ func _monta_tela() -> void:
 		_camada.add_child(tela)
 		tela.monta(self)
 		tela.escolheu_time.connect(func(t: int): pede("time", [t]))
-		tela.escolheu_arma.connect(func(n: String): pede("arma", [n]))
+		tela.escolheu_arma.connect(func(n: String): pede("classe" if n in ["sobrevivente", "pistoleiro"] else "arma", [n]))
 		tela.regra.connect(_regra)
 		tela.bicho.connect(func(n: int): _regra("bichos", n))
 		tela.comeca.connect(comeca)
@@ -408,6 +408,7 @@ func comeca() -> void:
 		c.no.visible = true
 	if R.ondas():   # todo mundo só com o revólver: o resto se compra. Os bichos já trazem a deles
 		for id in R.gente:
+			R.gente[id].pares = ["pistola"] if R.gente[id].classe == "pistoleiro" else []
 			R.gente[id].vidas = 0
 			R.gente[id].pente = {}
 			if not R.gente[id].bicho:
@@ -567,6 +568,7 @@ func _sincroniza() -> void:
 	for id in R.gente:
 		var f: Dictionary = R.gente[id]
 		if id == eu:
+			jogador.arma.define_pares(f.pares if R.ondas() else [])
 			continue
 		if corpos.has(id) and corpos[id].visual != f.visual and not corpos[id].vivo and not bichos.has(id):
 			corpos[id].queue_free()
@@ -584,6 +586,7 @@ func _sincroniza() -> void:
 				c.nasce(Vector3(0, -50, 0), 0.0, f.arma)
 				if E.ativa:   # e já como o objeto que ele é
 					E._poe_veste(id)
+		corpos[id].arma.define_pares(f.pares if R.ondas() else [])
 		corpos[id].pinta(int(f.time), R.ondas() or (meu_time >= 0 and int(f.time) == meu_time))
 
 
@@ -643,6 +646,10 @@ func _pedido(id: int, nome: String, a: Array) -> void:
 			if R.fase != "jogo" and _numeros(a, 0, 1):
 				R.escolhe_time(id, int(a[0]))
 				_mudou()
+		"classe":
+			if R.ondas() and R.fase == "espera" and a.size() == 1 and a[0] in ["sobrevivente", "pistoleiro"]:
+				f.classe = a[0]
+				_mudou(true)
 		"arma":
 			if a.size() == 1 and a[0] is String and (R.fase != "jogo" or not f.vivo) and R.escolhe_arma(id, a[0]):   # jogando, só muda na hora de voltar
 				_mudou()
@@ -1084,6 +1091,7 @@ func _nasceu(id: int, p: Vector3, giro: float, arma: String, vidas: int) -> void
 	_folga[id] = 3.0
 	_rastro.erase(id)
 	_estados.erase(id)
+	corpos[id].arma.define_pares(f.pares if R.ondas() else [])
 	corpos[id].nasce(p, giro, arma)
 	if bichos.has(id):
 		bichos[id].arma = arma
@@ -1177,7 +1185,7 @@ func ficha_de(id: int) -> Dictionary:
 	if not R.gente.has(id):
 		return {}
 	var f: Dictionary = R.gente[id]
-	return {"id": id, "nome": f.nome, "visual": f.visual, "time": f.time, "bicho": f.bicho, "eu": id == eu, "arma": f.arma, "abates": f.abates, "quedas": f.quedas, "ajudas": f.ajudas, "ping": f.ping, "pontos": f.pontos}
+	return {"id": id, "nome": f.nome, "visual": f.visual, "time": f.time, "bicho": f.bicho, "eu": id == eu, "classe": f.classe, "arma": f.arma, "abates": f.abates, "quedas": f.quedas, "ajudas": f.ajudas, "ping": f.ping, "pontos": f.pontos}
 
 
 # ---------------------------------------------------------------- relógio

@@ -226,5 +226,5 @@ func poe(d: Dictionary) -> void:
 			_dica_p.text = tr("Já tem") if bool(p.tem) else str(int(p.preco))
 			_dica_p.add_theme_color_override("font_color", UITheme.GOLD if int(d.saldo) >= int(p.preco) and not bool(p.tem) else UITheme.RED.lightened(0.25))
 			_dica_e.visible = OR.EFEITO.has(t) or t in ["forja", "caixao"]
-			_dica_e.text = tr(str(OR.EFEITO.get(t, "A arma na mão fica bem mais forte" if t == "forja" else "Uma arma no sorteio")))
+			_dica_e.text = tr(str(OR.EFEITO.get(t, ("Uma arma em cada mão" if p.get("dupla", false) else "A arma na mão fica bem mais forte") if t == "forja" else "Uma arma no sorteio")))
 		_dica.reset_size()

@@ -152,7 +152,7 @@ func nasce(p: Vector3, giro: float, qual: String) -> void:
 	toon.olho = camera
 	toon.olhos(true)
 	for n in [principal, "pistola"]:
-		pente[n] = int(Dados.ARMAS[n].pente)
+		pente[n] = Dados.capacidade(n, arma.pares)
 		reserva[n] = int(Dados.ARMAS[n].reserva)
 	abacaxis = 1
 	antes = "pistola"
@@ -204,7 +204,7 @@ func roda(passo: int) -> void:
 
 
 func recarrega() -> void:
-	if not vivo or _rec >= 0.0 or atual == "frigideira" or arma.ocupada() or int(pente[atual]) >= int(Dados.ARMAS[atual].pente) or int(reserva[atual]) <= 0:
+	if not vivo or _rec >= 0.0 or atual == "frigideira" or arma.ocupada() or int(pente[atual]) >= Dados.capacidade(atual, arma.pares) or int(reserva[atual]) <= 0:
 		return
 	_rec = 0.0
 	var truque: int = int(teste.get("rara", arma.sorteia_rara(atual)))
@@ -217,13 +217,13 @@ func recarregando() -> float:
 
 
 func _dura_rec() -> float:
-	return Dados.tempo_recarga(atual, int(pente[atual]), int(reserva[atual])) * rec_k
+	return Dados.tempo_recarga(atual, int(pente[atual]), int(reserva[atual]), arma.pares) * rec_k
 
 
 ## Nas ondas: comprou ou ganhou outra arma principal no meio do jogo (a munição certa vem do host).
 func arma_nova(qual: String) -> void:
 	principal = qual
-	pente[qual] = int(Dados.ARMAS[qual].pente)
+	pente[qual] = Dados.capacidade(qual, arma.pares)
 	reserva[qual] = int(Dados.ARMAS[qual].reserva)
 	atual = "frigideira"
 	antes = "pistola"
@@ -334,7 +334,7 @@ func _atira() -> void:
 		recarrega()
 		return
 	_rec = -1.0
-	_cd = float(a.cad) + clampf(_cd, -0.017, 0.0)   # o resto do quadro conta: a rajada sai na velocidade certa
+	_cd = Dados.intervalo(atual, arma.pares) + clampf(_cd, -0.017, 0.0)   # o resto do quadro conta: a rajada sai na velocidade certa
 	pente[atual] -= 1
 	arma.dispara(int(pente[atual]))
 	atirou.emit(atual, camera.global_position, -camera.global_basis.z, int(pente[atual]))
@@ -392,7 +392,7 @@ func _process(delta: float) -> void:
 		_rec += delta
 		if _rec >= _dura_rec():
 			_rec = -1.0
-			var poe := mini(int(Dados.ARMAS[atual].pente) - int(pente[atual]), int(reserva[atual]))
+			var poe := mini(Dados.capacidade(atual, arma.pares) - int(pente[atual]), int(reserva[atual]))
 			pente[atual] += poe
 			reserva[atual] -= poe
 	if _golpe_t >= 0.0:

@@ -706,7 +706,7 @@ func _pega_premio(k: int, quem: int) -> void:
 func _enche(id: int) -> void:
 	var f: Dictionary = M.R.gente[id]
 	for n in [f.arma, "pistola"]:
-		f.pente[n] = int(Dados.ARMAS[n].pente)
+		f.pente[n] = Dados.capacidade(n, f.pares)
 		f.reserva[n] = int(Dados.ARMAS[n].reserva)
 	f.abacaxis = int(Dados.ABACAXI.leva)
 	if f.vivo:
@@ -719,7 +719,7 @@ func pedido(id: int, nome: String, a: Array) -> void:
 		return
 	var f: Dictionary = M.R.gente[id]
 	var eu_em: Vector3 = M._olho_de(id)
-	if a.size() != 1 or not a[0] is int:
+	if (a.size() != 1 and not (nome == "z_compra" and a.size() == 2)) or not a[0] is int:
 		return
 	match nome:
 		"z_ajuda":
@@ -733,11 +733,16 @@ func pedido(id: int, nome: String, a: Array) -> void:
 			if k < 0 or k >= postos.size() or eu_em.distance_to(postos[k].p) > 3.4:
 				return
 			var o: String = postos[k].tipo
+			var alvo: String = f.arma
+			if o == "forja" and a.size() == 2:
+				if not a[1] is String or not a[1] in [f.arma, "pistola"]:
+					return
+				alvo = a[1]
 			var custa := OR.preco(o, f.arma == o)
-			if int(f.dentes) < custa or _de_nada(f, o):
+			if int(f.dentes) < custa or _de_nada(f, o, alvo):
 				return
 			f.dentes -= custa
-			_entrega(id, f, o, k)
+			_entrega(id, f, o, k, alvo)
 		"z_prega":
 			var k: int = a[0]
 			var t: Node3D = M.mapa.tabuas
@@ -764,15 +769,15 @@ func pedido(id: int, nome: String, a: Array) -> void:
 
 
 ## Comprar isto não mudaria nada?
-static func _de_nada(f: Dictionary, o: String) -> bool:
+static func _de_nada(f: Dictionary, o: String, alvo := "") -> bool:
 	if o in OR.POCOES:
 		return f.pocoes.has(o)
 	if o == "forja":
-		return f.forja.has(f.arma)
+		return f.forja.has(f.arma if alvo == "" else alvo)
 	return false
 
 
-func _entrega(id: int, f: Dictionary, o: String, k: int) -> void:
+func _entrega(id: int, f: Dictionary, o: String, k: int, alvo := "") -> void:
 	match o:
 		"municao": _enche(id)
 		"ferro":
@@ -784,7 +789,13 @@ func _entrega(id: int, f: Dictionary, o: String, k: int) -> void:
 			f.pocoes.append(o)
 			f.rec_k = 0.55
 		"forja":
-			f.forja.append(f.arma)
+			if alvo == "":
+				alvo = f.arma
+			f.forja.append(alvo)
+			if alvo in Dados.DUPLAS and not f.pares.has(alvo):
+				f.pares.append(alvo)
+				f.rec_arma = ""
+				M._mudou(true)
 			_enche(id)
 		"caixao":
 			var ops := (Dados.PRINCIPAIS + Dados.DA_SORTE).filter(func(q): return q != f.arma)
@@ -793,7 +804,7 @@ func _entrega(id: int, f: Dictionary, o: String, k: int) -> void:
 			Net.after(self, SORTEIO, func():   # entrega quando o caixão termina de escolher
 				if M.R.gente.get(id) != f or M.R.fase != "jogo":
 					return
-				if randf() < 0.18 and not f.forja.has(saiu):   # sorte grande: já vem forjada
+				if randf() < 0.18 and not f.forja.has(saiu) and not saiu in Dados.DUPLAS:   # sorte grande: já vem forjada
 					f.forja.append(saiu)
 				_arma_nova(id, f, saiu)
 				_acerta(id))
@@ -809,7 +820,7 @@ func _entrega(id: int, f: Dictionary, o: String, k: int) -> void:
 func _arma_nova(id: int, f: Dictionary, qual: String) -> void:
 	f.arma = qual
 	f.rec_arma = ""
-	f.pente[qual] = int(Dados.ARMAS[qual].pente)
+	f.pente[qual] = Dados.capacidade(qual, f.pares)
 	f.reserva[qual] = int(Dados.ARMAS[qual].reserva)
 	M._mudou()
 	M._conta("ar_z_arma", [id, Regras.NOMES.find(qual)])
@@ -1312,7 +1323,7 @@ func _meu_lado(delta: float) -> void:
 				if l < melhor:
 					melhor = l
 					var t: String = postos[k].tipo
-					perto = {"posto": k, "tipo": t, "preco": OR.preco(t, f.arma == t), "tem": pocoes.has(t) or t == "forja" and forjadas.has(f.arma), "municao": f.arma == t}
+					perto = {"posto": k, "tipo": t, "preco": OR.preco(t, f.arma == t), "dupla": t == "forja" and j.atual in Dados.DUPLAS and not j.atual in j.arma.pares, "tem": pocoes.has(t) or t == "forja" and forjadas.has(f.arma if j.atual == "frigideira" else j.atual), "municao": f.arma == t}
 			for k in M.mapa.portas.size():
 				var d: Array = M.mapa.portas[k]
 				var l := Vector2(j.global_position.x - d[0], j.global_position.z - d[1]).length()
@@ -1349,7 +1360,11 @@ func _meu_lado(delta: float) -> void:
 func tecla(k: int) -> bool:
 	if k == KEY_E and (perto.has("posto") and not perto.tem or perto.has("porta")):
 		if saldo >= int(perto.preco):
-			M.pede("z_porta" if perto.has("porta") else "z_compra", [int(perto.get("porta", perto.get("posto", 0)))])
+			var j: Node3D = M.jogador
+			var pedido := [int(perto.get("porta", perto.get("posto", 0)))]
+			if perto.get("tipo", "") == "forja" and j.atual != "frigideira":
+				pedido.append(j.atual)
+			M.pede("z_porta" if perto.has("porta") else "z_compra", pedido)
 		else:
 			tela.falta()
 			Arma.toca(M, "sem_bala", _ouvido(), -4.0, 1.0, 3.0)

@@ -117,6 +117,32 @@ func _exit_tree() -> void:
 		t.na_ultima_hora = Callable()
 
 
+var pares: Array = []
+var _par: Node3D
+var _boca_par: Node3D
+var _esquerda := false
+
+
+func define_pares(lista: Array) -> void:
+	if pares != lista:
+		pares = lista.duplicate()
+		_monta_par()
+
+
+func _monta_par() -> void:
+	if is_instance_valid(_par):
+		remove_child(_par)
+		_par.queue_free()
+	_par = null
+	_boca_par = null
+	_esquerda = false
+	if tipo in Dados.DUPLAS and tipo in pares and modelo != null:
+		_par = modelo.duplicate() as Node3D
+		add_child(_par)
+		_boca_par = _par.find_child("Boca", true, false)
+		doura()
+
+
 func troca(qual: String) -> void:
 	if qual == tipo or not POSE.has(qual):
 		return
@@ -152,6 +178,7 @@ func troca(qual: String) -> void:
 		_nuvens[qual] = preload("res://scripts/toon.gd").pontos_da_arma(modelo)
 	_pontos = _nuvens[qual]
 	boca_no = _pecas.Boca[0] if _pecas.has("Boca") else modelo
+	_monta_par()
 	_saque = 0.0
 	_coice = 0.0
 	_golpe = -1.0
@@ -210,6 +237,8 @@ static func _caixa(p: Node3D, tam: Vector3, em: Vector3, cor: Color) -> void:
 
 
 func boca() -> Vector3:
+	if _esquerda and is_instance_valid(_boca_par):
+		return _boca_par.global_position
 	return boca_no.global_position if boca_no != null and boca_no.is_inside_tree() else global_position
 
 
@@ -221,9 +250,10 @@ func dispara(resta := 1) -> void:
 		return
 	_coice = 1.0
 	_luz_t = 0.05
+	_esquerda = not _esquerda if _par != null else false
 	match tipo:
 		"pistola":
-			Pistola.fire_anim(modelo)
+			Pistola.fire_anim(_par if _esquerda else modelo)
 		"escopeta":
 			var k := 1 if resta <= 0 else 0
 			for n in ["CaoE", "CaoD"]:
@@ -267,7 +297,7 @@ func recarrega(secs: float, truque := 0, carregados := 0, reserva := 6) -> void:
 	# Com um tiro restante, o cano direito ainda está carregado.
 	_mantem_cartucho = tipo == "escopeta" and carregados == 1
 	_ultimo_cartucho = tipo == "escopeta" and carregados == 0 and reserva == 1
-	rara = 0 if _mantem_cartucho or _ultimo_cartucho or (tipo == "pistola" and _novas < 6) else truque
+	rara = 0 if _par != null or _mantem_cartucho or _ultimo_cartucho or (tipo == "pistola" and _novas < 6) else truque
 	rec_dura = secs
 	_marcos = 0
 
@@ -296,6 +326,9 @@ func doura() -> void:
 		m.emission_energy_multiplier = 0.35
 	for mi: MeshInstance3D in modelo.find_children("*", "MeshInstance3D", true, false):
 		mi.material_overlay = m
+	if _par != null:
+		for mi: MeshInstance3D in _par.find_children("*", "MeshInstance3D", true, false):
+			mi.material_overlay = m
 
 
 func cancela() -> void:
@@ -557,6 +590,10 @@ func _poe(delta := 0.0) -> void:
 	var forca := clampf(float(Dados.ARMAS[tipo].coice) / 3.0, 0.22, 1.4)
 	var coice := (sin(_coice * PI) * 0.35 + _coice * _coice) * forca
 	var inclina := _inclina()
+	if _par != null:
+		inclina = 0.0
+		if _esquerda:
+			coice = 0.0
 	if olhos and cam != null and is_inside_tree():
 		var h := cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_basis.z * 0.95, 1))
 		encosta = lerpf(encosta, 0.0 if h.is_empty() else 1.0 - clampf((cam.global_position.distance_to(h.position) - 0.3) / 0.6, 0.0, 1.0), clampf(delta * 12.0, 0.0, 1.0))
@@ -580,8 +617,8 @@ func _poe(delta := 0.0) -> void:
 			p += Vector3(-0.06, -0.1, -0.08) * inclina
 			r += Vector3(0.75, 0.0, -0.35) * inclina
 		elif tipo == "grampeador":   # de lado, no meio da tela: dá para ver a bandeja aberta e a tira entrando
-			p += Vector3(-0.05, -0.02, -0.1) * inclina
-			r += Vector3(-0.12, 0.85, -0.12) * inclina
+			p += Vector3(-0.045, -0.03, -0.135) * inclina
+			r += Vector3(-0.32, 0.62, -0.19) * inclina
 		elif tipo == "batedeira":   # focinho para a esquerda e para cima: os batedores soltam e encaixam à vista
 			p += Vector3(-0.03, -0.02, -0.1) * inclina
 			r += Vector3(0.05, 0.85, -0.3) * inclina
@@ -593,12 +630,20 @@ func _poe(delta := 0.0) -> void:
 			var g := sin(PI * minf(1.0, _golpe * 1.35))
 			p += Vector3(-0.26 * g, 0.1 * sin(TAU * _golpe), -0.14 * g)
 			r += Vector3(0.5 * cos(PI * _golpe) - 0.3, 0.9 * g, 0.9 * g)
-		elif mirando > 0.0:   # a alça e a massa ficam no centro exato da tela
+		elif mirando > 0.0 and _par == null:   # a alça e a massa ficam no centro exato da tela
 			var esc: float = po.esc
 			var linha: Vector3 = _pecas.Mira[1] if _pecas.has("Mira") else po.get("mira", Vector3(0, 0.1, 0))
 			var solta := Vector3(-tremida.x * 0.04, tremida.y * 0.04 + sin(_t * 1.7) * 0.0006, _coice * 0.045 * forca)
 			p = p.lerp(Vector3(-linha.x * esc, -linha.y * esc, -linha.z * esc - float(po.olho)) + solta, mirando)
 			r = r.lerp(Vector3(coice * 0.07, 0, 0), mirando)
+		if _par != null:
+			p.x = lerpf(0.19, 0.135, mirando)
+			p.y += 0.054 * mirando
+			r.y = 0.06
+			if rec >= 0.0:
+				var baixa_d := smoothstep(0.0, 0.2, rec) - smoothstep(0.31, 0.51, rec)
+				p.y -= baixa_d * 0.38
+				r.x -= baixa_d * 0.75
 		p += Vector3(0.0, -0.06, 0.24) * encosta * (1.0 - mirando * 0.6)
 		x = cam.global_transform.orthonormalized() * Transform3D(Basis.from_euler(r).scaled(Vector3.ONE * float(po.esc)), p)
 	else:
@@ -699,6 +744,26 @@ func _maos(x: Transform3D) -> void:
 	if rara > 0 and rec >= 0.0:
 		_maos_raras(x, b)
 		return
+	if _par != null:
+		var eixo: Basis = cam.global_basis.orthonormalized() if olhos else t.global_basis.orthonormalized()
+		var centro: Vector3 = cam.global_position if olhos else (t.ombro_mundo(0) + t.ombro_mundo(1)) * 0.5
+		var local := eixo.inverse() * (x.origin - centro)
+		local.x = -maxf(0.13 * e, local.x)
+		var rot := (eixo.inverse() * b).get_euler()
+		rot.y = -rot.y
+		rot.z = -rot.z
+		if rec >= 0.0:
+			var baixa_e := smoothstep(0.48, 0.68, rec) - smoothstep(0.8, 1.0, rec)
+			var baixa_d := smoothstep(0.0, 0.2, rec) - smoothstep(0.31, 0.51, rec)
+			local.y += (0.38 * (baixa_d - baixa_e) if olhos else -0.14 * baixa_e)
+			rot.x += (0.75 * (baixa_d - baixa_e) if olhos else -0.6 * baixa_e)
+		elif _esquerda:
+			rot.x += _coice * 0.23
+		var be := eixo * Basis.from_euler(rot)
+		var xe := Transform3D(be.scaled(Vector3.ONE * e), centro + eixo * local)
+		_par.transform = x.affine_inverse() * xe
+		t.agarra_gatilho(0, xe * (po.gat as Vector3), be * Vector3(0, float(po.get("cai", -0.65)), -1), be.x, float(po.lado) * e, po.get("dedos", CABO), _coice * 0.25 if _esquerda else 0.0)
+		return
 	if rec < 0.0 and tipo in ["pistola", "grampeador", "frigideira"]:
 		t.hold[0] = null
 		return
@@ -733,6 +798,12 @@ func _maos(x: Transform3D) -> void:
 			var antes := [(pente[0] as Vector3) + longe_, pente[1], pente[2]]
 			var fecha := [x * modelo.transform * Vector3(-0.03, 0.17, -0.2), b * Vector3(0.5, 0, -1), b * Vector3(0.25, -1, 0)] if tipo == "grampeador" else pente
 			rota = [[0.0, telha], [0.16, antes if tipo == "grampeador" else pente], [0.2, pente], [0.3, antes], [0.46, bolso], [0.6, antes], [0.68, pente], [0.72, pente], [0.8, fecha], [0.85, fecha], [0.93, telha], [1.0, telha]]
+	if tipo == "grampeador":
+		var antes := [(pente[0] as Vector3) + b * ENTRA_POR.grampeador * e, pente[1], pente[2]]
+		var tampa: Node3D = _pecas.Tampa[0]
+		var contato := [x * (tampa.transform * Vector3(-0.032, 0.04, -0.19)), b * Vector3(0.35, -0.12, -1), b * Vector3(0.4, -1, 0)]
+		var livre := [x * Vector3(-0.24, -0.19, 0.08), -b.z, b.x]
+		rota = [[0.0, livre], [0.16, antes], [0.2, pente], [0.3, antes], [0.46, livre], [0.6, antes], [0.68, pente], [0.71, pente], [0.79, contato], [0.85, contato], [1.0, livre]]
 	for k in range(1, rota.size()):
 		if rec <= float(rota[k][0]) or k == rota.size() - 1:
 			var f := smoothstep(float(rota[k - 1][0]), float(rota[k][0]), rec)
@@ -1055,10 +1126,10 @@ func _utensilios(delta: float) -> void:
 			return
 		_tampa_t = maxf(0.0, _tampa_t - delta * 11.0)
 		var abre := 0.0
-		if rec >= 0.0:
+		if rec >= 0.0 and _par == null:
 			abre = smoothstep(0.03, 0.13, rec) * (1.0 - pow(clampf((rec - 0.79) / 0.06, 0.0, 1.0), 2.0))
 			abre += 0.05 * sin(clampf((rec - 0.13) / 0.08, 0.0, 1.0) * PI)   # passa do ponto e volta
-		(_pecas.Tampa[0] as Node3D).rotation.x = (1.75 if olhos else 0.95) * abre - 0.055 * _tampa_t
+		(_pecas.Tampa[0] as Node3D).rotation.x = 0.89 * abre - 0.055 * _tampa_t
 		return
 	if not _pecas.has("Pente") or not _pecas.has("Par") or not is_instance_valid(_pecas.Pente[0]):
 		return
@@ -1138,6 +1209,12 @@ func _recarga_revolver(em: Vector3) -> void:
 
 func _recarga() -> void:
 	var em := global_position
+	if _par != null:
+		if _marca(0, 0.18): som("abre_arma", em, -4.0)
+		if _marca(1, 0.32): som("fecha_arma", em, -4.0)
+		if _marca(2, 0.66): som("abre_arma", em, -4.0)
+		if _marca(3, 0.82): som("fecha_arma", em, -4.0)
+		return
 	if rara > 0:
 		_recarga_rara(em)
 		return

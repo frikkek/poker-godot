@@ -2,7 +2,20 @@
 extends RefCounted
 
 
-static func tempo_recarga(tipo: String, pente: int, reserva: int) -> float:
+const DUPLAS := ["pistola", "grampeador"]
+
+
+static func capacidade(tipo: String, pares: Array) -> int:
+	return int(ARMAS[tipo].pente) * (2 if tipo in pares and tipo in DUPLAS else 1)
+
+
+static func intervalo(tipo: String, pares: Array) -> float:
+	return float(ARMAS[tipo].cad) * (0.65 if tipo in pares and tipo in DUPLAS else 1.0)
+
+
+static func tempo_recarga(tipo: String, pente: int, reserva: int, pares: Array = []) -> float:
+	if tipo in pares and tipo in DUPLAS:
+		return float(ARMAS[tipo].recarga) * 1.35
 	if tipo == "escopeta" and (pente == 1 or reserva == 1):
 		return 1.0
 	return float(ARMAS[tipo].recarga)

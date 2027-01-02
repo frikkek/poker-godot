@@ -28,7 +28,11 @@ func _ready() -> void:
 	add_child(m)
 	Settings.character = original
 	await _q(5)
-	if modo == "espera":
+	if modo == "dupla":
+		await _dupla()
+		if not fotos.is_empty():
+			_folha(2).save_png(png)
+	elif modo == "espera":
 		if not resto.is_empty():
 			m._regra("mapa", resto[0])
 		await _q(40)
@@ -46,6 +50,57 @@ func _ready() -> void:
 		if not fotos.is_empty():
 			_folha(4 if fotos.size() > 6 else mini(3, fotos.size())).save_png(png)
 	get_tree().quit(1 if falha_giro else 0)
+
+
+func _verifica(ok: bool, texto: String) -> void:
+	print("DUPLA ", "OK " if ok else "FALHA ", texto)
+	if not ok:
+		falha_giro = true
+
+
+func _dupla() -> void:
+	m._regra("modo", "ondas")
+	m._regra("bichos", 0)
+	m._regra("mapa", "ossos")
+	m._pedido(1, "classe", ["pistoleiro"])
+	var f: Dictionary = m.R.gente[1]
+	_verifica(f.classe == "pistoleiro", "seleção na espera")
+	m.comeca()
+	await _q(75)
+	m.O._pausa = 60.0
+	var j: Node3D = m.jogador
+	_verifica(j.vivo and j.arma._par != null and j.pente.get("pistola") == 12, "nasceu com 2 revólveres e 12 tiros")
+	if not j.vivo or j.arma._par == null:
+		return
+	m._pedido(1, "classe", ["sobrevivente"])
+	_verifica(f.classe == "pistoleiro", "classe bloqueada durante a partida")
+	m.tela.visible = false
+	for tipo in ["pistola", "grampeador"]:
+		if tipo == "grampeador":
+			m.O._arma_nova(1, f, tipo)
+			await _q(36)
+			_verifica(j.arma._par == null and j.toon.hold[0] == null, "grampeador em uma mão")
+			var posto: int = m.O.postos.size()
+			m.O.postos.append({"tipo": "forja", "p": m._olho_de(1)})
+			f.dentes = 9000
+			m.O.pedido(1, "z_compra", [posto, tipo])
+			var saldo: int = f.dentes
+			m.O.pedido(1, "z_compra", [posto, tipo])
+			_verifica(saldo < 9000 and f.dentes == saldo and j.arma._par != null, "Forja sem compra repetida")
+			m.O.postos.pop_back()
+		await _q(30)
+		var inicio: int = j.pente[tipo]
+		_verifica(j.toon.hold[0] != null and j.toon.hold[1] != null, tipo + " nas duas mãos")
+		if DisplayServer.get_name() != "headless":
+			await _foto(Rect2(0, 0, 1, 1), Vector2i(640, 400))
+		j._atira()
+		var primeira: bool = j.arma._esquerda
+		await _q(20)
+		j._atira()
+		_verifica(primeira != j.arma._esquerda and j.pente[tipo] == inicio - 2 and f.pente[tipo] == inicio - 2, tipo + " alterna e desconta")
+		j.recarrega()
+		await _q(200)
+		_verifica(j.pente[tipo] == inicio and f.pente[tipo] == inicio, tipo + " recarga sincronizada")
 
 
 func _q(n: int) -> void:
@@ -182,6 +237,24 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
+		if ver == "polegar":
+			var perto := Camera3D.new()
+			perto.cull_mask = j.camera.cull_mask
+			perto.near = 0.008
+			perto.fov = 45
+			add_child(perto)
+			for pose in [Vector3(0.94, -0.24, -0.10), Vector3(1.2, -0.38, -0.08), Vector3(1.42, -0.65, -0.19), Vector3(0.88, 0.18, -0.15), Vector3(1.1, -0.5, 0.03), Vector3(1.35, -0.6, 0.15)]:
+				j.arma.ajuste = {"dedos": [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, pose.x, pose.y, pose.z]}
+				await _q(24)
+				for vista in [Vector3(-0.34, 0.045, 0.12), Vector3(-0.14, 0.09, 0.35)]:
+					perto.global_position = j.arma.global_transform * vista
+					perto.look_at(j.arma.global_transform * Vector3(0, -0.032, 0.065))
+					perto.make_current()
+					await _foto(Rect2(0.10, 0.0, 0.8, 1.0), Vector2i(320, 250))
+			j.arma.ajuste = {}
+			j.camera.make_current()
+			perto.queue_free()
+			continue
 		if ver == "sequencia":
 			j.arma.recarrega(2.1, 0, 0, 6)
 			o.arma.recarrega(2.1, 0, 0, 6)
