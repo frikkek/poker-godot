@@ -4,7 +4,18 @@
 
 [Versão no GitHub](https://github.com/frikkek/poker-godot/releases/tag/v0.35.5) · [Código do jogo d2c757f](https://github.com/frikkek/poker-godot/tree/d2c757f) · [Pedido e histórico](PEDIDOS.md) · [Estudos com links, vídeos e livros](referencias/estudos/FISICA_E_PEGADA.md)
 
-### Onde encontrar as referências
+### Acervo de todos os históricos disponíveis
+
+**[Abrir galeria geral](referencias/privado/historico/index.html)** · [Links, livros, vídeos e documentos](referencias/privado/historico/links.html) · [Como a pasta está organizada](referencias/privado/historico/README.md)
+
+A pasta local referencias/privado/historico reúne 392 imagens distintas por SHA-256. Use o filtro de origem para ver só os anexos ou pesquise por data em formato AAAA-MM-DD, nome ou versão. Clique na imagem para abrir o arquivo. A galeria anterior de 19 imagens da arena está integralmente incluída.
+
+- 28 registros locais do projeto consultados. Em três deles havia 41 ocorrências de imagens em mensagens de usuário, com 39 conteúdos distintos. Foram recuperadas 40 ocorrências dos arquivos de origem e uma da cópia embutida na conversa. As cópias dos anexos ficam em anexos/. O inventario.json registra hashes e origens.
+- 35 imagens do acervo de referências, 123 de estudos de livros e 195 capturas de desenvolvimento ficam nas pastas de origem. A classificação preserva a distinção entre anexo do usuário e material de trabalho.
+- O índice de fontes reúne 127 endereços encontrados nas conversas, 137 endereços adicionais na documentação, 39 arquivos do projeto e três livros fornecidos. O índice não garante que todo site ainda esteja disponível.
+- As conversas locais disponíveis cobrem 30/12/2026 a 02/01/2027. Para períodos anteriores há registros e arquivos do projeto, inclusive logs de dezembro. Não é possível garantir a recuperação de anexos antigos que não tenham sido preservados. Os arquivos privados ficam fora do Git e do jogo.
+
+### Recorte específico da arena
 
 Abrir a [galeria local de 19 imagens](referencias/privado/arena-0355/index.html) ou o [índice ilustrado em Markdown](referencias/privado/arena-0355/README.md). A pasta referencias/privado/arena-0355 contém os PNG numerados e originais.csv com os nomes de origem e hashes. Cópias idênticas foram agrupadas. A pasta fica fora do Git e da exportação para preservar as fotos pessoais.
 
