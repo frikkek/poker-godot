@@ -73,3 +73,7 @@ Lido: [movimento rápido do olho](https://en.wikipedia.org/wiki/Saccade), [pisca
 - [Tese sobre menus de configuração, Drexel](https://researchdiscovery.drexel.edu/esploro/outputs/graduate/The-UX-of-settings-menus-in/991020340714604721): só o resumo lido.
 - PEAK (prints da Steam): quase nada na tela; barra grossa embaixo à esquerda com pedaços coloridos e ícone em cima; espaços de item embaixo à direita com o número da tecla; nome do objeto + tecla junto dele; letra gorda desenhada, branca, sem caixa.
 - R.E.P.O. (prints da Steam): números grandes nos cantos (vida verde, energia amarela, com o máximo pequeno do lado), dinheiro à direita, espaços 1 2 3 apagados no centro embaixo, aviso curto com um visto; letra estreita inclinada, sem caixas.
+
+## Arena 0.35.5
+
+[Pegada, anatomia e movimento](FISICA_E_PEGADA.md) reúne o catálogo de imagens locais, os estudos de vídeo, os links de modelos e as páginas de referência para outras animações do jogo.

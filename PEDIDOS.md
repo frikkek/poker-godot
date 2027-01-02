@@ -213,6 +213,9 @@ Pedido de 30/12: adiantar o que é leve e o que ajuda vários modos. Esta é a o
 
 ## 16. Noite dos Ossos
 
+- Ajustar os nove cabos à mão cartoon no Blender. Usar a curva e a base alargada das referências enviadas, incluindo Max. Manter polegar articulado, dedos separados e encaixe sem atravessar a malha. Conferir os dois lados, pulso, cotovelo e mão de apoio em giro brusco e corrida. Validar também recarga e diferenças entre personagens.
+- Grampeador em uma mão, sem esticar a tampa na recarga. Pares por melhoria e Pistoleiro com duas armas iniciais. Fotos pessoais fora do repositório.
+
 - Pedido novo. Melhorar modelo e recarga do revólver da arena, corrigir o braço torcido durante a animação. Armas tipo pistola, inclusive grampeador, devem ser usadas com uma mão. Permitir duas armas por melhoria e uma classe que já comece com duas. Conferir as duas mãos, recarga, visão externa e rede.
 - Descartar a proposta de silhuetas por classe. Começar pela escopeta. Recarga mais rápida para os dois cartuchos e para reposição parcial. Continuar a revisão das armas, mãos, animações e câmeras.
 - Priorizar a revisão geral da escopeta e refinar todas as armas existentes antes de expandir o arsenal. Diagnóstico e testes planejados na seção 6 do estudo.

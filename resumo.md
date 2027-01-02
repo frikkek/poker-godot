@@ -1,3 +1,40 @@
+## 02/01/2027 — POR-CARIA 0.35.5
+
+[Versão no GitHub](https://github.com/frikkek/poker-godot/releases/tag/v0.35.5) · [Código do jogo d2c757f](https://github.com/frikkek/poker-godot/tree/d2c757f) · [Pedido e histórico](PEDIDOS.md) · [Estudos com links, vídeos e livros](referencias/estudos/FISICA_E_PEGADA.md)
+
+### Onde encontrar as referências
+
+Abrir a [galeria local de 19 imagens](referencias/privado/arena-0355/index.html) ou o [índice ilustrado em Markdown](referencias/privado/arena-0355/README.md). A pasta referencias/privado/arena-0355 contém os PNG numerados e originais.csv com os nomes de origem e hashes. Cópias idênticas foram agrupadas. A pasta fica fora do Git e da exportação para preservar as fotos pessoais.
+
+- 01 a 09 mostram as mãos, os brinquedos, a mira e o tambor aberto.
+- 10 e 11 documentam o vinco impossível junto à manga e o polegar esticado. Usar como exemplos do defeito.
+- 12 mostra o cabo com reentrâncias. 13 a 17 mostram Sam e Max em poses de referência. 18 e 19 isolam o perfil curvo do revólver.
+- O caderno de estudos reúne os links para modelos 3D, anatomia, variações de cabo e cinco estudos de movimento com os trechos observados. Inclui aplicações de Louise Gordon ao salão, cartas, fichas, instrumentos, dança, quedas e acessórios. Essas aplicações fora da arena continuam como propostas.
+
+Material de comparação do desenvolvimento local em build/estudoOssos — [cabos sem mão](build/estudoOssos/cabosFinal.png), [quatro vistas por item](build/estudoOssos/encaixes2.png), [pares](build/estudoOssos/paresfinal.png) e [sequência do grampeador](build/estudoOssos/stapcheck.png). Algumas imagens antecedem a última revisão do cotovelo e das coronhas.
+
+### Mudanças jogáveis
+
+Na sala de espera da Noite dos Ossos, o jogador escolhe Sobrevivente ou Pistoleiro. O Pistoleiro inicia com dois revólveres. A Forja também oferece pares de revólveres e de grampeadores. Os disparos alternam as mãos e compartilham munição. O intervalo entre disparos recebe fator 0,65 e a duração da recarga recebe fator 1,35. Um lado abaixa por vez. Conferir o par também pela visão de outro jogador. Usar a mesma versão em todos os clientes.
+
+A recarga individual do revólver usa tambor articulado e carregador rápido. A tampa do grampeador acompanha a dobradiça e a mão segue o fechamento. Houve ajustes na velocidade da recarga da escopeta e na sincronização da dispersão.
+
+### Arte e animação
+
+Foram trabalhados no Blender revólver, grampeador, escopeta, costureira, fuzil, olheiro, torradeira, batedeira e frigideira. O critério é acomodar a palma no dorso do cabo, deixar o indicador independente e preservar a curva dos dedos inferiores. A frigideira exige orientação própria do pulso.
+
+O rig da arena em poker/scripts/toon.gd acrescenta a articulação distal polc_D/E em tempo de execução com redistribuição de pesos. A oposição parte da base do polegar. Cascos não recebem polegar. A torção agora se distribui com 72% no antebraço armado. Em poker/scripts/arena/arena_arma.gd a pose em terceira pessoa abre espaço lateral para o fuzil e para o olheiro deitado.
+
+### Testes e pendências para a próxima revisão
+
+- A rodada de regras cobriu 348 verificações, a arena 59 e as ondas 4.555. A bateria de 40 cenas precisou de repetições isoladas por tempo ou falha intermitente. Donos da Praça, instrumentos e porão terminaram sem falhas nas repetições. O teste do porão passou a verificar a colisão antes de consultar o colisor.
+- Online houve 18 saídas com código zero e uma partida de ondas com host, Ana e Beto até o fim. Os registros incluem avisos de objetos ainda vivos ao encerrar e erros de recursos em alguns encerramentos paralelos. Não foi observado crash nesses percursos. A cobertura não equivale a uma partida longa em todas as máquinas.
+- Primeira pessoa, build/estudoOssos/giroGordon.log — 35 combinações com giros de 166° a cada seis quadros, em pé, mirando, agachado e correndo, sem mira da frigideira. Deslocamento relativo medido de 0,0 mm. Dobra visual máxima de 18,3° no punho, 8° na frigideira e 55° no cotovelo. O teste mede ossos e não detecta toda interseção da pele.
+- Terceira pessoa, build/v0355/todos.txt — 30 personagens × 9 itens e 16 poses sinalizadas antes da última alteração das coronhas. A rodada menor em build/v0355/confirma.txt usou o rig da arena em sete personagens e seis itens. As amostras são diferentes e os totais não devem ser comparados como redução de defeitos.
+- Quatro alertas na rodada menor, todos com mãos a 0 mm do alvo. Jonento com fuzil parado e andando, 27 e 29 mm no corpo. Coaxo com olheiro inclinado à esquerda, 48 mm. Bruna deitada com fuzil, 27 mm. Reavaliar as superfícies da palma, polegar, manga e tronco durante a recarga e repetir a matriz completa antes de declarar ausência de sobreposição.
+
+## Histórico da implementação
+
 Ajustado o punho direito na entrada do carregador, foto build/estudoOssos/punho.png. Grampeador usa uma mão fora da recarga. Reteste de giro nas duas armas passou.
 
 ## Revólver da arena
