@@ -392,6 +392,78 @@ func _build_chibi(cols: Dictionary) -> void:
 			_vestir_malha(n as MeshInstance3D, cols)
 
 
+## Separa a ponta dos polegares nos modelos de duas falanges já exportados.
+## Os ossos do toon recebem poses absolutas. A cadeia é resolvida em _poe_dedos.
+static var _pontas: Dictionary = {}
+var rig_arena := false
+
+
+func _articula_polegar(mi: MeshInstance3D, sk: Skin) -> void:
+	var pontas := {}
+	for i in 2:
+		var lado := "_E" if i == 0 else "_D"
+		var j: Dictionary = _juntas[i]
+		if not j.has("polb") or not j.has("pola"):
+			continue
+		var b := esq.find_bone("polb" + lado)
+		var nome := "polc" + lado
+		for k in sk.get_bind_count():
+			if sk.get_bind_name(k) != esq.get_bone_name(b) and (sk.get_bind_name(k) != &"" or sk.get_bind_bone(k) != b):
+				continue
+			var eixo := sk.get_bind_pose(k).affine_inverse()
+			var v: Vector3 = j.polb - j.pola
+			var trecho := Vector3(v.x, v.y * 1.18, v.z * 0.74).normalized() * v.length() * 0.48
+			j.polc = j.polb + trecho
+			var ponta := eixo.translated(eixo.basis * trecho)
+			if esq.find_bone(nome) < 0:
+				esq.add_bone(nome)
+				esq.set_bone_rest(esq.find_bone(nome), ponta)
+			pontas[k] = [sk.get_bind_count(), ponta.origin, (ponta.origin - eixo.origin).normalized()]
+			sk.add_named_bind(nome, ponta.affine_inverse())
+			break
+	if pontas.is_empty():
+		return
+	var original := mi.mesh
+	if _pontas.has(original):
+		mi.mesh = _pontas[original]
+		return
+	var nova := ArrayMesh.new()
+	var mudou := false
+	for s in original.get_surface_count():
+		var dados := original.surface_get_arrays(s)
+		var vertices: PackedVector3Array = dados[Mesh.ARRAY_VERTEX]
+		if dados[Mesh.ARRAY_BONES] != null:
+			var ossos: PackedInt32Array = dados[Mesh.ARRAY_BONES]
+			var pesos: PackedFloat32Array = dados[Mesh.ARRAY_WEIGHTS]
+			var passo := ossos.size() / vertices.size()
+			for k in ossos.size():
+				if pesos[k] <= 0.0 or not pontas.has(ossos[k]):
+					continue
+				var p: Array = pontas[ossos[k]]
+				var id := k / passo
+				var f := smoothstep(-0.011, 0.011, (vertices[id] - p[1]).dot(p[2]))
+				if f <= 0:
+					continue
+				var menor := k
+				for l in range(id * passo, (id + 1) * passo):
+					if pesos[l] < pesos[menor]:
+						menor = l
+				if f >= 0.999 or menor == k:
+					if f > 0.5:
+						ossos[k] = p[0]
+				else:
+					ossos[menor] = p[0]
+					pesos[menor] += pesos[k] * f
+					pesos[k] *= 1.0 - f
+				mudou = true
+			dados[Mesh.ARRAY_BONES] = ossos
+			dados[Mesh.ARRAY_WEIGHTS] = pesos
+		nova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dados)
+		nova.surface_set_material(s, original.surface_get_material(s))
+	_pontas[original] = nova if mudou else original
+	mi.mesh = _pontas[original]
+
+
 func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 	var sk := mi.skin.duplicate() as Skin
 	for i in sk.get_bind_count():   # cada osso deitado no rumo do membro: dá para esticar ao longo dele
@@ -405,6 +477,8 @@ func _vestir_malha(mi: MeshInstance3D, cols: Dictionary) -> void:
 		sk.set_bind_pose(i, _eixo(at, dir).affine_inverse())
 		if nm.begins_with("d0") or nm.begins_with("d1") or nm.begins_with("d2") or nm.begins_with("d3") or nm.begins_with("pol"):
 			_juntas[0 if nm.ends_with("E") else 1][nm.left(-2)] = _eixo(esq.get_bone_global_rest(esq.find_bone("mao" + nm.right(2))).origin, dir).affine_inverse() * at
+	if rig_arena:
+		_articula_polegar(mi, sk)
 	mi.skin = sk
 	mi.extra_cull_margin = 1.0
 	for i in mi.mesh.get_surface_count():
@@ -668,11 +742,14 @@ func _ossos() -> void:
 				direcao = Quaternion.IDENTITY.slerp(arco, minf(1.0, (0.32 if i == 0 else 0.14) / maxf(arco.get_angle(), 0.001))) * eixo_mao
 			var cot: Vector3 = certo[i] - direcao * (_arms[i].hand as Vector3).length() * float(_arms[i].f)
 			var raiz: Node3D = arm_pivots[i]
-			var cima := raiz.position.direction_to(cot)
-			# Limita a dobra pelo ombro oculto, preservando os dois comprimentos.
-			var arco_cotovelo := _turn(direcao, cima)
-			if arco_cotovelo.get_angle() > 2.55:
-				cima = Quaternion.IDENTITY.slerp(arco_cotovelo, 2.55 / arco_cotovelo.get_angle()) * direcao
+			# Polo do cotovelo para baixo e para fora, estável ao mudar a mira.
+			var camera_local := body.global_basis.orthonormalized().inverse() * olho.global_basis.orthonormalized()
+			var polo := camera_local * Vector3(0.22 if i == 0 else -0.22, -1, -0.5)
+			var plano := polo.slide(direcao)
+			if plano.length_squared() < 0.001:
+				plano = camera_local.z.slide(direcao)
+			var dobra := clampf(raiz.position.direction_to(cot).angle_to(direcao), 0.24, 0.96)
+			var cima := direcao * cos(dobra) + plano.normalized() * sin(dobra)
 			raiz.position = cot - cima * (_arms[i].elbow as Vector3).length() * float(_arms[i].f)
 			raiz.quaternion = _turn(_arms[i].elbow, cima)
 			elbow_pivots[i].quaternion = _turn(_arms[i].hand, raiz.quaternion.inverse() * direcao)
@@ -706,8 +783,8 @@ func _ossos() -> void:
 		_osso("ombro_" + n, Transform3D(Basis(meio.slerp((ap.basis * ax).get_rotation_quaternion(), 0.5)), ap.position), Vector3(lerpf(1.0, thin.x, 0.5), 1.0, lerpf(1.0, thin.z, 0.5)) if not (sem_braco and i == 1) else thin)
 		_osso("braco_" + n, Transform3D(ap.basis * ax, ap.position), Vector3(thin.x, a.length() * f / L1 * minf(thin.y, 1.0), thin.z))
 		var giro: Quaternion = _giro[i]
-		var torce := Quaternion(0, giro.y, 0, giro.w).normalized() if absf(giro.w) + absf(giro.y) > 0.001 else Quaternion.IDENTITY   # metade da torção vai para o antebraço
-		_osso("ante_" + n, Transform3D(eb * bx * Basis(Quaternion.IDENTITY.slerp(torce, 0.5)), el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
+		var torce := Quaternion(0, giro.y, 0, giro.w).normalized() if absf(giro.w) + absf(giro.y) > 0.001 else Quaternion.IDENTITY   # rotação do antebraço separada da flexão do punho
+		_osso("ante_" + n, Transform3D(eb * bx * Basis(Quaternion.IDENTITY.slerp(torce, 0.72 if rig_arena and armado and _agarra[i] != null else 0.5)), el), Vector3(thin.x, b.length() * f / L2 * minf(thin.y, 1.0), thin.z))
 		var pu: Vector2 = _pulso[i]
 		var mb := eb * bx * Basis(giro) * Basis.from_euler(Vector3(pu.x, 0, pu.y))
 		var me := minf(thin.y, 1.0) * lerpf(1.0, _grosso.x, 0.6)
@@ -821,14 +898,25 @@ func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
 		var ponta := (ba * Basis(Vector3.UP, -float(d[7]) * sg) * Basis(Vector3.RIGHT, reta)).orthonormalized().slerp((mb * Basis(Vector3.UP, 0.12 * sg) * Basis(Vector3.RIGHT, -(r1 + 1.2))).orthonormalized(), cruza)
 		if _agarra[i] != null and _agarra[i].get("alinha", false):
 			# Oposição na base do polegar. A falange distal acompanha a lateral do cabo.
-			pa += mb.x * sg * 0.021 * me
-			var tangente := mb * Vector3(0.03 * sg, -1, 0.31).normalized()
+			pa += (mb.x * sg * 0.019 + mb.y * 0.009) * me
+			var tangente := mb * Vector3(0.05 * sg, -1, 0.29).normalized()
 			ponta = Basis(_turn(ponta * v, tangente)) * ponta
 		# a barriga do polegar olha para os DEDOS, nunca para fora: ele gira no próprio eixo. No punho deita por cima deles, com a unha para fora
 		var rola_p := lerpf(lerpf(0.5, 1.0, smoothstep(0.2, 0.7, float(d[6]))), 1.15, pe)
 		rola_p = lerpf(rola_p, 2.8, cruza) * sg
 		var eixo_p := v.normalized()
 		_osso("pola_" + n, Transform3D(ba * Basis(eixo_p, rola_p * 0.5), pa), Vector3(1.0 + 0.22 * pe, 1.0, 1.0 + 0.34 * pe) * tam)
+		if j.has("polc"):
+			var meio := ponta * Basis(eixo_p, rola_p)
+			var passo: Vector3 = j.polc - j.polb
+			var fim := pa + ba * (v * tam) + meio * (passo * tam)
+			var flex := 0.0
+			if _agarra[i] != null:
+				flex = 0.62 if _agarra[i].get("alinha", false) else 0.22
+			var para := (meio * passo).normalized()
+			var dentro := (-mb.x * sg).slide(para).normalized()
+			var distal := Basis(_turn(para, para * cos(flex) + dentro * sin(flex))) * meio
+			_osso("polc_" + n, Transform3D(distal, fim), Vector3.ONE * tam)
 		_osso("polb_" + n, Transform3D(ponta * Basis(eixo_p, rola_p), pa + ba * (v * tam)), Vector3(1.0 + 0.12 * pe, 1.0, 1.0 + 0.12 * pe) * tam)
 
 

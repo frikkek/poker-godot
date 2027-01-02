@@ -95,6 +95,7 @@ func prepara(look: String) -> void:
 	_cabeca = f[1]
 	toon = Outro.Boneco.new()
 	toon.standing = true
+	toon.rig_arena = true
 	toon.setup(Chars.by_id(look), 1)
 	toon.scale = Vector3.ONE * Outro.ESCALA
 	toon.pose_idle = false

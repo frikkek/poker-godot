@@ -83,6 +83,29 @@ def tem():
     return list(bpy.context.scene.objects)
 
 
+def anatomico(m, linhas):
+    """Anéis transversais da empunhadura cartoon (altura, frente, dorso, meia largura)."""
+    bm = bmesh.new()
+    anterior = []
+    for z, frente, dorso, largura in linhas:
+        anel = []
+        for i in range(24):
+            a = math.tau * i / 24
+            def curva(t):
+                return math.copysign(abs(t) ** .69, t)
+            y = (frente + dorso + (frente - dorso) * curva(math.sin(a))) / 2
+            anel.append(bm.verts.new((largura * curva(math.cos(a)), y, z)))
+        if anterior:
+            for j in range(24):
+                bm.faces.new((anterior[j-1], anterior[j], anel[j], anel[j-1]))
+        else:
+            bm.faces.new(anel)
+        anterior = anel
+    bm.faces.new(anel[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return link("Empunhadura", bm, m)
+
+
 def revolver(arena=False):
     a, c, p, l, w = mat("aco", ACO), mat("aco_claro", CLARO), mat("preto", PRETO), mat("latao", LATAO), mat("marfim", MARFIM)
     if arena:
@@ -119,29 +142,31 @@ def revolver(arena=False):
         v.co.x *= 1.9
     cano(a, spline([(0, -0.034, -0.026), (0, -0.037, -0.04), (0, -0.033, -0.053), (0, -0.025, -0.061)]), [0.0052 - 0.0001 * k for k in range(19)], 12)
     # cabo "de arado": talas de marfim, tira de metal atrás e na frente, medalha e parafuso
-    inicio_cabo = tem()
-    tala = [(-0.056, -0.029), (-0.088, -0.01), (-0.108, -0.026), (-0.124, -0.06), (-0.139, -0.096), (-0.147, -0.118), (-0.1, -0.128), (-0.09, -0.1), (-0.075, -0.066), (-0.062, -0.046)]
-    perfil(w, tala, -0.0185, 0.0185, 0.0085, 0.014)
-    tira_metal = spline([(0, -0.078, 0.004), (0, -0.096, -0.01), (0, -0.114, -0.034), (0, -0.131, -0.07), (0, -0.147, -0.108), (0, -0.149, -0.122), (0, -0.126, -0.128), (0, -0.099, -0.13), (0, -0.0885, -0.104), (0, -0.0735, -0.07), (0, -0.0585, -0.044)], 6)
-    t = tube(l, tira_metal, 0.0042)
-    for v in t.data.vertices:
-        v.co.x *= 2.0
-    for s in (-1, 1):
-        disco(l, (0.0182 * s, -0.099, -0.047), (s, 0, 0), [(0.0085, -0.001), (0.0085, 0.0012), (0.0065, 0.002), (0.0055, 0.0012), (0, 0.0022)], 20)
-        parafuso(l, p, 0.0182 * s, -0.115, -0.087, 0.0045)
-    if arena:
-        # Afina a traseira sob a palma e prolonga a base abaixo do mindinho.
-        # Aplica a mesma curva às ferragens para manter o contato com a madeira.
-        bpy.context.view_layer.update()
-        for obj in novos(inicio_cabo):
-            mundo = obj.matrix_world.copy()
-            inv = mundo.inverted()
-            for v in obj.data.vertices:
-                x, y, z = mundo @ v.co
-                h = max(0, min(1, (-z - 0.015) / 0.11))
-                frente = -0.052 - 0.046 * h
-                y += max(0, frente - y) * 0.33 + h * 0.006
-                v.co = inv @ Vector((x * 0.81, y, z - 0.018 * h))
+    if not arena:
+        tala = [(-0.056, -0.029), (-0.088, -0.01), (-0.108, -0.026), (-0.124, -0.06), (-0.139, -0.096), (-0.147, -0.118), (-0.1, -0.128), (-0.09, -0.1), (-0.075, -0.066), (-0.062, -0.046)]
+        perfil(w, tala, -0.0185, 0.0185, 0.0085, 0.014)
+        tira_metal = spline([(0, -0.078, 0.004), (0, -0.096, -0.01), (0, -0.114, -0.034), (0, -0.131, -0.07), (0, -0.147, -0.108), (0, -0.149, -0.122), (0, -0.126, -0.128), (0, -0.099, -0.13), (0, -0.0885, -0.104), (0, -0.0735, -0.07), (0, -0.0585, -0.044)], 6)
+        t = tube(l, tira_metal, 0.0042)
+        for v in t.data.vertices:
+            v.co.x *= 2.0
+        for s in (-1, 1):
+            disco(l, (0.0182 * s, -0.099, -0.047), (s, 0, 0), [(0.0085, -0.001), (0.0085, 0.0012), (0.0065, 0.002), (0.0055, 0.0012), (0, 0.0022)], 20)
+            parafuso(l, p, 0.0182 * s, -0.115, -0.087, 0.0045)
+    else:
+        anatomico(w, [
+            (-.012,-.048,-.091,.013), (-.021,-.046,-.103,.016),
+            (-.039,-.05,-.11,.017), (-.055,-.058,-.114,.015),
+            (-.069,-.064,-.117,.014), (-.078,-.07,-.12,.015),
+            (-.084,-.074,-.123,.016), (-.093,-.079,-.127,.016),
+            (-.103,-.081,-.132,.016), (-.112,-.079,-.136,.017),
+            (-.119,-.077,-.14,.017), (-.123,-.078,-.142,.017),
+            (-.132,-.082,-.146,.017), (-.142,-.082,-.15,.018),
+            (-.151,-.078,-.154,.018), (-.158,-.073,-.156,.019),
+            (-.162,-.075,-.154,.017)])
+        perfil(l, [(-.076,-.158),(-.155,-.158),(-.153,-.165),(-.08,-.166)], -.015,.015,.002,.002)
+        for s in (-1, 1):
+            disco(l, (.016*s,-.105,-.105), (s,0,0), [(.008,-.002),(.008,.001),(.006,.002),(0,.002)], 20)
+            parafuso(l,p,.017*s,-.109,-.14,.004)
         # Braço do tambor articulado no pino inferior da armação.
         antes = tem()
         caixa(c, (0.014, 0.009, 0.055), (-0.013, 0.042, 0.003), 0.003, 2, (0, 29.5, 0))
@@ -158,8 +183,6 @@ def revolver(arena=False):
             caixa(a, (0.011, 0.018, 0.012), (s * 0.012, -0.037, 0.08))
             caixa(l, (0.004, 0.002, 0.003), (s * 0.011, -0.046, 0.083))
             caixa(l, (0.002, 0.084, 0.003), (s * 0.0135, 0.012, 0.07))
-            for k in range(5):
-                caixa(a, (0.0016, 0.023, 0.002), (s * 0.015, -0.081 - k * 0.003, -0.069 - k * 0.009), 0.0006, 1, (22, 0, 0))
             # Medalhão com estrela nos dois lados da armação.
             x = s * 0.025
             disco(l, (x, 0.055, 0.034), (s, 0, 0), [(0.012, 0), (0.011, 0.0015), (0, 0.0015)], 24)
@@ -247,7 +270,7 @@ def escopeta():
     blob("coronha", w, chain([(0, -0.03, 0.02), (0, -0.09, 0.024), (0, -0.15, 0.015), (0, -0.2, -0.018)], [(0.029, 0.03, 0.032), (0.02, 0.032, 0.025), (0.019, 0.034, 0.026), (0.0245, 0.036, 0.04)], 7)
          + chain([(0, -0.09, 0.0), (0, -0.118, -0.035), (0, -0.136, -0.062)], [(0.018, 0.026, 0.026), (0.017, 0.024, 0.024), (0.018, 0.024, 0.018)], 6)
          + chain([(0, -0.2, -0.018), (0, -0.28, -0.032), (0, -0.345, -0.044)], [(0.0245, 0.036, 0.04), (0.0265, 0.04, 0.054), (0.027, 0.026, 0.066)], 6), voxel=0.0055, it=5)
-    caixa(p, (0.038, 0.037, 0.009), (0, -0.143, -0.0785), 0.003, 2, (-33, 0, 0))
+    caixa(p, (0.031, 0.057, 0.006), (0, -0.139, -0.154), 0.002, 2)
     caixa(p, (0.054, 0.02, 0.138), (0, -0.372, -0.048), 0.009, 3)
     caixa(l, (0.055, 0.005, 0.138), (0, -0.36, -0.047), 0.002, 1)
     for s in (-1, 1):   # quadriculado do punho
@@ -255,6 +278,13 @@ def escopeta():
             for u in (-1, 1):
                 q = [(0.018 * s + 0.0005 * s * k, -0.094 - i * 0.009 - k * 0.011, -0.004 - i * 0.009 - k * 0.011 * (1 if u > 0 else -0.25)) for k in range(3)]
                 tube(d, q, 0.0011)
+    # Apoio inferior integrado à coronha. Dois vales para os dedos da mão cartoon.
+    anatomico(w, [(-.032,-.091,-.126,.016),(-.055,-.087,-.15,.017),
+                  (-.073,-.08,-.158,.019),(-.088,-.09,-.16,.018),
+                  (-.098,-.095,-.163,.017),(-.11,-.092,-.167,.017),
+                  (-.116,-.089,-.169,.018),(-.126,-.101,-.172,.018),
+                  (-.138,-.109,-.174,.017),(-.147,-.106,-.173,.017),
+                  (-.154,-.109,-.168,.014)])
     # ---- parte que dobra: canos, monobloco, fita, extrator e telha (gira no pino)
     antes = tem()
     H = (0, 0.108, 0.003)

@@ -150,6 +150,7 @@ func prepara(qual: int, como: String, look: String) -> void:
 	_cabeca = f[1]
 	toon = Boneco.new()
 	toon.standing = true
+	toon.rig_arena = true
 	toon.setup(Chars.by_id(look), 1)
 	toon.scale = Vector3.ONE * ESCALA
 	toon.pose_idle = false

@@ -237,21 +237,31 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
-		if ver in ["polegar", "encaixes"]:
+		if ver in ["polegar", "encaixes", "cabos"]:
 			var perto := Camera3D.new()
 			perto.cull_mask = j.camera.cull_mask
 			perto.near = 0.008
 			perto.fov = 45
 			add_child(perto)
 			await _q(24)
+			if "--medidas" in a:
+				for ponto in _pontos(j, 1, true):
+					if ponto[0] in ["d1b", "d2b", "d3b", "polb", "polc"]:
+						print(arma, " ", ponto[0], " ", j.arma.modelo.global_transform.affine_inverse() * ponto[1])
 			var vistas := [Vector3(-0.34, 0.045, 0.12), Vector3(-0.14, 0.09, 0.35), Vector3(0.34, 0.04, 0.10)]
+			if ver == "cabos":
+				vistas = [vistas[0], Vector3(-0.29, -0.09, -0.16)]
 			if ver == "encaixes":
-				vistas = [vistas[0], vistas[2]]
+				vistas = [Vector3(-0.27, -0.09, -0.035), vistas[2]]
+			if ver == "cabos":
+				j.toon.esq.visible = false
 			for vista in vistas:
 				perto.global_position = j.arma.global_transform * vista
 				perto.look_at(j.arma.global_transform * Vector3(0, -0.032, 0.065))
 				perto.make_current()
 				await _foto(Rect2(0.10, 0.0, 0.8, 1.0), Vector2i(480, 375) if ver == "polegar" else Vector2i(240, 188))
+			if ver == "cabos":
+				j.toon.esq.visible = true
 			if ver == "encaixes":
 				var alvo: Vector3 = j.arma.global_position
 				if j.toon.hold[0] != null:
@@ -451,6 +461,10 @@ func _pontos(c: Node3D, i: int, completo := false) -> Array:
 		var l := a.origin.distance_to(b.origin)
 		var ponta := b.origin + b.basis * (a.basis.inverse() * (b.origin - a.origin)) * 0.75
 		out += [[d + "a", a.origin], [d + "m", (a.origin + b.origin) / 2.0], [d + "b", b.origin], [d + "p", ponta]]
+		if completo and esq.find_bone(d + "c_" + n) >= 0:
+			var distal: Transform3D = g.call(d + "c_")
+			out.append([d + "c", distal.origin])
+			out.append([d + "fim", distal.origin + distal.basis * (b.basis.inverse() * (distal.origin - b.origin))])
 		if l < 0.0001:
 			out.pop_back()
 	return out
@@ -596,6 +610,10 @@ func _acha(a: Array) -> void:
 func _giro(j: Node3D, arma: String) -> void:
 	var base := {}
 	var inicial: float = j.yaw
+	for lado in ["E", "D"]:
+		if j.toon.esq.find_bone("polb_" + lado) >= 0 and j.toon.esq.find_bone("polc_" + lado) < 0:
+			push_error("Falta a falange distal do polegar " + lado)
+			falha_giro = true
 	j.teste = {}
 	j.pitch = 0.0
 	await _q(45)
@@ -607,6 +625,7 @@ func _giro(j: Node3D, arma: String) -> void:
 		var pior := [0.0, 0.0]
 		var dedo := [0.0, 0.0]
 		var dobra := 0.0
+		var cotovelo := 0.0
 		for f in 61:
 			j.pitch = sin(f * TAU / 30.0) * 1.3
 			j.yaw = inicial + (1.45 if (f / 6) % 2 else -1.45)
@@ -621,6 +640,8 @@ func _giro(j: Node3D, arma: String) -> void:
 					continue
 				var pts: Array = j.toon.braco_pontos(i)
 				var ante := (pts[2] as Vector3) - (pts[1] as Vector3)
+				var sup := (pts[1] as Vector3) - (pts[0] as Vector3)
+				cotovelo = maxf(cotovelo, rad_to_deg(sup.angle_to(ante)))
 				var mao: Transform3D = j.toon._mao_x[i]
 				dobra = maxf(dobra, rad_to_deg(ante.angle_to(-mao.basis.y)))
 				for ponto in _pontos(j, i, true):
@@ -635,9 +656,9 @@ func _giro(j: Node3D, arma: String) -> void:
 						pior[i] = maxf(pior[i], mm)
 					else:
 						dedo[i] = maxf(dedo[i], mm)
-		if dobra > 20.0 or pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty() or not atingiu:
+		if cotovelo > 85.0 or dobra > 20.0 or pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty() or not atingiu:
 			falha_giro = true
-		print("GIRO %s %s ativo=%s dobra=%.1f pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, estado, atingiu, dobra, pior[0], pior[1], dedo[0], dedo[1]])
+		print("GIRO %s %s ativo=%s dobra=%.1f cotovelo=%.1f pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, estado, atingiu, dobra, cotovelo, pior[0], pior[1], dedo[0], dedo[1]])
 	j.teste = {}
 	j.yaw = inicial
 	j.pitch = 0.0
