@@ -237,21 +237,29 @@ func _maos(a: Array) -> void:
 		o.arma.troca(arma)
 		m.R.gente[bid].vivo = true
 		await _q(90)
-		if ver == "polegar":
+		if ver in ["polegar", "encaixes"]:
 			var perto := Camera3D.new()
 			perto.cull_mask = j.camera.cull_mask
 			perto.near = 0.008
 			perto.fov = 45
 			add_child(perto)
-			for pose in [Vector3(0.94, -0.24, -0.10), Vector3(1.2, -0.38, -0.08), Vector3(1.42, -0.65, -0.19), Vector3(0.88, 0.18, -0.15), Vector3(1.1, -0.5, 0.03), Vector3(1.35, -0.6, 0.15)]:
-				j.arma.ajuste = {"dedos": [0.0, 1.5, 1.15, 1.45, 1.2, 1.5, pose.x, pose.y, pose.z]}
-				await _q(24)
-				for vista in [Vector3(-0.34, 0.045, 0.12), Vector3(-0.14, 0.09, 0.35)]:
-					perto.global_position = j.arma.global_transform * vista
-					perto.look_at(j.arma.global_transform * Vector3(0, -0.032, 0.065))
-					perto.make_current()
-					await _foto(Rect2(0.10, 0.0, 0.8, 1.0), Vector2i(320, 250))
-			j.arma.ajuste = {}
+			await _q(24)
+			var vistas := [Vector3(-0.34, 0.045, 0.12), Vector3(-0.14, 0.09, 0.35), Vector3(0.34, 0.04, 0.10)]
+			if ver == "encaixes":
+				vistas = [vistas[0], vistas[2]]
+			for vista in vistas:
+				perto.global_position = j.arma.global_transform * vista
+				perto.look_at(j.arma.global_transform * Vector3(0, -0.032, 0.065))
+				perto.make_current()
+				await _foto(Rect2(0.10, 0.0, 0.8, 1.0), Vector2i(480, 375) if ver == "polegar" else Vector2i(240, 188))
+			if ver == "encaixes":
+				var alvo: Vector3 = j.arma.global_position
+				if j.toon.hold[0] != null:
+					alvo = j.toon.hold[0]
+				for lado in [-1, 1]:
+					perto.global_position = alvo + j.arma.global_basis.orthonormalized() * Vector3(0.42 * lado, -0.11, -0.12)
+					perto.look_at(alvo)
+					await _foto(Rect2(0.1, 0, 0.8, 1), Vector2i(240, 188))
 			j.camera.make_current()
 			perto.queue_free()
 			continue
@@ -587,6 +595,7 @@ func _acha(a: Array) -> void:
 ## Mede deslocamento no espaço da arma, inclusive quando a câmera inverte o sentido.
 func _giro(j: Node3D, arma: String) -> void:
 	var base := {}
+	var inicial: float = j.yaw
 	j.teste = {}
 	j.pitch = 0.0
 	await _q(45)
@@ -597,8 +606,10 @@ func _giro(j: Node3D, arma: String) -> void:
 		var atingiu := false
 		var pior := [0.0, 0.0]
 		var dedo := [0.0, 0.0]
+		var dobra := 0.0
 		for f in 61:
 			j.pitch = sin(f * TAU / 30.0) * 1.3
+			j.yaw = inicial + (1.45 if (f / 6) % 2 else -1.45)
 			# Após os _process, antes de a física avançar o personagem de novo.
 			await get_tree().create_timer(0.0).timeout
 			atingiu = atingiu or estado == "parado" or (estado == "mira" and j.mirando > 0.95) or (estado == "agachado" and j.agachado > 0.95) or (estado == "corrida" and j.arma.correndo > 0.95)
@@ -608,6 +619,10 @@ func _giro(j: Node3D, arma: String) -> void:
 					if j.toon.hold[0] != null:
 						falha_giro = true
 					continue
+				var pts: Array = j.toon.braco_pontos(i)
+				var ante := (pts[2] as Vector3) - (pts[1] as Vector3)
+				var mao: Transform3D = j.toon._mao_x[i]
+				dobra = maxf(dobra, rad_to_deg(ante.angle_to(-mao.basis.y)))
 				for ponto in _pontos(j, i, true):
 					var chave := str(i) + str(ponto[0])
 					var local: Vector3 = inv * ponto[1]
@@ -620,8 +635,9 @@ func _giro(j: Node3D, arma: String) -> void:
 						pior[i] = maxf(pior[i], mm)
 					else:
 						dedo[i] = maxf(dedo[i], mm)
-		if pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty() or not atingiu:
+		if dobra > 20.0 or pior.max() > 1.0 or dedo.max() > 1.0 or base.is_empty() or not atingiu:
 			falha_giro = true
-		print("GIRO %s %s ativo=%s pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, estado, atingiu, pior[0], pior[1], dedo[0], dedo[1]])
+		print("GIRO %s %s ativo=%s dobra=%.1f pulso E/D %.1f %.1f dedos %.1f %.1f mm" % [arma, estado, atingiu, dobra, pior[0], pior[1], dedo[0], dedo[1]])
 	j.teste = {}
+	j.yaw = inicial
 	j.pitch = 0.0

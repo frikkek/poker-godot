@@ -656,7 +656,28 @@ func _ossos() -> void:
 			var inf := (_arms[i].hand as Vector3).length() * float(_arms[i].f)
 			var alcance := clampf(ate.length(), absf(sup - inf) + 0.021, (sup + inf) * 0.997)
 			braco.position = certo[i] - ate.normalized() * alcance
-		_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
+		if pega_fps and nos_olhos and armado and (_agarra[i].get("alinha", false) or _agarra[i].get("apoio", false)):
+			# O punho segue o eixo da mão. Resolver o cotovelo antes do ombro oculto
+			# evita concentrar toda a mudança de direção na costura da manga.
+			var eixo_mao: Vector3 = body.global_basis.orthonormalized().inverse() * _agarra[i].dedos
+			var lateral: Vector3 = body.global_basis.orthonormalized().inverse() * _agarra[i].palma
+			var direcao := eixo_mao.normalized().rotated(lateral.normalized(), 0.29 if i == 0 else -0.29)
+			if _agarra[i].get("apoio", false):
+				var natural := (braco_pontos(i)[1] as Vector3).direction_to(certo[i])
+				var arco := _turn(eixo_mao, natural)
+				direcao = Quaternion.IDENTITY.slerp(arco, minf(1.0, (0.32 if i == 0 else 0.14) / maxf(arco.get_angle(), 0.001))) * eixo_mao
+			var cot: Vector3 = certo[i] - direcao * (_arms[i].hand as Vector3).length() * float(_arms[i].f)
+			var raiz: Node3D = arm_pivots[i]
+			var cima := raiz.position.direction_to(cot)
+			# Limita a dobra pelo ombro oculto, preservando os dois comprimentos.
+			var arco_cotovelo := _turn(direcao, cima)
+			if arco_cotovelo.get_angle() > 2.55:
+				cima = Quaternion.IDENTITY.slerp(arco_cotovelo, 2.55 / arco_cotovelo.get_angle()) * direcao
+			raiz.position = cot - cima * (_arms[i].elbow as Vector3).length() * float(_arms[i].f)
+			raiz.quaternion = _turn(_arms[i].elbow, cima)
+			elbow_pivots[i].quaternion = _turn(_arms[i].hand, raiz.quaternion.inverse() * direcao)
+		else:
+			_mira_braco(i, certo[i], braco_pontos(i)[1], -1.0 if i == 0 else 1.0)   # o cotovelo fica onde a colisão pôs; a mão, no lugar exato
 		var ag: Dictionary = _agarra[i]
 		var inv := body.global_basis.orthonormalized().inverse()
 		var dd: Vector3 = inv * (ag.dedos as Vector3)
@@ -798,6 +819,11 @@ func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
 		var ba := mb * Basis(Vector3.UP, -(float(d[6]) + 0.25 * cruza) * sg) * Basis(Vector3.RIGHT, ab)
 		var pa := mp + mb * ((j.pola as Vector3) + Vector3(0.022 * cruza * sg, 0.013 * pe, 0.008 * pe)) * me
 		var ponta := (ba * Basis(Vector3.UP, -float(d[7]) * sg) * Basis(Vector3.RIGHT, reta)).orthonormalized().slerp((mb * Basis(Vector3.UP, 0.12 * sg) * Basis(Vector3.RIGHT, -(r1 + 1.2))).orthonormalized(), cruza)
+		if _agarra[i] != null and _agarra[i].get("alinha", false):
+			# Oposição na base do polegar. A falange distal acompanha a lateral do cabo.
+			pa += mb.x * sg * 0.021 * me
+			var tangente := mb * Vector3(0.03 * sg, -1, 0.31).normalized()
+			ponta = Basis(_turn(ponta * v, tangente)) * ponta
 		# a barriga do polegar olha para os DEDOS, nunca para fora: ele gira no próprio eixo. No punho deita por cima deles, com a unha para fora
 		var rola_p := lerpf(lerpf(0.5, 1.0, smoothstep(0.2, 0.7, float(d[6]))), 1.15, pe)
 		rola_p = lerpf(rola_p, 2.8, cruza) * sg
@@ -808,10 +834,10 @@ func _poe_dedos(i: int, n: String, mb: Basis, mp: Vector3, me: float) -> void:
 
 ## Segura uma coisa de verdade: o meio da palma vai ao ponto, os dedos apontam para "dedos" e a palma olha para "palma"
 ## (direções no mundo). pose = nome em MAO ou os nove ângulos. Chame a cada quadro enquanto estiver segurando.
-func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Variant = "segura") -> void:
+func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Variant = "segura", apoio := false) -> void:
 	var d := dedos.normalized()
 	var p := (palma - d * palma.dot(d)).normalized()
-	_agarra[i] = {"dedos": d, "palma": p, "pose": MAO[pose] if pose is String else pose, "t": 3}
+	_agarra[i] = {"dedos": d, "palma": p, "pose": MAO[pose] if pose is String else pose, "t": 3, "apoio": apoio}
 	hold[i] = ponto - (d * 0.06 + p * _palma_g) * body.global_basis.get_scale().x
 	_agarra[i].onde = hold[i]
 	_agarra[i].ms = Time.get_ticks_msec()
@@ -819,7 +845,7 @@ func agarra(i: int, ponto: Vector3, dedos: Vector3, palma: Vector3, pose: Varian
 
 ## Mão numa arma: o indicador passa por fora, dobra e a ponta entra na frente do gatilho; os outros fecham no cabo.
 ## gat = frente do gatilho (no meio da arma), frente = para onde o dedo corre, lado = meia largura da arma ali.
-func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado: float, pose: Array, aperta := 0.0) -> void:
+func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado: float, pose: Array, aperta := 0.0, alinha := false) -> void:
 	var j: Dictionary = _juntas[i]
 	if not j.has("d0a") or not j.has("d1a"):   # casco: só encosta
 		agarra(i, gat - frente.normalized() * 0.05 - palma.normalized() * lado, frente, palma, pose)
@@ -836,7 +862,7 @@ func agarra_gatilho(i: int, gat: Vector3, frente: Vector3, palma: Vector3, lado:
 	var q: Array = pose.duplicate()
 	q[0] = a
 	q[1] = PI / 2 - a + aperta
-	_agarra[i] = {"dedos": d, "palma": p, "pose": q, "t": 3}
+	_agarra[i] = {"dedos": d, "palma": p, "pose": q, "t": 3, "alinha": alinha}
 	hold[i] = no - mb * ((j.d0a as Vector3) * e)
 	_agarra[i].onde = hold[i]
 	_agarra[i].ms = Time.get_ticks_msec()
