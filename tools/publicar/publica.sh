@@ -1,6 +1,7 @@
 # publica.sh <versao> <titulo>: põe a versão, faz o commit, exporta para build/novo (uns 3 min) e confere. Rodar em segundo plano; no fim escreve PRONTO.
 set -e
 cd /g/jogos/GODOT; V=$1; S=G:/jogos/GODOT/build; G=./Godot_v4.8-stable_win64_console.exe; X=build/novo/PorCaria.exe
+bash tools/publicar/confere_seguranca.sh
 sed -i "s/config\/version=\"[0-9.]*\"/config\/version=\"$V\"/" poker/project.godot; grep -q "config/version=\"$V\"" poker/project.godot
 git add -- poker/project.godot  # cada parte já foi salva separadamente
 git diff --cached --name-only | grep -E "^(musicas|sons|build|vozes|referencias/privado|poker/assets/vozes)/|ouvir.zip" && { echo PROIBIDO; exit 1; } || true
